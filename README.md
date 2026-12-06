@@ -1,0 +1,95 @@
+# fjones
+
+A 320x200, 256-color game for MS-DOS, Windows, Linux and macOS. It currently
+shows a "Hello World" screen; press ESC to quit.
+
+## How it fits together
+
+```
+src/
+  main.c          fixed-timestep loop (70 Hz, like VGA mode 13h)
+  game.c          the game; only talks to gfx.h and platform.h
+  gfx.c           320x200 8-bit framebuffer + 256-color palette, 8x8 text
+  font8x8.c       public-domain 8x8 font
+  platform.h      the host interface: input, timing, palette, present
+  platform/
+    plat_sdl3.c   Windows, Linux, macOS (SDL3)
+    plat_dos.c    MS-DOS (DJGPP): VGA mode 13h, INT 9 keyboard, uclock timer
+```
+
+The game draws into an indexed framebuffer exactly like mode 13h. On DOS
+that is copied straight to video memory; with SDL3 it is converted through
+the palette and shown at 4:3 with the largest integer scale that fits,
+letterboxed. Alt+Enter or F11 toggles fullscreen.
+
+## Requirements
+
+- CMake 3.25+ and Ninja
+- Windows, Linux, macOS: a C99 compiler. SDL3 (3.4.20) is downloaded and
+  built automatically on first configure.
+- DOS: the DJGPP cross-compiler (`i586-pc-msdosdjgpp-gcc`), found through
+  `DJGPP_PREFIX`, the `PATH`, or `C:\djgpp`, `/usr/local/djgpp`, `/opt/djgpp`.
+  Prebuilt toolchains: <https://github.com/andrewwutw/build-djgpp/releases>.
+  `CWSDPMI.EXE` (the DPMI host) is downloaded and copied next to the
+  executable by the build.
+
+### Windows with MSYS2
+
+From the *MSYS2 UCRT64* shell:
+
+```sh
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+```
+
+or add `C:\msys64\ucrt64\bin` to the `PATH` of your usual shell. For DOS,
+unpack `djgpp-mingw-gcc1220-standalone.zip` to `C:\djgpp`.
+
+### Linux
+
+SDL3 needs the usual X11/Wayland/audio development packages; see
+`.github/workflows/ci.yml` for the full Ubuntu list.
+
+## Building
+
+| Platform | Configure              | Build                                  | Output                              |
+|----------|------------------------|----------------------------------------|-------------------------------------|
+| Windows  | `cmake --preset windows` | `cmake --build --preset windows-release` | `build/windows/Release/fjones.exe` |
+| Linux    | `cmake --preset linux`   | `cmake --build --preset linux-release`   | `build/linux/Release/fjones`       |
+| macOS    | `cmake --preset macos`   | `cmake --build --preset macos-release`   | `build/macos/Release/fjones`       |
+| DOS      | `cmake --preset dos`     | `cmake --build --preset dos-release`     | `build/dos/Release/FJONES.exe` + `CWSDPMI.EXE` |
+
+Use the `-debug` build presets for debug builds.
+
+## Running the DOS build
+
+The run scripts build the DOS target and launch it in
+[DOSBox-X](https://dosbox-x.com/):
+
+```powershell
+scripts\run-dos.ps1            # -Config Debug, -Keep (stay at DOS prompt), -NoBuild, -DosboxConf FILE
+```
+
+```sh
+scripts/run-dos.sh             # --debug, --keep, --no-build, --conf FILE
+```
+
+By default they use `scripts/dosbox-486.conf`, which approximates a 1993-94
+VLB machine: a 486DX2-66 (fixed 26800 cycles, normal core) with FPU, 8 MB
+RAM and no PCI bus, plus an S3 86C928 VLB card with 1 MB and video memory
+slowed to roughly VLB speed (`vmemdelay`). It replaces your personal
+`dosbox-x.conf` for the run, so settings kept there (language, window
+size, ...) are not applied.
+
+DOSBox-X is looked up through the `DOSBOX_X` environment variable, then the
+`PATH`, then `C:\DOSBox-X\dosbox-x.exe`.
+
+On real hardware or another emulator, copy `FJONES.EXE` and `CWSDPMI.EXE`
+to the same directory and run `FJONES`. It needs VGA and a 486 or later (the
+compiler targets i586 by default).
+
+## Third-party
+
+- [SDL3](https://libsdl.org/) — zlib license.
+- [font8x8](https://github.com/dhepper/font8x8) by Daniel Hepper — public domain.
+- [CWSDPMI](http://sandmann.dotster.com/cwsdpmi/) by Charles W. Sandmann —
+  free to redistribute unmodified with programs.

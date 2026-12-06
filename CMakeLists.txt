@@ -1,0 +1,54 @@
+cmake_minimum_required(VERSION 3.24)
+
+project(fjones VERSION 0.1.0 LANGUAGES C)
+
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+# DJGPP is set by cmake/djgpp-toolchain.cmake.
+if(DJGPP)
+    set(FJ_PLATFORM dos)
+else()
+    set(FJ_PLATFORM sdl3)
+endif()
+
+add_executable(fjones
+    src/main.c
+    src/game.c
+    src/gfx.c
+    src/font8x8.c
+    src/platform/plat_${FJ_PLATFORM}.c
+)
+
+target_include_directories(fjones PRIVATE src)
+
+if(MSVC)
+    target_compile_options(fjones PRIVATE /W4)
+else()
+    target_compile_options(fjones PRIVATE -Wall -Wextra)
+endif()
+
+if(FJ_PLATFORM STREQUAL "dos")
+    include(CWSDPMI)
+    target_compile_definitions(fjones PRIVATE FJ_PLATFORM_DOS)
+    # DJGPP hides its DOS-specific API (inportb, uclock, ...) in strict ANSI mode.
+    # Its linker always writes a lowercase ".exe"; DOS shows it as FJONES.EXE.
+    set_target_properties(fjones PROPERTIES
+        C_EXTENSIONS ON
+        OUTPUT_NAME FJONES
+        SUFFIX .exe
+    )
+    fj_copy_cwsdpmi(fjones)
+else()
+    include(SDL3)
+    target_compile_definitions(fjones PRIVATE FJ_PLATFORM_SDL3)
+    target_link_libraries(fjones PRIVATE SDL3::SDL3)
+    set_target_properties(fjones PROPERTIES WIN32_EXECUTABLE ON)
+    if(MINGW)
+        # Avoid shipping libgcc / libwinpthread DLLs next to the executable.
+        target_link_options(fjones PRIVATE -static)
+    endif()
+endif()
