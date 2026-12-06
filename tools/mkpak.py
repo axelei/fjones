@@ -11,13 +11,19 @@ Format (all integers little-endian):
 Entry names are paths relative to the data directory, lowercase, with '/'
 separators, at most 55 bytes of ASCII.
 
-Some source files are converted while packing. Images must be indexed
-(palette) PNGs. "Game palette" means data/palette.pal; image colors are
-mapped to its nearest entries.
+Some source files are converted while packing. Images can be PNGs of any
+kind: grayscale, RGB, RGBA or indexed, 1 to 16 bits per channel,
+interlaced or not. "Game palette" means data/palette.pal. Colors that are
+in the game palette are used as they are; any other color is dithered to
+it (serpentine Floyd-Steinberg), so art drawn with the game palette packs
+exactly and any other art is converted automatically.
 
     gfx/*.png       -> .img   u16 width, u16 height, u8 palette[256 * 3]
-                              (the image's own palette, 8-bit RGB, padded
-                              with black), u8 pixels[width * height]
+                              (8-bit RGB, padded with black), u8
+                              pixels[width * height]. An indexed PNG keeps
+                              its own palette (the title screen fades into
+                              it); any other PNG is dithered to the game
+                              palette, which is stored with it
     hud/*.png       -> .pic   u16 width, u16 height, pixels row-major,
                               game palette
     textures/*.png  -> .tex   u16 width, u16 height (both powers of two),
@@ -27,9 +33,11 @@ mapped to its nearest entries.
                               i16 top offset, u32 column offsets[width]
                               (from the entry start), then per column:
                               posts of (u8 top, u8 length, pixels[length])
-                              ended by 0xFF. Transparent palette entries
-                              (tRNS alpha < 128) are left out. The origin is
-                              the bottom centre.
+                              ended by 0xFF. Pixels with alpha < 128 are
+                              left out. The origin is the bottom centre.
+
+Images other than sprites are opaque: partly transparent pixels are blended
+onto black.
     *.cmap          -> .lmp   light tables: "palette = FILE" and
                               "levels = N" lines; N x 256 bytes mapping each
                               color to its nearest match darkened by
@@ -60,16 +68,76 @@ def fail(msg):
     sys.exit(f"mkpak: {msg}")
 
 
-def read_indexed_png(path):
-    """Decodes a non-interlaced, palette-based PNG of bit depth 1, 2, 4 or 8.
+CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+# Adam7 passes: x start, y start, x step, y step.
+ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
+         (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
 
-    Returns (width, height, palette as RGB bytes, one byte per pixel,
-    alpha per palette entry as bytes, 255 where tRNS gives none)."""
+
+class Png:
+    """A decoded PNG: width, height, rgba (one (r, g, b, a) tuple of 8-bit
+    values per pixel, row-major) and, for indexed images, palette (RGB
+    bytes) and indices (one byte per pixel); both None otherwise."""
+
+    def __init__(self, width, height, rgba, palette=None, indices=None):
+        self.width, self.height, self.rgba = width, height, rgba
+        self.palette, self.indices = palette, indices
+
+
+def unfilter(raw, pos, rows, stride, bpp, path):
+    """Undoes the scanline filters of rows lines of stride bytes starting
+    at raw[pos]. Returns (lines, position after them)."""
+    lines, prev = [], bytearray(stride)
+    for _ in range(rows):
+        filt = raw[pos]
+        line = bytearray(raw[pos + 1:pos + 1 + stride])
+        pos += 1 + stride
+        if len(line) != stride:
+            fail(f"{path}: truncated image data")
+        if filt == 1:
+            for i in range(bpp, stride):
+                line[i] = (line[i] + line[i - bpp]) & 255
+        elif filt == 2:
+            for i in range(stride):
+                line[i] = (line[i] + prev[i]) & 255
+        elif filt == 3:
+            for i in range(stride):
+                a = line[i - bpp] if i >= bpp else 0
+                line[i] = (line[i] + (a + prev[i]) // 2) & 255
+        elif filt == 4:
+            for i in range(stride):
+                a = line[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pred = a if pa <= pb and pa <= pc else b if pb <= pc else c
+                line[i] = (line[i] + pred) & 255
+        elif filt != 0:
+            fail(f"{path}: bad scanline filter {filt}")
+        lines.append(line)
+        prev = line
+    return lines, pos
+
+
+def samples(line, count, depth):
+    """Returns the first count samples of a scanline at the bit depth."""
+    if depth == 8:
+        return line[:count]
+    if depth == 16:
+        return [line[i] << 8 | line[i + 1] for i in range(0, 2 * count, 2)]
+    per_byte, mask = 8 // depth, (1 << depth) - 1
+    return [line[i // per_byte] >> (8 - depth * (i % per_byte + 1)) & mask
+            for i in range(count)]
+
+
+def read_png(path):
+    """Decodes a PNG of any color type and bit depth, interlaced or not."""
     data = path.read_bytes()
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         fail(f"{path}: not a PNG file")
-    pos, idat, palette, header, trns = 8, [], None, None, b""
-    while pos < len(data):
+    pos, idat, palette, header, trns = 8, [], None, None, None
+    while pos + 8 <= len(data):
         length, tag = struct.unpack_from(">I4s", data, pos)
         body = data[pos + 8:pos + 8 + length]
         pos += 12 + length
@@ -83,48 +151,66 @@ def read_indexed_png(path):
             idat.append(body)
         elif tag == b"IEND":
             break
+    if header is None:
+        fail(f"{path}: no IHDR chunk")
 
     width, height, depth, color_type, _, _, interlace = header
-    if color_type != 3 or palette is None:
-        fail(f"{path}: must be an indexed (palette) PNG; "
-             "convert it in your editor, e.g. 'Image > Mode > Indexed'")
-    if depth not in (1, 2, 4, 8) or interlace:
-        fail(f"{path}: unsupported bit depth or interlacing")
+    channels = CHANNELS.get(color_type)
+    if channels is None or depth not in (1, 2, 4, 8, 16):
+        fail(f"{path}: unsupported color type {color_type} / bit depth {depth}")
+    if color_type == 3 and palette is None:
+        fail(f"{path}: indexed PNG without a palette")
 
     raw = zlib.decompress(b"".join(idat))
-    stride = (width * depth + 7) // 8
-    pixels = bytearray()
-    prev = bytearray(stride)
-    for y in range(height):
-        start = y * (stride + 1)
-        filt, line = raw[start], bytearray(raw[start + 1:start + 1 + stride])
-        # Undo the scanline filter; the filter unit is one byte for depth <= 8.
-        for i in range(stride):
-            a = line[i - 1] if i else 0
-            b = prev[i]
-            c = prev[i - 1] if i else 0
-            if filt == 1:
-                line[i] = (line[i] + a) & 255
-            elif filt == 2:
-                line[i] = (line[i] + b) & 255
-            elif filt == 3:
-                line[i] = (line[i] + (a + b) // 2) & 255
-            elif filt == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                pred = a if pa <= pb and pa <= pc else b if pb <= pc else c
-                line[i] = (line[i] + pred) & 255
-        prev = line
-        if depth == 8:
-            pixels += line
+    bpp = max(1, depth * channels // 8)
+    passes = ADAM7 if interlace else ((0, 0, 1, 1),)
+    values = [None] * (width * height)  # raw samples per pixel
+    pos = 0
+    for xs, ys, xstep, ystep in passes:
+        pw = (width - xs + xstep - 1) // xstep
+        ph = (height - ys + ystep - 1) // ystep
+        if pw <= 0 or ph <= 0:
+            continue
+        stride = (pw * channels * depth + 7) // 8
+        lines, pos = unfilter(raw, pos, ph, stride, bpp, path)
+        for row, line in enumerate(lines):
+            s = samples(line, pw * channels, depth)
+            base = (ys + row * ystep) * width + xs
+            for col in range(pw):
+                values[base + col * xstep] = tuple(s[col * channels:(col + 1) * channels])
+
+    if color_type == 3:
+        alpha = (trns or b"").ljust(256, b"\xff")
+        pal = palette.ljust(768, b"\0")
+        indices = bytes(v[0] for v in values)
+        rgba = [(pal[3 * i], pal[3 * i + 1], pal[3 * i + 2], alpha[i]) for i in indices]
+        return Png(width, height, rgba, palette, indices)
+
+    maxv = (1 << depth) - 1
+    scale = [v * 255 // maxv for v in range(maxv + 1)] if depth <= 8 else None
+
+    def to8(v):
+        return scale[v] if scale else (v * 255 + 32767) // 65535
+
+    # tRNS for gray and RGB images names one fully transparent color.
+    key = None
+    if trns and color_type in (0, 2):
+        n = channels
+        key = struct.unpack(f">{n}H", trns[:2 * n]) if len(trns) >= 2 * n else None
+
+    rgba = []
+    for v in values:
+        if color_type == 0:
+            g = to8(v[0])
+            rgba.append((g, g, g, 0 if v == key else 255))
+        elif color_type == 4:
+            g = to8(v[0])
+            rgba.append((g, g, g, to8(v[1])))
+        elif color_type == 2:
+            rgba.append((to8(v[0]), to8(v[1]), to8(v[2]), 0 if v == key else 255))
         else:
-            per_byte, mask = 8 // depth, (1 << depth) - 1
-            for x in range(width):
-                byte = line[x // per_byte]
-                shift = 8 - depth * (x % per_byte + 1)
-                pixels.append(byte >> shift & mask)
-    alpha = trns.ljust(256, b"\xff")
-    return width, height, palette, bytes(pixels), alpha
+            rgba.append((to8(v[0]), to8(v[1]), to8(v[2]), to8(v[3])))
+    return Png(width, height, rgba)
 
 
 class Context:
@@ -133,6 +219,7 @@ class Context:
     def __init__(self, data_dir):
         self.data_dir = data_dir
         self._palette = None
+        self._nearest = None
 
     @property
     def palette(self):
@@ -144,32 +231,73 @@ class Context:
         return self._palette
 
     def nearest(self, rgb):
-        if not hasattr(self, "_exact"):
-            self._exact = {}
-            for i, c in enumerate(self.palette):
-                self._exact.setdefault(c, i)
-        if rgb in self._exact:
-            return self._exact[rgb]
-        best, best_d = 0, None
+        if self._nearest is None:
+            self._nearest = {}
+            for i, c in reversed(list(enumerate(self.palette))):
+                self._nearest[c] = i  # exact colors; the first index wins
+        best = self._nearest.get(rgb)
+        if best is not None:
+            return best
+        r, g, b = rgb
+        best_d = None
         for i, c in enumerate(self.palette):
-            d = (2 * (c[0] - rgb[0]) ** 2 + 4 * (c[1] - rgb[1]) ** 2
-                 + 3 * (c[2] - rgb[2]) ** 2)
+            d = 2 * (c[0] - r) ** 2 + 4 * (c[1] - g) ** 2 + 3 * (c[2] - b) ** 2
             if best_d is None or d < best_d:
                 best, best_d = i, d
-                if d == 0:
-                    break
+        self._nearest[rgb] = best
         return best
 
-    def remap(self, path):
-        """Loads a PNG with its pixels mapped to game palette indices.
+    def dither(self, width, height, rgb, skip):
+        """Maps RGB pixels to game palette indices with serpentine
+        Floyd-Steinberg error diffusion. Pixels whose color is in the game
+        palette produce no error, so an image drawn in the game palette
+        comes out exact. Pixels flagged in skip are left at index 0 and
+        neither take nor spread error."""
+        out = bytearray(width * height)
+        stride = 3 * (width + 2)  # one pixel of padding on each side
+        cur, nxt = [0] * stride, [0] * stride
+        for y in range(height):
+            forward = not y & 1
+            step = 1 if forward else -1
+            for x in (range(width) if forward else range(width - 1, -1, -1)):
+                i = y * width + x
+                if skip[i]:
+                    continue
+                k = 3 * (x + 1)
+                want = [min(255, max(0, rgb[i][c] + (cur[k + c] + 8 >> 4))) for c in range(3)]
+                idx = self.nearest(tuple(want))
+                out[i] = idx
+                got = self.palette[idx]
+                ahead, behind = k + 3 * step, k - 3 * step
+                for c in range(3):
+                    e = want[c] - got[c]
+                    if e:
+                        cur[ahead + c] += 7 * e
+                        nxt[behind + c] += 3 * e
+                        nxt[k + c] += 5 * e
+                        nxt[ahead + c] += e
+            cur, nxt = nxt, [0] * stride
+        return bytes(out)
+
+    def to_game(self, path, keep_alpha=False):
+        """Loads any PNG as game palette indices, dithering colors that are
+        not in the palette.
 
         Returns (width, height, pixels, transparent) where transparent[i]
-        tells whether pixel i is see-through."""
-        width, height, pal, pixels, alpha = read_indexed_png(path)
-        table = [self.nearest(tuple(pal[i * 3:i * 3 + 3])) if i * 3 < len(pal) else 0
-                 for i in range(256)]
-        return (width, height, bytes(table[p] for p in pixels),
-                [alpha[p] < 128 for p in pixels])
+        tells whether pixel i is see-through (alpha < 128). With keep_alpha
+        false, the image is opaque: partly transparent pixels are blended
+        onto black."""
+        png = read_png(path)
+        if keep_alpha:
+            transparent = [p[3] < 128 for p in png.rgba]
+            rgb = png.rgba
+        else:
+            transparent = [False] * len(png.rgba)
+            rgb = [p if p[3] == 255 else
+                   (p[0] * p[3] // 255, p[1] * p[3] // 255, p[2] * p[3] // 255, 255)
+                   for p in png.rgba]
+        pixels = self.dither(png.width, png.height, rgb, transparent)
+        return png.width, png.height, pixels, transparent
 
 
 def is_pow2(n):
@@ -177,19 +305,24 @@ def is_pow2(n):
 
 
 def convert_img(path, ctx):
-    width, height, palette, pixels, _ = read_indexed_png(path)
-    if width > 0xFFFF or height > 0xFFFF:
+    png = read_png(path)
+    if png.width > 0xFFFF or png.height > 0xFFFF:
         fail(f"{path}: image too large")
-    return struct.pack("<HH", width, height) + palette.ljust(768, b"\0") + pixels
+    if png.palette is not None:
+        palette, pixels = png.palette, png.indices
+    else:
+        _, _, pixels, _ = ctx.to_game(path)
+        palette = b"".join(bytes(c) for c in ctx.palette)
+    return struct.pack("<HH", png.width, png.height) + palette.ljust(768, b"\0") + pixels
 
 
 def convert_pic(path, ctx):
-    width, height, pixels, _ = ctx.remap(path)
+    width, height, pixels, _ = ctx.to_game(path)
     return struct.pack("<HH", width, height) + pixels
 
 
 def convert_tex(path, ctx):
-    width, height, pixels, _ = ctx.remap(path)
+    width, height, pixels, _ = ctx.to_game(path)
     if not (is_pow2(width) and is_pow2(height)) or height > 256:
         fail(f"{path}: textures need power-of-two sizes, at most 256 high")
     columns = bytes(pixels[y * width + x] for x in range(width) for y in range(height))
@@ -197,14 +330,14 @@ def convert_tex(path, ctx):
 
 
 def convert_flt(path, ctx):
-    width, height, pixels, _ = ctx.remap(path)
+    width, height, pixels, _ = ctx.to_game(path)
     if (width, height) != (64, 64):
         fail(f"{path}: flats must be 64x64")
     return pixels
 
 
 def convert_spr(path, ctx):
-    width, height, pixels, transparent = ctx.remap(path)
+    width, height, pixels, transparent = ctx.to_game(path, keep_alpha=True)
     if height > 254:
         fail(f"{path}: sprites can be at most 254 pixels high")
     header = struct.pack("<HHhh", width, height, width // 2, height)

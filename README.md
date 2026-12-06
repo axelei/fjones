@@ -131,18 +131,22 @@ data it can use directly. The full formats are documented at the top of
 
 | Source in `data/`    | Entry in DATA.PAK | Contents |
 |----------------------|-------------------|----------|
-| `gfx/*.png`          | `.img`            | image with its own palette (title and win screens) |
+| `gfx/*.png`          | `.img`            | full-screen image with a palette (title and win screens); an indexed PNG keeps its own palette |
 | `textures/*.png`     | `.tex`            | wall texture, column-major; sizes must be powers of two |
 | `flats/*.png`        | `.flt`            | 64x64 floor/ceiling texture |
-| `sprites/*.png`      | `.spr`            | sprite as columns of opaque runs; transparent palette entries (tRNS) are skipped; origin bottom centre |
+| `sprites/*.png`      | `.spr`            | sprite as columns of opaque runs; pixels with alpha below 128 are skipped; origin bottom centre |
 | `hud/*.png`          | `.pic`            | status bar graphics |
 | `colormap.cmap`      | `colormap.lmp`    | 32 light tables computed from `palette.pal` |
 | `maps/*.json`        | `.map`            | level, compiled to lines, sides, sectors and a BSP |
 
-Source PNGs must be indexed (palette) images with at most 256 colors, bit
-depth 1, 2, 4 or 8, not interlaced; truecolor PNGs are rejected. Everything
-except `gfx/` is mapped onto the game palette (`data/palette.pal`, 16 ramps
-of 16 shades), so draw with that palette for exact colors.
+Source PNGs can be any kind: grayscale, RGB, RGBA or indexed, 1 to 16 bits
+per channel, interlaced or not. Colors already in the game palette
+(`data/palette.pal`, 16 ramps of 16 shades) are used as they are; any other
+color is dithered to the game palette (Floyd-Steinberg). Art drawn with the
+game palette therefore packs exactly, and any other art is converted
+automatically. The one exception is an indexed PNG in `gfx/`, which keeps
+its own palette. Only sprites can be transparent; other images are opaque,
+with partly transparent pixels blended onto black.
 
 `tools/gen_placeholder_art.py` regenerates `palette.pal` and all the
 placeholder textures, flats, sprites and the status bar. Replace any of
