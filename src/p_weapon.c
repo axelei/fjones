@@ -107,6 +107,7 @@ static void enter_frame(player_t *pl, int step)
         if (wi->ammo != AM_NONE)
             pl->stats.ammo[wi->ammo] -= wi->per_shot;
         pl->psp.flashtics = wi->flashtics;
+        p_fire_weapon(pl);
     }
 }
 

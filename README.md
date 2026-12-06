@@ -70,6 +70,7 @@ src/
   p_user.c          player movement, view bob, step smoothing
   p_spec.c          doors, lifts, the use key
   p_weapon.c        weapons: switching, firing, ammo, pickups
+  p_shoot.c         shots: hitscan traces, bullets, pellets, knife swings
   hud.c           status bar (ammo, health, face, weapon slots, score),
                   first-person weapon, messages
   platform.h      the host interface: input, timing, palette, present
@@ -190,6 +191,8 @@ Art that needs arranging has its sources in `art/`, and
   broken open and being loaded). The script makes the swing and recoil
   frames by moving them, draws the muzzle flashes, and extends arms that
   the picture cuts off at a side, so they reach the edge of the screen.
+- `art/effects/`: bullet puff and knife spark, three frames each, halved
+  to 16x16; the script fades the third frame out for a fourth.
 - `art/props/`: lamp, column and barrel, cropped (the barrel scaled to
   barrel height). `art/props/unused/` has props with no thing type yet
   (amplifier stack, jukebox, arcade cabinet).
@@ -322,6 +325,15 @@ switches to the best weapon that has some. Weapons, ammo and frame timings
 are defined in `src/p_weapon.c`; slots 4-6 are reserved for later weapons.
 Pickups add to the score. Keycards only count for the level they are found
 in: a new level starts without any.
+
+Shots are traced from gun height (`src/p_shoot.c`) to the first wall,
+floor, ceiling or solid thing within range. The pistol fires one bullet,
+accurate when tapped and wandering a little when the trigger is held; the
+shotgun fires 10 pellets spread sideways and a little up and down. Each
+bullet or pellet leaves a puff of smoke where it hits (nothing in the sky).
+The knife reaches 64 units and strikes a spark on whatever it hits. Puffs
+and sparks are short animated things (`puff1-4`, `spark1-4`) that remove
+themselves. A shotgun blast takes up to about 5 ms on the 486 profile.
 
 The status bar shows ammo for the weapon in hand, health, the player's face
 (five stages of injury, glancing around, grinning after a new weapon,

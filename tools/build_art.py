@@ -26,6 +26,11 @@ art/weapons/ -> data/sprites/w_*.png
     swing, recoil), and the muzzle flashes are drawn here. The bottom LOWER
     rows are cut off, so the weapons sit that much lower in the view.
 
+art/effects/ -> data/sprites/{puff,spark}1..4.png
+    Bullet puff (puff1-3) and knife spark (spark1-3), 32x32, halved to
+    16x16 (puffs averaged, sparks keeping their brightest pixels so small
+    dots survive). The fourth frame of each fades the third out.
+
 art/props/ -> data/sprites/{lamp,column,barrel}.png
     Cropped to the object; the barrel is scaled to barrel height.
     art/props/unused/ holds props with no thing type yet.
@@ -325,11 +330,51 @@ def build_props():
     return len(PROPS)
 
 
+# --- impact effects ------------------------------------------------------------------
+
+def half_bright(pic):
+    """Halves a picture: each 2x2 block becomes its brightest solid pixel."""
+    out = Pic(pic.w // 2, pic.h // 2)
+    for y in range(out.h):
+        for x in range(out.w):
+            block = [pic.get(2 * x + i, 2 * y + j) for j in (0, 1) for i in (0, 1)]
+            solid = [c for c in block if c[3] >= 128]
+            if solid:
+                out.set(x, y, max(solid, key=lambda c: c[0] + c[1] + c[2]))
+    return out
+
+
+def fade(pic, keep, darken):
+    """The picture thinned to about `keep` of its pixels (a fixed scatter)
+    and darkened: a frame of it vanishing."""
+    out = Pic(pic.w, pic.h)
+    for y in range(pic.h):
+        for x in range(pic.w):
+            c = pic.get(x, y)
+            if c[3] >= 128 and ((x * 7 + y * 13 + x * y) % 10) < keep * 10:
+                out.set(x, y, tuple(round(v * darken) for v in c[:3]) + (255,))
+    return out
+
+
+def build_effects():
+    load = lambda name: Pic.load(ART / "effects" / f"{name}.png")
+    puffs = [scaled(load(f"puff{n}"), 16) for n in (1, 2, 3)]
+    sparks = [half_bright(load(f"spark{n}")) for n in (1, 2, 3)]
+    puffs.append(fade(puffs[2], 0.4, 1.0))
+    sparks.append(fade(sparks[2], 0.4, 0.6))
+    for name, frames in (("puff", puffs), ("spark", sparks)):
+        for i, pic in enumerate(frames):
+            pic.save(DATA / "sprites" / f"{name}{i + 1}.png")
+    return len(puffs) + len(sparks)
+
+
 def main():
     faces = build_faces()
     weapons = build_weapons()
     props = build_props()
-    print(f"wrote {faces} face strip, {weapons} weapon sprites, {props} props")
+    effects = build_effects()
+    print(f"wrote {faces} face strip, {weapons} weapon sprites, {props} props, "
+          f"{effects} effect frames")
 
 
 if __name__ == "__main__":

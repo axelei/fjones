@@ -10,20 +10,30 @@
 
 #define VIEWHEIGHT (41 * FRACUNIT)
 
+static const char *const puff_anim[] = { "puff1", "puff2", "puff3", "puff4" };
+static const char *const spark_anim[] = { "spark1", "spark2", "spark3", "spark4" };
+
 static const mobjinfo_t mobjinfo[] = {
-    /* name      sprite      r   h   flags                    pickup          amount score message */
-    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW,     PICKUP_NONE,    0,  0,   TXT_NONE },
-    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   TXT_NONE },
-    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE },
-    { "barrel",  "barrel",   10, 32, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE },
-    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   TXT_NONE },
-    { "medkit",  "medkit",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  TXT_PICKUP_MEDKIT },
-    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  TXT_PICKUP_CLIP },
-    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  TXT_PICKUP_SHELLS },
-    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN },
-    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD },
-    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD },
+    /* name      sprite      r   h   flags                    pickup          amount score message   anim */
+    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW,     PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0 },
+    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0 },
+    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0 },
+    { "barrel",  "barrel",   10, 32, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0 },
+    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0 },
+    { "medkit",  "medkit",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  TXT_PICKUP_MEDKIT, NULL, 0, 0, 0 },
+    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  TXT_PICKUP_CLIP, NULL, 0, 0, 0 },
+    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  TXT_PICKUP_SHELLS, NULL, 0, 0, 0 },
+    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN, NULL, 0, 0, 0 },
+    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD, NULL, 0, 0, 0 },
+    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD, NULL, 0, 0, 0 },
+    /* Effects: not placed in maps, spawned by shots. */
+    { .name = "puff", .sprite = "puff1", .message = TXT_NONE,
+      .anim = puff_anim, .numanim = 4, .anim_tics = 4, .rise = FRACUNIT / 2 },
+    { .name = "spark", .sprite = "spark1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
+      .anim = spark_anim, .numanim = 4, .anim_tics = 3 },
 };
+
+#define NUMINFO (int)(sizeof mobjinfo / sizeof mobjinfo[0])
 
 mobj_t *mobjs;
 player_t player;
@@ -32,7 +42,7 @@ bool level_exited;
 
 const mobjinfo_t *p_find_mobjinfo(const char *name)
 {
-    for (size_t i = 0; i < sizeof mobjinfo / sizeof mobjinfo[0]; i++)
+    for (int i = 0; i < NUMINFO; i++)
         if (strcmp(mobjinfo[i].name, name) == 0)
             return &mobjinfo[i];
     return NULL;
@@ -85,6 +95,63 @@ mobj_t *p_spawn_mobj(fixed_t x, fixed_t y, const mobjinfo_t *info)
         mobjs->prev = mo;
     mobjs = mo;
     return mo;
+}
+
+mobj_t *p_spawn_effect(fixed_t x, fixed_t y, fixed_t z, const mobjinfo_t *info)
+{
+    mobj_t *mo = p_spawn_mobj(x, y, info);
+    if (!mo)
+        return NULL;
+    /* Sprites hang from their bottom edge: centre it on z, inside the sector. */
+    fixed_t h = r_sprite(mo->sprite)->height * FRACUNIT;
+    mo->z = z - h / 2;
+    if (mo->z + h > mo->ceilingz)
+        mo->z = mo->ceilingz - h;
+    if (mo->z < mo->floorz)
+        mo->z = mo->floorz;
+    mo->momz = info->rise;
+    mo->tics = info->anim_tics - (p_random() & 1); /* effects of one shot drift apart */
+    if (mo->tics < 1)
+        mo->tics = 1;
+    return mo;
+}
+
+void p_run_effects(void)
+{
+    for (mobj_t *mo = mobjs, *next; mo; mo = next) {
+        next = mo->next;
+        if (!mo->info->anim)
+            continue;
+        mo->z += mo->momz;
+        if (--mo->tics > 0)
+            continue;
+        if (++mo->frame >= mo->info->numanim) {
+            p_remove_mobj(mo);
+            continue;
+        }
+        mo->sprite = r_sprite_num(mo->info->anim[mo->frame]);
+        mo->tics = mo->info->anim_tics;
+    }
+}
+
+const char *p_init_effects(void)
+{
+    static char error[96];
+    for (int i = 0; i < NUMINFO; i++)
+        for (int f = 0; f < mobjinfo[i].numanim; f++)
+            if (r_sprite_num(mobjinfo[i].anim[f]) < 0) {
+                snprintf(error, sizeof error, "%s", r_error());
+                return error;
+            }
+    return NULL;
+}
+
+static uint32_t rndseed;
+
+int p_random(void)
+{
+    rndseed = rndseed * 1664525u + 1013904223u;
+    return (int)(rndseed >> 24);
 }
 
 void p_remove_mobj(mobj_t *mo)
@@ -152,6 +219,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     }
 
     leveltime = 0;
+    rndseed = 0;
     level_exited = false;
     player.stats = carry ? *carry : p_new_game_stats();
     memset(player.cards, 0, sizeof player.cards); /* keycards don't carry over */

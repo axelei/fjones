@@ -145,6 +145,7 @@ void p_ticker(const ticcmd_t *cmd)
     if (cmd->use)
         p_use_lines(&player);
     p_tick_weapon(&player, cmd);
+    p_run_effects();
     p_run_movers();
 
     if (player.bonustics > 0)

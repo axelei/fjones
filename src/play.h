@@ -45,6 +45,11 @@ typedef struct {
     int amount;
     int score;
     text_id message;    /* shown when picked up, or TXT_NONE */
+    /* Effects (puffs, sparks): sprites shown in turn, anim_tics each, then
+       the thing is removed. It rises by `rise` per tic. */
+    const char *const *anim;
+    int numanim, anim_tics;
+    fixed_t rise;
 } mobjinfo_t;
 
 typedef struct mobj_s {
@@ -56,6 +61,7 @@ typedef struct mobj_s {
     const mobjinfo_t *info;
     int flags;
     int sprite;
+    int tics, frame;    /* effects: tics left in the current anim frame */
     subsector_t *subsector;
     struct mobj_s *snext, **sprev; /* sector thing list */
     struct mobj_s *next, *prev;    /* all things */
@@ -116,6 +122,14 @@ void p_ticker(const ticcmd_t *cmd);
 
 /* p_mobj.c */
 mobj_t *p_spawn_mobj(fixed_t x, fixed_t y, const mobjinfo_t *info);
+/* Spawns an effect (an info with anim) centred on height z. */
+mobj_t *p_spawn_effect(fixed_t x, fixed_t y, fixed_t z, const mobjinfo_t *info);
+/* Advances effect animations, removing finished effects. */
+void p_run_effects(void);
+/* Resolves the sprites of every effect; returns NULL or an error message. */
+const char *p_init_effects(void);
+/* 0..255, deterministic per level. */
+int p_random(void);
 void p_remove_mobj(mobj_t *mo);
 void p_set_thing_position(mobj_t *mo);
 void p_unset_thing_position(mobj_t *mo);
@@ -128,6 +142,21 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y);
    false if something no longer fits. */
 bool p_change_sector(sector_t *sec);
 extern fixed_t tmfloorz, tmceilingz;
+
+/* p_shoot.c */
+#define MELEERANGE   (64 * FRACUNIT)
+#define MISSILERANGE (2048 * FRACUNIT)
+/* What a shot does at the end of its trace. */
+typedef enum { HIT_NONE, HIT_WALL, HIT_THING, HIT_FLOOR, HIT_CEILING, HIT_SKY } hit_t;
+/* Traces a shot from `shooter` (at gun height) along angle, rising by
+   `slope` per unit of distance, up to range. Returns what it hit first,
+   with the point to put an effect at (pulled back towards the shooter so it
+   is in front of the surface). */
+hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
+                   fixed_t *x, fixed_t *y, fixed_t *z);
+/* Fires the player's ready weapon: traces its bullets, pellets or swing
+   and leaves puffs or sparks where they hit. */
+void p_fire_weapon(player_t *pl);
 
 /* p_spec.c */
 void p_use_lines(player_t *pl);

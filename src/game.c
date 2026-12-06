@@ -156,6 +156,7 @@ const char *game_init(const char *lang)
         (err = r_init()) ||
         (err = hud_init()) ||
         (err = p_init_weapons()) ||
+        (err = p_init_effects()) ||
         (err = check_levels()))
         return err;
     enter_scene(SCENE_TITLE);
