@@ -1,7 +1,8 @@
 # fjones
 
 A 320x200, 256-color game for MS-DOS, Windows, Linux and macOS. It currently
-shows a "Hello World" screen; press ESC to quit.
+shows a title screen (Enter or Space to continue) and then a "Hello World"
+screen; press ESC to quit.
 
 ## How it fits together
 
@@ -12,6 +13,7 @@ src/
   gfx.c           320x200 8-bit framebuffer + 256-color palette, 8x8 text
   font8x8.c       public-domain 8x8 font
   pak.c           reads resources from DATA.PAK
+  image.c         loads converted images (*.img) from DATA.PAK
   platform.h      the host interface: input, timing, palette, present
   platform/
     plat_sdl3.c   Windows, Linux, macOS (SDL3)
@@ -49,11 +51,24 @@ python tools/mkpak.py build DATA.PAK data   # what the build runs
 python tools/mkpak.py list DATA.PAK         # show the directory
 ```
 
+Some source formats are converted while packing, so the game only ever reads
+data it can use directly:
+
+| Source in `data/` | Entry in DATA.PAK | Format |
+|-------------------|-------------------|--------|
+| `*.png` (indexed) | `*.img`           | `u16 width`, `u16 height`, 256 × RGB palette (8 bits per channel), then `width × height` pixel bytes |
+
+Source PNGs must be indexed (palette) images with at most 256 colors, bit
+depth 1, 2, 4 or 8, not interlaced. The palette is part of the art on DOS, so
+choose it in your editor (e.g. GIMP: *Image › Mode › Indexed*) rather than
+leaving it to the converter. Truecolor PNGs are rejected.
+
 Current resources:
 
-| Entry         | Format |
-|---------------|--------|
-| `palette.pal` | 256 × RGB, 8 bits per channel (768 bytes) |
+| Entry           | Source           | Contents |
+|-----------------|------------------|----------|
+| `gfx/title.img` | `gfx/title.png`  | 320x200 title screen with its own palette. Colors 0, 7 and 15 are black, grey and white for text drawn on top |
+| `palette.pal`   | `palette.pal`    | 256 × RGB, 8 bits per channel (768 bytes), used by the hello screen |
 
 ## Requirements
 

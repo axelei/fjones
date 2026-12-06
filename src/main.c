@@ -35,6 +35,7 @@ int main(int argc, char *argv[])
     }
 
     if (!plat_init("fjones")) {
+        game_shutdown();
         pak_close();
         return 1;
     }
@@ -64,6 +65,7 @@ int main(int argc, char *argv[])
     }
 
     plat_shutdown();
+    game_shutdown();
     pak_close();
     return 0;
 }

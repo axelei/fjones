@@ -19,6 +19,7 @@ add_executable(fjones
     src/main.c
     src/game.c
     src/gfx.c
+    src/image.c
     src/font8x8.c
     src/pak.c
     src/platform/plat_${FJ_PLATFORM}.c
