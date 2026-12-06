@@ -8,13 +8,16 @@ shows a "Hello World" screen; press ESC to quit.
 ```
 src/
   main.c          fixed-timestep loop (70 Hz, like VGA mode 13h)
-  game.c          the game; only talks to gfx.h and platform.h
+  game.c          the game; only talks to gfx.h, pak.h and platform.h
   gfx.c           320x200 8-bit framebuffer + 256-color palette, 8x8 text
   font8x8.c       public-domain 8x8 font
+  pak.c           reads resources from DATA.PAK
   platform.h      the host interface: input, timing, palette, present
   platform/
     plat_sdl3.c   Windows, Linux, macOS (SDL3)
     plat_dos.c    MS-DOS (DJGPP): VGA mode 13h, INT 9 keyboard, uclock timer
+data/             game resources, packed into DATA.PAK at build time
+tools/mkpak.py    the packer
 ```
 
 The game draws into an indexed framebuffer exactly like mode 13h. On DOS
@@ -22,9 +25,40 @@ that is copied straight to video memory; with SDL3 it is converted through
 the palette and shown at 4:3 with the largest integer scale that fits,
 letterboxed. Alt+Enter or F11 toggles fullscreen.
 
+## Resources: DATA.PAK
+
+Everything the game loads comes from `DATA.PAK`, which must sit next to the
+executable. The build packs every file under `data/` into it (rerunning
+whenever a file there changes) and copies it into the output directory.
+
+The format is a WAD-like archive. All integers are little-endian:
+
+| Part      | Size         | Contents |
+|-----------|--------------|----------|
+| Header    | 16 bytes     | `char magic[4] = "FJPK"`, `u32 version = 1`, `u32 count`, `u32 dir_offset` |
+| Directory | count × 64   | per entry: `u32 offset`, `u32 size`, `char name[56]` |
+| Data      | rest of file | the files, uncompressed, one after another |
+
+Entry names are paths relative to `data/`: lowercase, `/` separators, at
+most 55 ASCII bytes, NUL-padded. The directory is sorted by name so the game
+can binary-search it. At startup the game reads only the header and
+directory; each resource is read from disk when the game asks for it.
+
+```sh
+python tools/mkpak.py build DATA.PAK data   # what the build runs
+python tools/mkpak.py list DATA.PAK         # show the directory
+```
+
+Current resources:
+
+| Entry         | Format |
+|---------------|--------|
+| `palette.pal` | 256 × RGB, 8 bits per channel (768 bytes) |
+
 ## Requirements
 
 - CMake 3.25+ and Ninja
+- Python 3.8+ (builds DATA.PAK)
 - Windows, Linux, macOS: a C99 compiler. SDL3 (3.4.20) is downloaded and
   built automatically on first configure.
 - DOS: the DJGPP cross-compiler (`i586-pc-msdosdjgpp-gcc`), found through
@@ -58,7 +92,8 @@ SDL3 needs the usual X11/Wayland/audio development packages; see
 | macOS    | `cmake --preset macos`   | `cmake --build --preset macos-release`   | `build/macos/Release/fjones`       |
 | DOS      | `cmake --preset dos`     | `cmake --build --preset dos-release`     | `build/dos/Release/FJONES.exe` + `CWSDPMI.EXE` |
 
-Use the `-debug` build presets for debug builds.
+`DATA.PAK` is placed next to each executable. Use the `-debug` build presets
+for debug builds.
 
 ## Running the DOS build
 
@@ -83,8 +118,8 @@ size, ...) are not applied.
 DOSBox-X is looked up through the `DOSBOX_X` environment variable, then the
 `PATH`, then `C:\DOSBox-X\dosbox-x.exe`.
 
-On real hardware or another emulator, copy `FJONES.EXE` and `CWSDPMI.EXE`
-to the same directory and run `FJONES`. It needs VGA and a 486 or later (the
+On real hardware or another emulator, copy `FJONES.EXE`, `CWSDPMI.EXE` and
+`DATA.PAK` to the same directory and run `FJONES`. It needs VGA and a 486 or later (the
 compiler targets i586 by default).
 
 ## Third-party

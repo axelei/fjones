@@ -20,10 +20,14 @@ add_executable(fjones
     src/game.c
     src/gfx.c
     src/font8x8.c
+    src/pak.c
     src/platform/plat_${FJ_PLATFORM}.c
 )
 
 target_include_directories(fjones PRIVATE src)
+
+include(DataPak)
+fj_add_data_pak(fjones "${CMAKE_CURRENT_SOURCE_DIR}/data")
 
 if(MSVC)
     target_compile_options(fjones PRIVATE /W4)

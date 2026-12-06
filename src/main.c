@@ -1,5 +1,8 @@
+#include <stdio.h>
+
 #include "game.h"
 #include "gfx.h"
+#include "pak.h"
 #include "platform.h"
 
 #ifdef FJ_PLATFORM_SDL3
@@ -15,10 +18,26 @@ int main(int argc, char *argv[])
     (void)argc;
     (void)argv;
 
-    if (!plat_init("fjones"))
+    /* Load everything before opening the screen, so errors can still be
+       reported in text mode / a plain message box. */
+    char pak_path[512];
+    snprintf(pak_path, sizeof pak_path, "%sDATA.PAK", plat_base_dir());
+    if (!pak_open(pak_path)) {
+        plat_error(pak_error());
         return 1;
+    }
 
-    game_init();
+    const char *err = game_init();
+    if (err) {
+        plat_error(err);
+        pak_close();
+        return 1;
+    }
+
+    if (!plat_init("fjones")) {
+        pak_close();
+        return 1;
+    }
 
     /* Fixed timestep: `acc` counts elapsed time in 1/(1000*GAME_TICK_HZ) s
        units so ticks stay exact without floating point. */
@@ -45,5 +64,6 @@ int main(int argc, char *argv[])
     }
 
     plat_shutdown();
+    pak_close();
     return 0;
 }

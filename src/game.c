@@ -1,10 +1,13 @@
 #include "game.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "gfx.h"
+#include "pak.h"
 #include "platform.h"
 
+/* Color indices into data/palette.pal. */
 enum {
     COL_BLACK      = 0,
     COL_BACKGROUND = 1,
@@ -16,19 +19,22 @@ enum {
 
 static unsigned tick;
 
-static gfx_color hue(int i, int n)
+/* Loads a 768-byte file of 256 RGB triplets, 8 bits per channel.
+   Returns NULL on success, or an error message. */
+static const char *load_palette(const char *name)
 {
-    /* Six 256-step segments around the color wheel. */
-    int h = i * 6 * 256 / n;
-    uint8_t f = (uint8_t)(h & 255), q = (uint8_t)(255 - f);
-    switch (h >> 8) {
-    case 0:  return (gfx_color){ 255, f, 0 };
-    case 1:  return (gfx_color){ q, 255, 0 };
-    case 2:  return (gfx_color){ 0, 255, f };
-    case 3:  return (gfx_color){ 0, q, 255 };
-    case 4:  return (gfx_color){ f, 0, 255 };
-    default: return (gfx_color){ 255, 0, q };
+    uint32_t size;
+    uint8_t *rgb = pak_load(name, &size);
+    if (!rgb)
+        return pak_error();
+    if (size != 256 * 3) {
+        free(rgb);
+        return "palette is not 768 bytes";
     }
+    for (int i = 0; i < 256; i++)
+        gfx_palette[i] = (gfx_color){ rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2] };
+    free(rgb);
+    return NULL;
 }
 
 static void rotate_rainbow(void)
@@ -39,15 +45,13 @@ static void rotate_rainbow(void)
     gfx_palette[COL_RAINBOW + RAINBOW_LEN - 1] = first;
 }
 
-void game_init(void)
+const char *game_init(void)
 {
-    memset(gfx_palette, 0, sizeof gfx_palette);
-    gfx_palette[COL_BACKGROUND] = (gfx_color){ 16, 24, 72 };
-    gfx_palette[COL_GREY] = (gfx_color){ 170, 170, 170 };
-    gfx_palette[COL_WHITE] = (gfx_color){ 255, 255, 255 };
-    for (int i = 0; i < RAINBOW_LEN; i++)
-        gfx_palette[COL_RAINBOW + i] = hue(i, RAINBOW_LEN);
+    const char *err = load_palette("palette.pal");
+    if (err)
+        return err;
     tick = 0;
+    return NULL;
 }
 
 bool game_update(void)

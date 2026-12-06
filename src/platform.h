@@ -27,6 +27,13 @@ enum {
 bool plat_init(const char *title);
 void plat_shutdown(void);
 
+/* Directory holding the executable, with a trailing separator. Usable
+   before plat_init. */
+const char *plat_base_dir(void);
+/* Reports a fatal error to the user. Call outside plat_init/plat_shutdown,
+   while no game screen is up. */
+void plat_error(const char *message);
+
 /* Processes pending input and window events. Call once per frame. */
 void plat_poll(void);
 bool plat_quit_requested(void);

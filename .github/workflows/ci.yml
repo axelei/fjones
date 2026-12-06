@@ -51,6 +51,7 @@ jobs:
           path: |
             build/${{ matrix.preset }}/Release/fjones
             build/${{ matrix.preset }}/Release/fjones.exe
+            build/${{ matrix.preset }}/Release/DATA.PAK
           if-no-files-found: error
 
   dos:
@@ -80,4 +81,5 @@ jobs:
           path: |
             build/dos/Release/FJONES.exe
             build/dos/Release/CWSDPMI.EXE
+            build/dos/Release/DATA.PAK
           if-no-files-found: error

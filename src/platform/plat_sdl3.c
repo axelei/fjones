@@ -98,6 +98,18 @@ void plat_shutdown(void)
     SDL_Quit();
 }
 
+const char *plat_base_dir(void)
+{
+    const char *dir = SDL_GetBasePath();
+    return dir ? dir : "";
+}
+
+void plat_error(const char *message)
+{
+    SDL_Log("%s", message);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "fjones", message, NULL);
+}
+
 static void toggle_fullscreen(void)
 {
     bool fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;

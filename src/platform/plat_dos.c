@@ -13,6 +13,7 @@
 #include <dpmi.h>
 #include <go32.h>
 #include <pc.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/movedata.h>
 #include <time.h>
@@ -85,6 +86,30 @@ void plat_shutdown(void)
         _go32_dpmi_free_iret_wrapper(&new_kbd_handler);
         kbd_installed = false;
     }
+}
+
+const char *plat_base_dir(void)
+{
+    static char dir[260];
+    if (!dir[0]) {
+        /* argv[0] holds the full path of the running program. */
+        const char *argv0 = __crt0_argv[0];
+        size_t len = 0;
+        for (size_t i = 0; argv0[i]; i++) {
+            if (argv0[i] == '/' || argv0[i] == '\\' || argv0[i] == ':')
+                len = i + 1;
+        }
+        if (len >= sizeof dir)
+            len = 0;
+        memcpy(dir, argv0, len);
+        dir[len] = '\0';
+    }
+    return dir;
+}
+
+void plat_error(const char *message)
+{
+    printf("fjones: %s\n", message);
 }
 
 void plat_poll(void)
