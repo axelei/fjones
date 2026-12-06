@@ -44,6 +44,20 @@ void gfx_blit(int x, int y, int w, int h, const uint8_t *pixels)
                &pixels[(row - y) * w + (x0 - x)], (size_t)(x1 - x0));
 }
 
+void gfx_blit_masked(int x, int y, int w, int h, const uint8_t *pixels)
+{
+    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
+    int x1 = x + w > SCREEN_W ? SCREEN_W : x + w;
+    int y1 = y + h > SCREEN_H ? SCREEN_H : y + h;
+    for (int row = y0; row < y1; row++) {
+        const uint8_t *src = &pixels[(row - y) * w];
+        uint8_t *dst = &gfx_framebuffer[row * SCREEN_W];
+        for (int col = x0; col < x1; col++)
+            if (src[col - x])
+                dst[col] = src[col - x];
+    }
+}
+
 void gfx_text(int x, int y, const char *text, uint8_t color, int scale)
 {
     for (; *text; text++, x += FONT8X8_W * scale) {

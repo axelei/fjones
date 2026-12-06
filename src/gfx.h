@@ -23,6 +23,8 @@ void gfx_pixel(int x, int y, uint8_t color);
 void gfx_fill_rect(int x, int y, int w, int h, uint8_t color);
 /* Copies a w x h block of pixels (row-major) to x, y, clipped to the screen. */
 void gfx_blit(int x, int y, int w, int h, const uint8_t *pixels);
+/* Like gfx_blit, but pixels of color 0 are left out (transparent). */
+void gfx_blit_masked(int x, int y, int w, int h, const uint8_t *pixels);
 
 /* Draws ASCII text with the 8x8 font, each pixel scaled by `scale`.
    Only set pixels are drawn; the background shows through. */

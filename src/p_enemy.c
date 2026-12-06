@@ -1,0 +1,421 @@
+/*
+ * Monsters. Each one is in one of a few moods:
+ *
+ *   idle    standing near where it started, looking around;
+ *   wander  shuffling to a spot near where it started, still looking;
+ *   chase   going for the player, the way Doom monsters do (one of eight
+ *           directions, rethought every few steps or when blocked);
+ *   attack  a melee blow, landing on one frame of the animation if the
+ *           player is still in reach;
+ *   dead    falling, then lying there.
+ *
+ * Idle and wandering monsters notice the player on seeing them (in front,
+ * within VIEWRANGE, nothing in the way) or on hearing a gunshot within
+ * HEARRANGE that can reach them through open sectors (closed doors stop
+ * it). Being hurt also wakes them. Walking moves a whole step per walk
+ * frame, as in Doom.
+ */
+
+#include "play.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "render.h"
+
+#define VIEWRANGE    (1024 * FRACUNIT)
+#define HEARRANGE    (768 * FRACUNIT)
+#define WANDERRADIUS (160 * FRACUNIT)
+#define LOOKPERIOD   8   /* tics between looks, staggered between monsters */
+#define REACH        (MELEERANGE - 20 * FRACUNIT) /* plus the target's radius */
+
+monsterinfo_t zombie_info = {
+    .health = 20, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
+    .idle   = { "zom_idle",   4, 10, true },
+    .walk   = { "zom_walk",   4, 5,  true },
+    .attack = { "zom_attack", 4, 5,  true },
+    .death  = { "zom_die",    7, 5,  false },
+};
+
+static monsterinfo_t *const monsters[] = { &zombie_info };
+
+static bool resolve(anim_t *a, char *error, size_t size)
+{
+    for (int f = 0; f < a->frames && f < MAXANIMFRAMES; f++)
+        for (int r = 0; r < (a->rotates ? 8 : 1); r++) {
+            char name[32];
+            if (a->rotates)
+                snprintf(name, sizeof name, "%s%d_%d", a->prefix, f + 1, r);
+            else
+                snprintf(name, sizeof name, "%s%d", a->prefix, f + 1);
+            if ((a->sprites[f][r] = r_sprite_num(name)) < 0) {
+                snprintf(error, size, "%s", r_error());
+                return false;
+            }
+        }
+    return true;
+}
+
+const char *p_init_monsters(void)
+{
+    static char error[96];
+    for (size_t i = 0; i < sizeof monsters / sizeof monsters[0]; i++) {
+        monsterinfo_t *m = monsters[i];
+        if (!resolve(&m->idle, error, sizeof error) || !resolve(&m->walk, error, sizeof error) ||
+            !resolve(&m->attack, error, sizeof error) || !resolve(&m->death, error, sizeof error))
+            return error;
+    }
+    return NULL;
+}
+
+/* --- animation ----------------------------------------------------------------- */
+
+static void show_frame(mobj_t *mo)
+{
+    const anim_t *a = mo->anim;
+    mo->rotations = a->rotates ? a->sprites[mo->frame] : NULL;
+    mo->sprite = a->sprites[mo->frame][0];
+}
+
+static void set_anim(mobj_t *mo, const anim_t *a)
+{
+    mo->anim = a;
+    mo->frame = 0;
+    mo->tics = a->tics;
+    show_frame(mo);
+}
+
+/* --- movement -------------------------------------------------------------------- */
+
+enum { DI_EAST, DI_NORTHEAST, DI_NORTH, DI_NORTHWEST, DI_WEST, DI_SOUTHWEST, DI_SOUTH,
+       DI_SOUTHEAST, DI_NODIR };
+
+static const fixed_t xspeed[8] = { FRACUNIT, 47000, 0, -47000, -FRACUNIT, -47000, 0, 47000 };
+static const fixed_t yspeed[8] = { 0, 47000, FRACUNIT, 47000, 0, -47000, -FRACUNIT, -47000 };
+static const int opposite[9] = { DI_WEST, DI_SOUTHWEST, DI_SOUTH, DI_SOUTHEAST, DI_EAST,
+                                 DI_NORTHEAST, DI_NORTH, DI_NORTHWEST, DI_NODIR };
+
+/* One step in movedir; false if blocked. */
+static bool step(mobj_t *mo)
+{
+    if (mo->movedir == DI_NODIR)
+        return false;
+    fixed_t speed = mo->info->monster->speed * FRACUNIT;
+    fixed_t x = mo->x + fixed_mul(speed, xspeed[mo->movedir]);
+    fixed_t y = mo->y + fixed_mul(speed, yspeed[mo->movedir]);
+    if (!p_try_move(mo, x, y))
+        return false;
+    mo->z = mo->floorz;
+    mo->angle = (angle_t)mo->movedir << 29; /* 8 directions, 45 degrees apart */
+    return true;
+}
+
+static bool try_dir(mobj_t *mo, int dir)
+{
+    int old = mo->movedir;
+    mo->movedir = dir;
+    if (step(mo))
+        return true;
+    mo->movedir = old;
+    return false;
+}
+
+/* Picks a direction towards (gx, gy) and takes a step, like Doom's
+   P_NewChaseDir: straight there if possible, else around, never turning
+   right back unless nothing else works. */
+static void new_dir(mobj_t *mo, fixed_t gx, fixed_t gy)
+{
+    int olddir = mo->movedir, turnaround = opposite[olddir];
+    fixed_t dx = gx - mo->x, dy = gy - mo->y;
+    int d1 = dx > 10 * FRACUNIT ? DI_EAST : dx < -10 * FRACUNIT ? DI_WEST : DI_NODIR;
+    int d2 = dy < -10 * FRACUNIT ? DI_SOUTH : dy > 10 * FRACUNIT ? DI_NORTH : DI_NODIR;
+
+    mo->movecount = p_random() & 15;
+    if (d1 != DI_NODIR && d2 != DI_NODIR) {
+        int diag = d1 == DI_EAST ? (d2 == DI_NORTH ? DI_NORTHEAST : DI_SOUTHEAST)
+                                 : (d2 == DI_NORTH ? DI_NORTHWEST : DI_SOUTHWEST);
+        if (diag != turnaround && try_dir(mo, diag))
+            return;
+    }
+    if (p_random() > 200 || abs(dy) > abs(dx)) {
+        int t = d1;
+        d1 = d2;
+        d2 = t;
+    }
+    if (d1 == turnaround)
+        d1 = DI_NODIR;
+    if (d2 == turnaround)
+        d2 = DI_NODIR;
+    if ((d1 != DI_NODIR && try_dir(mo, d1)) || (d2 != DI_NODIR && try_dir(mo, d2)))
+        return;
+    if (olddir != DI_NODIR && try_dir(mo, olddir))
+        return;
+    /* Anything but turning around, from a random end of the list. */
+    if (p_random() & 1) {
+        for (int d = DI_EAST; d <= DI_SOUTHEAST; d++)
+            if (d != turnaround && try_dir(mo, d))
+                return;
+    } else {
+        for (int d = DI_SOUTHEAST; d >= DI_EAST; d--)
+            if (d != turnaround && try_dir(mo, d))
+                return;
+    }
+    if (turnaround != DI_NODIR && try_dir(mo, turnaround))
+        return;
+    mo->movedir = DI_NODIR; /* stuck */
+}
+
+/* A step on the way to (gx, gy), keeping a direction for a while. */
+static void walk_towards(mobj_t *mo, fixed_t gx, fixed_t gy)
+{
+    if (--mo->movecount < 0 || !step(mo))
+        new_dir(mo, gx, gy);
+}
+
+static void face(mobj_t *mo, const mobj_t *target)
+{
+    mo->angle = vector_to_angle(target->x - mo->x, target->y - mo->y);
+}
+
+/* --- moods ----------------------------------------------------------------------- */
+
+static void go_idle(mobj_t *mo)
+{
+    mo->mstate = MS_IDLE;
+    mo->waittics = 35 + (p_random() & 63) + (p_random() & 31); /* 1-3 s */
+    set_anim(mo, &mo->info->monster->idle);
+}
+
+static void go_wander(mobj_t *mo)
+{
+    /* A spot within WANDERRADIUS of where it started. */
+    mo->mstate = MS_WANDER;
+    mo->goalx = mo->spawnx + (fixed_t)(p_random() - 128) * (WANDERRADIUS >> 7);
+    mo->goaly = mo->spawny + (fixed_t)(p_random() - 128) * (WANDERRADIUS >> 7);
+    mo->movecount = 0;
+    mo->waittics = 35 * 6; /* gives up on a spot it can't reach */
+    set_anim(mo, &mo->info->monster->walk);
+}
+
+static void wake(mobj_t *mo)
+{
+    if (mo->mstate != MS_IDLE && mo->mstate != MS_WANDER)
+        return;
+    mo->target = player.mo;
+    mo->mstate = MS_CHASE;
+    mo->movecount = 0;
+    face(mo, player.mo);
+    set_anim(mo, &mo->info->monster->walk);
+}
+
+/* Sees the player: in front (or very close), in range, nothing between. */
+static bool sees_player(const mobj_t *mo)
+{
+    const mobj_t *pmo = player.mo;
+    if (player.dead)
+        return false;
+    fixed_t dist = approx_distance(pmo->x - mo->x, pmo->y - mo->y);
+    if (dist > VIEWRANGE)
+        return false;
+    if (dist > MELEERANGE) {
+        angle_t an = vector_to_angle(pmo->x - mo->x, pmo->y - mo->y) - mo->angle;
+        if (an > ANG90 && an < ANG270)
+            return false; /* behind it */
+    }
+    return p_check_sight(mo, pmo);
+}
+
+static bool in_reach(const mobj_t *mo)
+{
+    const mobj_t *t = mo->target;
+    return approx_distance(t->x - mo->x, t->y - mo->y) < REACH + t->radius &&
+           p_check_sight(mo, t);
+}
+
+void p_spawn_monster(mobj_t *mo)
+{
+    mo->health = mo->info->monster->health;
+    mo->spawnx = mo->x;
+    mo->spawny = mo->y;
+    mo->movedir = DI_NODIR;
+    go_idle(mo);
+    mo->waittics += p_random() & 63; /* not all in step */
+}
+
+/* Called when an animation frame starts. */
+static void frame_action(mobj_t *mo)
+{
+    const monsterinfo_t *m = mo->info->monster;
+    switch (mo->mstate) {
+    case MS_WANDER:
+        walk_towards(mo, mo->goalx, mo->goaly);
+        if (approx_distance(mo->goalx - mo->x, mo->goaly - mo->y) < m->speed * 2 * FRACUNIT)
+            go_idle(mo);
+        break;
+    case MS_CHASE:
+        if (player.dead) {
+            mo->target = NULL;
+            go_wander(mo);
+            break;
+        }
+        if (in_reach(mo)) {
+            mo->mstate = MS_ATTACK;
+            face(mo, mo->target);
+            set_anim(mo, &m->attack);
+            break;
+        }
+        walk_towards(mo, mo->target->x, mo->target->y);
+        break;
+    case MS_ATTACK:
+        face(mo, mo->target);
+        if (mo->frame == m->attack_frame && !player.dead && in_reach(mo)) {
+            int range = m->damage_max - m->damage_min + 1;
+            p_damage_mobj(mo->target, mo, m->damage_min + p_random() % range);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+/* Moves to the next frame; false when a one-shot animation has ended. */
+static bool next_frame(mobj_t *mo)
+{
+    if (mo->frame + 1 < mo->anim->frames) {
+        mo->frame++;
+        mo->tics = mo->anim->tics;
+        show_frame(mo);
+        return true;
+    }
+    if (mo->mstate == MS_DEAD) {
+        mo->tics = -1; /* lies there */
+        return false;
+    }
+    if (mo->mstate == MS_ATTACK) {
+        mo->mstate = MS_CHASE;
+        set_anim(mo, &mo->info->monster->walk);
+        return true;
+    }
+    mo->frame = 0; /* idle and walk loop */
+    mo->tics = mo->anim->tics;
+    show_frame(mo);
+    return true;
+}
+
+void p_run_monsters(void)
+{
+    for (mobj_t *mo = mobjs; mo; mo = mo->next) {
+        if (!mo->info->monster)
+            continue;
+        if (mo->mstate == MS_IDLE || mo->mstate == MS_WANDER) {
+            /* Looking is the costly part: each monster every LOOKPERIOD tics. */
+            if ((leveltime + (unsigned)(mo->spawnx >> FRACBITS)) % LOOKPERIOD == 0 && sees_player(mo)) {
+                wake(mo);
+                continue;
+            }
+            if (--mo->waittics <= 0) {
+                if (mo->mstate == MS_IDLE)
+                    go_wander(mo);
+                else
+                    go_idle(mo);
+                continue;
+            }
+        }
+        if (mo->tics > 0 && --mo->tics == 0 && next_frame(mo))
+            frame_action(mo);
+    }
+}
+
+/* --- damage --------------------------------------------------------------------- */
+
+static void kill(mobj_t *mo, mobj_t *source)
+{
+    (void)source;
+    mo->flags &= ~(MF_SOLID | MF_SHOOTABLE);
+    mo->mstate = MS_DEAD;
+    mo->target = NULL;
+    set_anim(mo, &mo->info->monster->death);
+    player.stats.score += mo->info->score;
+}
+
+void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
+{
+    if (!(target->flags & MF_SHOOTABLE))
+        return;
+    if (target == player.mo) {
+        if (player.dead)
+            return;
+        player.stats.health -= damage;
+        player.damagecount += damage;
+        if (player.damagecount > 100)
+            player.damagecount = 100;
+        if (player.stats.health <= 0) {
+            player.stats.health = 0;
+            player.dead = true;
+            player.deadtics = 0;
+        }
+        return;
+    }
+    target->health -= damage;
+    if (target->health <= 0) {
+        kill(target, source);
+        return;
+    }
+    if (source == player.mo)
+        wake(target);
+}
+
+/* --- noise ------------------------------------------------------------------------- */
+
+static unsigned *heard;   /* per sector: noise number it was reached by */
+static int heard_size;
+static unsigned noise;
+
+void p_noise_alert(void)
+{
+    if (heard_size < numsectors) {
+        unsigned *p = realloc(heard, numsectors * sizeof *p);
+        if (!p)
+            return;
+        heard = p;
+        for (int i = heard_size; i < numsectors; i++)
+            heard[i] = 0;
+        heard_size = numsectors;
+    }
+    noise++;
+
+    /* Flood the sectors the sound can reach: through openings, not
+       closed doors. */
+    static int *stack;
+    static int stack_size;
+    if (stack_size < numsectors) {
+        int *p = realloc(stack, numsectors * sizeof *p);
+        if (!p)
+            return;
+        stack = p;
+        stack_size = numsectors;
+    }
+    int top = 0;
+    int start = (int)(player.mo->subsector->sector - sectors);
+    heard[start] = noise;
+    stack[top++] = start;
+    while (top > 0) {
+        sector_t *sec = &sectors[stack[--top]];
+        for (int i = 0; i < sec->linecount; i++) {
+            const line_t *ld = sec->lines[i];
+            if (!ld->backsector || line_opening(ld).range <= 0)
+                continue;
+            sector_t *other = ld->frontsector == sec ? ld->backsector : ld->frontsector;
+            int n = (int)(other - sectors);
+            if (heard[n] != noise) {
+                heard[n] = noise;
+                stack[top++] = n;
+            }
+        }
+    }
+
+    for (mobj_t *mo = mobjs; mo; mo = mo->next)
+        if (mo->info->monster && heard[mo->subsector->sector - sectors] == noise &&
+            approx_distance(player.mo->x - mo->x, player.mo->y - mo->y) < HEARRANGE)
+            wake(mo);
+}

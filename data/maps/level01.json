@@ -91,6 +91,10 @@
     {"type": "shells", "x": 740, "y": -60},
     {"type": "clip", "x": 500, "y": -200},
     {"type": "clip", "x": 300, "y": 1150},
-    {"type": "shells", "x": 720, "y": 1150}
+    {"type": "shells", "x": 720, "y": 1150},
+    {"type": "zombie", "x": 1000, "y": -120, "angle": 180},
+    {"type": "zombie", "x": 160, "y": 960, "angle": 0},
+    {"type": "zombie", "x": 560, "y": 760, "angle": 270},
+    {"type": "zombie", "x": 400, "y": 1180, "angle": 90}
   ]
 }

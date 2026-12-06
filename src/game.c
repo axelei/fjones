@@ -19,6 +19,8 @@
 #define BLINK_TICKS    (GAME_TICK_HZ / 2)
 #define SLOW_TURN_TICS 6
 #define EXIT_DELAY     (GAME_TICK_HZ / 2) /* "level complete" shows this long */
+#define LOGO_Y         8                  /* top of the game's name on the title */
+#define DEATH_WAIT     GAME_TICK_HZ       /* dead this long before a restart */
 
 /* Colors present in the title, win and game palettes. */
 enum { COL_BLACK = 0 };
@@ -33,7 +35,7 @@ static int fade;        /* 0 = black .. FADE_TICKS = full brightness */
 static bool leaving;    /* fading out towards next_scene */
 static bool quitting;   /* ...or towards exiting */
 
-static image title, win;
+static image title, logo, win;
 static gfx_color game_palette[256];
 
 static int level;                         /* 1..NUM_LEVELS, the one played */
@@ -88,6 +90,7 @@ static const char *start_level(void)
     if (err)
         return err;
     new_game = false;
+    carried = player.stats; /* what a restart after dying starts with */
     snprintf(msg, sizeof msg, T(TXT_LEVEL_START), level, level_names[level - 1]);
     player.message = msg;
     player.message_tics = 3 * GAME_TICK_HZ;
@@ -152,11 +155,13 @@ const char *game_init(const char *lang)
         (err = load_palette("palette.pal", game_palette)) ||
         (err = font_init(game_palette)) ||
         (err = image_load("gfx/title.img", &title)) ||
+        (err = image_load("gfx/logo.img", &logo)) ||
         (err = image_load("gfx/win.img", &win)) ||
         (err = r_init()) ||
         (err = hud_init()) ||
         (err = p_init_weapons()) ||
         (err = p_init_effects()) ||
+        (err = p_init_monsters()) ||
         (err = check_levels()))
         return err;
     enter_scene(SCENE_TITLE);
@@ -169,6 +174,7 @@ void game_shutdown(void)
     hud_free();
     r_shutdown();
     image_free(&title);
+    image_free(&logo);
     image_free(&win);
     font_shutdown();
     lang_shutdown();
@@ -227,6 +233,8 @@ static void build_ticcmd(ticcmd_t *cmd)
             cmd->weapon = (weapontype_t)w;
 }
 
+static bool confirm_pressed(void);
+
 static void update_play(void)
 {
     if (keys_pressed[KEY_F1 + 4]) { /* F5 */
@@ -260,6 +268,17 @@ static void update_play(void)
     }
     p_ticker(&cmd);
     hud_tick(&player);
+    if (player.dead && player.deadtics > DEATH_WAIT) {
+        /* Dead: the level starts again, with what the player had on
+           entering it. */
+        player.message = T(TXT_DEATH);
+        player.message_tics = 2;
+        if (confirm_pressed() || keys_pressed[KEY_CTRL]) {
+            next_level = level;
+            leave_to(SCENE_PLAY);
+        }
+        return;
+    }
     if (level_exited) {
         player.message = T(TXT_LEVEL_DONE);
         player.message_tics = 2 * GAME_TICK_HZ;
@@ -351,6 +370,10 @@ static void draw_image(const image *img)
 static void draw_title(void)
 {
     draw_image(&title);
+    /* The game's name, a separate picture so each language can have its
+       own (lang/<code>/gfx/logo.png). It uses the title's palette, with
+       color 0 transparent. */
+    gfx_blit_masked((SCREEN_W - logo.width) / 2, LOGO_Y, logo.width, logo.height, logo.pixels);
     draw_prompt(182);
 }
 
@@ -416,10 +439,17 @@ void game_draw(void)
         break;
     }
 
+    /* Hurt: the picture flashes red, more for more damage (out of 256). */
+    int red = 0;
+    if (scene == SCENE_PLAY && player.damagecount > 0)
+        red = player.damagecount * 8 > 200 ? 200 : player.damagecount * 8;
     for (int i = 0; i < 256; i++) {
-        gfx_palette[i].r = (uint8_t)(palette[i].r * fade / FADE_TICKS);
-        gfx_palette[i].g = (uint8_t)(palette[i].g * fade / FADE_TICKS);
-        gfx_palette[i].b = (uint8_t)(palette[i].b * fade / FADE_TICKS);
+        int r = palette[i].r + (255 - palette[i].r) * red / 256;
+        int g = palette[i].g * (256 - red) / 256;
+        int b = palette[i].b * (256 - red) / 256;
+        gfx_palette[i].r = (uint8_t)(r * fade / FADE_TICKS);
+        gfx_palette[i].g = (uint8_t)(g * fade / FADE_TICKS);
+        gfx_palette[i].b = (uint8_t)(b * fade / FADE_TICKS);
     }
     plat_set_palette(gfx_palette);
 }

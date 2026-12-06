@@ -126,10 +126,38 @@ static void calc_height(void)
         player.viewz = mo->ceilingz - 4 * FRACUNIT;
 }
 
+/* Dead: no control; the view sinks to the floor while momentum dies out. */
+static void death_think(void)
+{
+    mobj_t *mo = player.mo;
+    player.deadtics++;
+    xy_movement(mo, false);
+    z_movement(mo);
+    player.bob = 0;
+    player.deltaviewheight = 0;
+    if (player.viewheight > 6 * FRACUNIT)
+        player.viewheight -= FRACUNIT;
+    player.viewz = mo->z + player.viewheight;
+}
+
 void p_ticker(const ticcmd_t *cmd)
 {
     mobj_t *mo = player.mo;
     leveltime++;
+
+    if (player.dead) {
+        static const ticcmd_t nothing = { .weapon = WP_NONE };
+        death_think();
+        p_tick_weapon(&player, &nothing);
+        p_run_movers();
+        p_run_monsters();
+        p_run_effects();
+        if (player.damagecount > 0)
+            player.damagecount--;
+        if (player.message_tics > 0 && --player.message_tics == 0)
+            player.message = NULL;
+        return;
+    }
 
     mo->angle += (angle_t)cmd->turn << 16;
     if (mo->z <= mo->floorz) {
@@ -145,7 +173,10 @@ void p_ticker(const ticcmd_t *cmd)
     if (cmd->use)
         p_use_lines(&player);
     p_tick_weapon(&player, cmd);
+    p_run_monsters();
     p_run_effects();
+    if (player.damagecount > 0)
+        player.damagecount--;
     p_run_movers();
 
     if (player.bonustics > 0)

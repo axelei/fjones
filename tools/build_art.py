@@ -36,6 +36,8 @@ art/props/ -> data/sprites/{lamp,column,barrel}.png
     art/props/unused/ holds props with no thing type yet.
 """
 
+import struct
+import zlib
 from pathlib import Path
 
 import mkpak
@@ -320,6 +322,122 @@ def scaled(pic, height):
     return out
 
 
+# --- monsters --------------------------------------------------------------------
+
+# art/monsters/<name>/<anim>/<direction>/frame_NNN.png as PixelLab exports a
+# character's animations. Rotation r of the game's sprites (0 = facing the
+# viewer, then clockwise seen from above) is this direction.
+DIRECTIONS = ("south", "south-west", "west", "north-west",
+              "north", "north-east", "east", "south-east")
+# name: sprite prefix, animations that rotate, the one that doesn't (front only)
+MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death")}
+FOOT = 64  # PixelLab canvases are centred on a 64-pixel one, feet on its bottom row
+
+
+def build_monsters():
+    """Every frame cut to one box, centred on the feet, so the sprites'
+    bottom-centre origin keeps the monster in place as it turns and moves.
+    The death frames are dropped to the floor one by one."""
+    count = 0
+    for name, (prefix, rotating, front) in MONSTERS.items():
+        root = ART / "monsters" / name
+        frames = lambda anim, d: [Pic.load(f) for f in sorted((root / anim / d).glob("frame_*.png"))]
+        anims = {a: [frames(a, d) for d in DIRECTIONS] for a in rotating}
+        death = frames(front, "south")
+        # The box, in the coordinates of the 64-pixel canvas: as wide on
+        # each side of the centre, from the highest pixel to the feet.
+        half, top = 0, FOOT
+        for pics in [f for dirs in anims.values() for f in dirs] + [death]:
+            for pic in pics:
+                s = (pic.w - FOOT) // 2
+                x0, y0, x1, _ = pic.bbox()
+                half = max(half, FOOT // 2 - (x0 - s), x1 - s - (FOOT // 2 - 1))
+                if pics is not death:
+                    top = min(top, y0 - s)
+        height = FOOT - top
+        for anim, dirs in anims.items():
+            for r, pics in enumerate(dirs):
+                for f, pic in enumerate(pics):
+                    s = (pic.w - FOOT) // 2
+                    out = pic.crop(s + FOOT // 2 - half, s + top, s + FOOT // 2 - 1 + half, s + FOOT - 1)
+                    out.save(DATA / "sprites" / f"{prefix}_{anim}{f + 1}_{r}.png")
+                    count += 1
+        for f, pic in enumerate(death):
+            s = (pic.w - FOOT) // 2
+            bottom = pic.bbox()[3]
+            out = pic.crop(s + FOOT // 2 - half, bottom - height + 1, s + FOOT // 2 - 1 + half, bottom)
+            out.save(DATA / "sprites" / f"{prefix}_die{f + 1}.png")
+            count += 1
+    return count
+
+
+# --- title screen -------------------------------------------------------------
+
+def median_cut(colors, count):
+    """Up to `count` colors for a list of (r, g, b): the box with the widest
+    channel is split at its median until there are enough."""
+    boxes = [sorted(set(colors))]
+    while len(boxes) < count:
+        best, axis, spread = None, 0, 0
+        for i, box in enumerate(boxes):
+            if len(box) < 2:
+                continue
+            for a in range(3):
+                vals = [c[a] for c in box]
+                if max(vals) - min(vals) > spread:
+                    best, axis, spread = i, a, max(vals) - min(vals)
+        if best is None:
+            break
+        box = sorted(boxes.pop(best), key=lambda c: c[axis])
+        boxes += [box[:len(box) // 2], box[len(box) // 2:]]
+    return [tuple(sum(c[a] for c in box) // len(box) for a in range(3)) for box in boxes]
+
+
+def write_indexed(path, w, h, palette, indices):
+    def chunk(tag, body):
+        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body))
+    raw = b"".join(b"\0" + bytes(indices[y * w:(y + 1) * w]) for y in range(h))
+    pal = b"".join(bytes(c) for c in palette).ljust(768, b"\0")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n"
+                     + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 3, 0, 0, 0))
+                     + chunk(b"PLTE", pal) + chunk(b"IDAT", zlib.compress(raw, 9))
+                     + chunk(b"IEND", b""))
+
+
+def build_title():
+    """art/title/title.png (320x200, no text) and the game's name,
+    art/title/logo.png, plus a logo per language in art/title/lang/<code>/,
+    share one palette: color 0 is black, and transparent in the logos.
+    The game fades into this palette and draws the logo over the picture."""
+    root = ART / "title"
+    title = Pic.load(root / "title.png")
+    logos = {None: Pic.load(root / "logo.png")}
+    for path in sorted((root / "lang").glob("*/logo.png")):
+        logos[path.parent.name] = Pic.load(path)
+    colors = [c[:3] for c in title.px]
+    for logo in logos.values():
+        colors += [c[:3] for c in logo.px if c[3] >= 128]
+    palette = [(0, 0, 0)] + median_cut(colors, 255)
+    cache = {}
+
+    def nearest(c, first):
+        key = (c, first)
+        if key not in cache:
+            cache[key] = min(range(first, len(palette)), key=lambda i: (
+                2 * (palette[i][0] - c[0]) ** 2 + 4 * (palette[i][1] - c[1]) ** 2
+                + 3 * (palette[i][2] - c[2]) ** 2))
+        return cache[key]
+
+    write_indexed(DATA / "gfx" / "title.png", title.w, title.h, palette,
+                  [nearest(c[:3], 0) for c in title.px])
+    for code, logo in logos.items():
+        path = DATA / "gfx" / "logo.png" if code is None else DATA / "lang" / code / "gfx" / "logo.png"
+        write_indexed(path, logo.w, logo.h, palette,
+                      [nearest(c[:3], 1) if c[3] >= 128 else 0 for c in logo.px])
+    return len(logos)
+
+
 def build_props():
     for name, height in PROPS.items():
         pic = Pic.load(ART / "props" / f"{name}.png")
@@ -362,10 +480,11 @@ def build_effects():
     sparks = [half_bright(load(f"spark{n}")) for n in (1, 2, 3)]
     puffs.append(fade(puffs[2], 0.4, 1.0))
     sparks.append(fade(sparks[2], 0.4, 0.6))
-    for name, frames in (("puff", puffs), ("spark", sparks)):
+    blood = [scaled(load(f"blood{n}"), 16) for n in (1, 2, 3, 4)]
+    for name, frames in (("puff", puffs), ("spark", sparks), ("blood", blood)):
         for i, pic in enumerate(frames):
             pic.save(DATA / "sprites" / f"{name}{i + 1}.png")
-    return len(puffs) + len(sparks)
+    return len(puffs) + len(sparks) + len(blood)
 
 
 def main():
@@ -373,8 +492,10 @@ def main():
     weapons = build_weapons()
     props = build_props()
     effects = build_effects()
+    monsters = build_monsters()
+    logos = build_title()
     print(f"wrote {faces} face strip, {weapons} weapon sprites, {props} props, "
-          f"{effects} effect frames")
+          f"{effects} effect frames, {monsters} monster frames, title and {logos} logo(s)")
 
 
 if __name__ == "__main__":

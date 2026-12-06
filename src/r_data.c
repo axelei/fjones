@@ -10,7 +10,7 @@
 
 #define MAX_TEXTURES 128
 #define MAX_FLATS    64
-#define MAX_SPRITES  64
+#define MAX_SPRITES  256
 #define FLAT_SIZE    (64 * 64)
 
 typedef struct {

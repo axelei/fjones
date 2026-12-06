@@ -40,6 +40,7 @@ add_executable(fjones
     src/p_user.c
     src/p_weapon.c
     src/p_shoot.c
+    src/p_enemy.c
     src/platform/plat_${FJ_PLATFORM}.c
 )
 

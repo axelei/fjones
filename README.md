@@ -70,7 +70,9 @@ src/
   p_user.c          player movement, view bob, step smoothing
   p_spec.c          doors, lifts, the use key
   p_weapon.c        weapons: switching, firing, ammo, pickups
-  p_shoot.c         shots: hitscan traces, bullets, pellets, knife swings
+  p_shoot.c         shots: hitscan traces, bullets, pellets, knife swings;
+                    line of sight
+  p_enemy.c         monsters: wandering, noticing, chasing, attacking, dying
   hud.c           status bar (ammo, health, face, weapon slots, score),
                   first-person weapon, messages
   platform.h      the host interface: input, timing, palette, present
@@ -146,7 +148,7 @@ data it can use directly. The full formats are documented at the top of
 
 | Source in `data/`    | Entry in DATA.PAK | Contents |
 |----------------------|-------------------|----------|
-| `gfx/*.png`          | `.img`            | full-screen image with a palette (title and win screens); an indexed PNG keeps its own palette |
+| `gfx/*.png`          | `.img`            | image with a palette (title, logo and win screens); an indexed PNG keeps its own palette |
 | `textures/*.png`     | `.tex`            | wall texture, column-major; sizes must be powers of two |
 | `flats/*.png`        | `.flt`            | 64x64 floor/ceiling texture |
 | `sprites/*.png`      | `.spr`            | sprite as columns of opaque runs; pixels with alpha below 128 are skipped; origin bottom centre |
@@ -192,7 +194,23 @@ Art that needs arranging has its sources in `art/`, and
   frames by moving them, draws the muzzle flashes, and extends arms that
   the picture cuts off at a side, so they reach the edge of the screen.
 - `art/effects/`: bullet puff and knife spark, three frames each, halved
-  to 16x16; the script fades the third frame out for a fourth.
+  to 16x16; the script fades the third frame out for a fourth. Blood (four
+  frames) is halved too.
+- `art/monsters/<name>/<animation>/<direction>/frame_NNN.png`: monster
+  animations as PixelLab exports a character (`idle`, `walk`, `attack` in
+  eight directions, `death` facing south only). The script cuts every frame
+  to one box centred on the feet, so the monster doesn't jump about as it
+  turns, and drops each death frame to the floor. The sprites are
+  `<prefix>_<animation><frame>_<rotation>` (rotation 0 facing the viewer,
+  1 its front turned to the viewer's left, round to 7) and
+  `<prefix>_die<frame>`; prefixes are in `MONSTERS` in the script.
+- `art/title/`: the title picture (`title.png`, 320x200 with no text: the
+  hero grinning as he shotguns zombies) and the game's name (`logo.png`,
+  transparent). They become `gfx/title.png` and `gfx/logo.png` with one
+  256-color palette made for them, color 0 black and transparent in the
+  logo; the game draws the logo over the picture. A language can have its
+  own name: `art/title/lang/<code>/logo.png` becomes
+  `lang/<code>/gfx/logo.png`, in the same palette.
 - `art/props/`: lamp, column and barrel, cropped (the barrel scaled to
   barrel height). `art/props/unused/` has props with no thing type yet
   (amplifier stack, jukebox, arcade cabinet).
@@ -279,6 +297,9 @@ joined by doors, corridors, stairs and lifts, with the exit in the room
 farthest from the start. From level 3 a door on the way to the exit needs
 the red keycard, and from level 7 a second one needs the yellow card; each
 card lies where it can be reached before its door, usually in a side room.
+Zombies wait in the rooms other than the start one, more of them in later
+levels; they come from a random generator of their own, so changing how
+many there are leaves the rest of each level as it is.
 Rerunning it overwrites them; replace them with real maps of the same names
 whenever you like.
 
@@ -310,7 +331,7 @@ A door with `"lock": "red"` or `"lock": "yellow"` opens only for a player
 holding that keycard (otherwise it says which card is needed); it gets
 red/yellow banded door and track textures unless the sector names its own.
 Thing types: `player` (exactly one), `exit`, `lamp`, `column`, `barrel`,
-and pickups: `medkit` (+25 health), `clip` (10 bullets), `shells` (4
+the monster `zombie` (its `angle` is the way it first faces), and pickups: `medkit` (+25 health), `clip` (10 bullets), `shells` (4
 shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
 docstring of `tools/mapbuild.py` for all options.
@@ -334,6 +355,39 @@ bullet or pellet leaves a puff of smoke where it hits (nothing in the sky).
 The knife reaches 64 units and strikes a spark on whatever it hits. Puffs
 and sparks are short animated things (`puff1-4`, `spark1-4`) that remove
 themselves. A shotgun blast takes up to about 5 ms on the 486 profile.
+Bullets, pellets and the knife hurt monsters instead, with a splat of blood
+(`blood1-4`).
+
+Pistol and shotgun shots are heard: they wake every monster within 768
+units that the sound can reach through open doorways (a closed door stops
+it). When the player is hurt the screen flashes red, more for more damage.
+At 0 health the view sinks to the floor and the weapon drops; a key
+(Space, Enter or fire) then restarts the level with what the player had on
+entering it.
+
+### Monsters
+
+Monsters are defined in `src/p_enemy.c` (health, speed, damage, animations)
+and `src/p_mobj.c` (size, score). Each one is idle, wandering, chasing,
+attacking or dead:
+
+- Idle, it stands for 1-3 seconds, then wanders to a random spot within
+  160 units of where it started, and so on. Either way it is looking:
+  every 8 tics it notices the player if they are within 1024 units, in
+  front of it (or close behind) and in plain sight. A gunshot it can hear,
+  or being hurt, also sets it on the player.
+- Chasing works like Doom's: it heads for the player in one of eight
+  directions, trying another when blocked and keeping one for a few steps.
+  It moves a whole step on each walking frame.
+- Attacks are melee only: within reach it swings, and the blow lands on the
+  attack's fourth frame if the player is still in reach.
+- Dead, it plays its death frames (seen from the front only), lies there,
+  and no longer blocks or takes shots.
+
+The zombie has 20 health (a shotgun blast or two to four pistol shots), walks 8
+units a step, hits for 3-15 and is worth 100 points. On the 486 profile
+the monsters take about 0.1 ms per tic when idle, and 2 ms on average with
+all 30 of the last level's chasing at once (14 ms on the worst tic).
 
 The status bar shows ammo for the weapon in hand, health, the player's face
 (five stages of injury, glancing around, grinning after a new weapon,

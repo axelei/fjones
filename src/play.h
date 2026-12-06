@@ -19,6 +19,7 @@
 #define MF_FULLBRIGHT 0x04 /* drawn unaffected by light */
 #define MF_NODRAW     0x08 /* not rendered (the player) */
 #define MF_EXIT       0x10 /* using it ends the level */
+#define MF_SHOOTABLE  0x20 /* takes damage (monsters, the player) */
 
 typedef enum {
     WP_MELEE, WP_PISTOL, WP_SHOTGUN, WP_SLOT4, WP_SLOT5, WP_SLOT6,
@@ -36,6 +37,26 @@ typedef enum {
     PICKUP_REDCARD, PICKUP_YELLOWCARD
 } pickup_t;
 
+/* A monster animation: sprites/<prefix><frame>_<rotation>.spr, frames from
+   1 and rotations 0-7 (0 = facing the viewer, then clockwise as seen from
+   above: 1 = facing front-left of the screen ... 6 = facing right), or
+   <prefix><frame>.spr when it doesn't rotate. */
+#define MAXANIMFRAMES 8
+typedef struct {
+    const char *prefix;
+    int frames, tics;
+    bool rotates;
+    int sprites[MAXANIMFRAMES][8]; /* resolved by p_init_monsters */
+} anim_t;
+
+typedef struct monsterinfo_s {
+    int health;
+    int speed;          /* map units per step (one step per walk frame) */
+    int attack_frame;   /* frame of the attack on which the blow lands */
+    int damage_min, damage_max;
+    anim_t idle, walk, attack, death;
+} monsterinfo_t;
+
 typedef struct {
     const char *name;   /* type name used in maps */
     const char *sprite; /* sprites/<name>.spr, or NULL */
@@ -50,7 +71,10 @@ typedef struct {
     const char *const *anim;
     int numanim, anim_tics;
     fixed_t rise;
+    monsterinfo_t *monster; /* monsters only */
 } mobjinfo_t;
+
+typedef enum { MS_IDLE, MS_WANDER, MS_CHASE, MS_ATTACK, MS_DEAD } monstate_t;
 
 typedef struct mobj_s {
     fixed_t x, y, z;
@@ -61,7 +85,17 @@ typedef struct mobj_s {
     const mobjinfo_t *info;
     int flags;
     int sprite;
-    int tics, frame;    /* effects: tics left in the current anim frame */
+    int tics, frame;    /* effects and monsters: tics left in the animation frame */
+    const int *rotations; /* sprites for the 8 rotations, or NULL */
+    /* Monsters */
+    int health;
+    monstate_t mstate;
+    const anim_t *anim;
+    struct mobj_s *target;
+    int movedir, movecount;
+    int waittics;               /* idle: until it wanders off again */
+    fixed_t spawnx, spawny;     /* wanders around here */
+    fixed_t goalx, goaly;       /* where it is wandering to */
     subsector_t *subsector;
     struct mobj_s *snext, **sprev; /* sector thing list */
     struct mobj_s *next, *prev;    /* all things */
@@ -97,6 +131,9 @@ typedef struct {
     int bonustics;   /* > 0 after a weapon pickup (the face grins) */
     const char *message;
     int message_tics;
+    int damagecount;  /* > 0 after being hurt: the screen flashes red */
+    bool dead;
+    int deadtics;     /* how long the player has been dead */
 } player_t;
 
 typedef struct {
@@ -151,12 +188,27 @@ typedef enum { HIT_NONE, HIT_WALL, HIT_THING, HIT_FLOOR, HIT_CEILING, HIT_SKY } 
 /* Traces a shot from `shooter` (at gun height) along angle, rising by
    `slope` per unit of distance, up to range. Returns what it hit first,
    with the point to put an effect at (pulled back towards the shooter so it
-   is in front of the surface). */
+   is in front of the surface) and, for HIT_THING, the thing. */
 hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
-                   fixed_t *x, fixed_t *y, fixed_t *z);
+                   fixed_t *x, fixed_t *y, fixed_t *z, mobj_t **thing);
 /* Fires the player's ready weapon: traces its bullets, pellets or swing
    and leaves puffs or sparks where they hit. */
 void p_fire_weapon(player_t *pl);
+
+/* p_enemy.c */
+extern monsterinfo_t zombie_info;
+/* Resolves the monster sprites; returns NULL or an error message. */
+const char *p_init_monsters(void);
+/* Sets up a monster just spawned from the map. */
+void p_spawn_monster(mobj_t *mo);
+/* Runs the monsters' minds and animations for a tic. */
+void p_run_monsters(void);
+/* Hurts a thing (monster or player); `source` is who did it. */
+void p_damage_mobj(mobj_t *target, mobj_t *source, int damage);
+/* A gunshot: wakes up monsters within earshot that the sound can reach. */
+void p_noise_alert(void);
+/* True if nothing solid blocks the line between the eyes of a and b. */
+bool p_check_sight(const mobj_t *a, const mobj_t *b);
 
 /* p_spec.c */
 void p_use_lines(player_t *pl);

@@ -53,7 +53,14 @@ static void project_sprite(const mobj_t *thing)
     if (abs(tx) > (tz << 2))
         return;
 
-    const sprite_t *spr = r_sprite(thing->sprite);
+    /* Things seen from all sides pick the rotation facing the viewer:
+       0 = looking at us, then 45 degrees further round each. */
+    int num = thing->sprite;
+    if (thing->rotations) {
+        angle_t an = r_point_to_angle(thing->x, thing->y) - thing->angle + (ANG45 / 2) * 9;
+        num = thing->rotations[an >> 29];
+    }
+    const sprite_t *spr = r_sprite(num);
     tx -= spr->leftoffset * FRACUNIT;
     int x1 = (centerxfrac + fixed_mul(tx, xscale)) >> FRACBITS;
     if (x1 >= viewwidth)

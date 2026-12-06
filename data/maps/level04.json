@@ -905,9 +905,27 @@
    "y": 944
   },
   {
+   "type": "zombie",
+   "x": 1376,
+   "y": 784,
+   "angle": 180
+  },
+  {
    "type": "medkit",
    "x": 1344,
    "y": 320
+  },
+  {
+   "type": "zombie",
+   "x": 1376,
+   "y": 272,
+   "angle": 0
+  },
+  {
+   "type": "zombie",
+   "x": 1184,
+   "y": 240,
+   "angle": 0
   },
   {
    "type": "shotgun",
@@ -940,6 +958,18 @@
    "y": 176
   },
   {
+   "type": "zombie",
+   "x": 864,
+   "y": 272,
+   "angle": 90
+  },
+  {
+   "type": "zombie",
+   "x": 672,
+   "y": 240,
+   "angle": 270
+  },
+  {
    "type": "lamp",
    "x": 88,
    "y": 392
@@ -968,6 +998,12 @@
    "type": "shells",
    "x": 176,
    "y": 688
+  },
+  {
+   "type": "zombie",
+   "x": 272,
+   "y": 664,
+   "angle": 180
   }
  ]
 }

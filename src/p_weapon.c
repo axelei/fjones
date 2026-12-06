@@ -131,6 +131,12 @@ void p_tick_weapon(player_t *pl, const ticcmd_t *cmd)
     if (psp->flashtics > 0)
         psp->flashtics--;
 
+    if (pl->dead) { /* the weapon drops out of view */
+        if (psp->sy < WEAPONBOTTOM)
+            psp->sy += SWAPSPEED;
+        return;
+    }
+
     switch (psp->phase) {
     case PSP_READY:
         if (pl->pendingweapon != WP_NONE) {

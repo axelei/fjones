@@ -12,25 +12,32 @@
 
 static const char *const puff_anim[] = { "puff1", "puff2", "puff3", "puff4" };
 static const char *const spark_anim[] = { "spark1", "spark2", "spark3", "spark4" };
+static const char *const blood_anim[] = { "blood1", "blood2", "blood3", "blood4" };
 
 static const mobjinfo_t mobjinfo[] = {
     /* name      sprite      r   h   flags                    pickup          amount score message   anim */
-    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW,     PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0 },
-    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0 },
-    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0 },
-    { "barrel",  "barrel",   10, 32, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0 },
-    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0 },
-    { "medkit",  "medkit",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  TXT_PICKUP_MEDKIT, NULL, 0, 0, 0 },
-    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  TXT_PICKUP_CLIP, NULL, 0, 0, 0 },
-    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  TXT_PICKUP_SHELLS, NULL, 0, 0, 0 },
-    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN, NULL, 0, 0, 0 },
-    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD, NULL, 0, 0, 0 },
-    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD, NULL, 0, 0, 0 },
+    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW | MF_SHOOTABLE, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL },
+    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL },
+    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL },
+    { "barrel",  "barrel",   10, 32, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL },
+    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL },
+    { "medkit",  "medkit",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  TXT_PICKUP_MEDKIT, NULL, 0, 0, 0, NULL },
+    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  TXT_PICKUP_CLIP, NULL, 0, 0, 0, NULL },
+    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  TXT_PICKUP_SHELLS, NULL, 0, 0, 0, NULL },
+    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN, NULL, 0, 0, 0, NULL },
+    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD, NULL, 0, 0, 0, NULL },
+    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD, NULL, 0, 0, 0, NULL },
+    /* Monsters */
+    { .name = "zombie", .sprite = "zom_idle1_0", .radius = 20, .height = 56,
+      .flags = MF_SOLID | MF_SHOOTABLE, .score = 100, .message = TXT_NONE,
+      .monster = &zombie_info },
     /* Effects: not placed in maps, spawned by shots. */
     { .name = "puff", .sprite = "puff1", .message = TXT_NONE,
       .anim = puff_anim, .numanim = 4, .anim_tics = 4, .rise = FRACUNIT / 2 },
     { .name = "spark", .sprite = "spark1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = spark_anim, .numanim = 4, .anim_tics = 3 },
+    { .name = "blood", .sprite = "blood1", .message = TXT_NONE,
+      .anim = blood_anim, .numanim = 4, .anim_tics = 4, .rise = -FRACUNIT / 2 },
 };
 
 #define NUMINFO (int)(sizeof mobjinfo / sizeof mobjinfo[0])
@@ -123,6 +130,8 @@ void p_run_effects(void)
         if (!mo->info->anim)
             continue;
         mo->z += mo->momz;
+        if (mo->z < mo->floorz)
+            mo->z = mo->floorz;
         if (--mo->tics > 0)
             continue;
         if (++mo->frame >= mo->info->numanim) {
@@ -202,6 +211,8 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
             return error;
         }
         mo->angle = mt->angle;
+        if (info->monster)
+            p_spawn_monster(mo);
         if (strcmp(info->name, "player") == 0)
             player.mo = mo;
     }

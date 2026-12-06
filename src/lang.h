@@ -33,7 +33,8 @@
     X(TXT_PICKUP_REDCARD,     "pickup.redcard",           "")    \
     X(TXT_PICKUP_YELLOWCARD,  "pickup.yellowcard",        "")    \
     X(TXT_DOOR_NEED_RED,      "door.need_red",            "")    \
-    X(TXT_DOOR_NEED_YELLOW,   "door.need_yellow",         "")
+    X(TXT_DOOR_NEED_YELLOW,   "door.need_yellow",         "")    \
+    X(TXT_DEATH,              "death.restart",            "")
 
 typedef enum {
     TXT_NONE = -1,

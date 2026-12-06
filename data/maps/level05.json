@@ -905,6 +905,18 @@
    "y": 688
   },
   {
+   "type": "zombie",
+   "x": 352,
+   "y": 784,
+   "angle": 0
+  },
+  {
+   "type": "zombie",
+   "x": 160,
+   "y": 752,
+   "angle": 270
+  },
+  {
    "type": "shotgun",
    "x": 176,
    "y": 848
@@ -913,6 +925,18 @@
    "type": "medkit",
    "x": 136,
    "y": 168
+  },
+  {
+   "type": "zombie",
+   "x": 352,
+   "y": 272,
+   "angle": 90
+  },
+  {
+   "type": "zombie",
+   "x": 160,
+   "y": 240,
+   "angle": 0
   },
   {
    "type": "redcard",
@@ -935,6 +959,12 @@
    "y": 176
   },
   {
+   "type": "zombie",
+   "x": 672,
+   "y": 240,
+   "angle": 0
+  },
+  {
    "type": "lamp",
    "x": 1448,
    "y": 88
@@ -943,6 +973,18 @@
    "type": "barrel",
    "x": 1456,
    "y": 432
+  },
+  {
+   "type": "zombie",
+   "x": 1376,
+   "y": 272,
+   "angle": 270
+  },
+  {
+   "type": "zombie",
+   "x": 1184,
+   "y": 240,
+   "angle": 180
   },
   {
    "type": "exit",

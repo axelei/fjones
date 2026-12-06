@@ -1,10 +1,11 @@
 /*
- * Shots: a hitscan trace from the gun along a line, against walls, floors,
- * ceilings and solid things, and what each weapon fires along it. Where a
- * bullet or pellet hits, a puff of smoke appears; the knife only reaches
- * MELEERANGE and strikes a spark.
+ * Shots and sight: a hitscan trace from the gun along a line, against
+ * walls, floors, ceilings and solid things, and what each weapon fires
+ * along it. A bullet or pellet leaves a puff of smoke where it hits, or
+ * blood on a monster, which it hurts; the knife only reaches MELEERANGE
+ * and strikes a spark. Monsters use the same line tests to see.
  *
- * The maps are small, so the trace tests every line and thing, like the
+ * The maps are small, so traces test every line and thing, like the
  * collision code. Positions are taken down to 1/256 unit so the cross
  * products fit in 64 bits.
  */
@@ -19,15 +20,15 @@
 #define PELLETS     10              /* shotgun pellets per shot */
 
 typedef struct {
-    fixed_t frac;        /* 0..FRACUNIT along the trace */
-    const line_t *line;  /* the line crossed, or NULL ... */
-    const mobj_t *thing; /* ... the thing hit */
+    fixed_t frac;  /* 0..FRACUNIT along the trace */
+    line_t *line;  /* the line crossed, or NULL ... */
+    mobj_t *thing; /* ... the thing hit */
 } intercept_t;
 
 static intercept_t *intercepts;
 static int maxintercepts;
 
-static bool add_intercept(fixed_t frac, const line_t *line, const mobj_t *thing, int *n)
+static bool add_intercept(fixed_t frac, line_t *line, mobj_t *thing, int *n)
 {
     if (*n == maxintercepts) {
         int size = maxintercepts ? maxintercepts * 2 : 64;
@@ -62,6 +63,64 @@ static fixed_t ratio(int64_t num, int64_t den)
     return den > 0 ? (fixed_t)(((int32_t)num << FRACBITS) / (int32_t)den) : 0;
 }
 
+/* A segment from (x0, y0) to (x1, y1), set up for crossing tests. */
+typedef struct {
+    fixed_t x0, y0;
+    int32_t px, py, dx, dy;            /* 1/256 units: values fit in 32 bits,
+                                          their products (one multiply) in 64 */
+    fixed_t left, right, bottom, top;  /* bounding box */
+    int32_t ix, iy, idx, idy, margin;  /* whole units, for a quick side test */
+} segment_t;
+
+static void segment(segment_t *s, fixed_t x0, fixed_t y0, fixed_t x1, fixed_t y1)
+{
+    s->x0 = x0;
+    s->y0 = y0;
+    s->px = x0 >> 8;
+    s->py = y0 >> 8;
+    s->dx = (x1 >> 8) - s->px;
+    s->dy = (y1 >> 8) - s->py;
+    s->left = x0 < x1 ? x0 : x1;
+    s->right = x0 < x1 ? x1 : x0;
+    s->bottom = y0 < y1 ? y0 : y1;
+    s->top = y0 < y1 ? y1 : y0;
+    s->ix = x0 >> FRACBITS;
+    s->iy = y0 >> FRACBITS;
+    s->idx = (x1 >> FRACBITS) - s->ix;
+    s->idy = (y1 >> FRACBITS) - s->iy;
+    /* Rounding to whole units errs by less than this. */
+    s->margin = 2 * (abs(s->idx) + abs(s->idy)) + 2;
+}
+
+/* True if the segment crosses the line; *frac = where, along the segment. */
+static bool crosses(const segment_t *s, const line_t *ld, fixed_t *frac)
+{
+    /* Most lines are rejected by the box or by a 32-bit side test. */
+    if (ld->bbox[BOXRIGHT] < s->left || ld->bbox[BOXLEFT] > s->right ||
+        ld->bbox[BOXTOP] < s->bottom || ld->bbox[BOXBOTTOM] > s->top)
+        return false;
+    int32_t s1 = ((ld->v1->x >> FRACBITS) - s->ix) * s->idy - ((ld->v1->y >> FRACBITS) - s->iy) * s->idx;
+    int32_t s2 = ((ld->v2->x >> FRACBITS) - s->ix) * s->idy - ((ld->v2->y >> FRACBITS) - s->iy) * s->idx;
+    if ((s1 > s->margin && s2 > s->margin) || (s1 < -s->margin && s2 < -s->margin))
+        return false; /* both ends on the same side */
+    int32_t lx = ld->dx >> 8, ly = ld->dy >> 8;
+    int64_t den = (int64_t)s->dx * ly - (int64_t)s->dy * lx;
+    if (den == 0)
+        return false; /* parallel */
+    int32_t ax = (ld->v1->x >> 8) - s->px, ay = (ld->v1->y >> 8) - s->py;
+    int64_t t = (int64_t)ax * ly - (int64_t)ay * lx; /* along the segment */
+    int64_t u = (int64_t)ax * s->dy - (int64_t)ay * s->dx; /* along the line */
+    if (den < 0) {
+        den = -den;
+        t = -t;
+        u = -u;
+    }
+    if (t <= 0 || t > den || u < 0 || u > den)
+        return false;
+    *frac = ratio(t, den);
+    return true;
+}
+
 /* Distance along the trace at which height z0 + slope * d reaches h. */
 static fixed_t plane_distance(fixed_t h, fixed_t z0, fixed_t slope, fixed_t fallback)
 {
@@ -71,68 +130,33 @@ static fixed_t plane_distance(fixed_t h, fixed_t z0, fixed_t slope, fixed_t fall
 }
 
 hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
-                   fixed_t *hx, fixed_t *hy, fixed_t *hz)
+                   fixed_t *hx, fixed_t *hy, fixed_t *hz, mobj_t **hthing)
 {
     unsigned fine = angle >> ANGLETOFINESHIFT;
     fixed_t cosine = finecosine[fine], sine = finesine[fine];
     fixed_t x0 = shooter->x, y0 = shooter->y, z0 = shooter->z + SHOOTHEIGHT;
-
-    /* The trace and the lines in 1/256 units: values fit in 32 bits, and
-       their products (32x32 -> 64, a single multiply) in 64. */
-    int32_t px = x0 >> 8, py = y0 >> 8;
-    int32_t dx = fixed_mul(range, cosine) >> 8;
-    int32_t dy = fixed_mul(range, sine) >> 8;
+    segment_t s;
+    segment(&s, x0, y0, x0 + fixed_mul(range, cosine), y0 + fixed_mul(range, sine));
     int32_t len = range >> 8;
     int n = 0;
 
-    /* Box around the trace: most lines are rejected with a few compares. */
-    fixed_t x1 = x0 + fixed_mul(range, cosine), y1 = y0 + fixed_mul(range, sine);
-    fixed_t left = x0 < x1 ? x0 : x1, right = x0 < x1 ? x1 : x0;
-    fixed_t bottom = y0 < y1 ? y0 : y1, top = y0 < y1 ? y1 : y0;
-    /* The trace in whole units, for a quick 32-bit side test. Rounding
-       errs by less than `margin`, so only clear cases are rejected. */
-    int32_t ix = x0 >> FRACBITS, iy = y0 >> FRACBITS;
-    int32_t idx = (x1 >> FRACBITS) - ix, idy = (y1 >> FRACBITS) - iy;
-    int32_t margin = 2 * (abs(idx) + abs(idy)) + 2;
-
     for (int i = 0; i < numlines; i++) {
-        const line_t *ld = &lines[i];
-        if (ld->bbox[BOXRIGHT] < left || ld->bbox[BOXLEFT] > right ||
-            ld->bbox[BOXTOP] < bottom || ld->bbox[BOXBOTTOM] > top)
-            continue;
-        int32_t s1 = ((ld->v1->x >> FRACBITS) - ix) * idy - ((ld->v1->y >> FRACBITS) - iy) * idx;
-        int32_t s2 = ((ld->v2->x >> FRACBITS) - ix) * idy - ((ld->v2->y >> FRACBITS) - iy) * idx;
-        if ((s1 > margin && s2 > margin) || (s1 < -margin && s2 < -margin))
-            continue; /* both ends on the same side of the trace */
-        int32_t lx = ld->dx >> 8, ly = ld->dy >> 8;
-        int64_t den = (int64_t)dx * ly - (int64_t)dy * lx;
-        if (den == 0)
-            continue; /* parallel */
-        int32_t ax = (ld->v1->x >> 8) - px, ay = (ld->v1->y >> 8) - py;
-        int64_t t = (int64_t)ax * ly - (int64_t)ay * lx; /* along the trace */
-        int64_t u = (int64_t)ax * dy - (int64_t)ay * dx; /* along the line */
-        if (den < 0) {
-            den = -den;
-            t = -t;
-            u = -u;
-        }
-        if (t <= 0 || t > den || u < 0 || u > den)
-            continue;
-        if (!add_intercept(ratio(t, den), ld, NULL, &n))
+        fixed_t frac;
+        if (crosses(&s, &lines[i], &frac) && !add_intercept(frac, &lines[i], NULL, &n))
             return HIT_NONE;
     }
 
-    for (const mobj_t *mo = mobjs; mo; mo = mo->next) {
+    for (mobj_t *mo = mobjs; mo; mo = mo->next) {
         if (mo == shooter || !(mo->flags & MF_SOLID) ||
-            mo->x + mo->radius < left || mo->x - mo->radius > right ||
-            mo->y + mo->radius < bottom || mo->y - mo->radius > top)
+            mo->x + mo->radius < s.left || mo->x - mo->radius > s.right ||
+            mo->y + mo->radius < s.bottom || mo->y - mo->radius > s.top)
             continue;
         /* Without dividing (slow on a 486): the centre is ahead within
            range and no further than the radius off the trace. */
-        int32_t cx = (mo->x >> 8) - px, cy = (mo->y >> 8) - py;
+        int32_t cx = (mo->x >> 8) - s.px, cy = (mo->y >> 8) - s.py;
         int32_t r = mo->radius >> 8;
-        int64_t dot = (int64_t)cx * dx + (int64_t)cy * dy;
-        int64_t cross = (int64_t)cx * dy - (int64_t)cy * dx;
+        int64_t dot = (int64_t)cx * s.dx + (int64_t)cy * s.dy;
+        int64_t cross = (int64_t)cx * s.dy - (int64_t)cy * s.dx;
         int64_t lensq = (int64_t)len * len;
         if (dot <= 0 || dot > lensq || llabs(cross) > (int64_t)r * len)
             continue;
@@ -148,6 +172,7 @@ hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t 
     const sector_t *sec = shooter->subsector->sector;
     hit_t hit = HIT_NONE;
     fixed_t dist = 0;
+    mobj_t *thing = NULL;
     for (int i = 0; i <= n && hit == HIT_NONE; i++) {
         /* After the last intercept, look as far as the range. */
         fixed_t frac = i < n ? intercepts[i].frac : FRACUNIT;
@@ -173,6 +198,7 @@ hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t 
             if (z >= in->thing->z && z <= in->thing->z + in->thing->height) {
                 dist = d;
                 hit = HIT_THING;
+                thing = in->thing;
             }
             continue;
         }
@@ -204,7 +230,31 @@ hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t 
     *hz = hit == HIT_FLOOR ? sec->floorheight
         : hit == HIT_CEILING ? sec->ceilingheight
         : z0 + fixed_mul(slope, dist);
+    if (hthing)
+        *hthing = thing;
     return hit;
+}
+
+bool p_check_sight(const mobj_t *a, const mobj_t *b)
+{
+    /* From eye to eye (3/4 of the height). */
+    fixed_t za = a->z + a->height - (a->height >> 2);
+    fixed_t zb = b->z + b->height - (b->height >> 2);
+    segment_t s;
+    segment(&s, a->x, a->y, b->x, b->y);
+    for (int i = 0; i < numlines; i++) {
+        const line_t *ld = &lines[i];
+        fixed_t frac;
+        if (!crosses(&s, ld, &frac))
+            continue;
+        if (!ld->backsector)
+            return false;
+        opening_t o = line_opening(ld);
+        fixed_t z = za + fixed_mul(zb - za, frac);
+        if (o.range <= 0 || z < o.bottom || z > o.top)
+            return false;
+    }
+    return true;
 }
 
 /* A random offset of up to 255 << shift, more often small than large. */
@@ -213,31 +263,42 @@ static int spread(int shift)
     return (p_random() - p_random()) * (1 << shift);
 }
 
-static void shoot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
-                  const char *effect)
+/* One bullet, pellet or swing: hurts a monster it hits (with blood), or
+   leaves `effect` on anything else. */
+static void shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
+                  int damage, const char *effect)
 {
     fixed_t x, y, z;
-    hit_t hit = p_trace_shot(shooter, angle, slope, range, &x, &y, &z);
+    mobj_t *thing = NULL;
+    hit_t hit = p_trace_shot(shooter, angle, slope, range, &x, &y, &z, &thing);
     if (hit == HIT_NONE || hit == HIT_SKY)
         return;
+    if (hit == HIT_THING && (thing->flags & MF_SHOOTABLE)) {
+        p_spawn_effect(x, y, z, p_find_mobjinfo("blood"));
+        p_damage_mobj(thing, shooter, damage);
+        return;
+    }
     p_spawn_effect(x, y, z, p_find_mobjinfo(effect));
 }
 
 void p_fire_weapon(player_t *pl)
 {
-    const mobj_t *mo = pl->mo;
+    mobj_t *mo = pl->mo;
     switch (pl->stats.readyweapon) {
     case WP_MELEE:
-        shoot(mo, mo->angle + spread(16), 0, MELEERANGE, "spark");
+        shoot(mo, mo->angle + spread(16), 0, MELEERANGE, (p_random() % 10 + 1) * 2, "spark");
         break;
     case WP_PISTOL:
         /* Accurate when tapped, wandering when the trigger is held. */
         shoot(mo, mo->angle + (pl->attacktics > 8 ? spread(17) : 0), spread(3),
-              MISSILERANGE, "puff");
+              MISSILERANGE, 5 * (p_random() % 3 + 1), "puff");
+        p_noise_alert();
         break;
     case WP_SHOTGUN:
         for (int i = 0; i < PELLETS; i++)
-            shoot(mo, mo->angle + spread(18), spread(4), MISSILERANGE, "puff");
+            shoot(mo, mo->angle + spread(18), spread(4), MISSILERANGE,
+                  5 * (p_random() % 3 + 1), "puff");
+        p_noise_alert();
         break;
     default:
         break;

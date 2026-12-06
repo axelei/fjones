@@ -126,8 +126,13 @@ def build_level(n, rng):
     # One shotgun per level, somewhere on the way (gives shells if owned).
     shotgun = rng.choice([c for c in order if c not in (start, goal)] or [goal])
     things = []
+    # Zombies come from their own generator, so adding them left the rest of
+    # each level as it was.
+    zrng = random.Random(5000 + n)
     for cell, room in rooms.items():
         things += room_things(room, rng, facing if cell == start else None, cell == goal)
+        if cell != start:
+            things += room_zombies(room, zrng, n)
         if cell == shotgun:
             things.append({"type": "shotgun", "x": room.cx - 80, "y": room.cy + 80})
         for color, card_cell in cards.items():
@@ -292,6 +297,22 @@ def room_things(room, rng, start_facing, is_goal):
     if not is_start and rng.random() < 0.2:
         things.append({"type": "shells", "x": room.cx - 80, "y": room.cy - 80})
     return things
+
+
+# Spots clear of the pillar, the corner features and the other things.
+ZOMBIE_SPOTS = ((96, 16), (-96, -16), (16, -104))
+
+
+def room_zombies(room, rng, n):
+    """Zombies for a room other than the start: more, the further in."""
+    zombies = []
+    chance = min(0.9, 0.35 + 0.04 * n)
+    for dx, dy in ZOMBIE_SPOTS:
+        if rng.random() < chance:
+            zombies.append({"type": "zombie", "x": room.cx + dx, "y": room.cy + dy,
+                            "angle": rng.choice((0, 90, 180, 270))})
+        chance /= 2
+    return zombies
 
 
 def main():
