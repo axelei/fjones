@@ -297,8 +297,8 @@ git push origin v0.1.0
 The run scripts build the DOS target and launch it in
 [DOSBox-X](https://dosbox-x.com/):
 
-```powershell
-scripts\run-dos.ps1            # -Config Debug, -Keep (stay at DOS prompt), -NoBuild, -DosboxConf FILE
+```bat
+scripts\run-dos.cmd            :: debug, keep (stay at DOS prompt), nobuild, conf FILE
 ```
 
 ```sh

@@ -3,11 +3,11 @@ rem Builds the game (configure, compile, pack DATA.PAK) and runs it.
 rem
 rem   scripts\run.cmd [dos] [debug] [art]
 rem
-rem   dos    build the DOS version and run it in DOSBox-X (see run-dos.ps1)
+rem   dos    build the DOS version and run it in DOSBox-X (see run-dos.cmd)
 rem   debug  use the Debug build instead of Release
 rem   art    regenerate the placeholder art first (overwrites data\ PNGs)
 setlocal
-set "ROOT=%~dp0.."
+for %%i in ("%~dp0..") do set "ROOT=%%~fi"
 set "TARGET=windows"
 set "CONFIG=Release"
 set "ART="
@@ -45,7 +45,11 @@ if /i "%CONFIG%"=="Debug" (set "PRESET=%TARGET%-debug") else (set "PRESET=%TARGE
 cmake --build --preset %PRESET% || goto failed
 
 if "%TARGET%"=="dos" (
-    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-dos.ps1 -NoBuild -Config %CONFIG%
+    if /i "%CONFIG%"=="Debug" (
+        call scripts\run-dos.cmd nobuild debug
+    ) else (
+        call scripts\run-dos.cmd nobuild
+    )
 ) else (
     "build\windows\%CONFIG%\fjones.exe"
 )
