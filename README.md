@@ -4,6 +4,22 @@ A first-person 3D game in 320x200 and 256 colors for MS-DOS, Windows, Linux
 and macOS, with a Doom-style BSP software renderer. The target machine is a
 486DX with 8 MB of RAM and VLB graphics.
 
+## Quick start
+
+```bat
+scripts\run.cmd            :: Windows: build and play
+scripts\run.cmd dos        :: build the DOS version and play it in DOSBox-X
+```
+
+```sh
+scripts/run.sh             # Linux, macOS (or Git Bash on Windows)
+scripts/run.sh dos
+```
+
+The run scripts configure on first use, compile, pack `DATA.PAK` and start
+the game. Add `debug` for a Debug build, or `art` to regenerate the
+placeholder art first. See *Requirements* below for the tools they need.
+
 ## Controls
 
 | Key | Action |
