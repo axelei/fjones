@@ -77,11 +77,14 @@ src/
     plat_sdl3.c   Windows, Linux, macOS (SDL3)
     plat_dos.c    MS-DOS (DJGPP): VGA mode 13h, INT 9 keyboard, uclock timer
 data/             game resources, packed into DATA.PAK at build time
+art/              sources that tools/build_art.py turns into data/ (faces,
+                  weapons, props)
 tools/
   mkpak.py        the packer and converters
   mapbuild.py     level compiler: sector polygons to lines and BSP
   gen_placeholder_levels.py   generates placeholder levels 02-16
   gen_placeholder_art.py   generates the palette and placeholder art
+  build_art.py             builds faces, weapon frames and props from art/
   import_freedoom_fonts.py imports the Freedoom fonts into data/fonts/
   gen_font_latin1.py       adds the Latin-1 characters to those fonts
 ```
@@ -164,10 +167,32 @@ with partly transparent pixels blended onto black.
 
 `tools/gen_placeholder_art.py` regenerates `palette.pal` and all the
 placeholder textures, flats, sprites and the status bar. Replace any of
-those PNGs with real art; rerunning the script overwrites them.
+those PNGs with real art: the script only writes indexed PNGs, and leaves
+any existing PNG that is not indexed (truecolor, as most tools save) alone,
+so rerunning it keeps real art. `--force` puts the placeholders back.
 `gen_placeholder_art.py --text-images` redraws only the images with words in
 them (status bar labels, exit sign, win screen) in every language, leaving
 the rest alone.
+
+### Generated art
+
+Much of the art is generated with PixelLab, in a 90s action / rock'n'roll
+style. Single pictures (textures, flats, pickups) go straight into `data/`.
+Art that needs arranging has its sources in `art/`, and
+`python tools/build_art.py` builds it into `data/`:
+
+- `art/faces/`: the hero's 32x32 portrait (`base.png`), grin, rage, four
+  injured versions and dead, made by editing the portrait so he stays the
+  same. The script builds the 26 status bar frames: looking left and right
+  by moving pupils and head, and grin and rage at each pain level by laying
+  that level's injuries over them.
+- `art/weapons/`: first-person knife, pistol and shotgun (plus the shotgun
+  broken open and being loaded). The script makes the swing and recoil
+  frames by moving them, draws the muzzle flashes, and extends arms that
+  the picture cuts off at a side, so they reach the edge of the screen.
+- `art/props/`: lamp, column and barrel, cropped (the barrel scaled to
+  barrel height). `art/props/unused/` has props with no thing type yet
+  (amplifier stack, jukebox, arcade cabinet).
 
 ### Texts and languages
 

@@ -5,7 +5,7 @@ rem   scripts\run.cmd [dos] [debug] [art]
 rem
 rem   dos    build the DOS version and run it in DOSBox-X (see run-dos.cmd)
 rem   debug  use the Debug build instead of Release
-rem   art    regenerate the placeholder art first (overwrites data\ PNGs)
+rem   art    regenerate the placeholder art first (real art is kept)
 setlocal
 for %%i in ("%~dp0..") do set "ROOT=%%~fi"
 set "TARGET=windows"

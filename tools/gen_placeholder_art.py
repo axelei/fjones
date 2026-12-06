@@ -3,8 +3,13 @@
 
     python tools/gen_placeholder_art.py
     python tools/gen_placeholder_art.py --text-images
+    python tools/gen_placeholder_art.py --force
 
-The second form only redraws the images with words in them (status bar,
+It never overwrites real art: an existing PNG that is not indexed (truecolor,
+as PixelLab and most editors save) is left alone. --force overwrites it
+anyway, putting the placeholder back.
+
+The --text-images form only redraws the images with words in them (status bar,
 exit sign, win screen) for every language in IMAGE_TEXTS, leaving all
 other art alone.
 
@@ -133,7 +138,25 @@ class Image:
             self.set(x1 - 1, y, P(ramp, dark))
 
 
+FORCE = False
+kept = []
+
+
+def is_real_art(path):
+    """True for an existing PNG that is not indexed: art from elsewhere,
+    since this script only writes indexed PNGs."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(26)
+    except FileNotFoundError:
+        return False
+    return len(head) == 26 and head[:8] == b"\x89PNG\r\n\x1a\n" and head[25] != 3
+
+
 def write_png(path, img, palette, transparent=None):
+    if not FORCE and is_real_art(path):
+        kept.append(path)
+        return
     def chunk(tag, data):
         body = tag + data
         return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
@@ -843,7 +866,13 @@ def text_images(palette):
 
 
 def main():
-    if sys.argv[1:] == ["--text-images"]:
+    global FORCE
+    args = sys.argv[1:]
+    FORCE = "--force" in args
+    args = [a for a in args if a != "--force"]
+    if args not in ([], ["--text-images"]):
+        raise SystemExit("usage: gen_placeholder_art.py [--text-images] [--force]")
+    if args == ["--text-images"]:
         text_images(build_palette())
         print(f"wrote the status bar, exit sign and win screen for: {', '.join(IMAGE_TEXTS)}")
         return
@@ -905,6 +934,8 @@ def main():
     print(f"wrote palette, {len(art) + len(locked)} textures/flats, "
           f"{len(sprites) + len(more) + 3} sprites, status bar, faces, weapon and card icons, "
           "win screen")
+    if kept:
+        print(f"kept {len(kept)} files of real art (--force overwrites them)")
 
 
 if __name__ == "__main__":

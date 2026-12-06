@@ -5,7 +5,7 @@
 #
 #   dos    build the DOS version and run it in DOSBox-X (see run-dos.sh)
 #   debug  use the Debug build instead of Release
-#   art    regenerate the placeholder art first (overwrites data/ PNGs)
+#   art    regenerate the placeholder art first (real art is kept)
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)

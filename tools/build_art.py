@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""Builds game art in data/ from the generated sources in art/.
+
+    python tools/build_art.py
+
+The sources are PixelLab pictures (truecolor PNGs, any palette; mkpak
+dithers them to the game palette when packing). This script only arranges
+them into what the engine expects:
+
+art/faces/ -> data/hud/faces.png
+    base.png (healthy, looking ahead), grin.png, rage.png, p1..p4.png (the
+    base face increasingly hurt) and dead.png, all 32x32. Output: 26 frames
+    of 24x29, in the order src/hud.c expects: for each of 5 pain levels
+    straight, left, right, grin, rage; then dead. Built by code:
+      * left / right: the pupils moved to that side and the head shifted a
+        pixel, so the glance reads at this size;
+      * grin / rage when hurt: the injuries of that pain level (every pixel
+        where p<n> differs from base, outside the mouth) laid over them.
+
+art/weapons/ -> data/sprites/w_*.png
+    knife.png, pistol.png, shotgun.png, shotgun_open.png, shotgun_load.png:
+    first-person views, drawn 1:1 with their bottom edge at the bottom of
+    the 3D view, RIGHT pixels right of centre. Arms that leave the picture at a side are
+    extended along their own direction past the screen edge (a cut-off arm
+    would show in mid-screen). The other frames are moved copies (knife
+    swing, recoil), and the muzzle flashes are drawn here. The bottom LOWER
+    rows are cut off, so the weapons sit that much lower in the view.
+
+art/props/ -> data/sprites/{lamp,column,barrel}.png
+    Cropped to the object; the barrel is scaled to barrel height.
+    art/props/unused/ holds props with no thing type yet.
+"""
+
+from pathlib import Path
+
+import mkpak
+
+ROOT = Path(__file__).resolve().parent.parent
+ART = ROOT / "art"
+DATA = ROOT / "data"
+CLEAR = (0, 0, 0, 0)
+
+
+class Pic:
+    def __init__(self, w, h, px=None):
+        self.w, self.h = w, h
+        self.px = px if px is not None else [CLEAR] * (w * h)
+
+    @staticmethod
+    def load(path):
+        png = mkpak.read_png(path)
+        return Pic(png.width, png.height, [tuple(c) for c in png.rgba])
+
+    def get(self, x, y):
+        return self.px[y * self.w + x] if 0 <= x < self.w and 0 <= y < self.h else CLEAR
+
+    def set(self, x, y, c):
+        if 0 <= x < self.w and 0 <= y < self.h:
+            self.px[y * self.w + x] = c
+
+    def solid(self, x, y):
+        return self.get(x, y)[3] >= 128
+
+    def bbox(self):
+        pts = [(i % self.w, i // self.w) for i, c in enumerate(self.px) if c[3] >= 128]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    def crop(self, x0, y0, x1, y1):
+        out = Pic(x1 - x0 + 1, y1 - y0 + 1)
+        for y in range(out.h):
+            for x in range(out.w):
+                out.set(x, y, self.get(x0 + x, y0 + y))
+        return out
+
+    def save(self, path):
+        mkpak.write_png(path, self.w, self.h, self.px)
+
+
+# --- faces ---------------------------------------------------------------------
+
+FACE = 32
+FACE_W, FACE_H = 24, 29
+FACE_X, FACE_Y = 4, 3                 # crop of the 32x32 source
+EYES = (((11, 14), (12, 14)), ((17, 14), (18, 14)))   # (white, pupil); pupils right in base
+MOUTH = (9, 17, 22, 23)               # x0, y0, x1, y1: kept from grin/rage
+HEAD_ROWS = range(2, 24)              # rows moved for a glance (shoulders stay)
+DIFF = 24                             # colour difference that counts as an injury
+
+
+def load_face(name):
+    pic = Pic.load(ART / "faces" / f"{name}.png")
+    if (pic.w, pic.h) != (FACE, FACE):
+        raise SystemExit(f"art/faces/{name}.png must be {FACE}x{FACE}")
+    return pic
+
+
+def injuries(base, hurt):
+    marks = {}
+    for y in range(FACE):
+        for x in range(FACE):
+            if MOUTH[0] <= x <= MOUTH[2] and MOUTH[1] <= y <= MOUTH[3]:
+                continue
+            a, b = base.get(x, y), hurt.get(x, y)
+            if sum(abs(a[i] - b[i]) for i in range(3)) > DIFF:
+                marks[(x, y)] = b
+    return marks
+
+
+def marked(pic, marks):
+    out = Pic(pic.w, pic.h, pic.px[:])
+    for (x, y), c in marks.items():
+        out.set(x, y, c)
+    return out
+
+
+def glance(pic, side):
+    """side -1 = left, +1 = right."""
+    eyes = Pic(pic.w, pic.h, pic.px[:])
+    if side < 0:
+        for (wx, wy), (px, py) in EYES:
+            a, b = pic.get(wx, wy), pic.get(px, py)
+            eyes.set(wx, wy, b)
+            eyes.set(px, py, a)
+    out = Pic(pic.w, pic.h, eyes.px[:])
+    bg = pic.get(0, 0)
+    for y in HEAD_ROWS:
+        for x in range(pic.w):
+            out.set(x, y, src if (src := eyes.get(x - side, y))[3] else bg)
+    return out
+
+
+def build_faces():
+    base, grin, rage = load_face("base"), load_face("grin"), load_face("rage")
+    frames = []
+    for pic in [base] + [load_face(f"p{n}") for n in range(1, 5)]:
+        marks = injuries(base, pic)
+        frames += [pic, glance(pic, -1), glance(pic, +1), marked(grin, marks), marked(rage, marks)]
+    frames.append(load_face("dead"))
+    strip = Pic(FACE_W * len(frames), FACE_H)
+    for i, f in enumerate(frames):
+        face = f.crop(FACE_X, FACE_Y, FACE_X + FACE_W - 1, FACE_Y + FACE_H - 1)
+        for y in range(FACE_H):
+            for x in range(FACE_W):
+                strip.set(i * FACE_W + x, y, face.get(x, y))
+    strip.save(DATA / "hud" / "faces.png")
+    return 1
+
+
+# --- first-person weapons ----------------------------------------------------------
+
+VIEW_W = 320       # src/render.h R_VIEW_W
+PAD = 240          # room each side for extended arms (canvas stays centred)
+RIGHT = 48         # pixels the weapons sit right of centre: a right-handed hero
+BOB = 16           # sideways weapon bob when walking (MAXBOB in src/p_user.c)
+LOWER = 40         # pixels of the weapons below the bottom of the view
+
+
+def arm_cut(pic, col):
+    """The rows of the arm cut off at column col: its longest solid run
+    (other things, like a gun barrel, can touch the same column)."""
+    runs, run = [], []
+    for y in range(pic.h + 1):
+        if y < pic.h and pic.solid(col, y):
+            run.append(y)
+        elif run:
+            runs.append(run)
+            run = []
+    return max(runs, key=len) if runs else []
+
+
+def edge_direction(pic, edge, cut, inner, col):
+    """Direction (dx, dy per step) of the arm cut off at column col (rows
+    cut): from the middle of the arm at column inner, a few pixels in, to
+    the middle of the cut."""
+    near = [y for y in range(cut[0] - 8, cut[-1] + 9) if pic.solid(inner, y)]
+    if not near:
+        return None
+    a, b = sum(near) / len(near), sum(cut) / len(cut)
+    return (edge, (b - a) / abs(col - inner))
+
+
+def weapon_frame(src, arms, dx=0, dy=0):
+    """src moved by (dx, dy) on a canvas PAD wider each side, bottom edge
+    anchored. arms: the sides ("left", "right") where an arm is cut off by
+    the edge of the picture; those are extended along their direction (and,
+    when the frame moves up, the bottom of that arm too). Other arms at the
+    bottom edge are continued straight down."""
+    w, h = src.w + 2 * PAD, src.h
+    out = Pic(w, h)
+    for y in range(src.h):
+        for x in range(src.w):
+            if src.solid(x, y):
+                out.set(PAD + RIGHT + dx + x, dy + y, src.get(x, y))
+
+    x0, _, x1, _ = src.bbox()
+    for side in arms:
+        edge, col = (-1, x0) if side == "left" else (1, x1)
+        cut = arm_cut(src, col)
+        d = edge_direction(src, edge, cut, col - 8 * edge, col) if cut else None
+        if d is None:
+            raise SystemExit(f"no arm at the {side} edge")
+        starts = [(col, y) for y in cut]
+        if dy < 0:  # the bottom row moved up: extend it along the same arm
+            starts += [(x, src.h - 1) for x in range(src.w) if src.solid(x, src.h - 1)
+                       and (x - (x0 + x1) / 2) * edge > 0]
+        for sx, sy in starts:
+            c = src.get(sx, sy)
+            for t in range(1, w):
+                nx = PAD + RIGHT + dx + sx + d[0] * t
+                ny = dy + sy + round(d[1] * t)
+                if not (0 <= nx < w) or ny >= h:
+                    break
+                if out.get(nx, ny)[3] < 128:
+                    out.set(nx, ny, c)
+    # Anything else at the bottom edge (an arm leaving downwards) is
+    # continued straight down when the frame moves up.
+    for x in range(src.w):
+        if src.solid(x, src.h - 1):
+            for y in range(dy + src.h, h):
+                if out.get(PAD + RIGHT + dx + x, y)[3] < 128:
+                    out.set(PAD + RIGHT + dx + x, y, src.get(x, src.h - 1))
+    return out
+
+
+def flash(like, x, y, r):
+    """A muzzle flash centred on (x, y) of the source picture."""
+    out = Pic(like.w, like.h)
+    cx, cy = PAD + RIGHT + x, y
+    rings = ((r, (255, 120, 20, 255)), (r * 2 // 3, (255, 210, 60, 255)),
+             (r // 3, (255, 255, 230, 255)))
+    for rad, c in rings:
+        for yy in range(-rad, rad + 1):
+            for xx in range(-rad, rad + 1):
+                if xx * xx + yy * yy <= rad * rad:
+                    out.set(cx + xx, cy + yy, c)
+    for ddx, ddy in ((1, 0), (-1, 0), (0, -1), (1, -1), (-1, -1), (1, 1), (-1, 1)):
+        n = r + r // 2 if ddy <= 0 else r
+        for t in range(r // 2, n):
+            out.set(cx + ddx * t, cy + ddy * t, (255, 230, 90, 255))
+    return out
+
+
+def fit(lower, *pics):
+    """Drops the empty rows above all the frames of a weapon (they share a
+    height) and the bottom `lower` rows, which puts the weapon that much
+    lower on the screen (the game draws its bottom edge at the bottom of
+    the view)."""
+    top = min(p.bbox()[1] for p in pics if any(c[3] for c in p.px))
+    # Keep only the columns that can reach the screen: the view is VIEW_W
+    # wide around the centre the game puts at the middle of the picture,
+    # and walking bobs the weapon up to BOB pixels sideways.
+    left = pics[0].w // 2 - VIEW_W // 2 - BOB
+    return [p.crop(left, top, left + VIEW_W + 2 * BOB - 1, p.h - 1 - lower) for p in pics]
+
+
+def build_weapons():
+    def load(name):
+        """The picture without empty rows at the bottom: arms must reach
+        the bottom edge, which goes at the bottom of the view."""
+        pic = Pic.load(ART / "weapons" / f"{name}.png")
+        return pic.crop(0, 0, pic.w - 1, pic.bbox()[3])
+
+    out = {}
+
+    R, LR = ("right",), ("left", "right")
+    knife = load("knife")
+    out["w_knife"], out["w_knife2"], out["w_knife3"] = fit(LOWER,
+        weapon_frame(knife, R),              # ready
+        weapon_frame(knife, R, 14, 18),      # drawn back
+        weapon_frame(knife, R, -12, -20))    # thrust
+
+    pistol = load("pistol")
+    ready, recoil = weapon_frame(pistol, R), weapon_frame(pistol, R, 2, -7)
+    out["w_pistol"], out["w_pistol2"], out["w_pflash"] = fit(LOWER,
+        ready, recoil, flash(recoil, 36 + 2, 25 - 7, 9))
+
+    shotgun = load("shotgun")
+    recoil = weapon_frame(shotgun, R, 3, -8)
+    out["w_sgun"], out["w_sgun2"], out["w_sgun3"], out["w_sgun4"], out["w_sflash"] = fit(LOWER,
+        weapon_frame(shotgun, R), recoil,
+        weapon_frame(load("shotgun_open"), R), weapon_frame(load("shotgun_load"), LR),
+        flash(recoil, 38 + 3, 20 - 8, 13))
+
+    for name, pic in out.items():
+        pic.save(DATA / "sprites" / f"{name}.png")
+    return len(out)
+
+
+# --- props ---------------------------------------------------------------------------
+
+PROPS = {"lamp": None, "column": None, "barrel": 36}   # name: height to scale to
+
+
+def scaled(pic, height):
+    """Box-filtered downscale (alpha-weighted), keeping the aspect ratio."""
+    width = max(1, round(pic.w * height / pic.h))
+    out = Pic(width, height)
+    for y in range(height):
+        for x in range(width):
+            fx0, fx1 = x * pic.w / width, (x + 1) * pic.w / width
+            fy0, fy1 = y * pic.h / height, (y + 1) * pic.h / height
+            acc, wsum, area = [0, 0, 0], 0.0, 0.0
+            for sy in range(int(fy0), min(pic.h, int(fy1 + 0.999))):
+                for sx in range(int(fx0), min(pic.w, int(fx1 + 0.999))):
+                    cover = (min(fx1, sx + 1) - max(fx0, sx)) * (min(fy1, sy + 1) - max(fy0, sy))
+                    c = pic.get(sx, sy)
+                    a = c[3] / 255 * cover
+                    for i in range(3):
+                        acc[i] += c[i] * a
+                    wsum += a
+                    area += cover
+            if wsum / area >= 0.5:
+                out.set(x, y, tuple(round(v / wsum) for v in acc) + (255,))
+    return out
+
+
+def build_props():
+    for name, height in PROPS.items():
+        pic = Pic.load(ART / "props" / f"{name}.png")
+        pic = pic.crop(*pic.bbox())
+        if height:
+            pic = scaled(pic, height)
+        pic.save(DATA / "sprites" / f"{name}.png")
+    return len(PROPS)
+
+
+def main():
+    faces = build_faces()
+    weapons = build_weapons()
+    props = build_props()
+    print(f"wrote {faces} face strip, {weapons} weapon sprites, {props} props")
+
+
+if __name__ == "__main__":
+    main()
