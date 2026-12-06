@@ -144,8 +144,11 @@ void p_ticker(const ticcmd_t *cmd)
 
     if (cmd->use)
         p_use_lines(&player);
+    p_tick_weapon(&player, cmd);
     p_run_movers();
 
+    if (player.bonustics > 0)
+        player.bonustics--;
     if (player.message_tics > 0 && --player.message_tics == 0)
         player.message = NULL;
 }

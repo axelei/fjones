@@ -11,8 +11,7 @@
      "light": 192, "lower": "step1",
      "poly": [[64, -192], [64, -64], [192, -64], [192, -192]]},
 
-    {"id": "door1", "type": "door", "floor": 0, "ceil": 128, "upper": "door1",
-     "wall": "doortrak", "light": 160,
+    {"id": "door1", "type": "door", "lock": "red", "floor": 0, "ceil": 128, "light": 160,
      "poly": [[256, 224], [256, 256], [384, 256], [384, 224]]},
 
     {"id": "corridor", "floor": 0, "ceil": 128, "floortex": "floor2", "wall": "metal1",
@@ -72,6 +71,7 @@
     {"type": "column", "x": 224, "y": 184},
     {"type": "column", "x": 416, "y": 184},
     {"type": "medkit", "x": 128, "y": -128},
+    {"type": "redcard", "x": 96, "y": -96},
 
     {"type": "lamp", "x": 48, "y": 688},
     {"type": "lamp", "x": 720, "y": 688},
@@ -85,6 +85,12 @@
     {"type": "barrel", "x": 1016, "y": -216},
     {"type": "barrel", "x": 1010, "y": 170},
     {"type": "barrel", "x": 860, "y": -200},
-    {"type": "medkit", "x": 864, "y": -64}
+    {"type": "medkit", "x": 864, "y": -64},
+
+    {"type": "shotgun", "x": 980, "y": 40},
+    {"type": "shells", "x": 740, "y": -60},
+    {"type": "clip", "x": 500, "y": -200},
+    {"type": "clip", "x": 300, "y": 1150},
+    {"type": "shells", "x": 720, "y": 1150}
   ]
 }

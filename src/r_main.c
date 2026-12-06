@@ -214,6 +214,15 @@ const uint8_t *r_light_colormap(int lightlevel)
     return scalelight[light][MAXLIGHTSCALE - 1];
 }
 
+const uint8_t *r_colormap(int level)
+{
+    if (level < 0)
+        level = 0;
+    if (level >= NUMCOLORMAPS)
+        level = NUMCOLORMAPS - 1;
+    return colormaps + level * 256;
+}
+
 void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
 {
     viewx = x;

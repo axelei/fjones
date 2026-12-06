@@ -2,8 +2,8 @@
 #define FJ_PLAY_H
 
 /*
- * Game simulation ("playsim"): things, the player, movement and collision,
- * doors and lifts. Runs at a fixed GAME_TICK_HZ.
+ * Game simulation ("playsim"): things, the player, weapons, movement and
+ * collision, doors and lifts. Runs at a fixed GAME_TICK_HZ.
  */
 
 #include <stdbool.h>
@@ -19,7 +19,21 @@
 #define MF_NODRAW     0x08 /* not rendered (the player) */
 #define MF_EXIT       0x10 /* using it ends the level */
 
-typedef enum { PICKUP_NONE, PICKUP_HEALTH } pickup_t;
+typedef enum {
+    WP_MELEE, WP_PISTOL, WP_SHOTGUN, WP_SLOT4, WP_SLOT5, WP_SLOT6,
+    NUMWEAPONS,
+    WP_NONE = -1
+} weapontype_t;
+
+typedef enum { AM_BULLETS, AM_SHELLS, NUMAMMO, AM_NONE = -1 } ammotype_t;
+
+/* Keycards; card = lock - 1 (see LOCK_* in level.h). */
+typedef enum { CARD_RED, CARD_YELLOW, NUMCARDS } card_t;
+
+typedef enum {
+    PICKUP_NONE, PICKUP_HEALTH, PICKUP_BULLETS, PICKUP_SHELLS, PICKUP_SHOTGUN,
+    PICKUP_REDCARD, PICKUP_YELLOWCARD
+} pickup_t;
 
 typedef struct {
     const char *name;   /* type name used in maps */
@@ -28,6 +42,7 @@ typedef struct {
     int flags;
     pickup_t pickup;
     int amount;
+    int score;
     const char *message;
 } mobjinfo_t;
 
@@ -45,11 +60,34 @@ typedef struct mobj_s {
     struct mobj_s *next, *prev;    /* all things */
 } mobj_t;
 
+/* What the player carries from one level to the next. */
+typedef struct {
+    int health, armor;
+    int ammo[NUMAMMO];
+    bool weaponowned[NUMWEAPONS];
+    weapontype_t readyweapon;
+    long score;
+} player_stats_t;
+
+/* The first-person weapon sprite ("player sprite"). */
+typedef enum { PSP_READY, PSP_LOWER, PSP_RAISE, PSP_FIRE } psp_phase_t;
+typedef struct {
+    psp_phase_t phase;
+    int step, tics;  /* position in the weapon's fire sequence */
+    fixed_t sy;      /* lowered by this much (weapon switching) */
+    int flashtics;   /* muzzle flash shown while > 0 */
+} psprite_t;
+
 typedef struct {
     mobj_t *mo;
     fixed_t viewz, viewheight, deltaviewheight;
     fixed_t bob;
-    int health, armor;
+    player_stats_t stats;
+    bool cards[NUMCARDS]; /* keycards: only for the current level */
+    weapontype_t pendingweapon;
+    psprite_t psp;
+    int attacktics;  /* how long fire has been held */
+    int bonustics;   /* > 0 after a weapon pickup (the face grins) */
     const char *message;
     int message_tics;
 } player_t;
@@ -59,6 +97,8 @@ typedef struct {
     int side;     /* -40..40, positive = right */
     int turn;     /* angle delta >> 16, positive = left */
     bool use;
+    bool attack;
+    weapontype_t weapon; /* weapon to switch to, or WP_NONE */
 } ticcmd_t;
 
 extern player_t player;
@@ -66,9 +106,10 @@ extern mobj_t *mobjs;     /* list of all things */
 extern unsigned leveltime;
 extern bool level_exited; /* set when the player uses the exit */
 
-/* Loads a map and spawns its things. Returns NULL on success, or an error
-   message. */
-const char *p_setup_level(const char *map);
+/* Loads a map and spawns its things. The player gets `carry` (health,
+   weapons, ammo, score from the previous level), or a new game's kit if
+   NULL. Returns NULL on success, or an error message. */
+const char *p_setup_level(const char *map, const player_stats_t *carry);
 void p_free_level(void);
 void p_ticker(const ticcmd_t *cmd);
 
@@ -91,5 +132,37 @@ extern fixed_t tmfloorz, tmceilingz;
 void p_use_lines(player_t *pl);
 void p_run_movers(void);
 void p_free_movers(void);
+
+/* p_weapon.c */
+typedef struct {
+    const char *sprite;
+    int tics;
+    bool fire;          /* the shot/swing happens on this frame */
+} weaponframe_t;
+
+typedef struct {
+    const char *name;   /* NULL: slot not implemented yet */
+    ammotype_t ammo;
+    int per_shot;
+    const char *ready;  /* sprite while idle */
+    const weaponframe_t *frames;
+    int numframes;
+    const char *flash;  /* muzzle flash sprite, or NULL */
+    int flashtics;
+} weaponinfo_t;
+
+extern const weaponinfo_t weaponinfo[NUMWEAPONS];
+extern const int maxammo[NUMAMMO];
+
+/* Resolves the weapon sprites; returns NULL or an error message. */
+const char *p_init_weapons(void);
+player_stats_t p_new_game_stats(void);
+void p_bring_up_weapon(player_t *pl);
+void p_tick_weapon(player_t *pl, const ticcmd_t *cmd);
+/* Sprite numbers to draw for the weapon and its flash (-1 = none). */
+int p_weapon_sprite(const player_t *pl);
+int p_flash_sprite(const player_t *pl);
+/* Gives a pickup's contents; false if the player can't use it (yet). */
+bool p_give_pickup(player_t *pl, const mobjinfo_t *info);
 
 #endif

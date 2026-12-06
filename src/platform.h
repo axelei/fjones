@@ -15,6 +15,7 @@
    them directly. Extended keys (arrows) share codes with the numeric keypad. */
 enum {
     KEY_ESCAPE = 0x01,
+    KEY_1      = 0x02, /* 1..9, 0 are consecutive */
     KEY_TAB    = 0x0F,
     KEY_W      = 0x11,
     KEY_E      = 0x12,

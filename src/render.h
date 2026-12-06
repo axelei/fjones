@@ -46,6 +46,8 @@ void r_free_resources(void);
 
 /* Colormap for a sector light level at close range (for the weapon). */
 const uint8_t *r_light_colormap(int lightlevel);
+/* Light table `level`: 0 = full bright .. 31 = darkest. */
+const uint8_t *r_colormap(int level);
 
 /* Renders the current level from the given viewpoint. */
 void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle);

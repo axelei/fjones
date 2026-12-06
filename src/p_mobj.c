@@ -11,12 +11,18 @@
 #define VIEWHEIGHT (41 * FRACUNIT)
 
 static const mobjinfo_t mobjinfo[] = {
-    { "player", NULL,     16, 56, MF_SOLID | MF_NODRAW,     PICKUP_NONE,   0,  NULL },
-    { "lamp",   "lamp",   12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,   0,  NULL },
-    { "column", "column", 12, 64, MF_SOLID,                 PICKUP_NONE,   0,  NULL },
-    { "barrel", "barrel", 10, 32, MF_SOLID,                 PICKUP_NONE,   0,  NULL },
-    { "medkit", "medkit", 16, 16, MF_SPECIAL,               PICKUP_HEALTH, 25, "PICKED UP A MEDKIT" },
-    { "exit",   "exit",   16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,   0,  NULL },
+    /* name      sprite      r   h   flags                    pickup          amount score message */
+    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW,     PICKUP_NONE,    0,  0,   NULL },
+    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   NULL },
+    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   NULL },
+    { "barrel",  "barrel",   10, 32, MF_SOLID,                 PICKUP_NONE,    0,  0,   NULL },
+    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   NULL },
+    { "medkit",  "medkit",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  "PICKED UP A MEDKIT" },
+    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  "PICKED UP A CLIP" },
+    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  "PICKED UP 4 SHELLS" },
+    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, "YOU GOT THE SHOTGUN!" },
+    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  "PICKED UP A RED KEYCARD" },
+    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, "PICKED UP A YELLOW KEYCARD" },
 };
 
 mobj_t *mobjs;
@@ -105,7 +111,7 @@ void p_free_level(void)
     level_free();
 }
 
-const char *p_setup_level(const char *map)
+const char *p_setup_level(const char *map, const player_stats_t *carry)
 {
     static char error[96];
 
@@ -147,8 +153,9 @@ const char *p_setup_level(const char *map)
 
     leveltime = 0;
     level_exited = false;
-    player.health = 100;
-    player.armor = 0;
+    player.stats = carry ? *carry : p_new_game_stats();
+    memset(player.cards, 0, sizeof player.cards); /* keycards don't carry over */
+    p_bring_up_weapon(&player);
     player.viewheight = VIEWHEIGHT;
     player.viewz = player.mo->z + VIEWHEIGHT;
     return NULL;

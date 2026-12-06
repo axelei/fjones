@@ -34,7 +34,10 @@ starting there) may also give "xoff", "yoff", "unpeg_upper", "unpeg_lower".
 Sector types: "door" starts closed and opens to its "ceil"; "lift" starts
 at its "floor" and lowers to "low" (default: its lowest neighbour floor).
 Solid walls of a door sector (its tracks) are lower-unpegged so they stay
-put while the door moves.
+put while the door moves. A door with "lock": "red" or "yellow" only opens
+for a player holding that keycard; unless the sector says otherwise its
+face ("upper") and tracks ("wall") get the matching colored textures
+(doorred/trakred, dooryel/trakyel).
 
 Binary format (little-endian), counts in header order:
 
@@ -44,7 +47,9 @@ Binary format (little-endian), counts in header order:
     names       char[32] each: texture, flat and thing type names
     vertices    i32 x, i32 y (16.16 fixed point)
     sectors     i16 floor, i16 ceil, i16 alt, u16 floor flat, u16 ceil flat
-                (0xFFFF = sky), u8 light, u8 type (0 normal, 1 door, 2 lift)
+                (0xFFFF = sky), u8 light, u8 type: low 4 bits the kind
+                (0 normal, 1 door, 2 lift), high 4 bits the lock
+                (0 none, 1 red, 2 yellow)
     sides       i16 xoff, i16 yoff, u16 upper, u16 lower, u16 mid
                 (0xFFFF = none), u16 sector
     lines       u16 v1, u16 v2, u16 flags, u16 side[2] (0xFFFF = none)
@@ -62,7 +67,7 @@ import math
 import struct
 
 MAGIC = b"FJMP"
-VERSION = 2
+VERSION = 3
 NONE = 0xFFFF
 # Partition lines tried per BSP node; more segs than this are sampled.
 MAX_CANDIDATES = 48
@@ -73,6 +78,8 @@ ML_DONTPEGTOP = 8
 ML_DONTPEGBOTTOM = 16
 
 SECTOR_TYPES = {None: 0, "door": 1, "lift": 2}
+LOCKS = {None: 0, "red": 1, "yellow": 2}
+LOCK_TEXTURES = {"red": ("doorred", "trakred"), "yellow": ("dooryel", "trakyel")}
 FRONT, BACK, SPLIT = 0, 1, 2
 
 
@@ -123,7 +130,15 @@ class Builder:
         self.src = src
         self.data_dir = data_dir
         defaults = src.get("defaults", {})
-        self.sectors = [{**defaults, **s} for s in src["sectors"]]
+        self.sectors = []
+        for s in src["sectors"]:
+            merged = {**defaults, **s}
+            lock = s.get("lock")
+            if lock in LOCK_TEXTURES:  # colored face and tracks unless given
+                face, track = LOCK_TEXTURES[lock]
+                merged["upper"] = s.get("upper", face)
+                merged["wall"] = s.get("wall", track)
+            self.sectors.append(merged)
         self.names, self.name_index = [], {}
 
     def name(self, name, kind):
@@ -331,6 +346,9 @@ class Builder:
             kind = s.get("type")
             if kind not in SECTOR_TYPES:
                 raise MapError(f"sector {si}: unknown type '{kind}'")
+            lock = s.get("lock")
+            if lock not in LOCKS or (lock and kind != "door"):
+                raise MapError(f"sector {si}: 'lock' must be red or yellow, on a door")
             floor, ceil, alt = s["floor"], s["ceil"], 0
             if kind == "door":
                 alt, ceil = ceil, floor
@@ -343,7 +361,7 @@ class Builder:
                 self.name(s["floortex"], "flat"),
                 NONE if ceiltex == "sky" else self.name(ceiltex, "flat"),
                 max(0, min(255, s.get("light", 160))),
-                SECTOR_TYPES[kind]))
+                SECTOR_TYPES[kind] | LOCKS[lock] << 4))
 
         self.segs, self.subsectors, self.nodes = [], [], []
         self.build_bsp(segs)

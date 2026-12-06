@@ -28,7 +28,9 @@ placeholder art first. See *Requirements* below for the tools they need.
 | Left, Right | turn (strafe while Alt is held) |
 | A / `,`, D / `.` | strafe left / right |
 | Shift | run |
-| Space / E | use (open doors, call lifts) |
+| Space / E | use (open doors, call lifts, press the exit) |
+| Ctrl | fire (hold to keep firing) |
+| 1-6 | select weapon: 1 knife, 2 pistol, 3 double-barrel shotgun (4-6 not yet) |
 | F5 | detail: high (320 columns), low (160), potato (80) |
 | F12 | frame counter on/off |
 | Esc | back to the title screen; on the title screen, quit |
@@ -58,7 +60,9 @@ src/
   p_map.c           collision against lines and things
   p_user.c          player movement, view bob, step smoothing
   p_spec.c          doors, lifts, the use key
-  hud.c           status bar, weapon, messages
+  p_weapon.c        weapons: switching, firing, ammo, pickups
+  hud.c           status bar (ammo, health, face, weapon slots, score),
+                  first-person weapon, messages
   platform.h      the host interface: input, timing, palette, present
   platform/
     plat_sdl3.c   Windows, Linux, macOS (SDL3)
@@ -156,8 +160,11 @@ broken map is reported straight away.
 `level01` is hand-made. `level02`-`level16` are placeholders made by
 `tools/gen_placeholder_levels.py`: grids of rooms (2x2 growing to 5x4)
 joined by doors, corridors, stairs and lifts, with the exit in the room
-farthest from the start. Rerunning it overwrites them; replace them with
-real maps of the same names whenever you like.
+farthest from the start. From level 3 a door on the way to the exit needs
+the red keycard, and from level 7 a second one needs the yellow card; each
+card lies where it can be reached before its door, usually in a side room.
+Rerunning it overwrites them; replace them with real maps of the same names
+whenever you like.
 
 A level is a JSON file of sectors, each a polygon with floor/ceiling
 heights, textures and light, plus things. The builder finds which edges are
@@ -183,9 +190,30 @@ sensible upper/lower textures, and builds the BSP. A trimmed example:
 `name` (up to 31 characters) is shown when the level starts and on the
 summary screen. Sector `type` can be `door` (opens on use, closes after a
 few seconds) or `lift` (lowers to its lowest neighbour, waits, comes back).
+A door with `"lock": "red"` or `"lock": "yellow"` opens only for a player
+holding that keycard (otherwise it says which card is needed); it gets
+red/yellow banded door and track textures unless the sector names its own.
 Thing types: `player` (exactly one), `exit`, `lamp`, `column`, `barrel`,
-`medkit`. See `data/maps/level01.json` and the docstring of
-`tools/mapbuild.py` for all options.
+and pickups: `medkit` (+25 health), `clip` (10 bullets), `shells` (4
+shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
+owned), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
+docstring of `tools/mapbuild.py` for all options.
+
+### Player and weapons
+
+A new game starts with the knife and the pistol and 50 bullets. The
+shotgun is found in the levels. Health, weapons, ammo (max 200 bullets, 50
+shells) and score carry over from level to level. Switching weapons lowers
+the current one out of view and raises the new one; firing with no ammo
+switches to the best weapon that has some. Weapons, ammo and frame timings
+are defined in `src/p_weapon.c`; slots 4-6 are reserved for later weapons.
+Pickups add to the score. Keycards only count for the level they are found
+in: a new level starts without any.
+
+The status bar shows ammo for the weapon in hand, health, the player's face
+(five stages of injury, glancing around, grinning after a new weapon,
+gritting teeth while firing for long), the six weapon slots (owned, missing,
+selected), the score (up to six digits) and the keycards held.
 
 ## Requirements
 

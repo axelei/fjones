@@ -313,12 +313,12 @@
   {
    "floortex": "floor2",
    "ceiltex": "ceil2",
-   "wall": "doortrak",
+   "wall": "metal1",
    "light": 168,
    "type": "door",
    "floor": 48,
    "ceil": 160,
-   "upper": "door1",
+   "lock": "red",
    "poly": [
     [
      480,
@@ -421,19 +421,34 @@
    "y": 152
   },
   {
+   "type": "barrel",
+   "x": 944,
+   "y": 368
+  },
+  {
+   "type": "barrel",
+   "x": 592,
+   "y": 144
+  },
+  {
+   "type": "shotgun",
+   "x": 688,
+   "y": 336
+  },
+  {
+   "type": "redcard",
+   "x": 768,
+   "y": 352
+  },
+  {
    "type": "lamp",
    "x": 120,
    "y": 360
   },
   {
-   "type": "barrel",
-   "x": 400,
-   "y": 368
-  },
-  {
-   "type": "barrel",
-   "x": 112,
-   "y": 144
+   "type": "lamp",
+   "x": 392,
+   "y": 152
   },
   {
    "type": "exit",
@@ -449,6 +464,16 @@
    "type": "lamp",
    "x": 360,
    "y": 664
+  },
+  {
+   "type": "barrel",
+   "x": 368,
+   "y": 880
+  },
+  {
+   "type": "clip",
+   "x": 336,
+   "y": 688
   }
  ]
 }

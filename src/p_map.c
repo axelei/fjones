@@ -88,17 +88,9 @@ bool p_check_position(mobj_t *mo, fixed_t x, fixed_t y)
 static void touch_special(mobj_t *special)
 {
     const mobjinfo_t *info = special->info;
-    switch (info->pickup) {
-    case PICKUP_HEALTH:
-        if (player.health >= 100)
-            return; /* leave it for later */
-        player.health += info->amount;
-        if (player.health > 100)
-            player.health = 100;
-        break;
-    default:
-        return;
-    }
+    if (!p_give_pickup(&player, info))
+        return; /* not needed now: leave it for later */
+    player.stats.score += info->score;
     player.message = info->message;
     player.message_tics = 2 * 35;
     p_remove_mobj(special);

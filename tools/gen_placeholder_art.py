@@ -89,6 +89,35 @@ class Image:
             for x in range(max(0, x0), min(self.w, x1)):
                 self.px[y * self.w + x] = P(ramp, shade + rng.randint(-noise, noise))
 
+    def line(self, x0, y0, x1, y1, c, width=1):
+        steps = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(steps + 1):
+            x = round(x0 + (x1 - x0) * i / steps)
+            y = round(y0 + (y1 - y0) * i / steps)
+            self.rect(x - width // 2, y - width // 2, x - width // 2 + width,
+                      y - width // 2 + width, c)
+
+    def disc(self, cx, cy, r, c):
+        for y in range(-r, r + 1):
+            for x in range(-r, r + 1):
+                if x * x + y * y <= r * r + r:
+                    self.set(cx + x, cy + y, c)
+
+    def blit(self, other, dx, dy, skip=TRANSPARENT):
+        for y in range(other.h):
+            for x in range(other.w):
+                c = other.px[y * other.w + x]
+                if c != skip:
+                    self.set(dx + x, dy + y, c)
+
+    def scaled(self, k):
+        """Nearest-neighbour enlargement by an integer factor."""
+        out = Image(self.w * k, self.h * k)
+        for y in range(out.h):
+            row = self.px[(y // k) * self.w:(y // k + 1) * self.w]
+            out.px[y * out.w:(y + 1) * out.w] = bytes(c for c in row for _ in range(k))
+        return out
+
     def bevel(self, x0, y0, x1, y1, ramp, light, dark):
         for x in range(x0, x1):
             self.set(x, y0, P(ramp, light))
@@ -221,6 +250,31 @@ def tex_door(rng):
         for y in range(112, 124):
             img.set(x, y, P(YELLOW, 11) if ((x + y) // 6) % 2 else P(GRAY, 2))
     return img
+
+
+def tex_door_locked(ramp):
+    """A door needing a keycard: the plain door with a band, light and
+    stripes in the card's color."""
+    def make(rng):
+        img = tex_door(rng)
+        img.rect(0, 53, 64, 59, P(ramp, 11))
+        img.rect(0, 53, 64, 54, P(ramp, 14))
+        img.rect(26, 54, 38, 58, P(ramp, 15))
+        for x in range(0, 64):
+            for y in range(112, 124):
+                img.set(x, y, P(ramp, 11) if ((x + y) // 6) % 2 else P(GRAY, 2))
+        return img
+    return make
+
+
+def tex_doortrak_locked(ramp):
+    def make(rng):
+        img = tex_doortrak(rng)
+        for y in range(0, 128, 16):
+            img.rect(0, y, 16, y + 6, P(ramp, 10))
+            img.rect(0, y, 16, y + 1, P(ramp, 13))
+        return img
+    return make
 
 
 def tex_doortrak(rng):
@@ -411,28 +465,267 @@ def spr_exit(rng, font):
     return img
 
 
-def spr_gun(rng):
-    """First-person weapon, drawn at the bottom centre of the view."""
-    img = Image(64, 56, TRANSPARENT)
-    img.rect(26, 0, 38, 30, P(STEEL, 5))      # barrel
-    img.rect(28, 0, 30, 30, P(STEEL, 10))
-    img.rect(24, 0, 40, 4, P(STEEL, 3))
-    img.rect(20, 22, 44, 48, P(STEEL, 6))     # body
-    img.rect(20, 22, 22, 48, P(STEEL, 10))
-    img.rect(26, 30, 38, 40, P(TEAL, 13))     # energy cell
-    img.rect(29, 32, 35, 38, P(TEAL, 15))
-    img.rect(14, 40, 50, 56, P(SKIN, 8))      # hand
-    img.rect(14, 40, 50, 42, P(SKIN, 11))
-    for x in (20, 28, 36, 44):
-        img.rect(x, 42, x + 1, 56, P(SKIN, 5))
+# --- first-person weapons ---------------------------------------------------
+# Drawn with their bottom edge at the bottom of the 3D view, centred. All
+# frames of a weapon share one canvas size so they line up; the flash
+# sprites only contain the muzzle flash (drawn full bright on top).
+
+def hand(img, x0, y0, x1, y1):
+    """A gloveless fist seen from behind: rounded knuckles, shaded sides."""
+    w = x1 - x0
+    for x in range(x0, x1):
+        t = (x - x0) / max(1, w - 1)
+        edge = min(x - x0, x1 - 1 - x)
+        top = y0 + max(0, 3 - edge)              # rounded corners
+        shade = 9 - round(abs(t - 0.4) * 6)      # lit from the left
+        for y in range(top, y1):
+            img.set(x, y, P(SKIN, shade - (1 if y > y0 + 10 else 0)))
+        img.set(x, top, P(SKIN, min(15, shade + 3)))
+    for x in range(x0 + w // 4, x1 - 2, max(3, w // 4)):  # knuckle creases
+        img.rect(x, y0 + 2, x + 1, y0 + 7, P(SKIN, 5))
+
+
+def knife_frame(pose):
+    """pose 0: ready, 1: drawn back, 2: thrust."""
+    img = Image(96, 80, TRANSPARENT)
+    tip, base = {0: ((58, 14), (44, 52)), 1: ((70, 30), (58, 62)), 2: ((48, 0), (46, 40))}[pose]
+    img.line(base[0], base[1], tip[0], tip[1], P(STEEL, 9), 5)      # blade
+    img.line(base[0] - 1, base[1], tip[0] - 1, tip[1], P(STEEL, 13), 1)
+    img.line(base[0] - 7, base[1] + 1, base[0] + 7, base[1] - 1, P(STEEL, 3), 3)  # guard
+    img.line(base[0], base[1] + 2, base[0] + 3, base[1] + 14, P(BROWN, 3), 6)    # grip
+    hy = base[1] + 6
+    hand(img, base[0] - 10, hy, base[0] + 14, 80)
     return img
+
+
+def pistol_frame(recoil):
+    img = Image(64, 80, TRANSPARENT)
+    up = 6 if recoil else 0
+    y = 26 - up
+    img.rect(25, y, 39, y + 18, P(STEEL, 4))       # slide, seen from behind
+    img.rect(25, y, 27, y + 18, P(STEEL, 9))
+    img.rect(29, y - 3, 35, y, P(STEEL, 3))        # rear sight
+    img.rect(31, y - 3, 33, y - 1, P(GRAY, 1))
+    img.rect(27, y + 18, 37, y + 32, P(STEEL, 3))  # frame and grip
+    hand(img, 14, y + 26, 50, 80)                  # both hands around the grip
+    img.rect(30, y + 26, 34, y + 34, P(SKIN, 10))  # thumbs
+    return img
+
+
+def pistol_flash():
+    img = Image(64, 80, TRANSPARENT)
+    cx, cy = 32, 12
+    img.disc(cx, cy, 8, P(ORANGE, 12))
+    img.disc(cx, cy, 5, P(YELLOW, 14))
+    img.disc(cx, cy, 2, P(GRAY, 15))
+    for dx, dy in ((10, 0), (-10, 0), (0, -10), (7, -7), (-7, -7)):
+        img.line(cx, cy, cx + dx, cy + dy, P(YELLOW, 13))
+    return img
+
+
+def shotgun_frame(pose):
+    """pose 0: ready, 1: recoil, 2: broken open, 3: loading shells."""
+    img = Image(112, 80, TRANSPARENT)
+    up = 8 if pose == 1 else 0
+    if pose >= 2:
+        # Barrels tipped down: only their back ends show, low in the view.
+        img.rect(42, 44, 70, 56, P(STEEL, 3))
+        img.disc(49, 48, 5, P(GRAY, 1))
+        img.disc(63, 48, 5, P(GRAY, 1))
+        img.rect(36, 56, 76, 72, P(BROWN, 6))      # stock
+        hand(img, 20, 58, 48, 80)
+        if pose == 3:
+            img.rect(72, 46, 92, 52, P(RED, 10))   # two shells in hand
+            img.rect(72, 53, 92, 59, P(RED, 10))
+            img.rect(90, 46, 94, 59, P(YELLOW, 12))
+            hand(img, 74, 58, 104, 80)
+        else:
+            hand(img, 70, 62, 98, 80)
+        return img
+    y = 12 - up
+    # Two barrels side by side, seen from behind: they narrow towards the
+    # muzzle (perspective), with a rib and sight bead on top.
+    for row in range(36):
+        t = row / 35                       # 0 at the muzzle end, 1 near us
+        half = round(4 + 3 * t)
+        for side in (-1, 1):
+            cx = 56 + side * round(4 + 3 * t)
+            img.rect(cx - half, y + row, cx + half, y + row + 1, P(STEEL, 4))
+            img.set(cx - half + 1, y + row, P(STEEL, 10))
+        img.set(56, y + row, P(STEEL, 2))   # gap between the barrels
+    img.rect(55, y - 2, 58, y + 1, P(GRAY, 14))    # sight bead
+    img.rect(38, y + 34, 74, y + 52, P(BROWN, 7))  # fore-end
+    img.rect(38, y + 34, 74, y + 36, P(BROWN, 10))
+    hand(img, 22, y + 44, 52, 80)
+    hand(img, 62, y + 48, 92, 80)
+    return img
+
+
+def shotgun_flash():
+    img = Image(112, 80, TRANSPARENT)
+    for cx in (49, 63):
+        img.disc(cx, 6, 9, P(ORANGE, 12))
+        img.disc(cx, 6, 5, P(YELLOW, 14))
+        img.disc(cx, 6, 2, P(GRAY, 15))
+    return img
+
+
+# --- pickups (world sprites) ---------------------------------------------------
+
+def spr_clip(rng):
+    img = Image(10, 16, TRANSPARENT)
+    img.rect(1, 3, 9, 16, P(STEEL, 4))
+    img.rect(1, 3, 3, 16, P(STEEL, 9))
+    img.rect(2, 0, 8, 3, P(YELLOW, 10))
+    return img
+
+
+def spr_shells(rng):
+    img = Image(22, 12, TRANSPARENT)
+    img.rect(0, 4, 22, 12, P(RED, 7))
+    img.rect(0, 4, 22, 5, P(RED, 10))
+    for x in range(2, 20, 4):
+        img.rect(x, 0, x + 3, 4, P(RED, 11))
+        img.rect(x, 3, x + 3, 4, P(YELLOW, 11))
+    return img
+
+
+def keycard(ramp):
+    """10x11 keycard: colored body, white stripe, gold chip."""
+    img = Image(10, 11, TRANSPARENT)
+    img.rect(0, 0, 10, 11, P(ramp, 10))
+    img.rect(0, 0, 10, 1, P(ramp, 14))
+    img.rect(0, 0, 1, 11, P(ramp, 13))
+    img.rect(0, 3, 10, 5, P(GRAY, 15))
+    img.rect(2, 7, 5, 9, P(YELLOW, 12))
+    img.rect(9, 1, 10, 11, P(ramp, 6))
+    return img
+
+
+def spr_sgun_pickup(rng):
+    img = Image(56, 12, TRANSPARENT)
+    img.rect(0, 2, 34, 5, P(STEEL, 5))     # barrels
+    img.rect(0, 5, 34, 8, P(STEEL, 4))
+    img.rect(0, 2, 34, 3, P(STEEL, 10))
+    img.rect(30, 1, 40, 9, P(STEEL, 3))    # action
+    img.rect(40, 2, 56, 10, P(BROWN, 7))   # stock
+    img.rect(40, 2, 56, 3, P(BROWN, 10))
+    return img
+
+
+# --- status bar face ---------------------------------------------------------
+# 24x29 frames: for each of 5 pain levels (healthy .. badly hurt) the face
+# looking straight, left, right, grinning, and in a rage; then a dead face.
+
+FACE_W, FACE_H = 24, 29
+
+
+def face(rng, pain, kind):
+    img = Image(FACE_W, FACE_H, P(GRAY, 1))
+    dead = kind == "dead"
+    skin = STEEL if dead else SKIN
+    shift = {"left": -1, "right": 1}.get(kind, 0)
+    cx = 12 + shift
+    for y in range(4, 28):  # head
+        half = int(9.5 * (1 - ((y - 15) / 13.5) ** 2) ** 0.5)
+        shade = 9 - pain // 2 if not dead else 7
+        for x in range(cx - half, cx + half + 1):
+            img.set(x, y, P(skin, shade - (1 if x > cx + 4 else 0)))
+    img.rect(cx - 8, 2, cx + 9, 8, P(BROWN, 3))      # hair
+    img.rect(cx - 9, 7, cx + 10, 9, P(TEAL, 9))      # headband
+    # Eyes
+    for ex in (cx - 5, cx + 3):
+        if dead:
+            img.line(ex, 12, ex + 2, 14, P(RED, 6))
+            img.line(ex + 2, 12, ex, 14, P(RED, 6))
+            continue
+        img.rect(ex, 12, ex + 3, 14, P(GRAY, 15))
+        look = {"left": 0, "right": 2}.get(kind, 1)
+        img.set(ex + look, 12, P(GRAY, 1))
+        img.set(ex + look, 13, P(GRAY, 1))
+        if pain >= 3:
+            img.rect(ex, 12, ex + 3, 13, P(skin, 6))  # heavy eyelids
+    # Brows
+    if kind == "rampage":
+        img.line(cx - 6, 9, cx - 2, 11, P(BROWN, 2))
+        img.line(cx + 6, 9, cx + 2, 11, P(BROWN, 2))
+    elif not dead:
+        img.rect(cx - 6, 10, cx - 1, 11, P(BROWN, 2))
+        img.rect(cx + 2, 10, cx + 7, 11, P(BROWN, 2))
+    img.rect(cx, 15, cx + 1, 19, P(skin, 6))          # nose
+    # Mouth
+    if kind == "grin":
+        img.rect(cx - 5, 21, cx + 6, 24, P(GRAY, 1))
+        img.rect(cx - 4, 21, cx + 5, 23, P(GRAY, 15))
+    elif kind == "rampage":
+        img.rect(cx - 3, 20, cx + 4, 25, P(GRAY, 1))
+        img.rect(cx - 3, 20, cx + 4, 21, P(GRAY, 14))
+    elif dead:
+        img.rect(cx - 2, 21, cx + 3, 24, P(GRAY, 1))
+    else:
+        img.rect(cx - 3, 22, cx + 4, 23, P(RED, 4))
+    # Damage: bruises, then blood.
+    if pain >= 1:
+        img.rect(cx + 4, 17, cx + 7, 19, P(PURPLE, 6))
+    if pain >= 2 or dead:
+        img.line(cx - 4, 9, cx - 6, 18, P(RED, 7))
+    if pain >= 3 or dead:
+        img.line(cx + 6, 9, cx + 7, 16, P(RED, 7))
+        img.rect(cx - 7, 19, cx - 4, 21, P(PURPLE, 5))
+    if pain >= 4 or dead:
+        img.line(cx - 1, 9, cx - 2, 14, P(RED, 6))
+        img.line(cx + 2, 24, cx + 3, 27, P(RED, 6))
+    return img
+
+
+def hud_faces(rng):
+    frames = [face(rng, pain, kind) for pain in range(5)
+              for kind in ("straight", "left", "right", "grin", "rampage")]
+    frames.append(face(rng, 4, "dead"))
+    strip = Image(FACE_W * len(frames), FACE_H)
+    for i, f in enumerate(frames):
+        strip.blit(f, i * FACE_W, 0, skip=None)
+    return strip
+
+
+# --- weapon slot icons -----------------------------------------------------------
+# 24x12 each, slots 1-6 in a strip: the slot number, then a silhouette.
+
+def hud_arms(rng, font):
+    icon_w, icon_h = 24, 12
+    strip = Image(icon_w * 6, icon_h, P(GRAY, 1))
+    steel, wood = P(STEEL, 10), P(BROWN, 9)
+    for slot in range(6):
+        ox = slot * icon_w
+        text(strip, font, ox, 2, str(slot + 1), P(YELLOW, 12))
+        x = ox + 9
+        if slot == 0:    # knife
+            strip.line(x + 1, 8, x + 11, 3, steel, 2)
+            strip.rect(x, 7, x + 4, 10, wood)
+        elif slot == 1:  # pistol
+            strip.rect(x, 3, x + 12, 6, steel)
+            strip.rect(x + 7, 6, x + 11, 10, steel)
+        elif slot == 2:  # double-barrel shotgun
+            strip.rect(x, 3, x + 10, 5, steel)
+            strip.rect(x, 5, x + 10, 7, P(STEEL, 7))
+            strip.rect(x + 9, 3, x + 14, 9, wood)
+        elif slot == 3:  # future: rifle
+            strip.rect(x, 4, x + 14, 6, steel)
+            strip.rect(x + 4, 6, x + 7, 10, steel)
+        elif slot == 4:  # future: launcher
+            strip.rect(x, 3, x + 14, 8, steel)
+            strip.rect(x + 5, 8, x + 8, 10, steel)
+        else:            # future: energy weapon
+            strip.rect(x, 3, x + 12, 8, steel)
+            strip.rect(x + 2, 4, x + 6, 7, P(TEAL, 13))
+    return strip
 
 
 # --- screens ---------------------------------------------------------------------
 
 def gfx_win(rng, font):
-    """Win screen background (320x200). The game prints the result line at
-    y = 162 and its prompt at y = 180, on the plain ground."""
+    """Win screen background (320x200). The game prints its result, score
+    and prompt lines on the plain ground below y = 150."""
     img = Image(320, 200)
     stops = [(0, P(BLUE, 2)), (70, P(PURPLE, 6)), (120, P(ORANGE, 10)), (150, P(YELLOW, 13))]
     for y in range(150):
@@ -469,15 +762,18 @@ def gfx_win(rng, font):
 # --- status bar ----------------------------------------------------------------
 
 def hud_stbar(rng, font):
+    """Boxes for AMMO | HEALTH | face | weapon slots | SCORE. The game draws
+    the numbers, face and icons; see the layout constants in src/hud.c."""
     img = Image(320, 32)
     img.shade_rect(0, 0, 320, 32, STEEL, 5, 1, rng)
     img.rect(0, 0, 320, 1, P(STEEL, 10))
-    for x0, x1, label in ((4, 104, "HEALTH"), (108, 208, "ARMOR"), (212, 316, None)):
-        img.bevel(x0, 3, x1, 29, STEEL, 2, 9)
-        img.rect(x0 + 1, 4, x1 - 1, 28, P(GRAY, 1))
+    boxes = ((2, 58, 3, 29, "AMMO"), (60, 134, 3, 29, "HEALTH"), (137, 167, 1, 31, None),
+             (169, 251, 1, 31, None), (253, 302, 3, 29, "SCORE"), (304, 318, 1, 31, None))
+    for x0, x1, y0, y1, label in boxes:
+        img.bevel(x0, y0, x1, y1, STEEL, 2, 9)
+        img.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, P(GRAY, 1))
         if label:
-            text(img, font, x0 + 6, 21, label, P(STEEL, 9))
-    text(img, font, 236, 12, "FJONES", P(TEAL, 12))
+            text(img, font, x0 + 5, 21, label, P(STEEL, 9))
     return img
 
 
@@ -501,14 +797,47 @@ def main():
     for name, make in art.items():
         write_png(DATA / f"{name}.png", make(rng), palette)
     sprites = {"lamp": spr_lamp, "column": spr_column, "barrel": spr_barrel,
-               "medkit": spr_medkit, "gun": spr_gun}
+               "medkit": spr_medkit}
     for name, make in sprites.items():
         write_png(DATA / "sprites" / f"{name}.png", make(rng), palette, TRANSPARENT)
     write_png(DATA / "hud" / "stbar.png", hud_stbar(rng, font), palette)
     write_png(DATA / "sprites" / "exit.png", spr_exit(rng, font), palette, TRANSPARENT)
     write_png(DATA / "gfx" / "win.png", gfx_win(rng, font), palette)
-    print(f"wrote palette, {len(art)} textures/flats, {len(sprites) + 1} sprites, "
-          "status bar, win screen")
+
+    # First-person weapons are drawn at half size and doubled, which gives
+    # them roughly Doom's on-screen size with chunky placeholder pixels.
+    weapons = {
+        "w_knife": knife_frame(0), "w_knife2": knife_frame(1), "w_knife3": knife_frame(2),
+        "w_pistol": pistol_frame(False), "w_pistol2": pistol_frame(True),
+        "w_pflash": pistol_flash(),
+        "w_sgun": shotgun_frame(0), "w_sgun2": shotgun_frame(1),
+        "w_sgun3": shotgun_frame(2), "w_sgun4": shotgun_frame(3),
+        "w_sflash": shotgun_flash(),
+    }
+    more = {name: img.scaled(2) for name, img in weapons.items()}
+    more.update({"p_clip": spr_clip(rng), "p_shells": spr_shells(rng),
+                 "p_sgun": spr_sgun_pickup(rng)})
+    for name, img in more.items():
+        write_png(DATA / "sprites" / f"{name}.png", img, palette, TRANSPARENT)
+    write_png(DATA / "hud" / "faces.png", hud_faces(rng), palette)
+    write_png(DATA / "hud" / "arms.png", hud_arms(rng, font), palette)
+
+    # Keycards and the doors they open.
+    locked = {"textures/doorred": tex_door_locked(RED), "textures/dooryel": tex_door_locked(YELLOW),
+              "textures/trakred": tex_doortrak_locked(RED),
+              "textures/trakyel": tex_doortrak_locked(YELLOW)}
+    for name, make in locked.items():
+        write_png(DATA / f"{name}.png", make(rng), palette)
+    red, yellow = keycard(RED), keycard(YELLOW)
+    write_png(DATA / "sprites" / "p_redcard.png", red, palette, TRANSPARENT)
+    write_png(DATA / "sprites" / "p_yelcard.png", yellow, palette, TRANSPARENT)
+    cards = Image(20, 11, P(GRAY, 1))
+    cards.blit(red, 0, 0)
+    cards.blit(yellow, 10, 0)
+    write_png(DATA / "hud" / "cards.png", cards, palette)
+    print(f"wrote palette, {len(art) + len(locked)} textures/flats, "
+          f"{len(sprites) + len(more) + 3} sprites, status bar, faces, weapon and card icons, "
+          "win screen")
 
 
 if __name__ == "__main__":

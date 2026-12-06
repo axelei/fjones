@@ -124,8 +124,14 @@ void p_free_movers(void)
     }
 }
 
-static void activate(sector_t *sec)
+static void activate(player_t *pl, sector_t *sec)
 {
+    if (sec->lock != LOCK_NONE && !pl->cards[sec->lock - 1]) {
+        pl->message = sec->lock == LOCK_RED ? "YOU NEED A RED KEYCARD"
+                                            : "YOU NEED A YELLOW KEYCARD";
+        pl->message_tics = 2 * 35;
+        return;
+    }
     mover_t *m = sec->mover;
     if (m) {
         /* Using a moving door sends it the other way. */
@@ -232,9 +238,9 @@ void p_use_lines(player_t *pl)
             bool back_moves = back->type != SECTOR_NORMAL;
             if (front_moves || back_moves) {
                 if (front_moves && back_moves)
-                    activate(point_on_line_side(mo->x, mo->y, best) == 0 ? back : front);
+                    activate(pl, point_on_line_side(mo->x, mo->y, best) == 0 ? back : front);
                 else
-                    activate(front_moves ? front : back);
+                    activate(pl, front_moves ? front : back);
                 return;
             }
             if (line_opening(best).range <= 0)

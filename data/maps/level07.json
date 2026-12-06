@@ -647,12 +647,12 @@
   {
    "floortex": "floor2",
    "ceiltex": "ceil2",
-   "wall": "doortrak",
+   "wall": "metal1",
    "light": 192,
    "type": "door",
    "floor": 0,
    "ceil": 112,
-   "upper": "door1",
+   "lock": "red",
    "poly": [
     [
      704,
@@ -861,12 +861,12 @@
   {
    "floortex": "floor2",
    "ceiltex": "ceil2",
-   "wall": "doortrak",
+   "wall": "metal1",
    "light": 144,
    "type": "door",
    "floor": -16,
    "ceil": 96,
-   "upper": "door1",
+   "lock": "yellow",
    "poly": [
     [
      1216,
@@ -1109,13 +1109,13 @@
   },
   {
    "type": "lamp",
-   "x": 120,
-   "y": 424
-  },
-  {
-   "type": "lamp",
    "x": 392,
    "y": 88
+  },
+  {
+   "type": "barrel",
+   "x": 400,
+   "y": 432
   },
   {
    "type": "barrel",
@@ -1123,24 +1123,19 @@
    "y": 80
   },
   {
-   "type": "medkit",
-   "x": 168,
-   "y": 136
-  },
-  {
    "type": "lamp",
-   "x": 600,
-   "y": 424
+   "x": 936,
+   "y": 88
   },
   {
-   "type": "barrel",
-   "x": 944,
-   "y": 432
+   "type": "clip",
+   "x": 848,
+   "y": 176
   },
   {
-   "type": "barrel",
-   "x": 592,
-   "y": 80
+   "type": "redcard",
+   "x": 768,
+   "y": 352
   },
   {
    "type": "lamp",
@@ -1151,6 +1146,11 @@
    "type": "lamp",
    "x": 936,
    "y": 664
+  },
+  {
+   "type": "barrel",
+   "x": 944,
+   "y": 880
   },
   {
    "type": "lamp",
@@ -1168,9 +1168,19 @@
    "y": 1424
   },
   {
+   "type": "shotgun",
+   "x": 688,
+   "y": 1360
+  },
+  {
    "type": "lamp",
    "x": 1176,
    "y": 1384
+  },
+  {
+   "type": "lamp",
+   "x": 1384,
+   "y": 1176
   },
   {
    "type": "barrel",
@@ -1178,9 +1188,14 @@
    "y": 1392
   },
   {
-   "type": "barrel",
-   "x": 1168,
-   "y": 1168
+   "type": "clip",
+   "x": 1360,
+   "y": 1200
+  },
+  {
+   "type": "lamp",
+   "x": 1176,
+   "y": 904
   },
   {
    "type": "lamp",
@@ -1203,9 +1218,14 @@
    "y": 392
   },
   {
+   "type": "lamp",
+   "x": 1448,
+   "y": 120
+  },
+  {
    "type": "barrel",
-   "x": 1456,
-   "y": 400
+   "x": 1104,
+   "y": 112
   },
   {
    "type": "lamp",
@@ -1218,9 +1238,9 @@
    "y": 1456
   },
   {
-   "type": "medkit",
-   "x": 320,
-   "y": 1344
+   "type": "lamp",
+   "x": 152,
+   "y": 936
   },
   {
    "type": "lamp",
@@ -1228,19 +1248,9 @@
    "y": 600
   },
   {
-   "type": "barrel",
-   "x": 368,
-   "y": 944
-  },
-  {
-   "type": "barrel",
-   "x": 144,
-   "y": 592
-  },
-  {
-   "type": "medkit",
-   "x": 320,
-   "y": 832
+   "type": "yellowcard",
+   "x": 256,
+   "y": 864
   }
  ]
 }

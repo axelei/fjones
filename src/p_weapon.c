@@ -1,0 +1,232 @@
+/*
+ * Weapons. The first-person weapon is a small state machine: ready,
+ * lowering (switching away), raising (switching to) and firing, where firing
+ * steps through the weapon's frames and the shot happens on one of them.
+ */
+
+#include "play.h"
+
+#include <stdio.h>
+
+#include "render.h"
+
+#define WEAPONBOTTOM (96 * FRACUNIT)
+#define SWAPSPEED    (6 * FRACUNIT)
+#define BONUSTICS    (2 * 35)
+
+static const weaponframe_t knife_frames[] = {
+    { "w_knife2", 4, false }, { "w_knife3", 4, true }, { "w_knife2", 5, false },
+};
+static const weaponframe_t pistol_frames[] = {
+    { "w_pistol", 4, false }, { "w_pistol2", 6, true }, { "w_pistol", 4, false },
+    { "w_pistol", 5, false },
+};
+static const weaponframe_t shotgun_frames[] = {
+    { "w_sgun", 3, false }, { "w_sgun2", 7, true }, { "w_sgun3", 7, false },
+    { "w_sgun4", 7, false }, { "w_sgun3", 6, false }, { "w_sgun", 5, false },
+};
+
+#define FRAMES(f) f, (int)(sizeof f / sizeof f[0])
+
+const weaponinfo_t weaponinfo[NUMWEAPONS] = {
+    { "KNIFE",   AM_NONE,    0, "w_knife",  FRAMES(knife_frames),   NULL,       0 },
+    { "PISTOL",  AM_BULLETS, 1, "w_pistol", FRAMES(pistol_frames),  "w_pflash", 5 },
+    { "SHOTGUN", AM_SHELLS,  2, "w_sgun",   FRAMES(shotgun_frames), "w_sflash", 5 },
+    { NULL, AM_NONE, 0, NULL, NULL, 0, NULL, 0 },
+    { NULL, AM_NONE, 0, NULL, NULL, 0, NULL, 0 },
+    { NULL, AM_NONE, 0, NULL, NULL, 0, NULL, 0 },
+};
+
+const int maxammo[NUMAMMO] = { 200, 50 };
+
+/* Resolved sprite numbers. */
+static int ready_sprite[NUMWEAPONS], flash_sprite[NUMWEAPONS];
+static int frame_sprite[NUMWEAPONS][8];
+
+const char *p_init_weapons(void)
+{
+    static char error[96];
+    for (int w = 0; w < NUMWEAPONS; w++) {
+        const weaponinfo_t *wi = &weaponinfo[w];
+        ready_sprite[w] = flash_sprite[w] = -1;
+        if (!wi->name)
+            continue;
+        if ((ready_sprite[w] = r_sprite_num(wi->ready)) < 0 ||
+            (wi->flash && (flash_sprite[w] = r_sprite_num(wi->flash)) < 0))
+            goto fail;
+        for (int i = 0; i < wi->numframes && i < 8; i++)
+            if ((frame_sprite[w][i] = r_sprite_num(wi->frames[i].sprite)) < 0)
+                goto fail;
+    }
+    return NULL;
+fail:
+    snprintf(error, sizeof error, "%s", r_error());
+    return error;
+}
+
+player_stats_t p_new_game_stats(void)
+{
+    player_stats_t s = { 0 };
+    s.health = 100;
+    s.ammo[AM_BULLETS] = 50;
+    s.weaponowned[WP_MELEE] = true;
+    s.weaponowned[WP_PISTOL] = true;
+    s.readyweapon = WP_PISTOL;
+    return s;
+}
+
+static bool has_ammo(const player_stats_t *s, weapontype_t w)
+{
+    const weaponinfo_t *wi = &weaponinfo[w];
+    return wi->ammo == AM_NONE || s->ammo[wi->ammo] >= wi->per_shot;
+}
+
+/* Best owned weapon with ammo, preferring the strongest. */
+static weapontype_t best_weapon(const player_stats_t *s)
+{
+    for (int w = NUMWEAPONS - 1; w >= 0; w--)
+        if (weaponinfo[w].name && s->weaponowned[w] && has_ammo(s, (weapontype_t)w))
+            return (weapontype_t)w;
+    return WP_MELEE;
+}
+
+void p_bring_up_weapon(player_t *pl)
+{
+    pl->pendingweapon = WP_NONE;
+    pl->psp.phase = PSP_RAISE;
+    pl->psp.sy = WEAPONBOTTOM;
+    pl->psp.flashtics = 0;
+}
+
+static void enter_frame(player_t *pl, int step)
+{
+    const weaponinfo_t *wi = &weaponinfo[pl->stats.readyweapon];
+    pl->psp.step = step;
+    pl->psp.tics = wi->frames[step].tics;
+    if (wi->frames[step].fire) {
+        if (wi->ammo != AM_NONE)
+            pl->stats.ammo[wi->ammo] -= wi->per_shot;
+        pl->psp.flashtics = wi->flashtics;
+    }
+}
+
+static void start_fire(player_t *pl)
+{
+    pl->psp.phase = PSP_FIRE;
+    enter_frame(pl, 0);
+}
+
+void p_tick_weapon(player_t *pl, const ticcmd_t *cmd)
+{
+    player_stats_t *s = &pl->stats;
+    psprite_t *psp = &pl->psp;
+
+    weapontype_t want = cmd->weapon;
+    if (want >= 0 && want < NUMWEAPONS && weaponinfo[want].name && s->weaponowned[want] &&
+        want != s->readyweapon)
+        pl->pendingweapon = want;
+
+    pl->attacktics = cmd->attack ? pl->attacktics + 1 : 0;
+    if (psp->flashtics > 0)
+        psp->flashtics--;
+
+    switch (psp->phase) {
+    case PSP_READY:
+        if (pl->pendingweapon != WP_NONE) {
+            psp->phase = PSP_LOWER;
+        } else if (cmd->attack) {
+            if (has_ammo(s, s->readyweapon)) {
+                start_fire(pl);
+            } else {
+                weapontype_t w = best_weapon(s);
+                if (w != s->readyweapon)
+                    pl->pendingweapon = w;
+            }
+        }
+        break;
+    case PSP_LOWER:
+        psp->sy += SWAPSPEED;
+        if (psp->sy >= WEAPONBOTTOM) {
+            psp->sy = WEAPONBOTTOM;
+            s->readyweapon = pl->pendingweapon;
+            pl->pendingweapon = WP_NONE;
+            psp->phase = PSP_RAISE;
+        }
+        break;
+    case PSP_RAISE:
+        psp->sy -= SWAPSPEED;
+        if (psp->sy <= 0) {
+            psp->sy = 0;
+            psp->phase = PSP_READY;
+        }
+        break;
+    case PSP_FIRE:
+        if (--psp->tics > 0)
+            break;
+        if (psp->step + 1 < weaponinfo[s->readyweapon].numframes) {
+            enter_frame(pl, psp->step + 1);
+        } else if (cmd->attack && pl->pendingweapon == WP_NONE && has_ammo(s, s->readyweapon)) {
+            start_fire(pl); /* held fire repeats */
+        } else {
+            psp->phase = PSP_READY;
+        }
+        break;
+    }
+}
+
+int p_weapon_sprite(const player_t *pl)
+{
+    int w = pl->stats.readyweapon;
+    return pl->psp.phase == PSP_FIRE ? frame_sprite[w][pl->psp.step] : ready_sprite[w];
+}
+
+int p_flash_sprite(const player_t *pl)
+{
+    return pl->psp.flashtics > 0 ? flash_sprite[pl->stats.readyweapon] : -1;
+}
+
+static bool give_ammo(player_stats_t *s, ammotype_t type, int amount)
+{
+    if (s->ammo[type] >= maxammo[type])
+        return false;
+    s->ammo[type] += amount;
+    if (s->ammo[type] > maxammo[type])
+        s->ammo[type] = maxammo[type];
+    return true;
+}
+
+bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
+{
+    player_stats_t *s = &pl->stats;
+    switch (info->pickup) {
+    case PICKUP_HEALTH:
+        if (s->health >= 100)
+            return false;
+        s->health += info->amount;
+        if (s->health > 100)
+            s->health = 100;
+        return true;
+    case PICKUP_BULLETS:
+        return give_ammo(s, AM_BULLETS, info->amount);
+    case PICKUP_SHELLS:
+        return give_ammo(s, AM_SHELLS, info->amount);
+    case PICKUP_SHOTGUN:
+        if (s->weaponowned[WP_SHOTGUN])
+            return give_ammo(s, AM_SHELLS, info->amount);
+        s->weaponowned[WP_SHOTGUN] = true;
+        give_ammo(s, AM_SHELLS, info->amount);
+        pl->pendingweapon = WP_SHOTGUN; /* a new weapon is switched to */
+        pl->bonustics = BONUSTICS;
+        return true;
+    case PICKUP_REDCARD:
+    case PICKUP_YELLOWCARD: {
+        card_t card = info->pickup == PICKUP_REDCARD ? CARD_RED : CARD_YELLOW;
+        if (pl->cards[card])
+            return false;
+        pl->cards[card] = true;
+        return true;
+    }
+    default:
+        return false;
+    }
+}

@@ -20,6 +20,9 @@
 /* Sector types */
 enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT };
 
+/* Door locks: the keycard needed. */
+enum { LOCK_NONE, LOCK_RED, LOCK_YELLOW };
+
 /* Flat number used for sky ceilings. */
 #define FLAT_SKY (-1)
 
@@ -41,6 +44,7 @@ typedef struct sector_s {
     int floorpic, ceilingpic;
     int lightlevel;
     int type;
+    int lock;               /* LOCK_*: keycard needed to open (doors) */
     int validcount;
     struct mobj_s *thinglist;
     struct mover_s *mover;  /* active door/lift, if any */

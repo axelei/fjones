@@ -7,7 +7,7 @@
 #include "pak.h"
 #include "render.h"
 
-#define MAP_VERSION 2
+#define MAP_VERSION 3
 #define NONE16      0xFFFF
 
 int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;
@@ -197,7 +197,11 @@ const char *level_load(const char *name)
         s->altheight = rd_i16(&r) * FRACUNIT;
         unsigned fpic = rd_u16(&r), cpic = rd_u16(&r);
         s->lightlevel = (int)rd_u8(&r);
-        s->type = (int)rd_u8(&r);
+        unsigned type = rd_u8(&r);
+        s->type = (int)(type & 15);
+        s->lock = (int)(type >> 4);
+        if (s->lock > LOCK_YELLOW)
+            bad = true;
         if (!resolve(names, numnames, fpic, true, &s->floorpic) ||
             !resolve(names, numnames, cpic, true, &s->ceilingpic)) {
             free(data);

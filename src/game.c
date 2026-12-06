@@ -34,9 +34,11 @@ static bool quitting;   /* ...or towards exiting */
 static image title, win;
 static gfx_color game_palette[256];
 
-static int level;                         /* 1..NUM_LEVELS */
+static int level;                         /* 1..NUM_LEVELS, the one played */
+static int next_level;                    /* started on entering SCENE_PLAY */
 static char level_names[NUM_LEVELS][32];
-static int carried_health;
+static player_stats_t carried;            /* kept from the previous level */
+static bool new_game;
 static int exit_timer;
 static const char *fatal_error;
 
@@ -71,16 +73,18 @@ static void map_path(int n, char *buf, size_t size)
     snprintf(buf, size, "maps/level%02d.map", n);
 }
 
-/* Loads level `level`, keeping the player's health from the last one. */
+/* Loads next_level, giving the player what they carried from the last one
+   (or a fresh kit for a new game). */
 static const char *start_level(void)
 {
     static char msg[48];
     char path[32];
+    level = next_level;
     map_path(level, path, sizeof path);
-    const char *err = p_setup_level(path);
+    const char *err = p_setup_level(path, new_game ? NULL : &carried);
     if (err)
         return err;
-    player.health = carried_health;
+    new_game = false;
     snprintf(msg, sizeof msg, "LEVEL %02d: %s", level, level_name);
     player.message = msg;
     player.message_tics = 3 * GAME_TICK_HZ;
@@ -122,7 +126,7 @@ static const char *check_levels(void)
     for (int n = 1; n <= NUM_LEVELS; n++) {
         char path[32];
         map_path(n, path, sizeof path);
-        const char *err = p_setup_level(path);
+        const char *err = p_setup_level(path, NULL);
         if (err) {
             snprintf(error, sizeof error, "level %02d: %s", n, err);
             return error;
@@ -142,6 +146,7 @@ const char *game_init(void)
         (err = image_load("gfx/win.img", &win)) ||
         (err = r_init()) ||
         (err = hud_init()) ||
+        (err = p_init_weapons()) ||
         (err = check_levels()))
         return err;
     enter_scene(SCENE_TITLE);
@@ -203,6 +208,11 @@ static void build_ticcmd(ticcmd_t *cmd)
     if (cmd->side < -sidemove[1])
         cmd->side = -sidemove[1];
     cmd->use = keys_pressed[KEY_SPACE] || keys_pressed[KEY_E];
+    cmd->attack = keys_down[KEY_CTRL];
+    cmd->weapon = WP_NONE;
+    for (int w = 0; w < NUMWEAPONS; w++)
+        if (keys_pressed[KEY_1 + w])
+            cmd->weapon = (weapontype_t)w;
 }
 
 static void update_play(void)
@@ -224,14 +234,20 @@ static void update_play(void)
     if (exit_timer) {
         /* Level done: keep the world running briefly, ignore input. */
         memset(&cmd, 0, sizeof cmd);
+        cmd.weapon = WP_NONE;
         p_ticker(&cmd);
+        hud_tick(&player);
         if (++exit_timer > EXIT_DELAY) {
-            carried_health = player.health;
+            carried = player.stats;
+            /* A weapon being switched to counts as the one in hand. */
+            if (player.pendingweapon != WP_NONE)
+                carried.readyweapon = player.pendingweapon;
             leave_to(level == NUM_LEVELS ? SCENE_WIN : SCENE_INTERMISSION);
         }
         return;
     }
     p_ticker(&cmd);
+    hud_tick(&player);
     if (level_exited) {
         player.message = "LEVEL COMPLETE";
         player.message_tics = 2 * GAME_TICK_HZ;
@@ -266,9 +282,8 @@ bool game_update(void)
             quitting = true;
             leave_to(SCENE_TITLE);
         } else if (confirm_pressed()) {
-            /* New game */
-            level = 1;
-            carried_health = 100;
+            new_game = true;
+            next_level = 1;
             leave_to(SCENE_PLAY);
         }
         break;
@@ -282,7 +297,8 @@ bool game_update(void)
         if (keys_pressed[KEY_ESCAPE]) {
             leave_to(SCENE_TITLE);
         } else if (confirm_pressed()) {
-            level++;
+            /* `level` stays as it is while this screen fades out. */
+            next_level = level + 1;
             leave_to(SCENE_PLAY);
         }
         break;
@@ -332,7 +348,7 @@ static void draw_intermission(void)
     snprintf(buf, sizeof buf, "LEVEL %02d COMPLETE", level);
     draw_centered(40, buf, COL_WHITE, 2);
     draw_centered(64, level_names[level - 1], COL_GREY, 1);
-    snprintf(buf, sizeof buf, "HEALTH %d%%", carried_health);
+    snprintf(buf, sizeof buf, "HEALTH %d%%   SCORE %ld", carried.health, carried.score);
     draw_centered(92, buf, COL_GREY, 1);
     snprintf(buf, sizeof buf, "NEXT: LEVEL %02d", level + 1);
     draw_centered(124, buf, COL_HILITE, 1);
@@ -345,8 +361,10 @@ static void draw_win(void)
     char buf[48];
     draw_image(&win);
     snprintf(buf, sizeof buf, "YOU CLEARED ALL %d LEVELS", NUM_LEVELS);
-    draw_centered(162, buf, COL_WHITE, 1);
-    draw_prompt(180);
+    draw_centered(156, buf, COL_WHITE, 1);
+    snprintf(buf, sizeof buf, "FINAL SCORE %ld", carried.score);
+    draw_centered(168, buf, COL_WHITE, 1);
+    draw_prompt(184);
 }
 
 static void draw_play(void)

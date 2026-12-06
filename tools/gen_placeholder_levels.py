@@ -7,7 +7,9 @@ Writes level02.json .. level16.json by default (level01 is hand-made).
 Each level is a grid of rooms joined along a random spanning tree, so every
 room is reachable. A connection is a door, an open corridor, stairs or a
 lift depending on the height difference between the rooms. The player
-starts in one room and the exit stands in the room farthest from it. Levels
+starts in one room and the exit stands in the room farthest from it. From
+level 3 a door on the way needs the red keycard, from level 7 another one
+the yellow card; the cards lie where they can be reached first. Levels
 grow with their number, from 2x2 to 5x4 rooms. A fixed seed per level makes
 reruns identical.
 
@@ -105,24 +107,32 @@ def build_level(n, rng):
         else:
             delta = 0
         rooms[cell] = Room(cell, rng, base + delta)
-        links.append((parent[cell], cell, kind))
-
-    sectors = []
-    for room in rooms.values():
-        sectors += room_sectors(room)
-    for a, b, kind in links:
-        sectors += connector_sectors(rooms[a], rooms[b], kind)
+        links.append([parent[cell], cell, kind, None])  # a, b, kind, lock
 
     depth = {start: 0}
     for cell in order[1:]:
         depth[cell] = depth[parent[cell]] + 1
     goal = max(order, key=lambda c: depth[c])
+    cards = place_locks(n, rng, order, parent, links, start, goal)
+
+    sectors = []
+    for room in rooms.values():
+        sectors += room_sectors(room)
+    for a, b, kind, lock in links:
+        sectors += connector_sectors(rooms[a], rooms[b], kind, lock)
     # The player looks across the start room towards its first exit.
-    first = next(b for a, b, _ in links if a == start)
+    first = next(link[1] for link in links if link[0] == start)
     facing = (first[0] - start[0], first[1] - start[1])
+    # One shotgun per level, somewhere on the way (gives shells if owned).
+    shotgun = rng.choice([c for c in order if c not in (start, goal)] or [goal])
     things = []
     for cell, room in rooms.items():
         things += room_things(room, rng, facing if cell == start else None, cell == goal)
+        if cell == shotgun:
+            things.append({"type": "shotgun", "x": room.cx - 80, "y": room.cy + 80})
+        for color, card_cell in cards.items():
+            if cell == card_cell:
+                things.append({"type": f"{color}card", "x": room.cx, "y": room.cy + 96})
 
     return {
         "name": NAMES[n - 1] if n <= len(NAMES) else f"Sector {n:02d}",
@@ -130,6 +140,55 @@ def build_level(n, rng):
         "sectors": sectors,
         "things": things,
     }
+
+
+def place_locks(n, rng, order, parent, links, start, goal):
+    """Locks doors on the way to the exit and places their keycards.
+
+    From level 3 one door on the start-to-exit path needs the red card; from
+    level 7 a later one needs the yellow card too. Each card goes where it
+    can be reached without passing its own lock: the red card before the
+    red door, the yellow one between the red and yellow doors. Rooms off
+    the main path are preferred, so finding a card means exploring.
+    Returns {color: cell}.
+    """
+    wanted = 2 if n >= 7 else 1 if n >= 3 else 0
+    path = [goal]
+    while path[-1] != start:
+        path.append(parent[path[-1]])
+    path.reverse()
+    link_of = {link[1]: link for link in links}
+    # Doors, or same-height corridors that can become doors.
+    lockable = [link_of[c] for c in path[1:] if link_of[c][2] in ("door", "open")]
+    if wanted > len(lockable):
+        wanted = len(lockable)
+    if not wanted:
+        return {}
+    chosen = sorted(rng.sample(range(len(lockable)), wanted))
+
+    children = {}
+    for c in order[1:]:
+        children.setdefault(parent[c], []).append(c)
+
+    def subtree(cell):
+        out, stack = set(), [cell]
+        while stack:
+            c = stack.pop()
+            out.add(c)
+            stack += children.get(c, [])
+        return out
+
+    on_path = set(path)
+    cards, behind_prev = {}, set(order)  # rooms reachable before this lock
+    for color, idx in zip(("red", "yellow"), chosen):
+        link = lockable[idx]
+        link[2], link[3] = "door", color
+        behind = subtree(link[1])
+        region = [c for c in order if c in behind_prev and c not in behind]
+        side = [c for c in region if c not in on_path and c != start]
+        cards[color] = rng.choice(side or [c for c in region if c != start] or region)
+        behind_prev = behind
+    return cards
 
 
 def room_sectors(room):
@@ -157,8 +216,9 @@ def room_sectors(room):
     return [main] + extra
 
 
-def connector_sectors(a, b, kind):
-    """Sectors filling the gap between two neighbouring rooms."""
+def connector_sectors(a, b, kind, lock=None):
+    """Sectors filling the gap between two neighbouring rooms. A locked
+    door gets its colored textures from the map builder."""
     if a.cell[0] > b.cell[0] or a.cell[1] > b.cell[1]:
         a, b = b, a  # a is left of / below b
     horizontal = a.cell[1] == b.cell[1]
@@ -181,7 +241,7 @@ def connector_sectors(a, b, kind):
         h = length // 2
         return [piece(0, h - 16, floor=floor, ceil=floor + 128),
                 piece(h - 16, h + 16, type="door", floor=floor, ceil=floor + 112,
-                      upper="door1", wall="doortrak"),
+                      **({"lock": lock} if lock else {"upper": "door1", "wall": "doortrak"})),
                 piece(h + 16, length, floor=floor, ceil=floor + 128)]
     low, high = min(a.floor, b.floor), max(a.floor, b.floor)
     if kind == "lift":
@@ -227,6 +287,10 @@ def room_things(room, rng, start_facing, is_goal):
         things.append({"type": "medkit", "x": room.x0 + c, "y": room.y0 + c})
     elif rng.random() < 0.2 and not is_start and not is_goal:
         things.append({"type": "medkit", "x": room.cx + 64, "y": room.cy + 64})
+    if not is_start and rng.random() < 0.3:
+        things.append({"type": "clip", "x": room.cx + 80, "y": room.cy - 80})
+    if not is_start and rng.random() < 0.2:
+        things.append({"type": "shells", "x": room.cx - 80, "y": room.cy - 80})
     return things
 
 

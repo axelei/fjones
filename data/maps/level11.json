@@ -1016,12 +1016,12 @@
   {
    "floortex": "floor2",
    "ceiltex": "ceil2",
-   "wall": "doortrak",
+   "wall": "metal1",
    "light": 168,
    "type": "door",
    "floor": 0,
    "ceil": 112,
-   "upper": "door1",
+   "lock": "red",
    "poly": [
     [
      192,
@@ -1499,12 +1499,12 @@
   {
    "floortex": "floor2",
    "ceiltex": "ceil2",
-   "wall": "doortrak",
+   "wall": "metal1",
    "light": 176,
    "type": "door",
    "floor": -144,
    "ceil": -32,
-   "upper": "door1",
+   "lock": "yellow",
    "poly": [
     [
      1728,
@@ -1748,18 +1748,8 @@
   },
   {
    "type": "lamp",
-   "x": 632,
-   "y": 1448
-  },
-  {
-   "type": "lamp",
    "x": 904,
    "y": 1112
-  },
-  {
-   "type": "barrel",
-   "x": 912,
-   "y": 1456
   },
   {
    "type": "medkit",
@@ -1767,14 +1757,14 @@
    "y": 1160
   },
   {
-   "type": "lamp",
-   "x": 152,
-   "y": 1416
-  },
-  {
    "type": "barrel",
    "x": 144,
    "y": 1136
+  },
+  {
+   "type": "redcard",
+   "x": 256,
+   "y": 1376
   },
   {
    "type": "lamp",
@@ -1782,9 +1772,14 @@
    "y": 936
   },
   {
+   "type": "lamp",
+   "x": 424,
+   "y": 600
+  },
+  {
    "type": "barrel",
-   "x": 432,
-   "y": 944
+   "x": 80,
+   "y": 592
   },
   {
    "type": "medkit",
@@ -1797,9 +1792,19 @@
    "y": 88
   },
   {
+   "type": "shotgun",
+   "x": 176,
+   "y": 336
+  },
+  {
    "type": "lamp",
-   "x": 664,
-   "y": 360
+   "x": 872,
+   "y": 152
+  },
+  {
+   "type": "barrel",
+   "x": 880,
+   "y": 368
   },
   {
    "type": "barrel",
@@ -1812,19 +1817,29 @@
    "y": 184
   },
   {
+   "type": "yellowcard",
+   "x": 768,
+   "y": 352
+  },
+  {
    "type": "lamp",
    "x": 872,
    "y": 632
   },
   {
-   "type": "barrel",
-   "x": 880,
-   "y": 912
+   "type": "medkit",
+   "x": 696,
+   "y": 664
   },
   {
    "type": "lamp",
-   "x": 1176,
-   "y": 872
+   "x": 1384,
+   "y": 664
+  },
+  {
+   "type": "barrel",
+   "x": 1392,
+   "y": 880
   },
   {
    "type": "medkit",
@@ -1832,19 +1847,34 @@
    "y": 696
   },
   {
+   "type": "clip",
+   "x": 1360,
+   "y": 688
+  },
+  {
    "type": "lamp",
-   "x": 1416,
-   "y": 88
+   "x": 1144,
+   "y": 424
   },
   {
    "type": "barrel",
-   "x": 1424,
-   "y": 432
+   "x": 1136,
+   "y": 80
   },
   {
    "type": "medkit",
-   "x": 1192,
-   "y": 136
+   "x": 1344,
+   "y": 320
+  },
+  {
+   "type": "clip",
+   "x": 1360,
+   "y": 176
+  },
+  {
+   "type": "lamp",
+   "x": 1960,
+   "y": 152
   },
   {
    "type": "barrel",
@@ -1852,9 +1882,9 @@
    "y": 144
   },
   {
-   "type": "lamp",
-   "x": 1896,
-   "y": 632
+   "type": "medkit",
+   "x": 1656,
+   "y": 184
   },
   {
    "type": "barrel",
@@ -1867,19 +1897,24 @@
    "y": 624
   },
   {
+   "type": "clip",
+   "x": 1872,
+   "y": 688
+  },
+  {
+   "type": "lamp",
+   "x": 1656,
+   "y": 1416
+  },
+  {
    "type": "lamp",
    "x": 1928,
    "y": 1144
   },
   {
-   "type": "barrel",
-   "x": 1936,
-   "y": 1424
-  },
-  {
-   "type": "barrel",
-   "x": 1648,
-   "y": 1136
+   "type": "clip",
+   "x": 1872,
+   "y": 1200
   },
   {
    "type": "exit",
@@ -1888,8 +1923,23 @@
   },
   {
    "type": "lamp",
+   "x": 1176,
+   "y": 1384
+  },
+  {
+   "type": "lamp",
    "x": 1384,
    "y": 1176
+  },
+  {
+   "type": "clip",
+   "x": 1360,
+   "y": 1200
+  },
+  {
+   "type": "shells",
+   "x": 1200,
+   "y": 1200
   }
  ]
 }
