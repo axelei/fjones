@@ -1,25 +1,32 @@
 name: CI
 
+# Runs when a tag is pushed: builds every platform with scripts/package.cmake
+# and publishes the packages as a GitHub Release named after the tag.
 on:
   push:
-  pull_request:
+    tags:
+      - '**'
+
+env:
+  FJ_VERSION: ${{ github.ref_name }}
 
 jobs:
-  sdl3:
-    name: ${{ matrix.preset }}
+  package:
+    name: ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, preset: windows }
-          - { os: ubuntu-latest,  preset: linux }
-          - { os: macos-latest,   preset: macos }
+          - { os: windows-latest, target: windows }
+          - { os: ubuntu-latest,  target: linux }
+          - { os: macos-latest,   target: macos }
+          - { os: ubuntu-latest,  target: dos }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Install dependencies (Linux)
-        if: runner.os == 'Linux'
+        if: matrix.target == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build \
@@ -31,55 +38,51 @@ jobs:
             libdbus-1-dev libudev-dev libibus-1.0-dev
 
       - name: Install dependencies (macOS)
-        if: runner.os == 'macOS'
+        if: matrix.target == 'macos'
         run: brew install ninja
 
       - name: Install dependencies (Windows)
-        if: runner.os == 'Windows'
+        if: matrix.target == 'windows'
         run: choco install ninja -y --no-progress
 
       - name: Set up MSVC
-        if: runner.os == 'Windows'
+        if: matrix.target == 'windows'
         uses: ilammy/msvc-dev-cmd@v1
 
-      - run: cmake --preset ${{ matrix.preset }}
-      - run: cmake --build --preset ${{ matrix.preset }}-release
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fjones-${{ matrix.preset }}
-          path: |
-            build/${{ matrix.preset }}/Release/fjones
-            build/${{ matrix.preset }}/Release/fjones.exe
-            build/${{ matrix.preset }}/Release/DATA.PAK
-          if-no-files-found: error
-
-  dos:
-    name: dos
-    runs-on: ubuntu-latest
-    env:
-      DJGPP_PREFIX: /opt/djgpp
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Ninja
-        run: sudo apt-get update && sudo apt-get install -y ninja-build
-
       - name: Install DJGPP
+        if: matrix.target == 'dos'
         run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
           curl -fsSL -o djgpp.tar.bz2 \
             https://github.com/andrewwutw/build-djgpp/releases/download/v3.4/djgpp-linux64-gcc1220.tar.bz2
           sudo tar -xjf djgpp.tar.bz2 -C /opt
-          /opt/djgpp/bin/i586-pc-msdosdjgpp-gcc --version
+          echo "DJGPP_PREFIX=/opt/djgpp" >> "$GITHUB_ENV"
 
-      - run: cmake --preset dos
-      - run: cmake --build --preset dos-release
+      - name: Package
+        run: cmake -P scripts/package.cmake ${{ matrix.target }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: fjones-dos
+          name: package-${{ matrix.target }}
           path: |
-            build/dos/Release/FJONES.exe
-            build/dos/Release/CWSDPMI.EXE
-            build/dos/Release/DATA.PAK
+            dist/*.zip
+            dist/*.tar.gz
           if-no-files-found: error
+
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

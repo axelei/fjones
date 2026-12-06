@@ -1,0 +1,208 @@
+# Builds release packages into dist/.
+#
+#   cmake -P scripts/package.cmake [dos|windows|linux|macos|all]...
+#
+# (or scripts/package.cmd / scripts/package.sh, which call this). With no
+# target, or "all", it packages everything this machine can build: the host
+# platform, plus DOS if the DJGPP cross-compiler is installed.
+#
+# The version in the file names comes from $FJ_VERSION, else from
+# `git describe`, else "dev".
+#
+# Output, per target:
+#   dist/fjones-<version>-dos.zip        FJONES\FJONES.EXE, CWSDPMI.EXE, DATA.PAK, ...
+#   dist/fjones-<version>-windows.zip
+#   dist/fjones-<version>-linux.tar.gz
+#   dist/fjones-<version>-macos.tar.gz
+
+cmake_minimum_required(VERSION 3.25)
+
+get_filename_component(root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+set(dist "${root}/dist")
+set(source_url "https://github.com/axelei/fjones")
+
+if(CMAKE_HOST_WIN32)
+    set(host windows)
+elseif(CMAKE_HOST_APPLE)
+    set(host macos)
+else()
+    set(host linux)
+endif()
+
+# --- arguments -------------------------------------------------------------
+
+set(requested)
+if(CMAKE_ARGC GREATER 3)
+    math(EXPR last "${CMAKE_ARGC} - 1")
+    foreach(i RANGE 3 ${last})
+        list(APPEND requested "${CMAKE_ARGV${i}}")
+    endforeach()
+endif()
+if(NOT requested)
+    set(requested all)
+endif()
+
+find_program(djgpp_gcc i586-pc-msdosdjgpp-gcc
+    HINTS "$ENV{DJGPP_PREFIX}/bin"
+    PATHS C:/djgpp/bin /usr/local/djgpp/bin /opt/djgpp/bin
+    NO_CACHE
+)
+
+set(targets)
+foreach(t IN LISTS requested)
+    if(t STREQUAL "all")
+        list(APPEND targets ${host})
+        if(djgpp_gcc)
+            list(APPEND targets dos)
+        else()
+            message(WARNING "DJGPP not found; skipping the DOS package.")
+        endif()
+    elseif(t STREQUAL "dos")
+        if(NOT djgpp_gcc)
+            message(FATAL_ERROR "DOS needs the DJGPP cross-compiler (set DJGPP_PREFIX).")
+        endif()
+        list(APPEND targets dos)
+    elseif(t MATCHES "^(windows|linux|macos)$")
+        if(NOT t STREQUAL host)
+            message(FATAL_ERROR "The ${t} package must be built on ${t} (this is ${host}).")
+        endif()
+        list(APPEND targets ${t})
+    else()
+        message(FATAL_ERROR "Unknown target '${t}'. Use dos, windows, linux, macos or all.")
+    endif()
+endforeach()
+list(REMOVE_DUPLICATES targets)
+
+# --- version ---------------------------------------------------------------
+
+if(DEFINED ENV{FJ_VERSION} AND NOT "$ENV{FJ_VERSION}" STREQUAL "")
+    set(version "$ENV{FJ_VERSION}")
+else()
+    execute_process(
+        COMMAND git describe --tags --always --dirty
+        WORKING_DIRECTORY "${root}"
+        OUTPUT_VARIABLE version
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        RESULT_VARIABLE git_result
+        ERROR_QUIET
+    )
+    if(git_result OR version STREQUAL "")
+        set(version dev)
+    endif()
+endif()
+# Tags like "release/1.0" would otherwise become directories.
+string(REGEX REPLACE "[/\\\\]" "-" version "${version}")
+
+# --- helpers ---------------------------------------------------------------
+
+function(run)
+    execute_process(COMMAND ${ARGN} WORKING_DIRECTORY "${root}" RESULT_VARIABLE result)
+    if(result)
+        list(JOIN ARGN " " cmd)
+        message(FATAL_ERROR "Command failed (${result}): ${cmd}")
+    endif()
+endfunction()
+
+# Writes one line per argument, with CRLF or LF line endings.
+function(write_text path style)
+    list(JOIN ARGN "\n" text)
+    file(CONFIGURE OUTPUT "${path}" CONTENT "${text}\n" @ONLY NEWLINE_STYLE ${style})
+endfunction()
+
+# --- packaging -------------------------------------------------------------
+
+file(MAKE_DIRECTORY "${dist}")
+set(archives)
+
+foreach(target IN LISTS targets)
+    message(STATUS "=== ${target} (${version})")
+    run("${CMAKE_COMMAND}" --preset ${target})
+    run("${CMAKE_COMMAND}" --build --preset ${target}-release)
+
+    set(out "${root}/build/${target}/Release")
+    set(stage_root "${dist}/stage/${target}")
+    file(REMOVE_RECURSE "${stage_root}")
+
+    if(target STREQUAL "dos")
+        # DOS tools expect 8.3 names, so the folder inside the zip is FJONES.
+        set(folder FJONES)
+        set(stage "${stage_root}/${folder}")
+        file(MAKE_DIRECTORY "${stage}")
+        file(COPY_FILE "${out}/FJONES.exe" "${stage}/FJONES.EXE")
+        file(COPY_FILE "${out}/CWSDPMI.EXE" "${stage}/CWSDPMI.EXE")
+        file(COPY_FILE "${out}/DATA.PAK" "${stage}/DATA.PAK")
+        file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE.TXT")
+        write_text("${stage}/README.TXT" CRLF
+            "FJONES ${version} for MS-DOS"
+            ""
+            "Requirements: 486 or better, VGA, a DPMI host (CWSDPMI.EXE is included)."
+            ""
+            "Keep FJONES.EXE, CWSDPMI.EXE and DATA.PAK in the same directory"
+            "and run FJONES. Press ESC to quit."
+            ""
+            "Free software under the GNU GPL v3 (see LICENSE.TXT)."
+            "Source code: ${source_url}"
+            "CWSDPMI is by Charles W. Sandmann and is distributed unmodified."
+        )
+        set(archive "fjones-${version}-dos.zip")
+        set(format zip)
+    else()
+        set(folder "fjones-${version}-${target}")
+        set(stage "${stage_root}/${folder}")
+        file(MAKE_DIRECTORY "${stage}")
+        file(COPY_FILE "${out}/DATA.PAK" "${stage}/DATA.PAK")
+        if(target STREQUAL "windows")
+            file(COPY_FILE "${out}/fjones.exe" "${stage}/fjones.exe")
+            file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE.txt")
+            set(readme "${stage}/README.txt")
+            set(eol CRLF)
+            set(run_hint "Run fjones.exe. Keep DATA.PAK next to it.")
+            set(archive "${folder}.zip")
+            set(format zip)
+        else()
+            file(COPY_FILE "${out}/fjones" "${stage}/fjones")
+            file(CHMOD "${stage}/fjones"
+                PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
+                            GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+            file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE")
+            set(readme "${stage}/README")
+            set(eol LF)
+            set(run_hint "Run ./fjones from this directory. Keep DATA.PAK next to it.")
+            set(archive "${folder}.tar.gz")
+            set(format gz)
+        endif()
+        write_text("${readme}" ${eol}
+            "fjones ${version} for ${target}"
+            ""
+            "${run_hint}"
+            "Alt+Enter or F11 toggles fullscreen. Press ESC to quit."
+            ""
+            "Free software under the GNU GPL v3 (see LICENSE)."
+            "Source code: ${source_url}"
+            "Uses SDL3 (zlib license, https://libsdl.org)."
+        )
+    endif()
+
+    file(REMOVE "${dist}/${archive}")
+    if(format STREQUAL "zip")
+        set(tar_args cf "${dist}/${archive}" --format=zip)
+    else()
+        set(tar_args czf "${dist}/${archive}")
+    endif()
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E tar ${tar_args} "${folder}"
+        WORKING_DIRECTORY "${stage_root}"
+        RESULT_VARIABLE result
+    )
+    if(result)
+        message(FATAL_ERROR "Could not create ${archive}")
+    endif()
+    list(APPEND archives "${archive}")
+endforeach()
+
+file(REMOVE_RECURSE "${dist}/stage")
+
+message(STATUS "Packages in ${dist}:")
+foreach(a IN LISTS archives)
+    message(STATUS "  ${a}")
+endforeach()

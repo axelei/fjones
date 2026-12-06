@@ -110,6 +110,43 @@ SDL3 needs the usual X11/Wayland/audio development packages; see
 `DATA.PAK` is placed next to each executable. Use the `-debug` build presets
 for debug builds.
 
+## Packaging
+
+The package scripts do a Release build and create distributable archives in
+`dist/`:
+
+```bat
+scripts\package.cmd [dos|windows|all]
+```
+
+```sh
+scripts/package.sh [dos|windows|linux|macos|all]
+```
+
+Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they
+package the platform you are on, plus DOS if DJGPP is installed. Linux and
+macOS packages have to be built on those systems.
+
+| Target  | Archive                         | Contents |
+|---------|---------------------------------|----------|
+| DOS     | `fjones-<ver>-dos.zip`          | `FJONES\` with `FJONES.EXE`, `CWSDPMI.EXE`, `DATA.PAK`, `README.TXT`, `LICENSE.TXT` |
+| Windows | `fjones-<ver>-windows.zip`      | `fjones.exe`, `DATA.PAK`, `README.txt`, `LICENSE.txt` |
+| Linux   | `fjones-<ver>-linux.tar.gz`     | `fjones`, `DATA.PAK`, `README`, `LICENSE` |
+| macOS   | `fjones-<ver>-macos.tar.gz`     | `fjones`, `DATA.PAK`, `README`, `LICENSE` |
+
+`<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
+
+### Releases
+
+CI (`.github/workflows/ci.yml`) runs only when a tag is pushed. It packages
+all four platforms and publishes them as a GitHub Release named after the
+tag:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
 ## Running the DOS build
 
 The run scripts build the DOS target and launch it in
