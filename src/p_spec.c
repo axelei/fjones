@@ -148,13 +148,61 @@ static void activate(sector_t *sec)
     sec->mover = m;
 }
 
+/* Is there a solid wall or closed door between the two points? */
+static bool sight_blocked(double x1, double y1, double x2, double y2)
+{
+    double dx = x2 - x1, dy = y2 - y1;
+    for (int i = 0; i < numlines; i++) {
+        const line_t *ld = &lines[i];
+        double ex = ld->dx / 65536.0, ey = ld->dy / 65536.0;
+        double den = dx * ey - dy * ex;
+        if (den == 0)
+            continue;
+        double qx = ld->v1->x / 65536.0 - x1, qy = ld->v1->y / 65536.0 - y1;
+        double t = (qx * ey - qy * ex) / den;
+        double u = (qx * dy - qy * dx) / den;
+        if (t > 0 && t < 1 && u >= 0 && u <= 1 &&
+            (!ld->backsector || line_opening(ld).range <= 0))
+            return true;
+    }
+    return false;
+}
+
+/* Uses the nearest usable thing in front of the player, if any. */
+static bool use_things(double px, double py, double cosa, double sina)
+{
+    const mobj_t *best = NULL;
+    double best_along = 0;
+    for (const mobj_t *t = mobjs; t; t = t->next) {
+        if (!(t->flags & MF_EXIT))
+            continue;
+        double dx = t->x / 65536.0 - px, dy = t->y / 65536.0 - py;
+        double radius = t->radius / 65536.0;
+        double along = dx * cosa + dy * sina;
+        double across = -dx * sina + dy * cosa;
+        if (along <= 0 || along > USERANGE + radius || across > radius || across < -radius)
+            continue;
+        if ((!best || along < best_along) && !sight_blocked(px, py, px + dx, py + dy)) {
+            best = t;
+            best_along = along;
+        }
+    }
+    if (!best)
+        return false;
+    level_exited = true;
+    return true;
+}
+
 void p_use_lines(player_t *pl)
 {
     const mobj_t *mo = pl->mo;
     unsigned fine = mo->angle >> ANGLETOFINESHIFT;
     double px = mo->x / 65536.0, py = mo->y / 65536.0;
-    double dx = USERANGE * finecosine[fine] / 65536.0;
-    double dy = USERANGE * finesine[fine] / 65536.0;
+    double cosa = finecosine[fine] / 65536.0, sina = finesine[fine] / 65536.0;
+    if (use_things(px, py, cosa, sina))
+        return;
+    double dx = USERANGE * cosa;
+    double dy = USERANGE * sina;
 
     /* Walk the lines crossed by the use ray, nearest first. */
     double last = 0;

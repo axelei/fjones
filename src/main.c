@@ -65,7 +65,10 @@ int main(int argc, char *argv[])
     }
 
     plat_shutdown();
+    err = game_error();
+    if (err)
+        plat_error(err);
     game_shutdown();
     pak_close();
-    return 0;
+    return err ? 1 : 0;
 }

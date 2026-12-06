@@ -104,6 +104,7 @@ extern node_t *nodes;
 extern int nummapthings;
 extern mapthing_t *mapthings;
 extern int skytexture;
+extern char level_name[32];
 
 /* Incremented to mark sectors/lines as visited in the current pass. */
 extern int validcount;

@@ -4,6 +4,7 @@ A level is a list of sectors, each a polygon (plus optional holes) with
 integer map-unit coordinates:
 
     {
+      "name": "Outpost Gate",                 # shown in game, max 31 chars
       "sky": "sky1",                          # texture for "sky" ceilings
       "defaults": {"wall": "tech1", "floortex": "floor1", ...},
       "sectors": [
@@ -38,7 +39,8 @@ put while the door moves.
 Binary format (little-endian), counts in header order:
 
     header      "FJMP", u32 version, u32 count[9] (names, vertices, sectors,
-                sides, lines, segs, subsectors, nodes, things), u32 sky name
+                sides, lines, segs, subsectors, nodes, things), u32 sky name,
+                char level_name[32]
     names       char[32] each: texture, flat and thing type names
     vertices    i32 x, i32 y (16.16 fixed point)
     sectors     i16 floor, i16 ceil, i16 alt, u16 floor flat, u16 ceil flat
@@ -60,8 +62,10 @@ import math
 import struct
 
 MAGIC = b"FJMP"
-VERSION = 1
+VERSION = 2
 NONE = 0xFFFF
+# Partition lines tried per BSP node; more segs than this are sampled.
+MAX_CANDIDATES = 48
 SUBSECTOR = 0x8000
 
 ML_TWOSIDED = 4
@@ -226,8 +230,15 @@ class Builder:
         return all(classify(s, p) == FRONT for p in segs for s in segs if s is not p)
 
     def choose_partition(self, segs):
+        # Big seg sets try an evenly spaced sample of partition lines (the
+        # cost is candidates x segs); fall back to all of them if none fits.
+        step = max(1, len(segs) // MAX_CANDIDATES)
+        return (self.best_partition(segs, segs[::step]) if step > 1 else None) \
+            or self.best_partition(segs, segs)
+
+    def best_partition(self, segs, candidates):
         best, best_cost, seen = None, None, set()
-        for p in segs:
+        for p in candidates:
             key = (p.line, p.dx > 0 or (p.dx == 0 and p.dy > 0))
             if key in seen:
                 continue
@@ -246,7 +257,7 @@ class Builder:
             cost = splits * 8 + abs(front - back)
             if best_cost is None or cost < best_cost:
                 best, best_cost = p, cost
-        if best is None:
+        if best is None and candidates is segs:
             raise MapError("cannot build BSP: are all sectors closed and non-overlapping?")
         return best
 
@@ -357,13 +368,16 @@ class Builder:
             raise MapError("the map needs exactly one player start")
 
         sky = self.name(self.src["sky"], "texture") if "sky" in self.src else 0xFFFFFFFF
+        level_name = self.src.get("name", "")
+        if len(level_name) > 31 or not level_name.isascii():
+            raise MapError("name must be at most 31 ASCII characters")
 
         out = bytearray()
         out += struct.pack("<4sI", MAGIC, VERSION)
         out += struct.pack("<9I", len(self.names), len(vertices), len(out_sectors), len(sides),
                            len(out_lines), len(out_segs), len(self.subsectors),
                            len(out_nodes), len(things))
-        out += struct.pack("<I", sky)
+        out += struct.pack("<I32s", sky, level_name.encode("ascii"))
         for n in self.names:
             out += struct.pack("32s", n.encode("ascii"))
         for v in vertices:

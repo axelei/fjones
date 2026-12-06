@@ -396,6 +396,21 @@ def spr_medkit(rng):
     return img
 
 
+def spr_exit(rng, font):
+    """The level exit: a terminal with a big button, used to finish."""
+    img = Image(32, 48, TRANSPARENT)
+    img.rect(4, 40, 28, 48, P(STEEL, 4))            # base
+    img.shade_rect(6, 14, 26, 40, STEEL, 7, 1, rng)  # pedestal
+    img.rect(6, 14, 8, 40, P(STEEL, 11))
+    img.rect(0, 0, 32, 14, P(STEEL, 3))             # sign
+    text(img, font, 0, 3, "EXIT", P(GREEN, 14))
+    img.rect(9, 18, 23, 28, P(TEAL, 6))             # screen
+    img.rect(11, 20, 21, 26, P(TEAL, 12))
+    img.rect(12, 31, 20, 37, P(RED, 9))             # button
+    img.rect(13, 31, 19, 34, P(RED, 13))
+    return img
+
+
 def spr_gun(rng):
     """First-person weapon, drawn at the bottom centre of the view."""
     img = Image(64, 56, TRANSPARENT)
@@ -410,6 +425,44 @@ def spr_gun(rng):
     img.rect(14, 40, 50, 42, P(SKIN, 11))
     for x in (20, 28, 36, 44):
         img.rect(x, 42, x + 1, 56, P(SKIN, 5))
+    return img
+
+
+# --- screens ---------------------------------------------------------------------
+
+def gfx_win(rng, font):
+    """Win screen background (320x200). The game prints the result line at
+    y = 162 and its prompt at y = 180, on the plain ground."""
+    img = Image(320, 200)
+    stops = [(0, P(BLUE, 2)), (70, P(PURPLE, 6)), (120, P(ORANGE, 10)), (150, P(YELLOW, 13))]
+    for y in range(150):
+        for (y0, c0), (y1, c1) in zip(stops, stops[1:]):
+            if y0 <= y <= y1:
+                t = (y - y0) / (y1 - y0)
+                for x in range(320):
+                    img.set(x, y, c1 if rng.random() < t else c0)
+                break
+    for _ in range(50):
+        img.set(rng.randrange(320), rng.randrange(60), P(GRAY, rng.choice((11, 15))))
+    for y in range(110, 150):  # rising sun
+        half = int((40 * 40 - (y - 150) ** 2) ** 0.5) if abs(y - 150) < 40 else 0
+        img.rect(160 - half, y, 160 + half, y + 1, P(YELLOW, 15))
+    img.rect(0, 150, 320, 200, P(GREEN, 3))  # ground
+    for x in range(0, 320, 2):
+        img.set(x, 150, P(GREEN, 6))
+    # Title: the 8x8 font at 2x with a dark outline.
+    s, scale = "MISSION COMPLETE", 2
+    x0 = (320 - len(s) * 8 * scale) // 2
+    for dx, dy, c in ((-2, 0, P(GRAY, 0)), (2, 0, P(GRAY, 0)), (0, -2, P(GRAY, 0)),
+                      (0, 2, P(GRAY, 0)), (0, 0, P(YELLOW, 14))):
+        for i, ch in enumerate(s):
+            g = font[ord(ch)]
+            for row in range(8):
+                for col in range(8):
+                    if g[row] >> col & 1:
+                        img.rect(x0 + (i * 8 + col) * scale + dx, 40 + row * scale + dy,
+                                 x0 + (i * 8 + col + 1) * scale + dx,
+                                 40 + (row + 1) * scale + dy, c)
     return img
 
 
@@ -452,7 +505,10 @@ def main():
     for name, make in sprites.items():
         write_png(DATA / "sprites" / f"{name}.png", make(rng), palette, TRANSPARENT)
     write_png(DATA / "hud" / "stbar.png", hud_stbar(rng, font), palette)
-    print(f"wrote palette, {len(art)} textures/flats, {len(sprites)} sprites, status bar")
+    write_png(DATA / "sprites" / "exit.png", spr_exit(rng, font), palette, TRANSPARENT)
+    write_png(DATA / "gfx" / "win.png", gfx_win(rng, font), palette)
+    print(f"wrote palette, {len(art)} textures/flats, {len(sprites) + 1} sprites, "
+          "status bar, win screen")
 
 
 if __name__ == "__main__":

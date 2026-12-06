@@ -1,5 +1,6 @@
 #include "game.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -12,15 +13,17 @@
 #include "render.h"
 #include "tables.h"
 
-#define FIRST_MAP      "maps/e1m1.map"
 #define FADE_TICKS     (GAME_TICK_HZ / 2)
 #define BLINK_TICKS    (GAME_TICK_HZ / 2)
 #define SLOW_TURN_TICS 6
+#define EXIT_DELAY     (GAME_TICK_HZ / 2) /* "level complete" shows this long */
 
-/* Colors present in both the title and the game palette. */
-enum { COL_BLACK = 0, COL_WHITE = 15 };
+/* Colors present in the title, win and game palettes. */
+enum { COL_BLACK = 0, COL_GREY = 7, COL_WHITE = 15 };
+/* Game palette only (see tools/gen_placeholder_art.py). */
+enum { COL_PANEL = 13 * 16 + 2, COL_HILITE = 10 * 16 + 12 };
 
-typedef enum { SCENE_TITLE, SCENE_PLAY } scene_id;
+typedef enum { SCENE_TITLE, SCENE_PLAY, SCENE_INTERMISSION, SCENE_WIN } scene_id;
 
 static scene_id scene, next_scene;
 static unsigned scene_tick;
@@ -28,8 +31,14 @@ static int fade;        /* 0 = black .. FADE_TICKS = full brightness */
 static bool leaving;    /* fading out towards next_scene */
 static bool quitting;   /* ...or towards exiting */
 
-static image title;
+static image title, win;
 static gfx_color game_palette[256];
+
+static int level;                         /* 1..NUM_LEVELS */
+static char level_names[NUM_LEVELS][32];
+static int carried_health;
+static int exit_timer;
+static const char *fatal_error;
 
 static bool keys_down[KEY_COUNT], keys_pressed[KEY_COUNT];
 static int turnheld;
@@ -57,8 +66,39 @@ static const char *load_palette(const char *name, gfx_color palette[256])
     return NULL;
 }
 
+static void map_path(int n, char *buf, size_t size)
+{
+    snprintf(buf, size, "maps/level%02d.map", n);
+}
+
+/* Loads level `level`, keeping the player's health from the last one. */
+static const char *start_level(void)
+{
+    static char msg[48];
+    char path[32];
+    map_path(level, path, sizeof path);
+    const char *err = p_setup_level(path);
+    if (err)
+        return err;
+    player.health = carried_health;
+    snprintf(msg, sizeof msg, "LEVEL %02d: %s", level, level_name);
+    player.message = msg;
+    player.message_tics = 3 * GAME_TICK_HZ;
+    exit_timer = 0;
+    return NULL;
+}
+
 static void enter_scene(scene_id id)
 {
+    if (id == SCENE_PLAY && (fatal_error = start_level()) != NULL) {
+        /* Every level loaded at startup, so this only fails if the data
+           changed underneath us: fade out and report it. */
+        quitting = true;
+        leaving = true;
+        scene = SCENE_TITLE;
+        fade = 1;
+        return;
+    }
     scene = id;
     scene_tick = 0;
     fade = 0;
@@ -74,15 +114,35 @@ static void leave_to(scene_id id)
     next_scene = id;
 }
 
+/* Loads every level once so missing or broken maps are reported at startup,
+   and remembers their names for the intermission screen. */
+static const char *check_levels(void)
+{
+    static char error[96];
+    for (int n = 1; n <= NUM_LEVELS; n++) {
+        char path[32];
+        map_path(n, path, sizeof path);
+        const char *err = p_setup_level(path);
+        if (err) {
+            snprintf(error, sizeof error, "level %02d: %s", n, err);
+            return error;
+        }
+        snprintf(level_names[n - 1], sizeof level_names[n - 1], "%s", level_name);
+    }
+    p_free_level();
+    return NULL;
+}
+
 const char *game_init(void)
 {
     const char *err;
     tables_init();
     if ((err = load_palette("palette.pal", game_palette)) ||
         (err = image_load("gfx/title.img", &title)) ||
+        (err = image_load("gfx/win.img", &win)) ||
         (err = r_init()) ||
         (err = hud_init()) ||
-        (err = p_setup_level(FIRST_MAP)))
+        (err = check_levels()))
         return err;
     enter_scene(SCENE_TITLE);
     return NULL;
@@ -94,6 +154,7 @@ void game_shutdown(void)
     hud_free();
     r_shutdown();
     image_free(&title);
+    image_free(&win);
 }
 
 static void read_keys(void)
@@ -160,7 +221,27 @@ static void update_play(void)
 
     ticcmd_t cmd;
     build_ticcmd(&cmd);
+    if (exit_timer) {
+        /* Level done: keep the world running briefly, ignore input. */
+        memset(&cmd, 0, sizeof cmd);
+        p_ticker(&cmd);
+        if (++exit_timer > EXIT_DELAY) {
+            carried_health = player.health;
+            leave_to(level == NUM_LEVELS ? SCENE_WIN : SCENE_INTERMISSION);
+        }
+        return;
+    }
     p_ticker(&cmd);
+    if (level_exited) {
+        player.message = "LEVEL COMPLETE";
+        player.message_tics = 2 * GAME_TICK_HZ;
+        exit_timer = 1;
+    }
+}
+
+static bool confirm_pressed(void)
+{
+    return keys_pressed[KEY_ENTER] || keys_pressed[KEY_SPACE];
 }
 
 bool game_update(void)
@@ -184,7 +265,10 @@ bool game_update(void)
         if (keys_pressed[KEY_ESCAPE]) {
             quitting = true;
             leave_to(SCENE_TITLE);
-        } else if (keys_pressed[KEY_ENTER] || keys_pressed[KEY_SPACE]) {
+        } else if (confirm_pressed()) {
+            /* New game */
+            level = 1;
+            carried_health = 100;
             leave_to(SCENE_PLAY);
         }
         break;
@@ -194,22 +278,75 @@ bool game_update(void)
         else
             update_play();
         break;
+    case SCENE_INTERMISSION:
+        if (keys_pressed[KEY_ESCAPE]) {
+            leave_to(SCENE_TITLE);
+        } else if (confirm_pressed()) {
+            level++;
+            leave_to(SCENE_PLAY);
+        }
+        break;
+    case SCENE_WIN:
+        if (keys_pressed[KEY_ESCAPE] || confirm_pressed())
+            leave_to(SCENE_TITLE);
+        break;
     }
     return true;
 }
 
-static void draw_title(void)
+const char *game_error(void)
+{
+    return fatal_error;
+}
+
+static void draw_centered(int y, const char *text, uint8_t color, int scale)
+{
+    int x = (SCREEN_W - gfx_text_width(text, scale)) / 2;
+    gfx_text(x + scale, y + scale, text, COL_BLACK, scale);
+    gfx_text(x, y, text, color, scale);
+}
+
+static void draw_prompt(int y)
+{
+    if (!leaving && (scene_tick / BLINK_TICKS) % 2 == 0)
+        draw_centered(y, "PRESS ENTER", COL_WHITE, 1);
+}
+
+static void draw_image(const image *img)
 {
     gfx_clear(COL_BLACK);
-    gfx_blit((SCREEN_W - title.width) / 2, (SCREEN_H - title.height) / 2,
-             title.width, title.height, title.pixels);
+    gfx_blit((SCREEN_W - img->width) / 2, (SCREEN_H - img->height) / 2,
+             img->width, img->height, img->pixels);
+}
 
-    if (!leaving && (scene_tick / BLINK_TICKS) % 2 == 0) {
-        static const char *prompt = "PRESS ENTER";
-        int x = (SCREEN_W - gfx_text_width(prompt, 1)) / 2;
-        gfx_text(x + 1, 181, prompt, COL_BLACK, 1);
-        gfx_text(x, 180, prompt, COL_WHITE, 1);
-    }
+static void draw_title(void)
+{
+    draw_image(&title);
+    draw_prompt(180);
+}
+
+static void draw_intermission(void)
+{
+    char buf[48];
+    gfx_clear(COL_PANEL);
+    snprintf(buf, sizeof buf, "LEVEL %02d COMPLETE", level);
+    draw_centered(40, buf, COL_WHITE, 2);
+    draw_centered(64, level_names[level - 1], COL_GREY, 1);
+    snprintf(buf, sizeof buf, "HEALTH %d%%", carried_health);
+    draw_centered(92, buf, COL_GREY, 1);
+    snprintf(buf, sizeof buf, "NEXT: LEVEL %02d", level + 1);
+    draw_centered(124, buf, COL_HILITE, 1);
+    draw_centered(136, level_names[level], COL_WHITE, 1);
+    draw_prompt(176);
+}
+
+static void draw_win(void)
+{
+    char buf[48];
+    draw_image(&win);
+    snprintf(buf, sizeof buf, "YOU CLEARED ALL %d LEVELS", NUM_LEVELS);
+    draw_centered(162, buf, COL_WHITE, 1);
+    draw_prompt(180);
 }
 
 static void draw_play(void)
@@ -229,13 +366,22 @@ static void draw_play(void)
 
 void game_draw(void)
 {
-    const gfx_color *palette;
-    if (scene == SCENE_TITLE) {
+    const gfx_color *palette = game_palette;
+    switch (scene) {
+    case SCENE_TITLE:
         draw_title();
         palette = title.palette;
-    } else {
+        break;
+    case SCENE_PLAY:
         draw_play();
-        palette = game_palette;
+        break;
+    case SCENE_INTERMISSION:
+        draw_intermission();
+        break;
+    case SCENE_WIN:
+        draw_win();
+        palette = win.palette;
+        break;
     }
 
     for (int i = 0; i < 256; i++) {

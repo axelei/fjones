@@ -17,6 +17,7 @@
 #define MF_SPECIAL    0x02 /* picked up when touched */
 #define MF_FULLBRIGHT 0x04 /* drawn unaffected by light */
 #define MF_NODRAW     0x08 /* not rendered (the player) */
+#define MF_EXIT       0x10 /* using it ends the level */
 
 typedef enum { PICKUP_NONE, PICKUP_HEALTH } pickup_t;
 
@@ -63,6 +64,7 @@ typedef struct {
 extern player_t player;
 extern mobj_t *mobjs;     /* list of all things */
 extern unsigned leveltime;
+extern bool level_exited; /* set when the player uses the exit */
 
 /* Loads a map and spawns its things. Returns NULL on success, or an error
    message. */

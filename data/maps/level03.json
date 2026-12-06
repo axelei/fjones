@@ -1,0 +1,454 @@
+{
+ "name": "Coolant Works",
+ "sky": "sky1",
+ "sectors": [
+  {
+   "floor": 0,
+   "ceil": 192,
+   "light": 192,
+   "wall": "tech1",
+   "floortex": "floor1",
+   "ceiltex": "ceil1",
+   "poly": [
+    [
+     608,
+     576
+    ],
+    [
+     608,
+     960
+    ],
+    [
+     928,
+     960
+    ],
+    [
+     928,
+     576
+    ]
+   ],
+   "holes": [
+    {
+     "poly": [
+      [
+       736,
+       736
+      ],
+      [
+       736,
+       800
+      ],
+      [
+       800,
+       800
+      ],
+      [
+       800,
+       736
+      ]
+     ],
+     "wall": "stone1"
+    }
+   ]
+  },
+  {
+   "floor": 48,
+   "ceil": 208,
+   "light": 160,
+   "wall": "tech1",
+   "floortex": "floor1",
+   "ceiltex": "ceil1",
+   "poly": [
+    [
+     576,
+     128
+    ],
+    [
+     576,
+     384
+    ],
+    [
+     960,
+     384
+    ],
+    [
+     960,
+     128
+    ]
+   ]
+  },
+  {
+   "floor": 48,
+   "ceil": 176,
+   "light": 176,
+   "wall": "wood1",
+   "floortex": "dirt1",
+   "ceiltex": "ceil2",
+   "poly": [
+    [
+     96,
+     128
+    ],
+    [
+     96,
+     384
+    ],
+    [
+     416,
+     384
+    ],
+    [
+     416,
+     128
+    ]
+   ],
+   "holes": [
+    [
+     [
+      336,
+      304
+     ],
+     [
+      336,
+      352
+     ],
+     [
+      384,
+      352
+     ],
+     [
+      384,
+      304
+     ]
+    ]
+   ]
+  },
+  {
+   "floor": 24,
+   "ceil": 176,
+   "light": 208,
+   "wall": "wood1",
+   "floortex": "slime1",
+   "ceiltex": "ceil2",
+   "lower": "metal1",
+   "poly": [
+    [
+     336,
+     304
+    ],
+    [
+     336,
+     352
+    ],
+    [
+     384,
+     352
+    ],
+    [
+     384,
+     304
+    ]
+   ]
+  },
+  {
+   "floor": -80,
+   "ceil": 48,
+   "light": 144,
+   "wall": "wood1",
+   "floortex": "dirt1",
+   "ceiltex": "ceil2",
+   "poly": [
+    [
+     128,
+     640
+    ],
+    [
+     128,
+     896
+    ],
+    [
+     384,
+     896
+    ],
+    [
+     384,
+     640
+    ]
+   ]
+  },
+  {
+   "floortex": "floor2",
+   "ceiltex": "ceil2",
+   "wall": "stone1",
+   "light": 176,
+   "floor": 48,
+   "ceil": 176,
+   "lower": "step1",
+   "poly": [
+    [
+     704,
+     384
+    ],
+    [
+     704,
+     432
+    ],
+    [
+     832,
+     432
+    ],
+    [
+     832,
+     384
+    ]
+   ]
+  },
+  {
+   "floortex": "floor2",
+   "ceiltex": "ceil2",
+   "wall": "stone1",
+   "light": 176,
+   "floor": 32,
+   "ceil": 176,
+   "lower": "step1",
+   "poly": [
+    [
+     704,
+     432
+    ],
+    [
+     704,
+     480
+    ],
+    [
+     832,
+     480
+    ],
+    [
+     832,
+     432
+    ]
+   ]
+  },
+  {
+   "floortex": "floor2",
+   "ceiltex": "ceil2",
+   "wall": "stone1",
+   "light": 176,
+   "floor": 16,
+   "ceil": 176,
+   "lower": "step1",
+   "poly": [
+    [
+     704,
+     480
+    ],
+    [
+     704,
+     528
+    ],
+    [
+     832,
+     528
+    ],
+    [
+     832,
+     480
+    ]
+   ]
+  },
+  {
+   "floortex": "floor2",
+   "ceiltex": "ceil2",
+   "wall": "stone1",
+   "light": 176,
+   "floor": 0,
+   "ceil": 176,
+   "lower": "step1",
+   "poly": [
+    [
+     704,
+     528
+    ],
+    [
+     704,
+     576
+    ],
+    [
+     832,
+     576
+    ],
+    [
+     832,
+     528
+    ]
+   ]
+  },
+  {
+   "floortex": "floor2",
+   "ceiltex": "ceil2",
+   "wall": "metal1",
+   "light": 168,
+   "floor": 48,
+   "ceil": 176,
+   "poly": [
+    [
+     416,
+     192
+    ],
+    [
+     416,
+     320
+    ],
+    [
+     480,
+     320
+    ],
+    [
+     480,
+     192
+    ]
+   ]
+  },
+  {
+   "floortex": "floor2",
+   "ceiltex": "ceil2",
+   "wall": "doortrak",
+   "light": 168,
+   "type": "door",
+   "floor": 48,
+   "ceil": 160,
+   "upper": "door1",
+   "poly": [
+    [
+     480,
+     192
+    ],
+    [
+     480,
+     320
+    ],
+    [
+     512,
+     320
+    ],
+    [
+     512,
+     192
+    ]
+   ]
+  },
+  {
+   "floortex": "floor2",
+   "ceiltex": "ceil2",
+   "wall": "metal1",
+   "light": 168,
+   "floor": 48,
+   "ceil": 176,
+   "poly": [
+    [
+     512,
+     192
+    ],
+    [
+     512,
+     320
+    ],
+    [
+     576,
+     320
+    ],
+    [
+     576,
+     192
+    ]
+   ]
+  },
+  {
+   "floortex": "liftflr",
+   "ceiltex": "ceil2",
+   "wall": "metal1",
+   "light": 160,
+   "type": "lift",
+   "floor": 48,
+   "ceil": 176,
+   "lower": "lift1",
+   "poly": [
+    [
+     192,
+     384
+    ],
+    [
+     192,
+     640
+    ],
+    [
+     320,
+     640
+    ],
+    [
+     320,
+     384
+    ]
+   ]
+  }
+ ],
+ "things": [
+  {
+   "type": "player",
+   "x": 696,
+   "y": 912,
+   "angle": 270
+  },
+  {
+   "type": "lamp",
+   "x": 904,
+   "y": 600
+  },
+  {
+   "type": "barrel",
+   "x": 912,
+   "y": 944
+  },
+  {
+   "type": "lamp",
+   "x": 600,
+   "y": 360
+  },
+  {
+   "type": "lamp",
+   "x": 936,
+   "y": 152
+  },
+  {
+   "type": "lamp",
+   "x": 120,
+   "y": 360
+  },
+  {
+   "type": "barrel",
+   "x": 400,
+   "y": 368
+  },
+  {
+   "type": "barrel",
+   "x": 112,
+   "y": 144
+  },
+  {
+   "type": "exit",
+   "x": 256,
+   "y": 768
+  },
+  {
+   "type": "lamp",
+   "x": 152,
+   "y": 872
+  },
+  {
+   "type": "lamp",
+   "x": 360,
+   "y": 664
+  }
+ ]
+}

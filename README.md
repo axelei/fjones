@@ -39,7 +39,7 @@ placeholder art first. See *Requirements* below for the tools they need.
 ```
 src/
   main.c          fixed-timestep loop
-  game.c          title screen, input, scene flow
+  game.c          title, levels, intermission and win screens, input
   gfx.c           320x200 8-bit framebuffer + 256-color palette, 8x8 text
   font8x8.c       public-domain 8x8 font
   pak.c           reads resources from DATA.PAK
@@ -67,6 +67,7 @@ data/             game resources, packed into DATA.PAK at build time
 tools/
   mkpak.py        the packer and converters
   mapbuild.py     level compiler: sector polygons to lines and BSP
+  gen_placeholder_levels.py   generates placeholder levels 02-16
   gen_placeholder_art.py   generates the palette and placeholder art
 ```
 
@@ -126,7 +127,7 @@ data it can use directly. The full formats are documented at the top of
 
 | Source in `data/`    | Entry in DATA.PAK | Contents |
 |----------------------|-------------------|----------|
-| `gfx/*.png`          | `.img`            | image with its own palette (title screen) |
+| `gfx/*.png`          | `.img`            | image with its own palette (title and win screens) |
 | `textures/*.png`     | `.tex`            | wall texture, column-major; sizes must be powers of two |
 | `flats/*.png`        | `.flt`            | 64x64 floor/ceiling texture |
 | `sprites/*.png`      | `.spr`            | sprite as columns of opaque runs; transparent palette entries (tRNS) are skipped; origin bottom centre |
@@ -145,6 +146,19 @@ those PNGs with real art; rerunning the script overwrites them.
 
 ### Levels
 
+The game has `NUM_LEVELS` levels (16, set in `src/game.h`), played in order:
+`data/maps/level01.json` to `level16.json`. Each level ends when the player
+uses (Space/E) the `exit` thing, a terminal; then a summary screen names the
+next level. After the last one comes the win screen. Health carries over
+between levels. At startup every level is loaded once, so a missing or
+broken map is reported straight away.
+
+`level01` is hand-made. `level02`-`level16` are placeholders made by
+`tools/gen_placeholder_levels.py`: grids of rooms (2x2 growing to 5x4)
+joined by doors, corridors, stairs and lifts, with the exit in the room
+farthest from the start. Rerunning it overwrites them; replace them with
+real maps of the same names whenever you like.
+
 A level is a JSON file of sectors, each a polygon with floor/ceiling
 heights, textures and light, plus things. The builder finds which edges are
 shared (two-sided lines) and which are walls, splits T-junctions, picks
@@ -152,6 +166,7 @@ sensible upper/lower textures, and builds the BSP. A trimmed example:
 
 ```json
 {
+  "name": "Outpost Gate",
   "sky": "sky1",
   "defaults": {"floortex": "floor1", "ceiltex": "ceil2", "wall": "tech1", "light": 160},
   "sectors": [
@@ -160,14 +175,17 @@ sensible upper/lower textures, and builds the BSP. A trimmed example:
     {"type": "door", "floor": 0, "ceil": 128, "upper": "door1", "wall": "doortrak",
      "poly": [[256, 224], [256, 256], [384, 256], [384, 224]]}
   ],
-  "things": [{"type": "player", "x": 320, "y": -128, "angle": 90}]
+  "things": [{"type": "player", "x": 320, "y": -128, "angle": 90},
+             {"type": "exit", "x": 320, "y": 160}]
 }
 ```
 
-Sector `type` can be `door` (opens on use, closes after a few seconds) or
-`lift` (lowers to its lowest neighbour, waits, comes back). Thing types:
-`player`, `lamp`, `column`, `barrel`, `medkit`. See `data/maps/e1m1.json`
-and the docstring of `tools/mapbuild.py` for all options.
+`name` (up to 31 characters) is shown when the level starts and on the
+summary screen. Sector `type` can be `door` (opens on use, closes after a
+few seconds) or `lift` (lowers to its lowest neighbour, waits, comes back).
+Thing types: `player` (exactly one), `exit`, `lamp`, `column`, `barrel`,
+`medkit`. See `data/maps/level01.json` and the docstring of
+`tools/mapbuild.py` for all options.
 
 ## Requirements
 

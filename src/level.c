@@ -7,7 +7,7 @@
 #include "pak.h"
 #include "render.h"
 
-#define MAP_VERSION 1
+#define MAP_VERSION 2
 #define NONE16      0xFFFF
 
 int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;
@@ -21,6 +21,7 @@ node_t *nodes;
 int nummapthings;
 mapthing_t *mapthings;
 int skytexture;
+char level_name[32];
 int validcount = 1;
 
 static line_t **sector_line_buf;
@@ -158,6 +159,11 @@ const char *level_load(const char *name)
     numnodes = (int)rd_u32(&r);
     nummapthings = (int)rd_u32(&r);
     unsigned sky = rd_u32(&r);
+    const uint8_t *name_field = take(&r, 32);
+    if (name_field) {
+        memcpy(level_name, name_field, 31);
+        level_name[31] = '\0';
+    }
     const char (*names)[32] = (const char (*)[32])take(&r, (size_t)numnames * 32);
     if (r.bad || numvertices > 0xFFFF || numsectors > 0xFFFF || numsides > 0xFFFF ||
         numlines > 0xFFFF || numsegs > 0xFFFF || numsubsectors < 1 || numsubsectors > 0x7FFF ||
@@ -328,6 +334,7 @@ void level_free(void)
     numvertices = numsectors = numsides = numlines = numsegs = 0;
     numsubsectors = numnodes = nummapthings = 0;
     skytexture = -1;
+    level_name[0] = '\0';
 }
 
 unsigned level_root_node(void)

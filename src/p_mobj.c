@@ -16,11 +16,13 @@ static const mobjinfo_t mobjinfo[] = {
     { "column", "column", 12, 64, MF_SOLID,                 PICKUP_NONE,   0,  NULL },
     { "barrel", "barrel", 10, 32, MF_SOLID,                 PICKUP_NONE,   0,  NULL },
     { "medkit", "medkit", 16, 16, MF_SPECIAL,               PICKUP_HEALTH, 25, "PICKED UP A MEDKIT" },
+    { "exit",   "exit",   16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,   0,  NULL },
 };
 
 mobj_t *mobjs;
 player_t player;
 unsigned leveltime;
+bool level_exited;
 
 const mobjinfo_t *p_find_mobjinfo(const char *name)
 {
@@ -144,6 +146,7 @@ const char *p_setup_level(const char *map)
     }
 
     leveltime = 0;
+    level_exited = false;
     player.health = 100;
     player.armor = 0;
     player.viewheight = VIEWHEIGHT;

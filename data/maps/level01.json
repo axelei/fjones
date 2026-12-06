@@ -1,5 +1,5 @@
 {
-  "name": "Test Base",
+  "name": "Outpost Gate",
   "sky": "sky1",
   "defaults": {"floortex": "floor1", "ceiltex": "ceil2", "wall": "tech1", "light": 160},
   "sectors": [
@@ -79,6 +79,7 @@
     {"type": "barrel", "x": 112, "y": 1240},
     {"type": "lamp", "x": 736, "y": 1248},
     {"type": "medkit", "x": 672, "y": 1200},
+    {"type": "exit", "x": 632, "y": 1248},
 
     {"type": "barrel", "x": 712, "y": 180},
     {"type": "barrel", "x": 1016, "y": -216},
