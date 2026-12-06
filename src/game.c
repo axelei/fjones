@@ -4,33 +4,40 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "hud.h"
 #include "image.h"
 #include "pak.h"
 #include "platform.h"
+#include "play.h"
+#include "render.h"
+#include "tables.h"
 
-/* Color indices shared by data/palette.pal and the title image. */
-enum {
-    COL_BLACK      = 0,
-    COL_BACKGROUND = 1,
-    COL_GREY       = 7,
-    COL_WHITE      = 15,
-    COL_RAINBOW    = 32, /* 32 entries, rotated every few ticks */
-    RAINBOW_LEN    = 32
-};
+#define FIRST_MAP      "maps/e1m1.map"
+#define FADE_TICKS     (GAME_TICK_HZ / 2)
+#define BLINK_TICKS    (GAME_TICK_HZ / 2)
+#define SLOW_TURN_TICS 6
 
-#define FADE_TICKS  (GAME_TICK_HZ / 2)
-#define TITLE_TICKS (GAME_TICK_HZ * 6) /* title advances on its own after this */
-#define BLINK_TICKS (GAME_TICK_HZ / 2)
+/* Colors present in both the title and the game palette. */
+enum { COL_BLACK = 0, COL_WHITE = 15 };
 
-typedef enum { SCENE_TITLE, SCENE_HELLO } scene_id;
+typedef enum { SCENE_TITLE, SCENE_PLAY } scene_id;
 
-static scene_id scene;
+static scene_id scene, next_scene;
 static unsigned scene_tick;
 static int fade;        /* 0 = black .. FADE_TICKS = full brightness */
-static bool leaving;    /* fading out towards the next scene */
+static bool leaving;    /* fading out towards next_scene */
+static bool quitting;   /* ...or towards exiting */
 
 static image title;
-static gfx_color hello_palette[256];
+static gfx_color game_palette[256];
+
+static bool keys_down[KEY_COUNT], keys_pressed[KEY_COUNT];
+static int turnheld;
+
+static bool show_fps = true;
+static int fps = -1;
+static unsigned fps_frames;
+static uint32_t fps_start;
 
 /* Loads a 768-byte file of 256 RGB triplets, 8 bits per channel.
    Returns NULL on success, or an error message. */
@@ -50,28 +57,32 @@ static const char *load_palette(const char *name, gfx_color palette[256])
     return NULL;
 }
 
-static void rotate_rainbow(void)
-{
-    gfx_color first = hello_palette[COL_RAINBOW];
-    memmove(&hello_palette[COL_RAINBOW], &hello_palette[COL_RAINBOW + 1],
-            (RAINBOW_LEN - 1) * sizeof(gfx_color));
-    hello_palette[COL_RAINBOW + RAINBOW_LEN - 1] = first;
-}
-
 static void enter_scene(scene_id id)
 {
     scene = id;
     scene_tick = 0;
     fade = 0;
     leaving = false;
+    fps = -1;
+    fps_frames = 0;
+    fps_start = plat_ticks_ms();
+}
+
+static void leave_to(scene_id id)
+{
+    leaving = true;
+    next_scene = id;
 }
 
 const char *game_init(void)
 {
-    const char *err = load_palette("palette.pal", hello_palette);
-    if (!err)
-        err = image_load("gfx/title.img", &title);
-    if (err)
+    const char *err;
+    tables_init();
+    if ((err = load_palette("palette.pal", game_palette)) ||
+        (err = image_load("gfx/title.img", &title)) ||
+        (err = r_init()) ||
+        (err = hud_init()) ||
+        (err = p_setup_level(FIRST_MAP)))
         return err;
     enter_scene(SCENE_TITLE);
     return NULL;
@@ -79,18 +90,90 @@ const char *game_init(void)
 
 void game_shutdown(void)
 {
+    p_free_level();
+    hud_free();
+    r_shutdown();
     image_free(&title);
+}
+
+static void read_keys(void)
+{
+    for (int k = 0; k < KEY_COUNT; k++) {
+        bool down = plat_key_down(k);
+        keys_pressed[k] = down && !keys_down[k];
+        keys_down[k] = down;
+    }
+}
+
+static void build_ticcmd(ticcmd_t *cmd)
+{
+    static const int forwardmove[2] = { 25, 50 };
+    static const int sidemove[2] = { 24, 40 };
+    static const int angleturn[3] = { 640, 1280, 320 }; /* normal, run, slow start */
+
+    int speed = keys_down[KEY_LSHIFT] || keys_down[KEY_RSHIFT];
+    bool left = keys_down[KEY_LEFT], right = keys_down[KEY_RIGHT];
+    memset(cmd, 0, sizeof *cmd);
+
+    turnheld = (left || right) ? turnheld + 1 : 0;
+    if (keys_down[KEY_ALT]) {
+        /* Alt turns the arrow keys into strafing. */
+        if (right)
+            cmd->side += sidemove[speed];
+        if (left)
+            cmd->side -= sidemove[speed];
+    } else {
+        int turn = turnheld < SLOW_TURN_TICS ? angleturn[2] : angleturn[speed];
+        if (right)
+            cmd->turn -= turn;
+        if (left)
+            cmd->turn += turn;
+    }
+    if (keys_down[KEY_UP] || keys_down[KEY_W])
+        cmd->forward += forwardmove[speed];
+    if (keys_down[KEY_DOWN] || keys_down[KEY_S])
+        cmd->forward -= forwardmove[speed];
+    if (keys_down[KEY_D] || keys_down[KEY_PERIOD])
+        cmd->side += sidemove[speed];
+    if (keys_down[KEY_A] || keys_down[KEY_COMMA])
+        cmd->side -= sidemove[speed];
+    if (cmd->side > sidemove[1])
+        cmd->side = sidemove[1];
+    if (cmd->side < -sidemove[1])
+        cmd->side = -sidemove[1];
+    cmd->use = keys_pressed[KEY_SPACE] || keys_pressed[KEY_E];
+}
+
+static void update_play(void)
+{
+    if (keys_pressed[KEY_F1 + 4]) { /* F5 */
+        static const char *const names[DETAIL_COUNT] = {
+            "HIGH DETAIL", "LOW DETAIL", "POTATO DETAIL"
+        };
+        int detail = (r_detail() + 1) % DETAIL_COUNT;
+        r_set_detail(detail);
+        player.message = names[detail];
+        player.message_tics = 2 * GAME_TICK_HZ;
+    }
+    if (keys_pressed[KEY_F12])
+        show_fps = !show_fps;
+
+    ticcmd_t cmd;
+    build_ticcmd(&cmd);
+    p_ticker(&cmd);
 }
 
 bool game_update(void)
 {
-    if (plat_key_down(KEY_ESCAPE))
-        return false;
-
+    read_keys();
     scene_tick++;
+
     if (leaving) {
-        if (--fade == 0)
-            enter_scene(SCENE_HELLO);
+        if (--fade <= 0) {
+            if (quitting)
+                return false;
+            enter_scene(next_scene);
+        }
         return true;
     }
     if (fade < FADE_TICKS)
@@ -98,26 +181,21 @@ bool game_update(void)
 
     switch (scene) {
     case SCENE_TITLE:
-        if (plat_key_down(KEY_ENTER) || plat_key_down(KEY_SPACE) || scene_tick >= TITLE_TICKS)
-            leaving = true;
+        if (keys_pressed[KEY_ESCAPE]) {
+            quitting = true;
+            leave_to(SCENE_TITLE);
+        } else if (keys_pressed[KEY_ENTER] || keys_pressed[KEY_SPACE]) {
+            leave_to(SCENE_PLAY);
+        }
         break;
-    case SCENE_HELLO:
-        if (scene_tick % 2 == 0)
-            rotate_rainbow();
+    case SCENE_PLAY:
+        if (keys_pressed[KEY_ESCAPE])
+            leave_to(SCENE_TITLE);
+        else
+            update_play();
         break;
     }
     return true;
-}
-
-static void draw_rainbow_bar(int y, int h)
-{
-    for (int x = 0; x < SCREEN_W; x++)
-        gfx_fill_rect(x, y, 1, h, (uint8_t)(COL_RAINBOW + (x / 10) % RAINBOW_LEN));
-}
-
-static void draw_centered(int y, const char *text, uint8_t color, int scale)
-{
-    gfx_text((SCREEN_W - gfx_text_width(text, scale)) / 2, y, text, color, scale);
 }
 
 static void draw_title(void)
@@ -134,17 +212,19 @@ static void draw_title(void)
     }
 }
 
-static void draw_hello(void)
+static void draw_play(void)
 {
-    static const char *hello = "HELLO WORLD";
+    const mobj_t *mo = player.mo;
+    r_render_view(mo->x, mo->y, player.viewz, mo->angle);
 
-    gfx_clear(COL_BACKGROUND);
-    draw_rainbow_bar(48, 6);
-    draw_rainbow_bar(146, 6);
-
-    gfx_text((SCREEN_W - gfx_text_width(hello, 3)) / 2 + 2, 90, hello, COL_BLACK, 3);
-    draw_centered(88, hello, COL_WHITE, 3);
-    draw_centered(184, "PRESS ESC TO QUIT", COL_GREY, 1);
+    fps_frames++;
+    uint32_t now = plat_ticks_ms();
+    if (now - fps_start >= 1000) {
+        fps = (int)(fps_frames * 1000 / (now - fps_start));
+        fps_frames = 0;
+        fps_start = now;
+    }
+    hud_draw(&player, show_fps ? fps : -1);
 }
 
 void game_draw(void)
@@ -154,8 +234,8 @@ void game_draw(void)
         draw_title();
         palette = title.palette;
     } else {
-        draw_hello();
-        palette = hello_palette;
+        draw_play();
+        palette = game_palette;
     }
 
     for (int i = 0; i < 256; i++) {

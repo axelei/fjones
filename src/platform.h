@@ -15,12 +15,27 @@
    them directly. Extended keys (arrows) share codes with the numeric keypad. */
 enum {
     KEY_ESCAPE = 0x01,
+    KEY_TAB    = 0x0F,
+    KEY_W      = 0x11,
+    KEY_E      = 0x12,
     KEY_ENTER  = 0x1C,
+    KEY_CTRL   = 0x1D,
+    KEY_A      = 0x1E,
+    KEY_S      = 0x1F,
+    KEY_D      = 0x20,
+    KEY_LSHIFT = 0x2A,
+    KEY_COMMA  = 0x33,
+    KEY_PERIOD = 0x34,
+    KEY_RSHIFT = 0x36,
+    KEY_ALT    = 0x38,
     KEY_SPACE  = 0x39,
+    KEY_F1     = 0x3B, /* F1..F10 are consecutive */
     KEY_UP     = 0x48,
     KEY_LEFT   = 0x4B,
     KEY_RIGHT  = 0x4D,
     KEY_DOWN   = 0x50,
+    KEY_F11    = 0x57,
+    KEY_F12    = 0x58,
     KEY_COUNT  = 0x80
 };
 

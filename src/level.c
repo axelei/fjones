@@ -1,0 +1,426 @@
+#include "level.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "pak.h"
+#include "render.h"
+
+#define MAP_VERSION 1
+#define NONE16      0xFFFF
+
+int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;
+vertex_t *vertices;
+sector_t *sectors;
+side_t *sides;
+line_t *lines;
+seg_t *segs;
+subsector_t *subsectors;
+node_t *nodes;
+int nummapthings;
+mapthing_t *mapthings;
+int skytexture;
+int validcount = 1;
+
+static line_t **sector_line_buf;
+static char error[96];
+
+typedef struct {
+    const uint8_t *p, *end;
+    bool bad;
+} reader;
+
+static const uint8_t *take(reader *r, size_t n)
+{
+    if (r->bad || (size_t)(r->end - r->p) < n) {
+        r->bad = true;
+        return NULL;
+    }
+    const uint8_t *p = r->p;
+    r->p += n;
+    return p;
+}
+
+static uint32_t rd_u32(reader *r)
+{
+    const uint8_t *p = take(r, 4);
+    return p ? (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24 : 0;
+}
+
+static unsigned rd_u16(reader *r)
+{
+    const uint8_t *p = take(r, 2);
+    return p ? (unsigned)(p[0] | p[1] << 8) : 0;
+}
+
+static int rd_i16(reader *r) { return (int16_t)rd_u16(r); }
+static int32_t rd_i32(reader *r) { return (int32_t)rd_u32(r); }
+static unsigned rd_u8(reader *r)
+{
+    const uint8_t *p = take(r, 1);
+    return p ? p[0] : 0;
+}
+
+static const char *fail(const char *fmt, const char *arg)
+{
+    snprintf(error, sizeof error, fmt, arg);
+    level_free();
+    return error;
+}
+
+/* Resolves map name indices to texture/flat numbers, loading them on first
+   use. Returns false (with r_error() set) if a resource is missing. */
+static bool resolve(const char (*names)[32], unsigned count, unsigned idx, bool flat, int *out)
+{
+    if (idx == NONE16) {
+        *out = flat ? FLAT_SKY : -1;
+        return true;
+    }
+    if (idx >= count)
+        return false;
+    *out = flat ? r_flat_num(names[idx]) : r_texture_num(names[idx]);
+    return *out >= 0;
+}
+
+static void finish_line(line_t *ld)
+{
+    ld->dx = ld->v2->x - ld->v1->x;
+    ld->dy = ld->v2->y - ld->v1->y;
+    if (ld->dx == 0)
+        ld->slopetype = ST_VERTICAL;
+    else if (ld->dy == 0)
+        ld->slopetype = ST_HORIZONTAL;
+    else
+        ld->slopetype = (fixed_div(ld->dy, ld->dx) > 0) ? ST_POSITIVE : ST_NEGATIVE;
+
+    ld->bbox[BOXLEFT] = ld->v1->x < ld->v2->x ? ld->v1->x : ld->v2->x;
+    ld->bbox[BOXRIGHT] = ld->v1->x < ld->v2->x ? ld->v2->x : ld->v1->x;
+    ld->bbox[BOXBOTTOM] = ld->v1->y < ld->v2->y ? ld->v1->y : ld->v2->y;
+    ld->bbox[BOXTOP] = ld->v1->y < ld->v2->y ? ld->v2->y : ld->v1->y;
+
+    ld->frontsector = sides[ld->sidenum[0]].sector;
+    ld->backsector = ld->sidenum[1] >= 0 ? sides[ld->sidenum[1]].sector : NULL;
+}
+
+/* Builds each sector's list of bordering lines. */
+static bool link_sector_lines(void)
+{
+    int total = 0;
+    for (int i = 0; i < numlines; i++) {
+        lines[i].frontsector->linecount++;
+        total++;
+        if (lines[i].backsector && lines[i].backsector != lines[i].frontsector) {
+            lines[i].backsector->linecount++;
+            total++;
+        }
+    }
+    sector_line_buf = malloc((size_t)(total ? total : 1) * sizeof *sector_line_buf);
+    if (!sector_line_buf)
+        return false;
+    line_t **next = sector_line_buf;
+    for (int i = 0; i < numsectors; i++) {
+        sectors[i].lines = next;
+        next += sectors[i].linecount;
+        sectors[i].linecount = 0;
+    }
+    for (int i = 0; i < numlines; i++) {
+        sector_t *f = lines[i].frontsector, *b = lines[i].backsector;
+        f->lines[f->linecount++] = &lines[i];
+        if (b && b != f)
+            b->lines[b->linecount++] = &lines[i];
+    }
+    return true;
+}
+
+const char *level_load(const char *name)
+{
+    level_free();
+
+    uint32_t size;
+    uint8_t *data = pak_load(name, &size);
+    if (!data)
+        return pak_error();
+
+    reader r = { data, data + size, false };
+    const uint8_t *magic = take(&r, 4);
+    if (!magic || memcmp(magic, "FJMP", 4) != 0 || rd_u32(&r) != MAP_VERSION) {
+        free(data);
+        return fail("%s is not a supported map", name);
+    }
+    unsigned numnames = rd_u32(&r);
+    numvertices = (int)rd_u32(&r);
+    numsectors = (int)rd_u32(&r);
+    numsides = (int)rd_u32(&r);
+    numlines = (int)rd_u32(&r);
+    numsegs = (int)rd_u32(&r);
+    numsubsectors = (int)rd_u32(&r);
+    numnodes = (int)rd_u32(&r);
+    nummapthings = (int)rd_u32(&r);
+    unsigned sky = rd_u32(&r);
+    const char (*names)[32] = (const char (*)[32])take(&r, (size_t)numnames * 32);
+    if (r.bad || numvertices > 0xFFFF || numsectors > 0xFFFF || numsides > 0xFFFF ||
+        numlines > 0xFFFF || numsegs > 0xFFFF || numsubsectors < 1 || numsubsectors > 0x7FFF ||
+        numnodes > 0x7FFF || nummapthings > 0xFFFF) {
+        free(data);
+        return fail("%s is damaged", name);
+    }
+
+    vertices = calloc((size_t)numvertices + 1, sizeof *vertices);
+    sectors = calloc((size_t)numsectors + 1, sizeof *sectors);
+    sides = calloc((size_t)numsides + 1, sizeof *sides);
+    lines = calloc((size_t)numlines + 1, sizeof *lines);
+    segs = calloc((size_t)numsegs + 1, sizeof *segs);
+    subsectors = calloc((size_t)numsubsectors, sizeof *subsectors);
+    nodes = calloc((size_t)numnodes + 1, sizeof *nodes);
+    mapthings = calloc((size_t)nummapthings + 1, sizeof *mapthings);
+    if (!vertices || !sectors || !sides || !lines || !segs || !subsectors || !nodes || !mapthings) {
+        free(data);
+        return fail("out of memory loading %s", name);
+    }
+
+    bool bad = false;
+    for (int i = 0; i < numvertices; i++) {
+        vertices[i].x = rd_i32(&r);
+        vertices[i].y = rd_i32(&r);
+    }
+    for (int i = 0; i < numsectors && !bad; i++) {
+        sector_t *s = &sectors[i];
+        s->floorheight = rd_i16(&r) * FRACUNIT;
+        s->ceilingheight = rd_i16(&r) * FRACUNIT;
+        s->altheight = rd_i16(&r) * FRACUNIT;
+        unsigned fpic = rd_u16(&r), cpic = rd_u16(&r);
+        s->lightlevel = (int)rd_u8(&r);
+        s->type = (int)rd_u8(&r);
+        if (!resolve(names, numnames, fpic, true, &s->floorpic) ||
+            !resolve(names, numnames, cpic, true, &s->ceilingpic)) {
+            free(data);
+            return fail("%s", r_error());
+        }
+    }
+    for (int i = 0; i < numsides && !bad; i++) {
+        side_t *sd = &sides[i];
+        sd->textureoffset = rd_i16(&r) * FRACUNIT;
+        sd->rowoffset = rd_i16(&r) * FRACUNIT;
+        unsigned top = rd_u16(&r), bottom = rd_u16(&r), mid = rd_u16(&r);
+        unsigned sec = rd_u16(&r);
+        if (sec >= (unsigned)numsectors) {
+            bad = true;
+            break;
+        }
+        sd->sector = &sectors[sec];
+        if (!resolve(names, numnames, top, false, &sd->toptexture) ||
+            !resolve(names, numnames, bottom, false, &sd->bottomtexture) ||
+            !resolve(names, numnames, mid, false, &sd->midtexture)) {
+            free(data);
+            return fail("%s", r_error());
+        }
+    }
+    for (int i = 0; i < numlines && !bad; i++) {
+        line_t *ld = &lines[i];
+        unsigned v1 = rd_u16(&r), v2 = rd_u16(&r);
+        ld->flags = (int)rd_u16(&r);
+        unsigned s0 = rd_u16(&r), s1 = rd_u16(&r);
+        if (v1 >= (unsigned)numvertices || v2 >= (unsigned)numvertices ||
+            s0 >= (unsigned)numsides || (s1 != NONE16 && s1 >= (unsigned)numsides) ||
+            (s1 == NONE16 && sides[s0].midtexture < 0)) {
+            bad = true;
+            break;
+        }
+        ld->v1 = &vertices[v1];
+        ld->v2 = &vertices[v2];
+        ld->sidenum[0] = (int)s0;
+        ld->sidenum[1] = s1 == NONE16 ? -1 : (int)s1;
+        finish_line(ld);
+    }
+    for (int i = 0; i < numsegs && !bad; i++) {
+        seg_t *sg = &segs[i];
+        unsigned v1 = rd_u16(&r), v2 = rd_u16(&r), line = rd_u16(&r), side = rd_u16(&r);
+        sg->angle = rd_u32(&r);
+        sg->offset = rd_i32(&r);
+        if (v1 >= (unsigned)numvertices || v2 >= (unsigned)numvertices ||
+            line >= (unsigned)numlines || side > 1 || lines[line].sidenum[side] < 0) {
+            bad = true;
+            break;
+        }
+        sg->v1 = &vertices[v1];
+        sg->v2 = &vertices[v2];
+        sg->linedef = &lines[line];
+        sg->sidedef = &sides[lines[line].sidenum[side]];
+        sg->frontsector = sg->sidedef->sector;
+        sg->backsector = (lines[line].flags & ML_TWOSIDED) && lines[line].sidenum[side ^ 1] >= 0
+                       ? sides[lines[line].sidenum[side ^ 1]].sector : NULL;
+    }
+    for (int i = 0; i < numsubsectors && !bad; i++) {
+        subsector_t *ss = &subsectors[i];
+        ss->numlines = (int)rd_u16(&r);
+        ss->firstline = (int)rd_u16(&r);
+        if (ss->numlines < 1 || ss->firstline + ss->numlines > numsegs) {
+            bad = true;
+            break;
+        }
+        ss->sector = segs[ss->firstline].sidedef->sector;
+    }
+    for (int i = 0; i < numnodes && !bad; i++) {
+        node_t *n = &nodes[i];
+        n->x = rd_i32(&r);
+        n->y = rd_i32(&r);
+        n->dx = rd_i32(&r);
+        n->dy = rd_i32(&r);
+        for (int c = 0; c < 2; c++)
+            for (int k = 0; k < 4; k++)
+                n->bbox[c][k] = rd_i16(&r) * FRACUNIT;
+        for (int c = 0; c < 2; c++) {
+            n->children[c] = rd_u16(&r);
+            unsigned child = n->children[c];
+            if ((child & NF_SUBSECTOR) ? (child & ~NF_SUBSECTOR) >= (unsigned)numsubsectors
+                                       : child >= (unsigned)i)
+                bad = true;
+        }
+    }
+    for (int i = 0; i < nummapthings && !bad; i++) {
+        mapthing_t *t = &mapthings[i];
+        t->x = rd_i16(&r) * FRACUNIT;
+        t->y = rd_i16(&r) * FRACUNIT;
+        t->angle = (angle_t)(((uint64_t)rd_u16(&r) << 32) / 360);
+        unsigned type = rd_u16(&r);
+        if (type >= numnames) {
+            bad = true;
+            break;
+        }
+        memcpy(t->type, names[type], 31);
+        t->type[31] = '\0';
+    }
+    if (!bad && sky != 0xFFFFFFFFu) {
+        if (sky >= numnames || (skytexture = r_texture_num(names[sky])) < 0) {
+            free(data);
+            return fail("%s", r_error());
+        }
+    }
+    free(data);
+    if (bad || r.bad)
+        return fail("%s is damaged", name);
+    if (!link_sector_lines())
+        return fail("out of memory loading %s", name);
+    return NULL;
+}
+
+void level_free(void)
+{
+    free(vertices);
+    free(sectors);
+    free(sides);
+    free(lines);
+    free(segs);
+    free(subsectors);
+    free(nodes);
+    free(mapthings);
+    free(sector_line_buf);
+    vertices = NULL;
+    sectors = NULL;
+    sides = NULL;
+    lines = NULL;
+    segs = NULL;
+    subsectors = NULL;
+    nodes = NULL;
+    mapthings = NULL;
+    sector_line_buf = NULL;
+    numvertices = numsectors = numsides = numlines = numsegs = 0;
+    numsubsectors = numnodes = nummapthings = 0;
+    skytexture = -1;
+}
+
+unsigned level_root_node(void)
+{
+    return numnodes ? (unsigned)(numnodes - 1) : NF_SUBSECTOR;
+}
+
+int point_on_node_side(fixed_t x, fixed_t y, const node_t *node)
+{
+    if (!node->dx)
+        return x <= node->x ? node->dy > 0 : node->dy < 0;
+    if (!node->dy)
+        return y <= node->y ? node->dx < 0 : node->dx > 0;
+
+    fixed_t dx = x - node->x;
+    fixed_t dy = y - node->y;
+    /* Quick decision when the signs already tell. */
+    if ((node->dy ^ node->dx ^ dx ^ dy) & 0x80000000)
+        return ((node->dy ^ dx) & 0x80000000) != 0;
+
+    fixed_t left = fixed_mul(node->dy >> FRACBITS, dx);
+    fixed_t right = fixed_mul(dy, node->dx >> FRACBITS);
+    return right >= left;
+}
+
+subsector_t *point_in_subsector(fixed_t x, fixed_t y)
+{
+    unsigned n = level_root_node();
+    while (!(n & NF_SUBSECTOR))
+        n = nodes[n].children[point_on_node_side(x, y, &nodes[n])];
+    return &subsectors[n & ~NF_SUBSECTOR];
+}
+
+int point_on_line_side(fixed_t x, fixed_t y, const line_t *line)
+{
+    if (!line->dx)
+        return x <= line->v1->x ? line->dy > 0 : line->dy < 0;
+    if (!line->dy)
+        return y <= line->v1->y ? line->dx < 0 : line->dx > 0;
+
+    fixed_t dx = x - line->v1->x;
+    fixed_t dy = y - line->v1->y;
+    fixed_t left = fixed_mul(line->dy >> FRACBITS, dx);
+    fixed_t right = fixed_mul(dy, line->dx >> FRACBITS);
+    return right >= left;
+}
+
+int box_on_line_side(const fixed_t box[4], const line_t *ld)
+{
+    int p1, p2;
+    switch (ld->slopetype) {
+    case ST_HORIZONTAL:
+        p1 = box[BOXTOP] > ld->v1->y;
+        p2 = box[BOXBOTTOM] > ld->v1->y;
+        if (ld->dx < 0) {
+            p1 ^= 1;
+            p2 ^= 1;
+        }
+        break;
+    case ST_VERTICAL:
+        p1 = box[BOXRIGHT] < ld->v1->x;
+        p2 = box[BOXLEFT] < ld->v1->x;
+        if (ld->dy < 0) {
+            p1 ^= 1;
+            p2 ^= 1;
+        }
+        break;
+    case ST_POSITIVE:
+        p1 = point_on_line_side(box[BOXLEFT], box[BOXTOP], ld);
+        p2 = point_on_line_side(box[BOXRIGHT], box[BOXBOTTOM], ld);
+        break;
+    default:
+        p1 = point_on_line_side(box[BOXRIGHT], box[BOXTOP], ld);
+        p2 = point_on_line_side(box[BOXLEFT], box[BOXBOTTOM], ld);
+        break;
+    }
+    return p1 == p2 ? p1 : -1;
+}
+
+opening_t line_opening(const line_t *line)
+{
+    opening_t o = { 0, 0, 0, 0 };
+    const sector_t *front = line->frontsector, *back = line->backsector;
+    if (!back)
+        return o;
+    o.top = front->ceilingheight < back->ceilingheight ? front->ceilingheight : back->ceilingheight;
+    if (front->floorheight > back->floorheight) {
+        o.bottom = front->floorheight;
+        o.lowfloor = back->floorheight;
+    } else {
+        o.bottom = back->floorheight;
+        o.lowfloor = front->floorheight;
+    }
+    o.range = o.top - o.bottom;
+    return o;
+}

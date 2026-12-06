@@ -1,0 +1,151 @@
+/* Player movement and the per-tic update. */
+
+#include "play.h"
+
+#include <stdlib.h>
+
+#define VIEWHEIGHT (41 * FRACUNIT)
+#define MAXBOB     (16 * FRACUNIT)
+#define GRAVITY    FRACUNIT
+#define FRICTION   0xe800
+#define STOPSPEED  0x1000
+#define MAXMOVE    (30 * FRACUNIT)
+
+static void thrust(mobj_t *mo, angle_t angle, fixed_t move)
+{
+    angle >>= ANGLETOFINESHIFT;
+    mo->momx += fixed_mul(move, finecosine[angle]);
+    mo->momy += fixed_mul(move, finesine[angle]);
+}
+
+static void xy_movement(mobj_t *mo, bool pushing)
+{
+    if (mo->momx > MAXMOVE)
+        mo->momx = MAXMOVE;
+    else if (mo->momx < -MAXMOVE)
+        mo->momx = -MAXMOVE;
+    if (mo->momy > MAXMOVE)
+        mo->momy = MAXMOVE;
+    else if (mo->momy < -MAXMOVE)
+        mo->momy = -MAXMOVE;
+
+    /* Big moves go in halves so thin walls can't be skipped. */
+    fixed_t xmove = mo->momx, ymove = mo->momy;
+    while (xmove || ymove) {
+        fixed_t ptryx, ptryy;
+        if (abs(xmove) > MAXMOVE / 2 || abs(ymove) > MAXMOVE / 2) {
+            ptryx = mo->x + xmove / 2;
+            ptryy = mo->y + ymove / 2;
+            xmove /= 2;
+            ymove /= 2;
+        } else {
+            ptryx = mo->x + xmove;
+            ptryy = mo->y + ymove;
+            xmove = ymove = 0;
+        }
+        if (!p_try_move(mo, ptryx, ptryy)) {
+            /* Slide along the obstacle on whichever axis is free. */
+            if (p_try_move(mo, ptryx, mo->y))
+                mo->momy = 0;
+            else if (p_try_move(mo, mo->x, ptryy))
+                mo->momx = 0;
+            else
+                mo->momx = mo->momy = 0;
+            break;
+        }
+    }
+
+    if (mo->z > mo->floorz)
+        return; /* no friction in the air */
+    if (!pushing && abs(mo->momx) < STOPSPEED && abs(mo->momy) < STOPSPEED) {
+        mo->momx = mo->momy = 0;
+    } else {
+        mo->momx = fixed_mul(mo->momx, FRICTION);
+        mo->momy = fixed_mul(mo->momy, FRICTION);
+    }
+}
+
+static void z_movement(mobj_t *mo)
+{
+    /* Stepped up: smooth the view instead of jumping it. */
+    if (mo->z < mo->floorz) {
+        player.viewheight -= mo->floorz - mo->z;
+        player.deltaviewheight = (VIEWHEIGHT - player.viewheight) >> 3;
+    }
+
+    mo->z += mo->momz;
+    if (mo->z <= mo->floorz) {
+        if (mo->momz < 0) {
+            if (mo->momz < -GRAVITY * 8)
+                player.deltaviewheight = mo->momz >> 3; /* landing squat */
+            mo->momz = 0;
+        }
+        mo->z = mo->floorz;
+    } else {
+        mo->momz = mo->momz ? mo->momz - GRAVITY : -GRAVITY * 2;
+    }
+
+    if (mo->z + mo->height > mo->ceilingz) {
+        if (mo->momz > 0)
+            mo->momz = 0;
+        mo->z = mo->ceilingz - mo->height;
+    }
+}
+
+static void calc_height(void)
+{
+    mobj_t *mo = player.mo;
+
+    player.bob = (fixed_mul(mo->momx, mo->momx) + fixed_mul(mo->momy, mo->momy)) >> 2;
+    if (player.bob > MAXBOB)
+        player.bob = MAXBOB;
+
+    player.viewheight += player.deltaviewheight;
+    if (player.viewheight > VIEWHEIGHT) {
+        player.viewheight = VIEWHEIGHT;
+        player.deltaviewheight = 0;
+    }
+    if (player.viewheight < VIEWHEIGHT / 2) {
+        player.viewheight = VIEWHEIGHT / 2;
+        if (player.deltaviewheight <= 0)
+            player.deltaviewheight = 1;
+    }
+    if (player.deltaviewheight) {
+        player.deltaviewheight += FRACUNIT / 4;
+        if (!player.deltaviewheight)
+            player.deltaviewheight = 1;
+    }
+
+    fixed_t bob = 0;
+    if (mo->z <= mo->floorz) {
+        unsigned angle = (FINEANGLES / 20 * leveltime) & FINEMASK;
+        bob = fixed_mul(player.bob / 2, finesine[angle]);
+    }
+    player.viewz = mo->z + player.viewheight + bob;
+    if (player.viewz > mo->ceilingz - 4 * FRACUNIT)
+        player.viewz = mo->ceilingz - 4 * FRACUNIT;
+}
+
+void p_ticker(const ticcmd_t *cmd)
+{
+    mobj_t *mo = player.mo;
+    leveltime++;
+
+    mo->angle += (angle_t)cmd->turn << 16;
+    if (mo->z <= mo->floorz) {
+        if (cmd->forward)
+            thrust(mo, mo->angle, cmd->forward * 2048);
+        if (cmd->side)
+            thrust(mo, mo->angle - ANG90, cmd->side * 2048);
+    }
+    xy_movement(mo, cmd->forward || cmd->side);
+    z_movement(mo);
+    calc_height();
+
+    if (cmd->use)
+        p_use_lines(&player);
+    p_run_movers();
+
+    if (player.message_tics > 0 && --player.message_tics == 0)
+        player.message = NULL;
+}

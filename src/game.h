@@ -3,8 +3,8 @@
 
 #include <stdbool.h>
 
-/* Game ticks run at a fixed rate, matching mode 13h's 70 Hz refresh. */
-#define GAME_TICK_HZ 70
+/* Game ticks run at a fixed rate: 35 Hz, half the VGA mode 13h refresh. */
+#define GAME_TICK_HZ 35
 
 /* Loads resources from the open DATA.PAK. Returns NULL on success, or an
    error message. */

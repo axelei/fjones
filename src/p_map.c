@@ -1,0 +1,152 @@
+/* Movement and collision against lines and things. */
+
+#include "play.h"
+
+#include <stdlib.h>
+
+#define MAXSTEP     (24 * FRACUNIT)
+#define MAX_SPECIAL 8
+
+fixed_t tmfloorz, tmceilingz;
+
+static mobj_t *tmthing;
+static fixed_t tmx, tmy;
+static fixed_t tmbbox[4];
+static mobj_t *tmspecials[MAX_SPECIAL];
+static int numspecials;
+
+static void set_bbox(mobj_t *mo, fixed_t x, fixed_t y)
+{
+    tmthing = mo;
+    tmx = x;
+    tmy = y;
+    tmbbox[BOXTOP] = y + mo->radius;
+    tmbbox[BOXBOTTOM] = y - mo->radius;
+    tmbbox[BOXRIGHT] = x + mo->radius;
+    tmbbox[BOXLEFT] = x - mo->radius;
+}
+
+/* Narrows tmfloorz/tmceilingz by a line the box touches; false if the line
+   is a solid wall. */
+static bool check_line(const line_t *ld)
+{
+    if (tmbbox[BOXRIGHT] <= ld->bbox[BOXLEFT] || tmbbox[BOXLEFT] >= ld->bbox[BOXRIGHT] ||
+        tmbbox[BOXTOP] <= ld->bbox[BOXBOTTOM] || tmbbox[BOXBOTTOM] >= ld->bbox[BOXTOP])
+        return true;
+    if (box_on_line_side(tmbbox, ld) != -1)
+        return true;
+    if (!ld->backsector)
+        return false;
+
+    opening_t o = line_opening(ld);
+    if (o.top < tmceilingz)
+        tmceilingz = o.top;
+    if (o.bottom > tmfloorz)
+        tmfloorz = o.bottom;
+    return true;
+}
+
+static bool check_lines(void)
+{
+    sector_t *sec = point_in_subsector(tmx, tmy)->sector;
+    tmfloorz = sec->floorheight;
+    tmceilingz = sec->ceilingheight;
+    bool ok = true;
+    for (int i = 0; i < numlines; i++)
+        if (!check_line(&lines[i]))
+            ok = false;
+    return ok;
+}
+
+static bool check_thing(mobj_t *thing)
+{
+    if (thing == tmthing || !(thing->flags & (MF_SOLID | MF_SPECIAL)))
+        return true;
+    fixed_t blockdist = thing->radius + tmthing->radius;
+    if (abs(thing->x - tmx) >= blockdist || abs(thing->y - tmy) >= blockdist)
+        return true;
+    if (thing->flags & MF_SPECIAL) {
+        if (tmthing == player.mo && numspecials < MAX_SPECIAL)
+            tmspecials[numspecials++] = thing;
+        return true;
+    }
+    return false;
+}
+
+bool p_check_position(mobj_t *mo, fixed_t x, fixed_t y)
+{
+    set_bbox(mo, x, y);
+    numspecials = 0;
+    if (!check_lines())
+        return false;
+    for (mobj_t *thing = mobjs; thing; thing = thing->next)
+        if (!check_thing(thing))
+            return false;
+    return true;
+}
+
+static void touch_special(mobj_t *special)
+{
+    const mobjinfo_t *info = special->info;
+    switch (info->pickup) {
+    case PICKUP_HEALTH:
+        if (player.health >= 100)
+            return; /* leave it for later */
+        player.health += info->amount;
+        if (player.health > 100)
+            player.health = 100;
+        break;
+    default:
+        return;
+    }
+    player.message = info->message;
+    player.message_tics = 2 * 35;
+    p_remove_mobj(special);
+}
+
+bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
+{
+    if (!p_check_position(mo, x, y))
+        return false;
+    if (tmceilingz - tmfloorz < mo->height)
+        return false; /* doesn't fit */
+    if (tmceilingz - mo->z < mo->height)
+        return false; /* would hit its head */
+    if (tmfloorz - mo->z > MAXSTEP)
+        return false; /* too high to step up */
+
+    p_unset_thing_position(mo);
+    mo->floorz = tmfloorz;
+    mo->ceilingz = tmceilingz;
+    mo->x = x;
+    mo->y = y;
+    p_set_thing_position(mo);
+
+    mobj_t *touched[MAX_SPECIAL];
+    int n = numspecials;
+    for (int i = 0; i < n; i++)
+        touched[i] = tmspecials[i];
+    for (int i = 0; i < n; i++)
+        touch_special(touched[i]);
+    return true;
+}
+
+bool p_change_sector(sector_t *sec)
+{
+    (void)sec; /* every thing is rechecked; the maps are small */
+    bool fits = true;
+    for (mobj_t *mo = mobjs; mo; mo = mo->next) {
+        bool onfloor = mo->z <= mo->floorz;
+        set_bbox(mo, mo->x, mo->y);
+        check_lines();
+        mo->floorz = tmfloorz;
+        mo->ceilingz = tmceilingz;
+        if (onfloor || mo->z < mo->floorz)
+            mo->z = mo->floorz;
+        if (mo->z + mo->height > mo->ceilingz)
+            mo->z = mo->ceilingz - mo->height;
+        if (mo->ceilingz - mo->floorz < mo->height)
+            fits = false;
+    }
+    return fits;
+}

@@ -1,0 +1,4 @@
+# Light tables built by mkpak.py: one 256-byte table per light level, each
+# mapping every color to its nearest match darkened by level / levels.
+palette = palette.pal
+levels = 32

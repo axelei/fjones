@@ -1,0 +1,89 @@
+{
+  "name": "Test Base",
+  "sky": "sky1",
+  "defaults": {"floortex": "floor1", "ceiltex": "ceil2", "wall": "tech1", "light": 160},
+  "sectors": [
+    {"id": "hall", "floor": 0, "ceil": 128, "ceiltex": "ceil1", "light": 192, "wall": "tech1",
+     "poly": [[0, -256], [0, 224], [640, 224], [640, -256]],
+     "holes": [[[64, -192], [64, -64], [192, -64], [192, -192]]]},
+
+    {"id": "dais", "floor": 24, "ceil": 128, "floortex": "floor2", "ceiltex": "ceil1",
+     "light": 192, "lower": "step1",
+     "poly": [[64, -192], [64, -64], [192, -64], [192, -192]]},
+
+    {"id": "door1", "type": "door", "floor": 0, "ceil": 128, "upper": "door1",
+     "wall": "doortrak", "light": 160,
+     "poly": [[256, 224], [256, 256], [384, 256], [384, 224]]},
+
+    {"id": "corridor", "floor": 0, "ceil": 128, "floortex": "floor2", "wall": "metal1",
+     "light": 144,
+     "poly": [[256, 256], [256, 384], [384, 384], [384, 256]]},
+
+    {"id": "step1", "floor": 16, "ceil": 192, "wall": "stone1", "lower": "step1", "light": 152,
+     "poly": [[256, 384], [256, 416], [384, 416], [384, 384]]},
+    {"id": "step2", "floor": 32, "ceil": 192, "wall": "stone1", "lower": "step1", "light": 160,
+     "poly": [[256, 416], [256, 448], [384, 448], [384, 416]]},
+    {"id": "step3", "floor": 48, "ceil": 192, "wall": "stone1", "lower": "step1", "light": 168,
+     "poly": [[256, 448], [256, 480], [384, 480], [384, 448]]},
+    {"id": "step4", "floor": 64, "ceil": 192, "wall": "stone1", "lower": "step1", "light": 176,
+     "poly": [[256, 480], [256, 512], [384, 512], [384, 480]]},
+    {"id": "step5", "floor": 80, "ceil": 192, "wall": "stone1", "lower": "step1", "light": 184,
+     "poly": [[256, 512], [256, 544], [384, 544], [384, 512]]},
+    {"id": "step6", "floor": 96, "ceil": 192, "wall": "stone1", "lower": "step1", "light": 192,
+     "poly": [[256, 544], [256, 576], [384, 576], [384, 544]]},
+
+    {"id": "landing", "floor": 96, "ceil": 192, "wall": "stone1", "light": 200,
+     "poly": [[256, 576], [256, 640], [384, 640], [384, 576]]},
+
+    {"id": "courtyard", "floor": 96, "ceil": 352, "ceiltex": "sky", "floortex": "grass1",
+     "wall": "brick1", "light": 224,
+     "poly": [[0, 640], [0, 1280], [576, 1280], [576, 1088], [640, 1088],
+              [640, 960], [768, 960], [768, 640]],
+     "holes": [{"poly": [[320, 896], [320, 1024], [448, 1024], [448, 896]], "wall": "stone1"}]},
+
+    {"id": "lift", "type": "lift", "floor": 224, "ceil": 352, "ceiltex": "sky",
+     "floortex": "liftflr", "lower": "lift1", "wall": "brick1", "light": 224,
+     "poly": [[640, 960], [640, 1088], [768, 1088], [768, 960]]},
+
+    {"id": "balcony", "floor": 224, "ceil": 352, "ceiltex": "sky", "floortex": "floor2",
+     "wall": "brick1", "lower": "stone1", "light": 224,
+     "poly": [[576, 1088], [576, 1280], [768, 1280], [768, 1088]]},
+
+    {"id": "door2", "type": "door", "floor": 0, "ceil": 128, "upper": "door1",
+     "wall": "doortrak", "light": 160,
+     "poly": [[640, -64], [640, 64], [672, 64], [672, -64]]},
+
+    {"id": "darkroom", "floor": -16, "ceil": 128, "floortex": "dirt1", "ceiltex": "ceil2",
+     "wall": "wood1", "lower": "stone1", "light": 112,
+     "poly": [[672, -256], [672, 224], [1056, 224], [1056, -256]],
+     "holes": [[[800, -128], [800, 0], [928, 0], [928, -128]]]},
+
+    {"id": "pit", "floor": -40, "ceil": 128, "floortex": "slime1", "wall": "wood1",
+     "lower": "metal1", "light": 176,
+     "poly": [[800, -128], [800, 0], [928, 0], [928, -128]]}
+  ],
+  "things": [
+    {"type": "player", "x": 320, "y": -128, "angle": 90},
+
+    {"type": "lamp", "x": 40, "y": 184},
+    {"type": "lamp", "x": 600, "y": 184},
+    {"type": "lamp", "x": 40, "y": -216},
+    {"type": "lamp", "x": 600, "y": -216},
+    {"type": "column", "x": 224, "y": 184},
+    {"type": "column", "x": 416, "y": 184},
+    {"type": "medkit", "x": 128, "y": -128},
+
+    {"type": "lamp", "x": 48, "y": 688},
+    {"type": "lamp", "x": 720, "y": 688},
+    {"type": "barrel", "x": 64, "y": 1232},
+    {"type": "barrel", "x": 112, "y": 1240},
+    {"type": "lamp", "x": 736, "y": 1248},
+    {"type": "medkit", "x": 672, "y": 1200},
+
+    {"type": "barrel", "x": 712, "y": 180},
+    {"type": "barrel", "x": 1016, "y": -216},
+    {"type": "barrel", "x": 1010, "y": 170},
+    {"type": "barrel", "x": 860, "y": -200},
+    {"type": "medkit", "x": 864, "y": -64}
+  ]
+}

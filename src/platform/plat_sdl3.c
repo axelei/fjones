@@ -47,9 +47,22 @@ static void init_keymap(void)
     map_row("asdfghjkl", 0x1E);
     map_row("zxcvbnm", 0x2C);
     sdl_to_pc[SDL_SCANCODE_ESCAPE] = KEY_ESCAPE;
+    sdl_to_pc[SDL_SCANCODE_TAB] = KEY_TAB;
     sdl_to_pc[SDL_SCANCODE_RETURN] = KEY_ENTER;
     sdl_to_pc[SDL_SCANCODE_KP_ENTER] = KEY_ENTER;
     sdl_to_pc[SDL_SCANCODE_SPACE] = KEY_SPACE;
+    sdl_to_pc[SDL_SCANCODE_LCTRL] = KEY_CTRL;
+    sdl_to_pc[SDL_SCANCODE_RCTRL] = KEY_CTRL;
+    sdl_to_pc[SDL_SCANCODE_LALT] = KEY_ALT;
+    sdl_to_pc[SDL_SCANCODE_RALT] = KEY_ALT;
+    sdl_to_pc[SDL_SCANCODE_LSHIFT] = KEY_LSHIFT;
+    sdl_to_pc[SDL_SCANCODE_RSHIFT] = KEY_RSHIFT;
+    sdl_to_pc[SDL_SCANCODE_COMMA] = KEY_COMMA;
+    sdl_to_pc[SDL_SCANCODE_PERIOD] = KEY_PERIOD;
+    for (int i = 0; i < 10; i++)
+        sdl_to_pc[SDL_SCANCODE_F1 + i] = (uint8_t)(KEY_F1 + i);
+    sdl_to_pc[SDL_SCANCODE_F11] = KEY_F11;
+    sdl_to_pc[SDL_SCANCODE_F12] = KEY_F12;
     sdl_to_pc[SDL_SCANCODE_UP] = KEY_UP;
     sdl_to_pc[SDL_SCANCODE_DOWN] = KEY_DOWN;
     sdl_to_pc[SDL_SCANCODE_LEFT] = KEY_LEFT;
@@ -123,6 +136,10 @@ void plat_poll(void)
         switch (ev.type) {
         case SDL_EVENT_QUIT:
             quit = true;
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            /* Key-up events go elsewhere now; don't leave keys stuck. */
+            SDL_memset(keys, 0, sizeof keys);
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:

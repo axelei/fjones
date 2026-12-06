@@ -22,10 +22,29 @@ add_executable(fjones
     src/image.c
     src/font8x8.c
     src/pak.c
+    src/tables.c
+    src/level.c
+    src/hud.c
+    src/r_main.c
+    src/r_bsp.c
+    src/r_segs.c
+    src/r_plane.c
+    src/r_things.c
+    src/r_draw.c
+    src/r_data.c
+    src/p_mobj.c
+    src/p_map.c
+    src/p_spec.c
+    src/p_user.c
     src/platform/plat_${FJ_PLATFORM}.c
 )
 
 target_include_directories(fjones PRIVATE src)
+
+# sin/tan/atan for the lookup tables.
+if(DJGPP OR (UNIX AND NOT APPLE))
+    target_link_libraries(fjones PRIVATE m)
+endif()
 
 include(DataPak)
 fj_add_data_pak(fjones "${CMAKE_CURRENT_SOURCE_DIR}/data")

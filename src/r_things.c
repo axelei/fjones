@@ -1,0 +1,234 @@
+/*
+ * Sprites: things in the visited sectors are projected to screen columns
+ * during the BSP walk, then drawn back to front after the walls, each
+ * clipped against the wall segments in front of it.
+ */
+
+#include "r_local.h"
+
+#define MAXVISSPRITES 128
+
+typedef struct {
+    int x1, x2;
+    fixed_t gx, gy;        /* for line side tests */
+    fixed_t gz, gzt;       /* bottom and top in world space */
+    fixed_t startfrac, xiscale;
+    fixed_t scale;
+    fixed_t texturemid;
+    const sprite_t *sprite;
+    const uint8_t *colormap;
+} vissprite_t;
+
+int16_t screenheightarray[R_VIEW_W], negonearray[R_VIEW_W];
+
+static vissprite_t vissprites[MAXVISSPRITES], *vissprite_p;
+static const uint8_t *const *spritelights;
+
+/* Current clip edges for the sprite being drawn. */
+static const int16_t *mfloorclip, *mceilingclip;
+static fixed_t spryscale, sprtopscreen;
+
+void r_clear_sprites(void)
+{
+    vissprite_p = vissprites;
+}
+
+static void project_sprite(const mobj_t *thing)
+{
+    fixed_t tr_x = thing->x - viewx;
+    fixed_t tr_y = thing->y - viewy;
+
+    /* Depth along the view direction. */
+    fixed_t gxt = fixed_mul(tr_x, viewcos);
+    fixed_t gyt = -fixed_mul(tr_y, viewsin);
+    fixed_t tz = gxt - gyt;
+    if (tz < MINZ)
+        return;
+    fixed_t xscale = fixed_div(projection, tz);
+
+    /* Sideways offset; reject things far outside the 90 degree view. */
+    gxt = -fixed_mul(tr_x, viewsin);
+    gyt = fixed_mul(tr_y, viewcos);
+    fixed_t tx = -(gyt + gxt);
+    if (abs(tx) > (tz << 2))
+        return;
+
+    const sprite_t *spr = r_sprite(thing->sprite);
+    tx -= spr->leftoffset * FRACUNIT;
+    int x1 = (centerxfrac + fixed_mul(tx, xscale)) >> FRACBITS;
+    if (x1 >= viewwidth)
+        return;
+    tx += spr->width * FRACUNIT;
+    int x2 = ((centerxfrac + fixed_mul(tx, xscale)) >> FRACBITS) - 1;
+    if (x2 < 0)
+        return;
+    if (vissprite_p == vissprites + MAXVISSPRITES)
+        return;
+
+    vissprite_t *vis = vissprite_p++;
+    vis->sprite = spr;
+    vis->scale = xscale << detailshift;
+    vis->gx = thing->x;
+    vis->gy = thing->y;
+    vis->gz = thing->z;
+    vis->gzt = thing->z + spr->topoffset * FRACUNIT;
+    vis->texturemid = vis->gzt - viewz;
+    vis->x1 = x1 < 0 ? 0 : x1;
+    vis->x2 = x2 >= viewwidth ? viewwidth - 1 : x2;
+    vis->xiscale = fixed_div(FRACUNIT, xscale);
+    vis->startfrac = vis->x1 > x1 ? vis->xiscale * (vis->x1 - x1) : 0;
+
+    if (thing->flags & MF_FULLBRIGHT) {
+        vis->colormap = colormaps;
+    } else {
+        int index = xscale >> (LIGHTSCALESHIFT - detailshift);
+        if (index >= MAXLIGHTSCALE)
+            index = MAXLIGHTSCALE - 1;
+        vis->colormap = spritelights[index];
+    }
+}
+
+void r_add_sprites(sector_t *sec)
+{
+    /* A sector may span several subsectors; add its things once. */
+    if (sec->validcount == validcount)
+        return;
+    sec->validcount = validcount;
+
+    int lightnum = sec->lightlevel >> LIGHTSEGSHIFT;
+    if (lightnum < 0)
+        lightnum = 0;
+    if (lightnum >= LIGHTLEVELS)
+        lightnum = LIGHTLEVELS - 1;
+    spritelights = scalelight[lightnum];
+
+    for (const mobj_t *thing = sec->thinglist; thing; thing = thing->snext)
+        if (!(thing->flags & MF_NODRAW) && thing->sprite >= 0)
+            project_sprite(thing);
+}
+
+static void draw_masked_column(const uint8_t *column)
+{
+    fixed_t basetexturemid = dc_texturemid;
+    for (; *column != 0xFF; column += column[1] + 2) {
+        fixed_t topscreen = sprtopscreen + spryscale * column[0];
+        fixed_t bottomscreen = topscreen + spryscale * column[1];
+        dc_yl = (topscreen + FRACUNIT - 1) >> FRACBITS;
+        dc_yh = (bottomscreen - 1) >> FRACBITS;
+        if (dc_yh >= mfloorclip[dc_x])
+            dc_yh = mfloorclip[dc_x] - 1;
+        if (dc_yl <= mceilingclip[dc_x])
+            dc_yl = mceilingclip[dc_x] + 1;
+        if (dc_yl <= dc_yh) {
+            dc_source = column + 2;
+            dc_texturemid = basetexturemid - column[0] * FRACUNIT;
+            colfunc();
+        }
+    }
+    dc_texturemid = basetexturemid;
+}
+
+static void draw_vis_sprite(const vissprite_t *vis)
+{
+    dc_colormap = vis->colormap;
+    dc_iscale = abs(vis->xiscale) >> detailshift;
+    dc_texturemid = vis->texturemid;
+    dc_mask = 255;
+    spryscale = vis->scale;
+    sprtopscreen = centeryfrac - fixed_mul(dc_texturemid, spryscale);
+
+    fixed_t frac = vis->startfrac;
+    for (dc_x = vis->x1; dc_x <= vis->x2; dc_x++, frac += vis->xiscale) {
+        int col = frac >> FRACBITS;
+        if (col < 0)
+            col = 0;
+        if (col >= vis->sprite->width)
+            col = vis->sprite->width - 1;
+        draw_masked_column(vis->sprite->columns[col]);
+    }
+}
+
+/* 0 = in front of the seg (the side facing the viewer), 1 = behind. */
+static int point_on_seg_side(fixed_t x, fixed_t y, const seg_t *seg)
+{
+    fixed_t lx = seg->v1->x, ly = seg->v1->y;
+    fixed_t ldx = seg->v2->x - lx, ldy = seg->v2->y - ly;
+    if (!ldx)
+        return x <= lx ? ldy > 0 : ldy < 0;
+    if (!ldy)
+        return y <= ly ? ldx < 0 : ldx > 0;
+    fixed_t dx = x - lx, dy = y - ly;
+    if ((ldy ^ ldx ^ dx ^ dy) & 0x80000000)
+        return ((ldy ^ dx) & 0x80000000) != 0;
+    fixed_t left = fixed_mul(ldy >> FRACBITS, dx);
+    fixed_t right = fixed_mul(dy, ldx >> FRACBITS);
+    return right >= left;
+}
+
+static void draw_sprite(const vissprite_t *spr)
+{
+    static int16_t clipbot[R_VIEW_W], cliptop[R_VIEW_W];
+    for (int x = spr->x1; x <= spr->x2; x++)
+        clipbot[x] = cliptop[x] = -2;
+
+    /* Walk the drawn walls nearest first; those in front of the sprite
+       contribute their silhouettes as clip edges. */
+    for (const drawseg_t *ds = ds_p - 1; ds >= drawsegs; ds--) {
+        if (ds->x1 > spr->x2 || ds->x2 < spr->x1 || !ds->silhouette)
+            continue;
+        int r1 = ds->x1 < spr->x1 ? spr->x1 : ds->x1;
+        int r2 = ds->x2 > spr->x2 ? spr->x2 : ds->x2;
+
+        fixed_t lowscale, scale;
+        if (ds->scale1 > ds->scale2) {
+            lowscale = ds->scale2;
+            scale = ds->scale1;
+        } else {
+            lowscale = ds->scale1;
+            scale = ds->scale2;
+        }
+        if (scale < spr->scale ||
+            (lowscale < spr->scale && !point_on_seg_side(spr->gx, spr->gy, ds->curline)))
+            continue; /* wall is behind the sprite */
+
+        int silhouette = ds->silhouette;
+        if (spr->gz >= ds->bsilheight)
+            silhouette &= ~SIL_BOTTOM;
+        if (spr->gzt <= ds->tsilheight)
+            silhouette &= ~SIL_TOP;
+
+        for (int x = r1; x <= r2; x++) {
+            if ((silhouette & SIL_BOTTOM) && clipbot[x] == -2)
+                clipbot[x] = ds->sprbottomclip[x];
+            if ((silhouette & SIL_TOP) && cliptop[x] == -2)
+                cliptop[x] = ds->sprtopclip[x];
+        }
+    }
+
+    for (int x = spr->x1; x <= spr->x2; x++) {
+        if (clipbot[x] == -2)
+            clipbot[x] = (int16_t)viewheight;
+        if (cliptop[x] == -2)
+            cliptop[x] = -1;
+    }
+    mfloorclip = clipbot;
+    mceilingclip = cliptop;
+    draw_vis_sprite(spr);
+}
+
+void r_draw_masked(void)
+{
+    /* Sort far to near (insertion sort; the list is short). */
+    int count = (int)(vissprite_p - vissprites);
+    for (int i = 1; i < count; i++) {
+        vissprite_t v = vissprites[i];
+        int j = i - 1;
+        while (j >= 0 && vissprites[j].scale > v.scale) {
+            vissprites[j + 1] = vissprites[j];
+            j--;
+        }
+        vissprites[j + 1] = v;
+    }
+    for (int i = 0; i < count; i++)
+        draw_sprite(&vissprites[i]);
+}

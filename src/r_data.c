@@ -1,0 +1,183 @@
+/* Textures, flats and sprites, loaded from DATA.PAK on first use. */
+
+#include "r_local.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "pak.h"
+
+#define MAX_TEXTURES 128
+#define MAX_FLATS    64
+#define MAX_SPRITES  64
+#define FLAT_SIZE    (64 * 64)
+
+typedef struct {
+    char name[32];
+    uint8_t *pixels;
+} flat_t;
+
+typedef struct {
+    char name[32];
+    sprite_t sprite;
+    void *data;
+} sprite_entry_t;
+
+static texture_t texture_store[MAX_TEXTURES];
+texture_t *textures = texture_store;
+static int numtextures;
+static flat_t flats[MAX_FLATS];
+static int numflats;
+static sprite_entry_t sprites[MAX_SPRITES];
+static int numsprites;
+static char error[96];
+
+const char *r_error(void)
+{
+    return error;
+}
+
+static int fail(const char *fmt, const char *name)
+{
+    snprintf(error, sizeof error, fmt, name);
+    return -1;
+}
+
+static unsigned u16le(const uint8_t *p) { return (unsigned)(p[0] | p[1] << 8); }
+
+static void *load(const char *dir, const char *name, const char *ext, uint32_t *size)
+{
+    char path[64];
+    snprintf(path, sizeof path, "%s/%s.%s", dir, name, ext);
+    void *data = pak_load(path, size);
+    if (!data)
+        snprintf(error, sizeof error, "%s", pak_error());
+    return data;
+}
+
+static bool is_pow2(unsigned n) { return n && !(n & (n - 1)); }
+
+int r_texture_num(const char *name)
+{
+    for (int i = 0; i < numtextures; i++)
+        if (strcmp(textures[i].name, name) == 0)
+            return i;
+    if (numtextures == MAX_TEXTURES)
+        return fail("too many textures (%s)", name);
+
+    uint32_t size;
+    uint8_t *data = load("textures", name, "tex", &size);
+    if (!data)
+        return -1;
+    unsigned w = size >= 4 ? u16le(data) : 0, h = size >= 4 ? u16le(data + 2) : 0;
+    if (!is_pow2(w) || !is_pow2(h) || size != 4 + w * h) {
+        free(data);
+        return fail("texture %s is damaged", name);
+    }
+    texture_t *t = &textures[numtextures];
+    snprintf(t->name, sizeof t->name, "%s", name);
+    t->width = (int)w;
+    t->height = (int)h;
+    t->pixels = data + 4;
+    t->data = data;
+    return numtextures++;
+}
+
+int r_flat_num(const char *name)
+{
+    for (int i = 0; i < numflats; i++)
+        if (strcmp(flats[i].name, name) == 0)
+            return i;
+    if (numflats == MAX_FLATS)
+        return fail("too many flats (%s)", name);
+
+    uint32_t size;
+    uint8_t *data = load("flats", name, "flt", &size);
+    if (!data)
+        return -1;
+    if (size != FLAT_SIZE) {
+        free(data);
+        return fail("flat %s is damaged", name);
+    }
+    snprintf(flats[numflats].name, sizeof flats[numflats].name, "%s", name);
+    flats[numflats].pixels = data;
+    return numflats++;
+}
+
+const uint8_t *r_flat_pixels(int flat)
+{
+    return flats[flat].pixels;
+}
+
+int r_sprite_num(const char *name)
+{
+    for (int i = 0; i < numsprites; i++)
+        if (strcmp(sprites[i].name, name) == 0)
+            return i;
+    if (numsprites == MAX_SPRITES)
+        return fail("too many sprites (%s)", name);
+
+    uint32_t size;
+    uint8_t *data = load("sprites", name, "spr", &size);
+    if (!data)
+        return -1;
+    sprite_entry_t *e = &sprites[numsprites];
+    sprite_t *s = &e->sprite;
+    s->width = size >= 8 ? (int)u16le(data) : 0;
+    s->height = size >= 8 ? (int)u16le(data + 2) : 0;
+    s->leftoffset = size >= 8 ? (int16_t)u16le(data + 4) : 0;
+    s->topoffset = size >= 8 ? (int16_t)u16le(data + 6) : 0;
+    if (s->width < 1 || size < 8 + 4 * (uint32_t)s->width ||
+        !(s->columns = malloc((size_t)s->width * sizeof *s->columns))) {
+        free(data);
+        return fail("sprite %s is damaged", name);
+    }
+    for (int x = 0; x < s->width; x++) {
+        const uint8_t *p = data + 8 + x * 4;
+        uint32_t off = p[0] | p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+        /* Each column's posts must stay inside the entry and end with 0xFF. */
+        bool ok = true;
+        uint32_t q = off;
+        for (;;) {
+            if (q >= size) {
+                ok = false;
+                break;
+            }
+            if (data[q] == 0xFF)
+                break;
+            if (q + 2 > size || q + 2u + data[q + 1] > size) {
+                ok = false;
+                break;
+            }
+            q += 2u + data[q + 1];
+        }
+        if (!ok) {
+            free(s->columns);
+            free(data);
+            return fail("sprite %s is damaged", name);
+        }
+        s->columns[x] = data + off;
+    }
+    snprintf(e->name, sizeof e->name, "%s", name);
+    e->data = data;
+    return numsprites++;
+}
+
+const sprite_t *r_sprite(int num)
+{
+    return &sprites[num].sprite;
+}
+
+void r_free_resources(void)
+{
+    for (int i = 0; i < numtextures; i++)
+        free(textures[i].data);
+    for (int i = 0; i < numflats; i++)
+        free(flats[i].pixels);
+    for (int i = 0; i < numsprites; i++) {
+        free(sprites[i].sprite.columns);
+        free(sprites[i].data);
+    }
+    numtextures = numflats = numsprites = 0;
+}

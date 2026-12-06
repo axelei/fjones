@@ -1,0 +1,202 @@
+/*
+ * Floors and ceilings. While walls are drawn, the screen area above and
+ * below them is recorded per column into "visplanes" (one per height, flat
+ * and light level). Afterwards each visplane is turned into horizontal
+ * spans, which have constant depth and so can be texture-mapped cheaply.
+ */
+
+#include "r_local.h"
+
+#include <string.h>
+
+#define MAXVISPLANES 128
+
+visplane_t *floorplane, *ceilingplane;
+int16_t floorclip[R_VIEW_W], ceilingclip[R_VIEW_W];
+int16_t openings[MAXOPENINGS], *lastopening;
+
+static visplane_t visplanes[MAXVISPLANES], *lastvisplane;
+static int spanstart[R_VIEW_H];
+
+/* Per-row cache: rows at the same plane height share distance and steps. */
+static fixed_t cachedheight[R_VIEW_H], cacheddistance[R_VIEW_H];
+static fixed_t cachedxstep[R_VIEW_H], cachedystep[R_VIEW_H];
+
+static fixed_t planeheight;
+static const uint8_t *const *planezlight;
+static fixed_t basexscale, baseyscale;
+
+void r_clear_planes(void)
+{
+    for (int i = 0; i < viewwidth; i++) {
+        floorclip[i] = (int16_t)viewheight;
+        ceilingclip[i] = -1;
+    }
+    lastvisplane = visplanes;
+    lastopening = openings;
+    memset(cachedheight, 0, sizeof cachedheight);
+
+    angle_t angle = (viewangle - ANG90) >> ANGLETOFINESHIFT;
+    basexscale = fixed_div(finecosine[angle], centerxfrac);
+    baseyscale = -fixed_div(finesine[angle], centerxfrac);
+}
+
+static visplane_t *new_plane(fixed_t height, int picnum, int lightlevel)
+{
+    if (lastvisplane == visplanes + MAXVISPLANES)
+        return lastvisplane - 1; /* out of planes: reuse the last (glitches, no crash) */
+    visplane_t *pl = lastvisplane++;
+    pl->height = height;
+    pl->picnum = picnum;
+    pl->lightlevel = lightlevel;
+    pl->minx = R_VIEW_W;
+    pl->maxx = -1;
+    memset(pl->top, PL_UNUSED, sizeof pl->top);
+    return pl;
+}
+
+visplane_t *r_find_plane(fixed_t height, int picnum, int lightlevel)
+{
+    if (picnum == FLAT_SKY) {
+        height = 0; /* all skies merge */
+        lightlevel = 0;
+    }
+    for (visplane_t *pl = visplanes; pl < lastvisplane; pl++)
+        if (pl->height == height && pl->picnum == picnum && pl->lightlevel == lightlevel)
+            return pl;
+    return new_plane(height, picnum, lightlevel);
+}
+
+/* Returns a plane that can take columns start..stop: pl itself if those
+   columns are still free in it, otherwise a fresh copy. */
+visplane_t *r_check_plane(visplane_t *pl, int start, int stop)
+{
+    int intrl, intrh, unionl, unionh;
+    if (start < pl->minx) {
+        intrl = pl->minx;
+        unionl = start;
+    } else {
+        unionl = pl->minx;
+        intrl = start;
+    }
+    if (stop > pl->maxx) {
+        intrh = pl->maxx;
+        unionh = stop;
+    } else {
+        unionh = pl->maxx;
+        intrh = stop;
+    }
+
+    int x;
+    for (x = intrl; x <= intrh; x++)
+        if (pl->top[x + 1] != PL_UNUSED)
+            break;
+    if (x > intrh) {
+        pl->minx = unionl;
+        pl->maxx = unionh;
+        return pl;
+    }
+
+    visplane_t *copy = new_plane(pl->height, pl->picnum, pl->lightlevel);
+    copy->minx = start;
+    copy->maxx = stop;
+    return copy;
+}
+
+static void map_plane(int y, int x1, int x2)
+{
+    fixed_t distance;
+    if (planeheight != cachedheight[y]) {
+        cachedheight[y] = planeheight;
+        distance = cacheddistance[y] = fixed_mul(planeheight, yslope[y]);
+        ds_xstep = cachedxstep[y] = fixed_mul(distance, basexscale);
+        ds_ystep = cachedystep[y] = fixed_mul(distance, baseyscale);
+    } else {
+        distance = cacheddistance[y];
+        ds_xstep = cachedxstep[y];
+        ds_ystep = cachedystep[y];
+    }
+
+    fixed_t length = fixed_mul(distance, distscale[x1]);
+    angle_t angle = (viewangle + xtoviewangle[x1]) >> ANGLETOFINESHIFT;
+    ds_xfrac = viewx + fixed_mul(finecosine[angle], length);
+    ds_yfrac = -viewy - fixed_mul(finesine[angle], length);
+
+    int index = distance >> LIGHTZSHIFT;
+    if (index >= MAXLIGHTZ)
+        index = MAXLIGHTZ - 1;
+    ds_colormap = planezlight[index];
+    ds_y = y;
+    ds_x1 = x1;
+    ds_x2 = x2;
+    spanfunc();
+}
+
+/* Converts the column extents of two neighbouring columns into spans:
+   rows that end at column x - 1 are drawn, rows that start at x begin. */
+static void make_spans(int x, int t1, int b1, int t2, int b2)
+{
+    while (t1 < t2 && t1 <= b1) {
+        map_plane(t1, spanstart[t1], x - 1);
+        t1++;
+    }
+    while (b1 > b2 && b1 >= t1) {
+        map_plane(b1, spanstart[b1], x - 1);
+        b1--;
+    }
+    while (t2 < t1 && t2 <= b2) {
+        spanstart[t2] = x;
+        t2++;
+    }
+    while (b2 > b1 && b2 >= t2) {
+        spanstart[b2] = x;
+        b2--;
+    }
+}
+
+static void draw_sky(const visplane_t *pl)
+{
+    /* The sky is a cylinder: column by view angle, fixed vertical position,
+       always full bright. 256 texels cover 90 degrees. */
+    dc_iscale = FRACUNIT;
+    dc_colormap = colormaps;
+    dc_texturemid = 100 * FRACUNIT;
+    dc_mask = textures[skytexture].height - 1;
+    for (int x = pl->minx; x <= pl->maxx; x++) {
+        dc_yl = pl->top[x + 1];
+        dc_yh = pl->bottom[x + 1];
+        if (dc_yl == PL_UNUSED || dc_yl > dc_yh)
+            continue;
+        angle_t angle = (viewangle + xtoviewangle[x]) >> 22;
+        dc_x = x;
+        dc_source = r_get_column(skytexture, (int)angle);
+        colfunc();
+    }
+}
+
+void r_draw_planes(void)
+{
+    for (visplane_t *pl = visplanes; pl < lastvisplane; pl++) {
+        if (pl->minx > pl->maxx)
+            continue;
+        if (pl->picnum == FLAT_SKY) {
+            if (skytexture >= 0)
+                draw_sky(pl);
+            continue;
+        }
+
+        ds_source = r_flat_pixels(pl->picnum);
+        planeheight = abs(pl->height - viewz);
+        int light = pl->lightlevel >> LIGHTSEGSHIFT;
+        if (light >= LIGHTLEVELS)
+            light = LIGHTLEVELS - 1;
+        if (light < 0)
+            light = 0;
+        planezlight = zlight[light];
+
+        pl->top[pl->maxx + 2] = PL_UNUSED;
+        pl->top[pl->minx] = PL_UNUSED;
+        for (int x = pl->minx; x <= pl->maxx + 1; x++)
+            make_spans(x, pl->top[x], pl->bottom[x], pl->top[x + 1], pl->bottom[x + 1]);
+    }
+}

@@ -1,31 +1,84 @@
 # fjones
 
-A 320x200, 256-color game for MS-DOS, Windows, Linux and macOS. It currently
-shows a title screen (Enter or Space to continue) and then a "Hello World"
-screen; press ESC to quit.
+A first-person 3D game in 320x200 and 256 colors for MS-DOS, Windows, Linux
+and macOS, with a Doom-style BSP software renderer. The target machine is a
+486DX with 8 MB of RAM and VLB graphics.
+
+## Controls
+
+| Key | Action |
+|-----|--------|
+| Up / W, Down / S | move forward / back |
+| Left, Right | turn (strafe while Alt is held) |
+| A / `,`, D / `.` | strafe left / right |
+| Shift | run |
+| Space / E | use (open doors, call lifts) |
+| F5 | detail: high (320 columns), low (160), potato (80) |
+| F12 | frame counter on/off |
+| Esc | back to the title screen; on the title screen, quit |
+| Alt+Enter / F11 | fullscreen (Windows, Linux, macOS) |
 
 ## How it fits together
 
 ```
 src/
-  main.c          fixed-timestep loop (70 Hz, like VGA mode 13h)
-  game.c          the game; only talks to gfx.h, pak.h and platform.h
+  main.c          fixed-timestep loop
+  game.c          title screen, input, scene flow
   gfx.c           320x200 8-bit framebuffer + 256-color palette, 8x8 text
   font8x8.c       public-domain 8x8 font
   pak.c           reads resources from DATA.PAK
   image.c         loads converted images (*.img) from DATA.PAK
+  fixed.h         16.16 fixed point (inline asm on DOS)
+  tables.c        sine/tangent/arctangent tables, angles as 32-bit BAM
+  level.c         loads maps (.map): vertices, sectors, lines, BSP nodes
+  r_main.c        renderer: view setup, projection, light tables
+  r_bsp.c           BSP walk front to back, solid-wall occlusion list
+  r_segs.c          walls, drawn as textured columns
+  r_plane.c         floors/ceilings (visplanes to spans) and sky
+  r_things.c        sprites, sorted and clipped against walls
+  r_draw.c          column/span inner loops per detail level
+  r_data.c          textures, flats and sprites, loaded on demand
+  p_mobj.c        things: spawning, sector links, level setup
+  p_map.c           collision against lines and things
+  p_user.c          player movement, view bob, step smoothing
+  p_spec.c          doors, lifts, the use key
+  hud.c           status bar, weapon, messages
   platform.h      the host interface: input, timing, palette, present
   platform/
     plat_sdl3.c   Windows, Linux, macOS (SDL3)
     plat_dos.c    MS-DOS (DJGPP): VGA mode 13h, INT 9 keyboard, uclock timer
 data/             game resources, packed into DATA.PAK at build time
-tools/mkpak.py    the packer
+tools/
+  mkpak.py        the packer and converters
+  mapbuild.py     level compiler: sector polygons to lines and BSP
+  gen_placeholder_art.py   generates the palette and placeholder art
 ```
 
 The game draws into an indexed framebuffer exactly like mode 13h. On DOS
 that is copied straight to video memory; with SDL3 it is converted through
 the palette and shown at 4:3 with the largest integer scale that fits,
-letterboxed. Alt+Enter or F11 toggles fullscreen.
+letterboxed. The 3D view is 320x168, above a 320x32 status bar.
+
+The game logic runs at 35 tics per second. The renderer follows Doom's
+design: the BSP gives front-to-back order, so each wall column is drawn
+once; floors and ceilings are collected per column and drawn as horizontal
+spans of constant depth; lighting uses 32 precomputed light tables
+(`colormap.lmp`) indexed by sector light and distance. Low and potato detail
+render half or a quarter of the columns and widen each pixel.
+
+### Performance
+
+Rendering time per frame on DOSBox-X's 486DX2-66 profile
+(`scripts/dosbox-486.conf`) in the example level, plain C so far:
+
+| Detail | ms per frame | frames per second |
+|--------|--------------|-------------------|
+| high   | 40-44        | ~23               |
+| low    | 21-23        | ~45               |
+| potato | 12-14        | ~75               |
+
+The DOS build waits for vertical retrace before copying a frame, so the
+displayed rate snaps to 70/n (35, 23.3, 17.5, ...).
 
 ## Resources: DATA.PAK
 
@@ -52,23 +105,53 @@ python tools/mkpak.py list DATA.PAK         # show the directory
 ```
 
 Some source formats are converted while packing, so the game only ever reads
-data it can use directly:
+data it can use directly. The full formats are documented at the top of
+`tools/mkpak.py` and `tools/mapbuild.py`.
 
-| Source in `data/` | Entry in DATA.PAK | Format |
-|-------------------|-------------------|--------|
-| `*.png` (indexed) | `*.img`           | `u16 width`, `u16 height`, 256 × RGB palette (8 bits per channel), then `width × height` pixel bytes |
+| Source in `data/`    | Entry in DATA.PAK | Contents |
+|----------------------|-------------------|----------|
+| `gfx/*.png`          | `.img`            | image with its own palette (title screen) |
+| `textures/*.png`     | `.tex`            | wall texture, column-major; sizes must be powers of two |
+| `flats/*.png`        | `.flt`            | 64x64 floor/ceiling texture |
+| `sprites/*.png`      | `.spr`            | sprite as columns of opaque runs; transparent palette entries (tRNS) are skipped; origin bottom centre |
+| `hud/*.png`          | `.pic`            | status bar graphics |
+| `colormap.cmap`      | `colormap.lmp`    | 32 light tables computed from `palette.pal` |
+| `maps/*.json`        | `.map`            | level, compiled to lines, sides, sectors and a BSP |
 
 Source PNGs must be indexed (palette) images with at most 256 colors, bit
-depth 1, 2, 4 or 8, not interlaced. The palette is part of the art on DOS, so
-choose it in your editor (e.g. GIMP: *Image › Mode › Indexed*) rather than
-leaving it to the converter. Truecolor PNGs are rejected.
+depth 1, 2, 4 or 8, not interlaced; truecolor PNGs are rejected. Everything
+except `gfx/` is mapped onto the game palette (`data/palette.pal`, 16 ramps
+of 16 shades), so draw with that palette for exact colors.
 
-Current resources:
+`tools/gen_placeholder_art.py` regenerates `palette.pal` and all the
+placeholder textures, flats, sprites and the status bar. Replace any of
+those PNGs with real art; rerunning the script overwrites them.
 
-| Entry           | Source           | Contents |
-|-----------------|------------------|----------|
-| `gfx/title.img` | `gfx/title.png`  | 320x200 title screen with its own palette. Colors 0, 7 and 15 are black, grey and white for text drawn on top |
-| `palette.pal`   | `palette.pal`    | 256 × RGB, 8 bits per channel (768 bytes), used by the hello screen |
+### Levels
+
+A level is a JSON file of sectors, each a polygon with floor/ceiling
+heights, textures and light, plus things. The builder finds which edges are
+shared (two-sided lines) and which are walls, splits T-junctions, picks
+sensible upper/lower textures, and builds the BSP. A trimmed example:
+
+```json
+{
+  "sky": "sky1",
+  "defaults": {"floortex": "floor1", "ceiltex": "ceil2", "wall": "tech1", "light": 160},
+  "sectors": [
+    {"floor": 0, "ceil": 128, "light": 192,
+     "poly": [[0, -256], [0, 224], [640, 224], [640, -256]]},
+    {"type": "door", "floor": 0, "ceil": 128, "upper": "door1", "wall": "doortrak",
+     "poly": [[256, 224], [256, 256], [384, 256], [384, 224]]}
+  ],
+  "things": [{"type": "player", "x": 320, "y": -128, "angle": 90}]
+}
+```
+
+Sector `type` can be `door` (opens on use, closes after a few seconds) or
+`lift` (lowers to its lowest neighbour, waits, comes back). Thing types:
+`player`, `lamp`, `column`, `barrel`, `medkit`. See `data/maps/e1m1.json`
+and the docstring of `tools/mapbuild.py` for all options.
 
 ## Requirements
 
@@ -178,5 +261,8 @@ compiler targets i586 by default).
 
 - [SDL3](https://libsdl.org/) — zlib license.
 - [font8x8](https://github.com/dhepper/font8x8) by Daniel Hepper — public domain.
+- The renderer follows the design of id Software's Doom engine (GPL) and
+  borrows ideas from [FastDoom](https://github.com/viti95/FastDoom); the code
+  and all art and levels here are original.
 - [CWSDPMI](http://sandmann.dotster.com/cwsdpmi/) by Charles W. Sandmann —
   free to redistribute unmodified with programs.

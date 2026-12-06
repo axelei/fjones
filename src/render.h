@@ -1,0 +1,53 @@
+#ifndef FJ_RENDER_H
+#define FJ_RENDER_H
+
+/*
+ * Software 3D renderer in the style of Doom: BSP traversal front to back,
+ * walls drawn as vertical columns, floors and ceilings as horizontal spans,
+ * sprites last, clipped against the walls. Draws into the top R_VIEW_H rows
+ * of gfx_framebuffer.
+ */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "fixed.h"
+#include "tables.h"
+
+#define R_VIEW_W 320
+#define R_VIEW_H 168
+
+/* Detail: columns rendered = R_VIEW_W >> detail, each drawn 1 << detail
+   pixels wide. */
+enum { DETAIL_HIGH, DETAIL_LOW, DETAIL_POTATO, DETAIL_COUNT };
+
+typedef struct {
+    int width, height;
+    int leftoffset, topoffset;
+    const uint8_t **columns; /* posts: top, length, pixels..., 0xFF ends */
+} sprite_t;
+
+/* Loads the light tables and sets up view tables. Call once, with DATA.PAK
+   open. Returns NULL on success, or an error message. */
+const char *r_init(void);
+void r_shutdown(void);
+void r_set_detail(int detail);
+int r_detail(void);
+
+/* Resource lookup, loading from DATA.PAK on first use ("textures/<name>.tex"
+   etc.). Return -1 if missing, with r_error() describing why. */
+int r_texture_num(const char *name);
+int r_flat_num(const char *name);
+int r_sprite_num(const char *name);
+const sprite_t *r_sprite(int num);
+const char *r_error(void);
+/* Frees textures, flats and sprites (e.g. between levels). */
+void r_free_resources(void);
+
+/* Colormap for a sector light level at close range (for the weapon). */
+const uint8_t *r_light_colormap(int lightlevel);
+
+/* Renders the current level from the given viewpoint. */
+void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle);
+
+#endif
