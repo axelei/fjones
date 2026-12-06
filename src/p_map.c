@@ -91,8 +91,10 @@ static void touch_special(mobj_t *special)
     if (!p_give_pickup(&player, info))
         return; /* not needed now: leave it for later */
     player.stats.score += info->score;
-    player.message = info->message;
-    player.message_tics = 2 * 35;
+    if (info->message != TXT_NONE) {
+        player.message = T(info->message);
+        player.message_tics = 2 * 35;
+    }
     p_remove_mobj(special);
 }
 

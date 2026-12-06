@@ -8,6 +8,7 @@
 
 #include <stdbool.h>
 
+#include "lang.h"
 #include "fixed.h"
 #include "level.h"
 #include "tables.h"
@@ -43,7 +44,7 @@ typedef struct {
     pickup_t pickup;
     int amount;
     int score;
-    const char *message;
+    text_id message;    /* shown when picked up, or TXT_NONE */
 } mobjinfo_t;
 
 typedef struct mobj_s {

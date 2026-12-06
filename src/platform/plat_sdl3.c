@@ -117,6 +117,18 @@ const char *plat_base_dir(void)
     return dir ? dir : "";
 }
 
+const char *plat_language(void)
+{
+    static char lang[8];
+    int count = 0;
+    SDL_Locale **locales = SDL_GetPreferredLocales(&count);
+    lang[0] = '\0';
+    if (locales && count > 0 && locales[0]->language)
+        SDL_strlcpy(lang, locales[0]->language, sizeof lang);
+    SDL_free(locales);
+    return lang[0] ? lang : NULL;
+}
+
 void plat_error(const char *message)
 {
     SDL_Log("%s", message);

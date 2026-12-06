@@ -11,7 +11,9 @@
 
 /* Loads resources from the open DATA.PAK. Returns NULL on success, or an
    error message. */
-const char *game_init(void);
+/* lang: language code from the command line (-lang), or NULL for the
+   system's. */
+const char *game_init(const char *lang);
 void game_shutdown(void);
 /* Advances one fixed tick. Returns false when the game wants to quit. */
 bool game_update(void);

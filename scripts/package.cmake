@@ -109,6 +109,13 @@ function(write_text path style)
     file(CONFIGURE OUTPUT "${path}" CONTENT "${text}\n" @ONLY NEWLINE_STYLE ${style})
 endfunction()
 
+# Copies a text file with the given line endings.
+function(copy_text src path style)
+    file(READ "${src}" text)
+    string(REPLACE "\r\n" "\n" text "${text}")
+    file(CONFIGURE OUTPUT "${path}" CONTENT "${text}" @ONLY NEWLINE_STYLE ${style})
+endfunction()
+
 # --- packaging -------------------------------------------------------------
 
 file(MAKE_DIRECTORY "${dist}")
@@ -132,6 +139,7 @@ foreach(target IN LISTS targets)
         file(COPY_FILE "${out}/CWSDPMI.EXE" "${stage}/CWSDPMI.EXE")
         file(COPY_FILE "${out}/DATA.PAK" "${stage}/DATA.PAK")
         file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE.TXT")
+        copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.TXT" CRLF)
         write_text("${stage}/README.TXT" CRLF
             "FJONES ${version} for MS-DOS"
             ""
@@ -139,10 +147,12 @@ foreach(target IN LISTS targets)
             ""
             "Keep FJONES.EXE, CWSDPMI.EXE and DATA.PAK in the same directory"
             "and run FJONES. Arrows move, Space opens doors, Esc leaves."
+            "English or Spanish, by the DOS country setting or with FJONES -lang es"
+            "(or -lang en)."
             ""
             "Free software under the GNU GPL v3 (see LICENSE.TXT)."
             "Source code: ${source_url}"
-            "CWSDPMI is by Charles W. Sandmann and is distributed unmodified."
+            "Fonts from Freedoom, CWSDPMI by Charles W. Sandmann: see CREDITS.TXT."
         )
         set(archive "fjones-${version}-dos.zip")
         set(format zip)
@@ -154,6 +164,7 @@ foreach(target IN LISTS targets)
         if(target STREQUAL "windows")
             file(COPY_FILE "${out}/fjones.exe" "${stage}/fjones.exe")
             file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE.txt")
+            copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.txt" CRLF)
             set(readme "${stage}/README.txt")
             set(eol CRLF)
             set(run_hint "Run fjones.exe. Keep DATA.PAK next to it.")
@@ -165,6 +176,7 @@ foreach(target IN LISTS targets)
                 PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
                             GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
             file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE")
+            copy_text("${root}/CREDITS.txt" "${stage}/CREDITS" LF)
             set(readme "${stage}/README")
             set(eol LF)
             set(run_hint "Run ./fjones from this directory. Keep DATA.PAK next to it.")
@@ -176,10 +188,12 @@ foreach(target IN LISTS targets)
             ""
             "${run_hint}"
             "Arrows move, Space opens doors, Esc leaves. Alt+Enter: fullscreen."
+            "English or Spanish by the system language; -lang es (or en) picks one."
             ""
             "Free software under the GNU GPL v3 (see LICENSE)."
             "Source code: ${source_url}"
-            "Uses SDL3 (zlib license, https://libsdl.org)."
+            "Uses SDL3 (zlib license, https://libsdl.org) and fonts from Freedoom;"
+            "see CREDITS."
         )
     endif()
 

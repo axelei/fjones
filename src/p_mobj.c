@@ -12,17 +12,17 @@
 
 static const mobjinfo_t mobjinfo[] = {
     /* name      sprite      r   h   flags                    pickup          amount score message */
-    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW,     PICKUP_NONE,    0,  0,   NULL },
-    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   NULL },
-    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   NULL },
-    { "barrel",  "barrel",   10, 32, MF_SOLID,                 PICKUP_NONE,    0,  0,   NULL },
-    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   NULL },
-    { "medkit",  "medkit",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  "PICKED UP A MEDKIT" },
-    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  "PICKED UP A CLIP" },
-    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  "PICKED UP 4 SHELLS" },
-    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, "YOU GOT THE SHOTGUN!" },
-    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  "PICKED UP A RED KEYCARD" },
-    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, "PICKED UP A YELLOW KEYCARD" },
+    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW,     PICKUP_NONE,    0,  0,   TXT_NONE },
+    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   TXT_NONE },
+    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE },
+    { "barrel",  "barrel",   10, 32, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE },
+    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   TXT_NONE },
+    { "medkit",  "medkit",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  TXT_PICKUP_MEDKIT },
+    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  TXT_PICKUP_CLIP },
+    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  TXT_PICKUP_SHELLS },
+    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN },
+    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD },
+    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD },
 };
 
 mobj_t *mobjs;

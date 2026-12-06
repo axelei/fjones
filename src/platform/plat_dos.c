@@ -14,6 +14,7 @@
 #include <go32.h>
 #include <pc.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/movedata.h>
 #include <time.h>
@@ -86,6 +87,32 @@ void plat_shutdown(void)
         _go32_dpmi_free_iret_wrapper(&new_kbd_handler);
         kbd_installed = false;
     }
+}
+
+/* DOS country codes (CONFIG.SYS COUNTRY=) of Spanish-speaking countries;
+   3 is MS-DOS's "Latin America". */
+static const int spanish_countries[] = {
+    3, 34, 51, 52, 53, 54, 56, 57, 58, 502, 503, 504, 505, 506, 507, 591, 593, 595, 598
+};
+
+const char *plat_language(void)
+{
+    /* LANG if set (e.g. SET LANG=es), else the country DOS was set up for. */
+    const char *env = getenv("LANG");
+    if (env && *env)
+        return env;
+    __dpmi_regs r;
+    memset(&r, 0, sizeof r);
+    r.x.ax = 0x3800;              /* get country information */
+    r.x.ds = __tb >> 4;           /* 34-byte buffer: the transfer buffer */
+    r.x.dx = __tb & 15;
+    __dpmi_int(0x21, &r);
+    if (r.x.flags & 1)
+        return NULL;
+    for (size_t i = 0; i < sizeof spanish_countries / sizeof spanish_countries[0]; i++)
+        if (r.x.bx == spanish_countries[i])
+            return "es";
+    return "en";
 }
 
 const char *plat_base_dir(void)

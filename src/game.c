@@ -4,9 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "font.h"
 #include "gfx.h"
 #include "hud.h"
 #include "image.h"
+#include "lang.h"
 #include "pak.h"
 #include "platform.h"
 #include "play.h"
@@ -19,9 +21,9 @@
 #define EXIT_DELAY     (GAME_TICK_HZ / 2) /* "level complete" shows this long */
 
 /* Colors present in the title, win and game palettes. */
-enum { COL_BLACK = 0, COL_GREY = 7, COL_WHITE = 15 };
+enum { COL_BLACK = 0 };
 /* Game palette only (see tools/gen_placeholder_art.py). */
-enum { COL_PANEL = 13 * 16 + 2, COL_HILITE = 10 * 16 + 12 };
+enum { COL_PANEL = 13 * 16 + 2 };
 
 typedef enum { SCENE_TITLE, SCENE_PLAY, SCENE_INTERMISSION, SCENE_WIN } scene_id;
 
@@ -36,7 +38,8 @@ static gfx_color game_palette[256];
 
 static int level;                         /* 1..NUM_LEVELS, the one played */
 static int next_level;                    /* started on entering SCENE_PLAY */
-static char level_names[NUM_LEVELS][32];
+static char map_names[NUM_LEVELS][32];
+static const char *level_names[NUM_LEVELS]; /* translated, or the map's */
 static player_stats_t carried;            /* kept from the previous level */
 static bool new_game;
 static int exit_timer;
@@ -77,7 +80,7 @@ static void map_path(int n, char *buf, size_t size)
    (or a fresh kit for a new game). */
 static const char *start_level(void)
 {
-    static char msg[48];
+    static char msg[80];
     char path[32];
     level = next_level;
     map_path(level, path, sizeof path);
@@ -85,7 +88,7 @@ static const char *start_level(void)
     if (err)
         return err;
     new_game = false;
-    snprintf(msg, sizeof msg, "LEVEL %02d: %s", level, level_name);
+    snprintf(msg, sizeof msg, T(TXT_LEVEL_START), level, level_names[level - 1]);
     player.message = msg;
     player.message_tics = 3 * GAME_TICK_HZ;
     exit_timer = 0;
@@ -131,17 +134,23 @@ static const char *check_levels(void)
             snprintf(error, sizeof error, "level %02d: %s", n, err);
             return error;
         }
-        snprintf(level_names[n - 1], sizeof level_names[n - 1], "%s", level_name);
+        /* level.01.name in the language file, else the name in the map. */
+        char key[24];
+        snprintf(key, sizeof key, "level.%02d.name", n);
+        snprintf(map_names[n - 1], sizeof map_names[n - 1], "%s", level_name);
+        level_names[n - 1] = lang_get(key) ? lang_get(key) : map_names[n - 1];
     }
     p_free_level();
     return NULL;
 }
 
-const char *game_init(void)
+const char *game_init(const char *lang)
 {
     const char *err;
     tables_init();
-    if ((err = load_palette("palette.pal", game_palette)) ||
+    if ((err = lang_init(lang)) ||
+        (err = load_palette("palette.pal", game_palette)) ||
+        (err = font_init(game_palette)) ||
         (err = image_load("gfx/title.img", &title)) ||
         (err = image_load("gfx/win.img", &win)) ||
         (err = r_init()) ||
@@ -160,6 +169,8 @@ void game_shutdown(void)
     r_shutdown();
     image_free(&title);
     image_free(&win);
+    font_shutdown();
+    lang_shutdown();
 }
 
 static void read_keys(void)
@@ -218,12 +229,12 @@ static void build_ticcmd(ticcmd_t *cmd)
 static void update_play(void)
 {
     if (keys_pressed[KEY_F1 + 4]) { /* F5 */
-        static const char *const names[DETAIL_COUNT] = {
-            "HIGH DETAIL", "LOW DETAIL", "POTATO DETAIL"
+        static const text_id names[DETAIL_COUNT] = {
+            TXT_DETAIL_HIGH, TXT_DETAIL_LOW, TXT_DETAIL_POTATO
         };
         int detail = (r_detail() + 1) % DETAIL_COUNT;
         r_set_detail(detail);
-        player.message = names[detail];
+        player.message = T(names[detail]);
         player.message_tics = 2 * GAME_TICK_HZ;
     }
     if (keys_pressed[KEY_F12])
@@ -249,7 +260,7 @@ static void update_play(void)
     p_ticker(&cmd);
     hud_tick(&player);
     if (level_exited) {
-        player.message = "LEVEL COMPLETE";
+        player.message = T(TXT_LEVEL_DONE);
         player.message_tics = 2 * GAME_TICK_HZ;
         exit_timer = 1;
     }
@@ -315,17 +326,18 @@ const char *game_error(void)
     return fatal_error;
 }
 
-static void draw_centered(int y, const char *text, uint8_t color, int scale)
+/* Draws a centered heading in the medium font, or the small one if it
+   does not fit on the screen. */
+static void draw_heading(int y, const char *text, tint_id tint)
 {
-    int x = (SCREEN_W - gfx_text_width(text, scale)) / 2;
-    gfx_text(x + scale, y + scale, text, COL_BLACK, scale);
-    gfx_text(x, y, text, color, scale);
+    font_id f = font_width(FONT_MEDIUM, text) <= SCREEN_W - 8 ? FONT_MEDIUM : FONT_SMALL;
+    font_draw_centered(f, y, text, tint);
 }
 
 static void draw_prompt(int y)
 {
     if (!leaving && (scene_tick / BLINK_TICKS) % 2 == 0)
-        draw_centered(y, "PRESS ENTER", COL_WHITE, 1);
+        font_draw_centered(FONT_SMALL, y, T(TXT_PRESS_ENTER), TINT_CHROME);
 }
 
 static void draw_image(const image *img)
@@ -338,21 +350,21 @@ static void draw_image(const image *img)
 static void draw_title(void)
 {
     draw_image(&title);
-    draw_prompt(180);
+    draw_prompt(182);
 }
 
 static void draw_intermission(void)
 {
     char buf[48];
     gfx_clear(COL_PANEL);
-    snprintf(buf, sizeof buf, "LEVEL %02d COMPLETE", level);
-    draw_centered(40, buf, COL_WHITE, 2);
-    draw_centered(64, level_names[level - 1], COL_GREY, 1);
-    snprintf(buf, sizeof buf, "HEALTH %d%%   SCORE %ld", carried.health, carried.score);
-    draw_centered(92, buf, COL_GREY, 1);
-    snprintf(buf, sizeof buf, "NEXT: LEVEL %02d", level + 1);
-    draw_centered(124, buf, COL_HILITE, 1);
-    draw_centered(136, level_names[level], COL_WHITE, 1);
+    snprintf(buf, sizeof buf, T(TXT_INTER_COMPLETE), level);
+    draw_heading(32, buf, TINT_CHROME);
+    draw_heading(60, level_names[level - 1], TINT_GOLD);
+    snprintf(buf, sizeof buf, T(TXT_INTER_STATS), carried.health, carried.score);
+    font_draw_centered(FONT_SMALL, 92, buf, TINT_CHROME);
+    snprintf(buf, sizeof buf, T(TXT_INTER_NEXT), level + 1);
+    font_draw_centered(FONT_SMALL, 120, buf, TINT_DEFAULT);
+    draw_heading(134, level_names[level], TINT_CHROME);
     draw_prompt(176);
 }
 
@@ -360,11 +372,11 @@ static void draw_win(void)
 {
     char buf[48];
     draw_image(&win);
-    snprintf(buf, sizeof buf, "YOU CLEARED ALL %d LEVELS", NUM_LEVELS);
-    draw_centered(156, buf, COL_WHITE, 1);
-    snprintf(buf, sizeof buf, "FINAL SCORE %ld", carried.score);
-    draw_centered(168, buf, COL_WHITE, 1);
-    draw_prompt(184);
+    snprintf(buf, sizeof buf, T(TXT_WIN_CLEARED), NUM_LEVELS);
+    font_draw_centered(FONT_SMALL, 152, buf, TINT_CHROME);
+    snprintf(buf, sizeof buf, T(TXT_WIN_SCORE), carried.score);
+    draw_heading(164, buf, TINT_GOLD);
+    draw_prompt(186);
 }
 
 static void draw_play(void)
@@ -384,11 +396,13 @@ static void draw_play(void)
 
 void game_draw(void)
 {
-    const gfx_color *palette = game_palette;
+    const gfx_color *palette = scene == SCENE_TITLE ? title.palette
+                             : scene == SCENE_WIN   ? win.palette
+                                                    : game_palette;
+    font_set_palette(palette);
     switch (scene) {
     case SCENE_TITLE:
         draw_title();
-        palette = title.palette;
         break;
     case SCENE_PLAY:
         draw_play();
@@ -398,7 +412,6 @@ void game_draw(void)
         break;
     case SCENE_WIN:
         draw_win();
-        palette = win.palette;
         break;
     }
 

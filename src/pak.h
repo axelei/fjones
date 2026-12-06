@@ -17,6 +17,10 @@ const char *pak_error(void);
 
 /* Returns the index of the named entry (e.g. "gfx/title.pal"), or -1. */
 int pak_find(const char *name);
+/* While set (e.g. "lang/es/"), pak_find() and pak_load() look for
+   prefix + name first, so resources can have per-language versions.
+   NULL clears it. */
+void pak_set_prefix(const char *prefix);
 uint32_t pak_entry_size(int index);
 /* Reads the whole entry into dst, which must hold pak_entry_size() bytes. */
 bool pak_read(int index, void *dst);

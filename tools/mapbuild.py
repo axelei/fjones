@@ -43,7 +43,7 @@ Binary format (little-endian), counts in header order:
 
     header      "FJMP", u32 version, u32 count[9] (names, vertices, sectors,
                 sides, lines, segs, subsectors, nodes, things), u32 sky name,
-                char level_name[32]
+                char level_name[32] (UTF-8, NUL-padded)
     names       char[32] each: texture, flat and thing type names
     vertices    i32 x, i32 y (16.16 fixed point)
     sectors     i16 floor, i16 ceil, i16 alt, u16 floor flat, u16 ceil flat
@@ -387,15 +387,17 @@ class Builder:
 
         sky = self.name(self.src["sky"], "texture") if "sky" in self.src else 0xFFFFFFFF
         level_name = self.src.get("name", "")
-        if len(level_name) > 31 or not level_name.isascii():
-            raise MapError("name must be at most 31 ASCII characters")
+        if any(ord(c) > 0xFF or ord(c) < 0x20 for c in level_name):
+            raise MapError("name may only use Latin-1 characters (the fonts have no others)")
+        if len(level_name.encode("utf-8")) > 31:
+            raise MapError("name must be at most 31 bytes of UTF-8 (accented letters take 2)")
 
         out = bytearray()
         out += struct.pack("<4sI", MAGIC, VERSION)
         out += struct.pack("<9I", len(self.names), len(vertices), len(out_sectors), len(sides),
                            len(out_lines), len(out_segs), len(self.subsectors),
                            len(out_nodes), len(things))
-        out += struct.pack("<I32s", sky, level_name.encode("ascii"))
+        out += struct.pack("<I32s", sky, level_name.encode("utf-8"))
         for n in self.names:
             out += struct.pack("32s", n.encode("ascii"))
         for v in vertices:
@@ -425,7 +427,7 @@ def bbox(segs):
 
 def build(path, data_dir):
     try:
-        src = json.loads(path.read_text())
+        src = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         raise MapError(f"invalid JSON: {e}")
     try:

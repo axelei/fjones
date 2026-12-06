@@ -43,12 +43,29 @@ onto black.
                               color to its nearest match darkened by
                               level / N (level 0 = full brightness)
     maps/*.json     -> .map   see tools/mapbuild.py
+    lang/CODE.ini   -> as is, after checking: texts of one language as
+                              UTF-8 "key = value" lines (see src/lang.c).
+                              Other languages are checked against en.ini:
+                              no unknown keys, the same printf placeholders.
+    lang/CODE/PATH  -> converted like PATH: that resource in language CODE
+    fonts/NAME/     -> fonts/NAME.fnt: a folder with font.json (cap,
+                              ascent, descent, spacing, space, tint) and
+                              one uXXXX.png per Latin-1 character, all
+                              ascent + cap + descent high. Packed as
+                              "FJFN", u8 height, u8 ascent, u8 cap,
+                              i8 spacing, u8 space, u8 tint, u16 256,
+                              u8 widths[256] (0 = none), u32 offsets[256],
+                              then each glyph's rows: shade 0-15 (the
+                              pixel's brightness) or 0xFF transparent.
+                              Missing lowercase falls back to capitals.
 
 Usage:
     mkpak.py build OUTPUT DATA_DIR
     mkpak.py list PAK
 """
 
+import json
+import re
 import struct
 import sys
 import zlib
@@ -211,6 +228,23 @@ def read_png(path):
         else:
             rgba.append((to8(v[0]), to8(v[1]), to8(v[2]), to8(v[3])))
     return Png(width, height, rgba)
+
+
+def write_png(path, width, height, rgba):
+    """Writes 8-bit RGBA pixels ((r, g, b, a) tuples, row-major) as a PNG."""
+    def chunk(tag, body):
+        return (struct.pack(">I", len(body)) + tag + body
+                + struct.pack(">I", zlib.crc32(tag + body)))
+    raw = bytearray()
+    for y in range(height):
+        raw.append(0)
+        for p in rgba[y * width:(y + 1) * width]:
+            raw += bytes(p)
+    Path(path).write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+        + chunk(b"IEND", b""))
 
 
 class Context:
@@ -382,6 +416,64 @@ def convert_cmap(path, ctx):
     return bytes(out)
 
 
+# Tint names in the order of tint_id in src/font.h.
+FONT_TINTS = ["chrome", "red", "gold", "green", "blue", "gray"]
+FONT_HEADER = struct.Struct("<4sBBBbBBH")
+
+
+def convert_fnt(folder, ctx):
+    """Packs a font folder: font.json plus one uXXXX.png per character."""
+    meta_path = folder / "font.json"
+    if not meta_path.exists():
+        fail(f"{folder}: missing font.json")
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    try:
+        cap, ascent, descent = meta["cap"], meta["ascent"], meta["descent"]
+        spacing, space, tint = meta["spacing"], meta["space"], FONT_TINTS.index(meta["tint"])
+    except (KeyError, ValueError) as e:
+        fail(f"{meta_path}: bad or missing setting ({e}); tints: {', '.join(FONT_TINTS)}")
+    height = ascent + cap + descent
+    if not 0 < height <= 255 or not -8 <= spacing <= 8 or not 0 < space < 64:
+        fail(f"{meta_path}: settings out of range")
+
+    glyphs = {}
+    for path in sorted(folder.iterdir()):
+        if path.name == "font.json":
+            continue
+        stem = path.stem.lower()
+        if path.suffix.lower() != ".png" or len(stem) != 5 or stem[0] != "u":
+            fail(f"{path}: font folders hold only font.json and uXXXX.png glyphs")
+        code = int(stem[1:], 16)
+        if code > 0xFF:
+            fail(f"{path}: only Latin-1 characters (u0000-u00ff) are supported")
+        png = read_png(path)
+        if png.height != height or not 0 < png.width <= 255:
+            fail(f"{path}: glyphs must be {height} pixels high (ascent + cap + descent)"
+                 f" and 1-255 wide, not {png.width}x{png.height}")
+        glyphs[code] = (png.width, bytes(
+            0xFF if a < 128 else (max(r, g, b) * 15 + 127) // 255 for r, g, b, a in png.rgba))
+
+    # Fill gaps: space and no-break space are blank, lowercase falls back
+    # to uppercase (the small font has capitals only), soft hyphen to '-'.
+    for code in (0x20, 0xA0):
+        glyphs.setdefault(code, (space, b"\xff" * (space * height)))
+    for code in range(256):
+        upper = chr(code).upper()
+        if code not in glyphs and len(upper) == 1 and ord(upper) in glyphs:
+            glyphs[code] = glyphs[ord(upper)]
+    if 0xAD not in glyphs and 0x2D in glyphs:
+        glyphs[0xAD] = glyphs[0x2D]
+
+    widths, offsets, data = bytearray(256), [0] * 256, bytearray()
+    base = FONT_HEADER.size + 256 + 4 * 256
+    for code, (width, pixels) in sorted(glyphs.items()):
+        widths[code] = width
+        offsets[code] = base + len(data)
+        data += pixels
+    return (FONT_HEADER.pack(b"FJFN", height, ascent, cap, spacing, space, tint, 256)
+            + bytes(widths) + struct.pack("<256I", *offsets) + bytes(data))
+
+
 def convert_map(path, ctx):
     try:
         return mapbuild.build(path, ctx.data_dir)
@@ -389,10 +481,68 @@ def convert_map(path, ctx):
         fail(f"{path}: {e}")
 
 
+PLACEHOLDER = re.compile(r"%(?:%|[-+ #0]*[0-9]*(?:\.[0-9]+)?((?:hh|h|ll|l|L|z|j|t)?[a-zA-Z]))")
+
+
+def read_lang(path):
+    """Parses a language file into {key: value}; see src/lang.c."""
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError:
+        fail(f"{path}: not UTF-8")
+    entries = {}
+    for n, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line[0] in "#;":
+            continue
+        key, eq, value = line.partition("=")
+        key, value = key.strip(), value.strip()
+        if not eq or not key:
+            fail(f"{path}:{n}: expected key = value")
+        if key in entries:
+            fail(f"{path}:{n}: {key} appears twice")
+        bad = [c for c in value if ord(c) > 0xFF or ord(c) < 0x20]
+        if bad:
+            fail(f"{path}:{n}: {bad[0]!r} is not a Latin-1 character (the fonts have no others)")
+        entries[key] = value
+    return entries
+
+
+def placeholders(value):
+    return [m.group(1) for m in PLACEHOLDER.finditer(value) if m.group(1)]
+
+
+def convert_lang(path, ctx):
+    """Checks a language file against English (lang/en.ini) and packs it
+    unchanged."""
+    entries = read_lang(path)
+    if path.stem.lower() != "en":
+        english = read_lang(path.parent / "en.ini")
+        for key, value in entries.items():
+            if key not in english:
+                fail(f"{path}: unknown key {key} (not in en.ini)")
+            if placeholders(value) != placeholders(english[key]):
+                fail(f"{path}: {key} must have the placeholders of en.ini "
+                     f"({' '.join('%' + p for p in placeholders(english[key])) or 'none'})")
+        missing = sorted(set(english) - set(entries))
+        if missing:
+            print(f"mkpak: {path.name}: {len(missing)} texts not translated, English is used: "
+                  + ", ".join(missing[:5]) + (" ..." if len(missing) > 5 else ""))
+    return path.read_bytes()
+
+
 def converter_for(rel):
     """Returns (packed extension, converter) for a source path, or None."""
     parts, ext = rel.parts, rel.suffix.lower()
     top = parts[0] if len(parts) > 1 else ""
+    if top.lower() == "lang":
+        if len(parts) == 2 and ext == ".ini":
+            return (".ini", convert_lang)
+        if len(parts) > 3:
+            # lang/<code>/<path>: a translated resource, converted like
+            # the one at <path>.
+            return converter_for(Path(*parts[2:]))
+        fail(f"lang/{'/'.join(parts[1:])}: expected lang/<code>.ini or lang/<code>/<path>")
     if ext == ".png":
         return {
             "hud": (".pic", convert_pic),
@@ -412,6 +562,12 @@ def collect(data_dir):
     for path in sorted(p for p in data_dir.rglob("*") if p.is_file()):
         rel = path.relative_to(data_dir)
         name = rel.as_posix().lower()
+        if len(rel.parts) == 3 and rel.parts[0].lower() == "fonts":
+            # A font folder becomes one entry; its files are read together.
+            name = f"fonts/{rel.parts[1].lower()}.fnt"
+            if name not in files:
+                files[name] = (path.parent, (".fnt", convert_fnt))
+            continue
         converter = converter_for(rel)
         if converter:
             name = name[:-len(path.suffix)] + converter[0]
@@ -427,6 +583,10 @@ def collect(data_dir):
 
 def build(output, data_dir):
     files = collect(data_dir)
+    for name in files:
+        parts = name.split("/")
+        if parts[0] == "lang" and len(parts) > 2 and "/".join(parts[2:]) not in files:
+            fail(f"{files[name][0]} translates {'/'.join(parts[2:])}, which does not exist")
     ctx = Context(data_dir)
     dir_offset = HEADER.size
     offset = dir_offset + ENTRY.size * len(files)

@@ -36,6 +36,13 @@ placeholder art first. See *Requirements* below for the tools they need.
 | Esc | back to the title screen; on the title screen, quit |
 | Alt+Enter / F11 | fullscreen (Windows, Linux, macOS) |
 
+## Language
+
+The game is in English and Spanish. It uses the system's language (on DOS:
+`SET LANG=es`, or the country set with `COUNTRY=` in `CONFIG.SYS`) and
+falls back to English. `-lang CODE` overrides it, e.g. `fjones -lang es` or
+`FJONES -lang en`.
+
 ## How it fits together
 
 ```
@@ -43,7 +50,9 @@ src/
   main.c          fixed-timestep loop
   game.c          title, levels, intermission and win screens, input
   gfx.c           320x200 8-bit framebuffer + 256-color palette, 8x8 text
-  font8x8.c       public-domain 8x8 font
+  font.c          small and medium fonts: UTF-8/Latin-1 text, tints, wrapping
+  font8x8.c       public-domain 8x8 font (debug output only)
+  lang.c          texts per language (lang/<code>.ini), language choice
   pak.c           reads resources from DATA.PAK
   image.c         loads converted images (*.img) from DATA.PAK
   fixed.h         16.16 fixed point (inline asm on DOS)
@@ -73,6 +82,8 @@ tools/
   mapbuild.py     level compiler: sector polygons to lines and BSP
   gen_placeholder_levels.py   generates placeholder levels 02-16
   gen_placeholder_art.py   generates the palette and placeholder art
+  import_freedoom_fonts.py imports the Freedoom fonts into data/fonts/
+  gen_font_latin1.py       adds the Latin-1 characters to those fonts
 ```
 
 The game draws into an indexed framebuffer exactly like mode 13h. On DOS
@@ -138,6 +149,9 @@ data it can use directly. The full formats are documented at the top of
 | `hud/*.png`          | `.pic`            | status bar graphics |
 | `colormap.cmap`      | `colormap.lmp`    | 32 light tables computed from `palette.pal` |
 | `maps/*.json`        | `.map`            | level, compiled to lines, sides, sectors and a BSP |
+| `fonts/<name>/`      | `fonts/<name>.fnt` | a font: `font.json` plus one `uXXXX.png` per character |
+| `lang/<code>.ini`    | `lang/<code>.ini` | the texts of one language, checked against `en.ini` |
+| `lang/<code>/<path>` | `lang/<code>/<entry>` | `<path>` in that language, converted like the original |
 
 Source PNGs can be any kind: grayscale, RGB, RGBA or indexed, 1 to 16 bits
 per channel, interlaced or not. Colors already in the game palette
@@ -151,6 +165,76 @@ with partly transparent pixels blended onto black.
 `tools/gen_placeholder_art.py` regenerates `palette.pal` and all the
 placeholder textures, flats, sprites and the status bar. Replace any of
 those PNGs with real art; rerunning the script overwrites them.
+`gen_placeholder_art.py --text-images` redraws only the images with words in
+them (status bar labels, exit sign, win screen) in every language, leaving
+the rest alone.
+
+### Texts and languages
+
+Every text the player sees lives in `data/lang/<code>.ini`: `en.ini`
+(English, the reference) and `es.ini` (Spanish). Lines are `key = value`,
+UTF-8, `#` for comments, `
+` for a line break:
+
+```ini
+door.need_red = NECESITAS UNA TARJETA ROJA
+intermission.stats = SALUD %d%%   PUNTOS %ld
+level.01.name = Puerta del Puesto
+```
+
+- Values may use any Latin-1 character (what the fonts have).
+- printf placeholders (`%d`, `%02d`, `%ld`, `%s`) must stay, in the same
+  order as in `en.ini`; the packer and the game both check.
+- A key missing from a language falls back to English (the packer lists
+  them); an unknown key is an error, which catches typos.
+- `level.NN.name` names the levels; without it the name in the map is used.
+- The keys the code uses are listed in `src/lang.h` (`TEXT_LIST`).
+
+**Translated resources.** Any file in DATA.PAK can have a per-language
+version: put it under `data/lang/<code>/` with the same path. While Spanish
+is active, `data/lang/es/hud/stbar.png` replaces `data/hud/stbar.png`, and
+so on for images, sprites, textures, anything. Spanish has its own status
+bar labels, exit sign and win screen this way. The packer rejects a
+translation whose original does not exist.
+
+**Adding a language:** copy `en.ini` to `<code>.ini` (ISO 639 code, e.g.
+`fr.ini`) and translate it, add translated images under `data/lang/<code>/`
+(for the placeholders, add the language to `IMAGE_TEXTS` in
+`tools/gen_placeholder_art.py` and run it with `--text-images`), and
+rebuild. On DOS, detection by country code only knows Spanish-speaking
+countries; extend `plat_language()` in `src/platform/plat_dos.c` for others
+(`-lang` and `SET LANG=` work regardless).
+
+### Fonts
+
+Text uses two bitmap fonts, both based on Freedoom's (BSD license; see
+`CREDITS.txt`):
+
+- **small** (`data/fonts/small/`): 7-pixel capitals, red by default.
+  Messages, stats and prompts. It has no lowercase; lowercase prints as
+  capitals.
+- **medium** (`data/fonts/medium/`): "Denex", 15 pixels, chrome by default,
+  lowercase as small capitals. Headings and the status bar numbers.
+
+Each character is its own PNG, named by its code in hex (`u0041.png` is
+`A`, `u00f1.png` is `ñ`), all as tall as the font's cell: `ascent` rows for
+accents, the `cap` rows of the capitals, `descent` rows for cedillas (see
+`font.json`, which also sets the letter spacing, the space width and the
+default tint). To change a character, edit or replace its PNG and rebuild.
+Draw in grays: only brightness is kept (16 shades), and the game colors
+text with a tint (chrome, red, gold, green, blue, gray) mapped onto the
+palette in use, so any text can take any tint, even on the title and win
+screens with their own palettes.
+
+Text in the code and in level names is UTF-8 and covers Latin-1 (ASCII plus
+accented letters, `¡ ¿ « » ß Æ Ø ©` and the like); anything else prints
+as `?`. The 8x8 font is kept only for debug output (the frame counter).
+
+`tools/import_freedoom_fonts.py` fetched the originals from a pinned
+Freedoom commit, and `tools/gen_font_latin1.py` made the Latin-1
+characters (accents placed on the base letters; symbols drawn as masks and
+shaded in each font's style). Both keep existing glyphs unless run with
+`--force`, so hand edits are safe.
 
 ### Levels
 

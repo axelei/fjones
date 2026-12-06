@@ -127,8 +127,8 @@ void p_free_movers(void)
 static void activate(player_t *pl, sector_t *sec)
 {
     if (sec->lock != LOCK_NONE && !pl->cards[sec->lock - 1]) {
-        pl->message = sec->lock == LOCK_RED ? "YOU NEED A RED KEYCARD"
-                                            : "YOU NEED A YELLOW KEYCARD";
+        pl->message = sec->lock == LOCK_RED ? T(TXT_DOOR_NEED_RED)
+                                            : T(TXT_DOOR_NEED_YELLOW);
         pl->message_tics = 2 * 35;
         return;
     }

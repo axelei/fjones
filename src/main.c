@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 
 #include "game.h"
 #include "gfx.h"
@@ -15,8 +16,11 @@
 
 int main(int argc, char *argv[])
 {
-    (void)argc;
-    (void)argv;
+    /* -lang CODE picks the language; otherwise the system's is used. */
+    const char *lang = NULL;
+    for (int i = 1; i + 1 < argc; i++)
+        if (strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0)
+            lang = argv[i + 1];
 
     /* Load everything before opening the screen, so errors can still be
        reported in text mode / a plain message box. */
@@ -27,7 +31,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    const char *err = game_init();
+    const char *err = game_init(lang);
     if (err) {
         plat_error(err);
         pak_close();

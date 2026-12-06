@@ -46,6 +46,9 @@ void plat_shutdown(void);
 /* Directory holding the executable, with a trailing separator. Usable
    before plat_init. */
 const char *plat_base_dir(void);
+/* The user's preferred language as an ISO 639 code ("es", "en", ...),
+   or NULL if unknown. Usable before plat_init. */
+const char *plat_language(void);
 /* Reports a fatal error to the user. Call outside plat_init/plat_shutdown,
    while no game screen is up. */
 void plat_error(const char *message);

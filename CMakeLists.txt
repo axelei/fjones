@@ -20,6 +20,8 @@ add_executable(fjones
     src/game.c
     src/gfx.c
     src/image.c
+    src/font.c
+    src/lang.c
     src/font8x8.c
     src/pak.c
     src/tables.c

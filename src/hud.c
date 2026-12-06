@@ -8,14 +8,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "font.h"
 #include "gfx.h"
 #include "pak.h"
 #include "render.h"
 
 /* Game palette colors (see tools/gen_placeholder_art.py). */
 #define COL_BLACK  0
-#define COL_WHITE  15
-#define COL_RED    (5 * 16 + 12)
 #define COL_YELLOW (7 * 16 + 12)
 
 /* Layout of hud/stbar.png, relative to the top of the bar. */
@@ -181,15 +180,9 @@ static void draw_weapon(const player_t *pl)
     }
 }
 
-static void shadow_text(int x, int y, const char *s, uint8_t color, int scale)
+static void right_text(font_id font, int right, int y, const char *s, tint_id tint)
 {
-    gfx_text(x + scale, y + scale, s, COL_BLACK, scale);
-    gfx_text(x, y, s, color, scale);
-}
-
-static void right_text(int right, int y, const char *s, uint8_t color, int scale)
-{
-    shadow_text(right - gfx_text_width(s, scale), y, s, color, scale);
+    font_draw(font, right - font_width(font, s), y, s, tint);
 }
 
 static void draw_status_bar(const player_t *pl)
@@ -202,10 +195,10 @@ static void draw_status_bar(const player_t *pl)
     ammotype_t ammo = weaponinfo[s->readyweapon].ammo;
     if (ammo != AM_NONE) {
         snprintf(buf, sizeof buf, "%d", s->ammo[ammo]);
-        right_text(AMMO_RIGHT, BAR_Y + NUMBER_Y, buf, COL_RED, 2);
+        right_text(FONT_MEDIUM, AMMO_RIGHT, BAR_Y + NUMBER_Y, buf, TINT_RED);
     }
     snprintf(buf, sizeof buf, "%d%%", s->health);
-    right_text(HEALTH_X + 64, BAR_Y + NUMBER_Y, buf, COL_RED, 2);
+    right_text(FONT_MEDIUM, HEALTH_X + 64, BAR_Y + NUMBER_Y, buf, TINT_RED);
 
     blit(&faces, face_frame(pl) * FACE_W, FACE_W, FACE_H, FACE_X, BAR_Y + FACE_Y, NULL);
 
@@ -225,7 +218,7 @@ static void draw_status_bar(const player_t *pl)
     }
 
     snprintf(buf, sizeof buf, "%ld", s->score);
-    right_text(SCORE_RIGHT, BAR_Y + SCORE_Y, buf, COL_WHITE, 1);
+    right_text(FONT_SMALL, SCORE_RIGHT, BAR_Y + SCORE_Y, buf, TINT_CHROME);
 
     for (int c = 0; c < NUMCARDS; c++)
         if (pl->cards[c])
@@ -238,10 +231,13 @@ void hud_draw(const player_t *pl, int fps)
 
     draw_weapon(pl);
     if (pl->message)
-        shadow_text(2, 2, pl->message, COL_WHITE, 1);
+        font_draw_wrapped(FONT_SMALL, 2, 4, R_VIEW_W - 60, pl->message, TINT_DEFAULT);
     if (fps >= 0) {
+        /* Debug output keeps the plain 8x8 font. */
         snprintf(buf, sizeof buf, "%d FPS", fps);
-        shadow_text(R_VIEW_W - 2 - gfx_text_width(buf, 1), 2, buf, COL_YELLOW, 1);
+        int x = R_VIEW_W - 2 - gfx_text_width(buf, 1);
+        gfx_text(x + 1, 3, buf, COL_BLACK, 1);
+        gfx_text(x, 2, buf, COL_YELLOW, 1);
     }
     draw_status_bar(pl);
 }

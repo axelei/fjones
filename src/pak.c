@@ -105,7 +105,16 @@ const char *pak_error(void)
     return error;
 }
 
-int pak_find(const char *name)
+static char prefix[16];
+
+void pak_set_prefix(const char *p)
+{
+    prefix[0] = '\0';
+    if (p && strlen(p) < sizeof prefix)
+        strcpy(prefix, p);
+}
+
+static int find_exact(const char *name)
 {
     uint32_t lo = 0, hi = entry_count;
     while (lo < hi) {
@@ -119,6 +128,19 @@ int pak_find(const char *name)
             lo = mid + 1;
     }
     return -1;
+}
+
+int pak_find(const char *name)
+{
+    if (prefix[0] && strlen(prefix) + strlen(name) < 128) {
+        char localized[128];
+        strcpy(localized, prefix);
+        strcat(localized, name);
+        int index = find_exact(localized);
+        if (index >= 0)
+            return index;
+    }
+    return find_exact(name);
 }
 
 uint32_t pak_entry_size(int index)

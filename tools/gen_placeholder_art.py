@@ -2,6 +2,11 @@
 """Generates the game palette and placeholder art into data/.
 
     python tools/gen_placeholder_art.py
+    python tools/gen_placeholder_art.py --text-images
+
+The second form only redraws the images with words in them (status bar,
+exit sign, win screen) for every language in IMAGE_TEXTS, leaving all
+other art alone.
 
 Writes data/palette.pal and indexed PNGs (using that palette) under
 data/textures, data/flats, data/sprites and data/hud. Everything is drawn
@@ -16,6 +21,7 @@ import math
 import random
 import re
 import struct
+import sys
 import zlib
 from pathlib import Path
 
@@ -161,6 +167,55 @@ def text(img, font, x, y, s, c):
                 if g[row] >> col & 1:
                     img.set(x + col, y + row, c)
         x += 8
+
+
+class GameFont:
+    """A font from data/fonts/ (see tools/mkpak.py), for text in images."""
+
+    def __init__(self, name):
+        import json
+        sys.path.insert(0, str(ROOT / "tools"))
+        import mkpak
+        folder = DATA / "fonts" / name
+        self.meta = json.loads((folder / "font.json").read_text(encoding="utf-8"))
+        self.glyphs = {}
+        for path in folder.glob("u*.png"):
+            png = mkpak.read_png(path)
+            rows = [[None if a < 128 else (max(r, g, b) * 15 + 127) // 255
+                     for r, g, b, a in png.rgba[y * png.width:(y + 1) * png.width]]
+                    for y in range(png.height)]
+            self.glyphs[int(path.stem[1:], 16)] = rows
+
+    def glyph(self, ch):
+        c = ord(ch)
+        if c == 32:
+            return [[None] * self.meta["space"]] * 1
+        return self.glyphs.get(c) or self.glyphs.get(ord(ch.upper())) or self.glyphs[ord("?")]
+
+    def width(self, s):
+        return sum(len(self.glyph(ch)[0]) for ch in s) + self.meta["spacing"] * (len(s) - 1)
+
+    def draw(self, img, x, y, s, ramp, scale=1):
+        """Draws s with the top of its capitals at y, shades mapped onto
+        `ramp`."""
+        for ch in s:
+            rows = self.glyph(ch)
+            for gy, row in enumerate(rows):
+                for gx, v in enumerate(row):
+                    if v is not None:
+                        img.rect(x + gx * scale, y + (gy - self.meta["ascent"]) * scale,
+                                 x + (gx + 1) * scale, y + (gy - self.meta["ascent"] + 1) * scale,
+                                 P(ramp, v))
+            x += (len(rows[0]) + self.meta["spacing"]) * scale
+
+
+# Words drawn into images, per language. English images go in data/, the
+# others in data/lang/<code>/ with the same path (they replace the English
+# ones while that language is active).
+IMAGE_TEXTS = {
+    "en": {"stbar": ("AMMO", "HEALTH", "SCORE"), "exit": "EXIT", "win": "MISSION COMPLETE"},
+    "es": {"stbar": ("MUNIC.", "SALUD", "PUNT."), "exit": "SALIDA", "win": "MISIÓN CUMPLIDA"},
+}
 
 
 # --- wall textures (width and height must be powers of two) ----------------
@@ -450,18 +505,22 @@ def spr_medkit(rng):
     return img
 
 
-def spr_exit(rng, font):
-    """The level exit: a terminal with a big button, used to finish."""
-    img = Image(32, 48, TRANSPARENT)
-    img.rect(4, 40, 28, 48, P(STEEL, 4))            # base
-    img.shade_rect(6, 14, 26, 40, STEEL, 7, 1, rng)  # pedestal
-    img.rect(6, 14, 8, 40, P(STEEL, 11))
-    img.rect(0, 0, 32, 14, P(STEEL, 3))             # sign
-    text(img, font, 0, 3, "EXIT", P(GREEN, 14))
-    img.rect(9, 18, 23, 28, P(TEAL, 6))             # screen
-    img.rect(11, 20, 21, 26, P(TEAL, 12))
-    img.rect(12, 31, 20, 37, P(RED, 9))             # button
-    img.rect(13, 31, 19, 34, P(RED, 13))
+def spr_exit(rng, small, label):
+    """The level exit: a terminal with a big button, used to finish. The
+    sign widens to fit its label."""
+    w = max(32, small.width(label) + 6)
+    w += w % 2
+    img = Image(w, 48, TRANSPARENT)
+    o = (w - 32) // 2
+    img.rect(o + 4, 40, o + 28, 48, P(STEEL, 4))            # base
+    img.shade_rect(o + 6, 14, o + 26, 40, STEEL, 7, 1, rng)  # pedestal
+    img.rect(o + 6, 14, o + 8, 40, P(STEEL, 11))
+    img.rect(0, 0, w, 14, P(STEEL, 3))                      # sign
+    small.draw(img, (w - small.width(label)) // 2, 4, label, GREEN)
+    img.rect(o + 9, 18, o + 23, 28, P(TEAL, 6))             # screen
+    img.rect(o + 11, 20, o + 21, 26, P(TEAL, 12))
+    img.rect(o + 12, 31, o + 20, 37, P(RED, 9))             # button
+    img.rect(o + 13, 31, o + 19, 34, P(RED, 13))
     return img
 
 
@@ -723,7 +782,7 @@ def hud_arms(rng, font):
 
 # --- screens ---------------------------------------------------------------------
 
-def gfx_win(rng, font):
+def gfx_win(rng, medium, title):
     """Win screen background (320x200). The game prints its result, score
     and prompt lines on the plain ground below y = 150."""
     img = Image(320, 200)
@@ -743,41 +802,51 @@ def gfx_win(rng, font):
     img.rect(0, 150, 320, 200, P(GREEN, 3))  # ground
     for x in range(0, 320, 2):
         img.set(x, 150, P(GREEN, 6))
-    # Title: the 8x8 font at 2x with a dark outline.
-    s, scale = "MISSION COMPLETE", 2
-    x0 = (320 - len(s) * 8 * scale) // 2
-    for dx, dy, c in ((-2, 0, P(GRAY, 0)), (2, 0, P(GRAY, 0)), (0, -2, P(GRAY, 0)),
-                      (0, 2, P(GRAY, 0)), (0, 0, P(YELLOW, 14))):
-        for i, ch in enumerate(s):
-            g = font[ord(ch)]
-            for row in range(8):
-                for col in range(8):
-                    if g[row] >> col & 1:
-                        img.rect(x0 + (i * 8 + col) * scale + dx, 40 + row * scale + dy,
-                                 x0 + (i * 8 + col + 1) * scale + dx,
-                                 40 + (row + 1) * scale + dy, c)
+    # Title in the medium font, gold, at 2x if it fits.
+    scale = 2 if medium.width(title) * 2 <= 304 else 1
+    medium.draw(img, (320 - medium.width(title) * scale) // 2, 40, title, YELLOW, scale)
     return img
 
 
 # --- status bar ----------------------------------------------------------------
 
-def hud_stbar(rng, font):
+def hud_stbar(rng, small, labels):
     """Boxes for AMMO | HEALTH | face | weapon slots | SCORE. The game draws
     the numbers, face and icons; see the layout constants in src/hud.c."""
     img = Image(320, 32)
     img.shade_rect(0, 0, 320, 32, STEEL, 5, 1, rng)
     img.rect(0, 0, 320, 1, P(STEEL, 10))
-    boxes = ((2, 58, 3, 29, "AMMO"), (60, 134, 3, 29, "HEALTH"), (137, 167, 1, 31, None),
-             (169, 251, 1, 31, None), (253, 302, 3, 29, "SCORE"), (304, 318, 1, 31, None))
+    boxes = ((2, 58, 3, 29, labels[0]), (60, 134, 3, 29, labels[1]), (137, 167, 1, 31, None),
+             (169, 251, 1, 31, None), (253, 302, 3, 29, labels[2]), (304, 318, 1, 31, None))
     for x0, x1, y0, y1, label in boxes:
         img.bevel(x0, y0, x1, y1, STEEL, 2, 9)
         img.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, P(GRAY, 1))
         if label:
-            text(img, font, x0 + 5, 21, label, P(STEEL, 9))
+            if small.width(label) > x1 - x0 - 6:
+                raise SystemExit(f"status bar label {label!r} is too wide")
+            small.draw(img, x0 + 5, 21, label, STEEL)
     return img
 
 
+def text_images(palette):
+    """Writes the images with words in them, for every language. Each has
+    its own random seed so the languages differ only in their words."""
+    small, medium = GameFont("small"), GameFont("medium")
+    for lang, texts in IMAGE_TEXTS.items():
+        base = DATA if lang == "en" else DATA / "lang" / lang
+        write_png(base / "hud" / "stbar.png",
+                  hud_stbar(random.Random("stbar"), small, texts["stbar"]), palette)
+        write_png(base / "sprites" / "exit.png",
+                  spr_exit(random.Random("exit"), small, texts["exit"]), palette, TRANSPARENT)
+        write_png(base / "gfx" / "win.png",
+                  gfx_win(random.Random("win"), medium, texts["win"]), palette)
+
+
 def main():
+    if sys.argv[1:] == ["--text-images"]:
+        text_images(build_palette())
+        print(f"wrote the status bar, exit sign and win screen for: {', '.join(IMAGE_TEXTS)}")
+        return
     palette = build_palette()
     (DATA / "palette.pal").write_bytes(bytes(c for rgb in palette for c in rgb))
     font = load_font()
@@ -800,9 +869,7 @@ def main():
                "medkit": spr_medkit}
     for name, make in sprites.items():
         write_png(DATA / "sprites" / f"{name}.png", make(rng), palette, TRANSPARENT)
-    write_png(DATA / "hud" / "stbar.png", hud_stbar(rng, font), palette)
-    write_png(DATA / "sprites" / "exit.png", spr_exit(rng, font), palette, TRANSPARENT)
-    write_png(DATA / "gfx" / "win.png", gfx_win(rng, font), palette)
+    text_images(palette)
 
     # First-person weapons are drawn at half size and doubled, which gives
     # them roughly Doom's on-screen size with chunky placeholder pixels.
