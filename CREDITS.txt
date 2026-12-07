@@ -1,7 +1,7 @@
-fjones credits and third-party notices
-======================================
+Frankie Jones 3D credits and third-party notices
+================================================
 
-fjones is free software under the GNU GPL v3 (see LICENSE). It includes the
+Frankie Jones 3D (fjones) is free software under the GNU GPL v3 (see LICENSE). It includes the
 following work by others.
 
 Fonts (data/fonts/)
@@ -10,8 +10,8 @@ Fonts (data/fonts/)
 The small and medium fonts are based on fonts from the Freedoom project
 (https://freedoom.github.io): the medium font is "Denex" by Brett Harrell
 (Mechadon), based on an earlier font named Deneb; the small font is
-Freedoom's status bar font. The Latin-1 characters were added for fjones,
-and glyphs may be modified. They are used under this license:
+Freedoom's status bar font. The Latin-1 characters were added for Frankie
+Jones 3D, and glyphs may be modified. They are used under this license:
 
     Copyright (c) 2001-2024
     Contributors to the Freedoom project.  All rights reserved.

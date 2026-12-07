@@ -132,7 +132,7 @@ const char *plat_language(void)
 void plat_error(const char *message)
 {
     SDL_Log("%s", message);
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "fjones", message, NULL);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Frankie Jones 3D", message, NULL);
 }
 
 static void toggle_fullscreen(void)

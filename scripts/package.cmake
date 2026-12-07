@@ -141,7 +141,7 @@ foreach(target IN LISTS targets)
         file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE.TXT")
         copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.TXT" CRLF)
         write_text("${stage}/README.TXT" CRLF
-            "FJONES ${version} for MS-DOS"
+            "Frankie Jones 3D ${version} for MS-DOS"
             ""
             "Requirements: 486 or better, VGA, a DPMI host (CWSDPMI.EXE is included)."
             ""
@@ -184,7 +184,7 @@ foreach(target IN LISTS targets)
             set(format gz)
         endif()
         write_text("${readme}" ${eol}
-            "fjones ${version} for ${target}"
+            "Frankie Jones 3D ${version} for ${target}"
             ""
             "${run_hint}"
             "Arrows move, Space opens doors, Esc leaves. Alt+Enter: fullscreen."

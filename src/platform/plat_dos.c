@@ -136,7 +136,7 @@ const char *plat_base_dir(void)
 
 void plat_error(const char *message)
 {
-    printf("fjones: %s\n", message);
+    printf("Frankie Jones 3D: %s\n", message);
 }
 
 void plat_poll(void)

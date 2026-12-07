@@ -19,7 +19,7 @@
 #define BLINK_TICKS    (GAME_TICK_HZ / 2)
 #define SLOW_TURN_TICS 6
 #define EXIT_DELAY     (GAME_TICK_HZ / 2) /* "level complete" shows this long */
-#define LOGO_Y         8                  /* top of the game's name on the title */
+#define LOGO_Y         0                  /* top of the game's name on the title */
 #define DEATH_WAIT     GAME_TICK_HZ       /* dead this long before a restart */
 
 /* Colors present in the title, win and game palettes. */

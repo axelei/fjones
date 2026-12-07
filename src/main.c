@@ -38,7 +38,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    if (!plat_init("fjones")) {
+    if (!plat_init("Frankie Jones 3D")) {
         game_shutdown();
         pak_close();
         return 1;

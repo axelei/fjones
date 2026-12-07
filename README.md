@@ -1,8 +1,9 @@
-# fjones
+# Frankie Jones 3D
 
-A first-person 3D game in 320x200 and 256 colors for MS-DOS, Windows, Linux
+**Frankie Jones 3D** is a first-person 3D game in 320x200 and 256 colors for MS-DOS, Windows, Linux
 and macOS, with a Doom-style BSP software renderer. The target machine is a
-486DX with 8 MB of RAM and VLB graphics.
+486DX with 8 MB of RAM and VLB graphics. In the code, files and executables
+it goes by the short name `fjones` (`FJONES.EXE` on DOS).
 
 ## Quick start
 
@@ -206,11 +207,13 @@ Art that needs arranging has its sources in `art/`, and
   `<prefix>_die<frame>`; prefixes are in `MONSTERS` in the script.
 - `art/title/`: the title picture (`title.png`, 320x200 with no text: the
   hero grinning as he shotguns zombies) and the game's name (`logo.png`,
-  transparent). They become `gfx/title.png` and `gfx/logo.png` with one
+  "Frankie Jones 3D" over an explosion, transparent). They become `gfx/title.png` and `gfx/logo.png` with one
   256-color palette made for them, color 0 black and transparent in the
   logo; the game draws the logo over the picture. A language can have its
   own name: `art/title/lang/<code>/logo.png` becomes
   `lang/<code>/gfx/logo.png`, in the same palette.
+  `art/title/unused/` keeps earlier versions (a close-up of the scene, the
+  old FJONES logo, another take on the new one).
 - `art/props/`: lamp, column and barrel, cropped (the barrel scaled to
   barrel height). `art/props/unused/` has props with no thing type yet
   (amplifier stack, jukebox, arcade cabinet).
