@@ -17,6 +17,7 @@
  */
 
 #include "play.h"
+#include "sound.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,9 @@ monsterinfo_t zombie_info = {
     .walk   = { "zom_walk",   4, 5,  true },
     .attack = { "zom_attack", 4, 5,  true },
     .death  = { "zom_die",    7, 5,  false },
+    .sight_sound = SFX_ZOMBIE_SIGHT, .active_sound = SFX_ZOMBIE_ACTIVE,
+    .attack_sound = SFX_ZOMBIE_ATTACK, .pain_sound = SFX_ZOMBIE_PAIN,
+    .death_sound = SFX_ZOMBIE_DEATH,
 };
 
 monsterinfo_t cop_info = {
@@ -46,6 +50,8 @@ monsterinfo_t cop_info = {
     .walk   = { "cop_walk",   4, 5,  true },
     .attack = { "cop_attack", 4, 6,  true },
     .death  = { "cop_die",    7, 5,  false },
+    .sight_sound = SFX_COP_SIGHT, .active_sound = SFX_COP_ACTIVE,
+    .attack_sound = SFX_COP_SHOT, .pain_sound = SFX_COP_PAIN, .death_sound = SFX_COP_DEATH,
 };
 
 static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info };
@@ -237,6 +243,7 @@ static void wake(mobj_t *mo)
     mo->movecount = 0;
     face(mo, player.mo);
     set_anim(mo, &mo->info->monster->walk);
+    sound_start(mo, (sfx_id)mo->info->monster->sight_sound);
 }
 
 /* Sees the player: in front (or very close), in range, nothing between. */
@@ -312,10 +319,14 @@ static void frame_action(mobj_t *mo)
             break;
         }
         walk_towards(mo, mo->target->x, mo->target->y);
+        /* Now and then a growl (its own dice: the game doesn't change). */
+        if (sound_chance(3))
+            sound_start(mo, (sfx_id)m->active_sound);
         break;
     case MS_ATTACK:
         face(mo, mo->target);
         if (mo->frame == m->attack_frame && !player.dead) {
+            sound_start(mo, (sfx_id)m->attack_sound);
             int range = m->damage_max - m->damage_min + 1;
             int damage = m->damage_min + p_random() % range;
             if (m->ranged) {
@@ -388,6 +399,7 @@ static void kill(mobj_t *mo, mobj_t *source)
     mo->mstate = MS_DEAD;
     mo->target = NULL;
     set_anim(mo, &mo->info->monster->death);
+    sound_start(mo, (sfx_id)mo->info->monster->death_sound);
     player.stats.score += mo->info->score;
     if (mo->info->monster->drop) {
         const mobjinfo_t *info = p_find_mobjinfo(mo->info->monster->drop);
@@ -411,6 +423,9 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
             player.stats.health = 0;
             player.dead = true;
             player.deadtics = 0;
+            sound_start(player.mo, SFX_PLAYER_DEATH);
+        } else {
+            sound_start(player.mo, SFX_PLAYER_PAIN);
         }
         return;
     }
@@ -430,6 +445,7 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
         kill(target, source);
         return;
     }
+    sound_start(target, (sfx_id)target->info->monster->pain_sound);
     if (source == player.mo)
         wake(target);
 }
@@ -478,6 +494,7 @@ void p_run_explosives(void)
         /* A fireball standing on the floor where the barrel was. Things it
            kills or sets off are only marked, so the list stays intact. */
         p_spawn_effect(mo->x, mo->y, mo->z + 32 * FRACUNIT, p_find_mobjinfo("explosion"));
+        sound_start(mo, SFX_BARREL_EXPLODE);
         radius_attack(mo, mo->target, BLAST);
         p_remove_mobj(mo);
     }

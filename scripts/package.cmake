@@ -140,6 +140,8 @@ foreach(target IN LISTS targets)
         file(COPY_FILE "${out}/DATA.PAK" "${stage}/DATA.PAK")
         file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE.TXT")
         copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.TXT" CRLF)
+        # The AWE32 bank in DATA.PAK comes from TimGM6mb (GPL v2).
+        copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/GPL2.TXT" CRLF)
         write_text("${stage}/README.TXT" CRLF
             "Frankie Jones 3D ${version} for MS-DOS"
             ""
@@ -149,6 +151,11 @@ foreach(target IN LISTS targets)
             "and run FJONES. Arrows move, Ctrl fires, Space opens doors, Esc opens the menu (Help lists all keys)."
             "English or Spanish, by the DOS country setting or with FJONES -lang es"
             "(or -lang en)."
+            ""
+            "Music: AWE32/AWE64, OPL3, OPL2 (AdLib, Sound Blaster) or a General MIDI"
+            "device on an MPU-401; the best card found is used, or pick one in"
+            "Options > Sound setup. Sound effects: any Sound Blaster (1.0, 2.0, Pro,"
+            "16, AWE). Ports, IRQ and DMA come from the BLASTER variable."
             ""
             "Free software under the GNU GPL v3 (see LICENSE.TXT)."
             "Source code: ${source_url}"
@@ -161,13 +168,16 @@ foreach(target IN LISTS targets)
         set(stage "${stage_root}/${folder}")
         file(MAKE_DIRECTORY "${stage}")
         file(COPY_FILE "${out}/DATA.PAK" "${stage}/DATA.PAK")
+        # The SoundFont the music plays with, and its license (GPL v2).
+        file(COPY_FILE "${root}/soundfont/TimGM6mb.sf2" "${stage}/TIMGM6MB.SF2")
         if(target STREQUAL "windows")
+            copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/TIMGM6MB-LICENSE.txt" CRLF)
             file(COPY_FILE "${out}/fjones.exe" "${stage}/fjones.exe")
             file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE.txt")
             copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.txt" CRLF)
             set(readme "${stage}/README.txt")
             set(eol CRLF)
-            set(run_hint "Run fjones.exe. Keep DATA.PAK next to it.")
+            set(run_hint "Run fjones.exe. Keep DATA.PAK and TIMGM6MB.SF2 next to it.")
             set(archive "${folder}.zip")
             set(format zip)
         else()
@@ -176,10 +186,11 @@ foreach(target IN LISTS targets)
                 PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
                             GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
             file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE")
+            copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/TIMGM6MB-LICENSE" LF)
             copy_text("${root}/CREDITS.txt" "${stage}/CREDITS" LF)
             set(readme "${stage}/README")
             set(eol LF)
-            set(run_hint "Run ./fjones from this directory. Keep DATA.PAK next to it.")
+            set(run_hint "Run ./fjones from this directory. Keep DATA.PAK and TIMGM6MB.SF2 next to it.")
             set(archive "${folder}.tar.gz")
             set(format gz)
         endif()
@@ -192,7 +203,8 @@ foreach(target IN LISTS targets)
             ""
             "Free software under the GNU GPL v3 (see LICENSE)."
             "Source code: ${source_url}"
-            "Uses SDL3 (zlib license, https://libsdl.org) and fonts from Freedoom;"
+            "Uses SDL3 (zlib license, https://libsdl.org), TinySoundFont (MIT), the"
+            "TimGM6mb SoundFont (GPL v2, see TIMGM6MB-LICENSE) and fonts from Freedoom;"
             "see CREDITS."
         )
     endif()

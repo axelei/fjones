@@ -8,7 +8,9 @@
  *   main     resume (in a game), new game, load, save, options, help,
  *            story, quit
  *   load     six slots; save: the same, then the slot's name is typed
- *   options  detail, always run, show FPS, full screen
+ *   options  detail, always run, show FPS, full screen, and sound setup:
+ *            music device and volume, sound effects on or off, their
+ *            volume, how many at once, mixing rate, stereo
  *   help, story   a page of text that scrolls (text/help.txt and
  *            text/story.txt, translatable)
  *
@@ -57,6 +59,13 @@ typedef struct {
     bool always_run;
     bool show_fps;
     bool fullscreen;
+    int music_device;  /* music_device (music.h) */
+    int music_volume;  /* 0..MUSIC_VOLUME_MAX */
+    bool sound_on;     /* sound effects */
+    int sound_volume;  /* 0..SOUND_VOLUME_MAX */
+    int sound_channels; /* sounds at once, 1..SOUND_CHANNELS_MAX */
+    int sound_rate;    /* mixing rate: one of sound_rates (sound.h) */
+    bool sound_stereo;
 } settings_t;
 extern settings_t settings;
 /* Applies the settings and writes them to the file. */

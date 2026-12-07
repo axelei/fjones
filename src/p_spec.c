@@ -1,6 +1,7 @@
 /* Moving sectors (doors and lifts) and the use key. */
 
 #include "play.h"
+#include "sound.h"
 
 #include <stdlib.h>
 
@@ -22,6 +23,19 @@ typedef struct mover_s {
 } mover_t;
 
 static mover_t *movers;
+
+/* A sound from the middle of a moving sector. */
+static void sector_sound(const sector_t *sec, sfx_id id)
+{
+    if (sec->linecount <= 0)
+        return;
+    int64_t x = 0, y = 0;
+    for (int i = 0; i < sec->linecount; i++) {
+        x += sec->lines[i]->v1->x;
+        y += sec->lines[i]->v1->y;
+    }
+    sound_start_at(sec, (fixed_t)(x / sec->linecount), (fixed_t)(y / sec->linecount), id);
+}
 
 /* Moves a floor or ceiling towards dest by speed; undoes the step if a
    thing would no longer fit. */
@@ -64,13 +78,16 @@ void p_run_movers(void)
                 }
                 break;
             case MOVE_WAITING:
-                if (--m->wait <= 0)
+                if (--m->wait <= 0) {
                     m->state = MOVE_CLOSING;
+                    sector_sound(sec, SFX_DOOR_CLOSE);
+                }
                 break;
             case MOVE_CLOSING:
                 switch (move_plane(sec, false, sec->floorheight, -DOOR_SPEED)) {
                 case MOVE_BLOCKED:
                     m->state = MOVE_OPENING;
+                    sector_sound(sec, SFX_DOOR_OPEN);
                     break;
                 case MOVE_DONE:
                     finished = true;
@@ -86,19 +103,24 @@ void p_run_movers(void)
                 if (move_plane(sec, true, sec->altheight, -LIFT_SPEED) == MOVE_DONE) {
                     m->state = MOVE_WAITING;
                     m->wait = LIFT_WAIT;
+                    sector_sound(sec, SFX_LIFT_STOP);
                 }
                 break;
             case MOVE_WAITING:
-                if (--m->wait <= 0)
+                if (--m->wait <= 0) {
                     m->state = MOVE_CLOSING;
+                    sector_sound(sec, SFX_LIFT_START);
+                }
                 break;
             case MOVE_CLOSING: /* rising back */
                 switch (move_plane(sec, true, m->top, LIFT_SPEED)) {
                 case MOVE_BLOCKED:
                     m->state = MOVE_OPENING;
+                    sector_sound(sec, SFX_LIFT_START);
                     break;
                 case MOVE_DONE:
                     finished = true;
+                    sector_sound(sec, SFX_LIFT_STOP);
                     break;
                 default:
                     break;
@@ -167,19 +189,24 @@ static void activate(player_t *pl, sector_t *sec)
         pl->message = sec->lock == LOCK_RED ? T(TXT_DOOR_NEED_RED)
                                             : T(TXT_DOOR_NEED_YELLOW);
         pl->message_tics = 2 * 35;
+        sound_start(pl->mo, SFX_LOCKED);
         return;
     }
     mover_t *m = sec->mover;
     if (m) {
         /* Using a moving door sends it the other way. */
         if (sec->type == SECTOR_DOOR) {
-            if (m->state == MOVE_CLOSING)
+            if (m->state == MOVE_CLOSING) {
                 m->state = MOVE_OPENING;
-            else if (m->state == MOVE_WAITING)
+                sector_sound(sec, SFX_DOOR_OPEN);
+            } else if (m->state == MOVE_WAITING) {
                 m->state = MOVE_CLOSING;
+                sector_sound(sec, SFX_DOOR_CLOSE);
+            }
         }
         return;
     }
+    sector_sound(sec, sec->type == SECTOR_DOOR ? SFX_DOOR_OPEN : SFX_LIFT_START);
     m = calloc(1, sizeof *m);
     if (!m)
         return;
@@ -233,6 +260,7 @@ static bool use_things(double px, double py, double cosa, double sina)
     if (!best)
         return false;
     level_exited = true;
+    sound_start(NULL, SFX_EXIT_SWITCH);
     return true;
 }
 
@@ -280,10 +308,13 @@ void p_use_lines(player_t *pl)
                     activate(pl, front_moves ? front : back);
                 return;
             }
-            if (line_opening(best).range <= 0)
+            if (line_opening(best).range <= 0) {
+                sound_start(mo, SFX_OOF); /* nothing to use */
                 return;
+            }
         } else {
-            return; /* solid wall */
+            sound_start(mo, SFX_OOF); /* solid wall */
+            return;
         }
         last = best_t;
     }

@@ -1,4 +1,6 @@
 #include "menu.h"
+#include "music.h"
+#include "sound.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,14 +25,19 @@
 enum { COL_PANEL = 13 * 16 + 2 };
 
 typedef enum {
-    M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_CONFIRM_NEW, M_CONFIRM_QUIT, M_TEXT
+    M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_CONFIRM_NEW, M_CONFIRM_QUIT,
+    M_TEXT
 } menu_state;
 
 typedef enum {
     ITEM_RESUME, ITEM_NEW, ITEM_LOAD, ITEM_SAVE, ITEM_OPTIONS, ITEM_HELP, ITEM_STORY, ITEM_QUIT
 } item_id;
 
-typedef enum { OPT_DETAIL, OPT_RUN, OPT_FPS, OPT_FULLSCREEN, NUM_OPTIONS } option_id;
+typedef enum {
+    OPT_DETAIL, OPT_RUN, OPT_FPS, OPT_FULLSCREEN, OPT_SOUND_SETUP,
+    OPT_MUSIC, OPT_MUSIC_VOLUME, OPT_SOUND, OPT_SOUND_VOLUME, OPT_SOUND_CHANNELS, OPT_SOUND_RATE,
+    OPT_SOUND_STEREO, NUM_OPTIONS
+} option_id;
 
 static menu_state state;
 static item_id items[8];
@@ -113,6 +120,7 @@ bool menu_fullscreen(void)
 
 void menu_open(void)
 {
+    sound_start(NULL, SFX_MENU_OPEN);
     numitems = 0;
     if (game_in_level())
         items[numitems++] = ITEM_RESUME;
@@ -244,9 +252,71 @@ static void start_edit(void)
     state = M_EDIT;
 }
 
+/* The sound setup page: what this machine can change. */
+static void sound_page(void)
+{
+    numoptions = 0;
+    options[numoptions++] = OPT_MUSIC;
+    options[numoptions++] = OPT_MUSIC_VOLUME;
+    options[numoptions++] = OPT_SOUND;
+    if (sound_device_name()) {
+        options[numoptions++] = OPT_SOUND_VOLUME;
+        options[numoptions++] = OPT_SOUND_CHANNELS;
+        options[numoptions++] = OPT_SOUND_RATE;
+        if (sound_can_stereo())
+            options[numoptions++] = OPT_SOUND_STEREO;
+    }
+    option = 0;
+    state = M_SOUND;
+}
+
+/* The next mixing rate the card can play (with the stereo setting), or
+   the same one. */
+static int next_rate(int rate, int dir)
+{
+    int i = 0;
+    while (i < SOUND_NUM_RATES - 1 && sound_rates[i] < rate)
+        i++;
+    for (int j = i + dir; j >= 0 && j < SOUND_NUM_RATES; j += dir)
+        if (sound_rate_ok(sound_rates[j], settings.sound_stereo))
+            return sound_rates[j];
+    return rate;
+}
+
 static void change_option(int dir)
 {
     switch (options[option]) {
+    case OPT_SOUND_SETUP:
+        sound_page();
+        return;
+    case OPT_SOUND:
+        if (!sound_device_name())
+            return;
+        settings.sound_on = !settings.sound_on;
+        break;
+    case OPT_SOUND_VOLUME:
+        settings.sound_volume += dir;
+        if (settings.sound_volume < 0)
+            settings.sound_volume = 0;
+        if (settings.sound_volume > SOUND_VOLUME_MAX)
+            settings.sound_volume = SOUND_VOLUME_MAX;
+        break;
+    case OPT_SOUND_CHANNELS:
+        settings.sound_channels += dir;
+        if (settings.sound_channels < 1)
+            settings.sound_channels = 1;
+        if (settings.sound_channels > SOUND_CHANNELS_MAX)
+            settings.sound_channels = SOUND_CHANNELS_MAX;
+        break;
+    case OPT_SOUND_RATE:
+        settings.sound_rate = next_rate(settings.sound_rate, dir);
+        break;
+    case OPT_SOUND_STEREO:
+        settings.sound_stereo = !settings.sound_stereo;
+        /* Stereo may need a lower rate (an SB Pro does 22 kHz at most). */
+        if (!sound_rate_ok(settings.sound_rate, settings.sound_stereo))
+            settings.sound_rate = next_rate(settings.sound_rate, -1);
+        break;
     case OPT_DETAIL:
         settings.detail = (settings.detail + DETAIL_COUNT + dir) % DETAIL_COUNT;
         break;
@@ -259,10 +329,42 @@ static void change_option(int dir)
     case OPT_FULLSCREEN:
         settings.fullscreen = !settings.fullscreen;
         break;
+    case OPT_MUSIC: {
+        /* The next device this system offers. */
+        int d = settings.music_device;
+        do
+            d = (d + NUM_MUSIC_DEVICES + dir) % NUM_MUSIC_DEVICES;
+        while (!music_device_offered((music_device)d));
+        settings.music_device = d;
+        break;
+    }
+    case OPT_MUSIC_VOLUME:
+        settings.music_volume += dir;
+        if (settings.music_volume < 0)
+            settings.music_volume = 0;
+        if (settings.music_volume > MUSIC_VOLUME_MAX)
+            settings.music_volume = MUSIC_VOLUME_MAX;
+        break;
     default:
         break;
     }
     game_apply_settings();
+    sound_start(NULL, SFX_MENU_CHANGE);
+}
+
+static void choose_options(void)
+{
+    numoptions = 0;
+    options[numoptions++] = OPT_DETAIL;
+    options[numoptions++] = OPT_RUN;
+    options[numoptions++] = OPT_FPS;
+    if (plat_fullscreen() >= 0) {
+        options[numoptions++] = OPT_FULLSCREEN;
+        settings.fullscreen = plat_fullscreen() == 1; /* F11 may have changed it */
+    }
+    options[numoptions++] = OPT_SOUND_SETUP;
+    option = 0;
+    state = M_OPTIONS;
 }
 
 static void choose_item(void)
@@ -288,16 +390,7 @@ static void choose_item(void)
         }
         break;
     case ITEM_OPTIONS:
-        numoptions = 0;
-        options[numoptions++] = OPT_DETAIL;
-        options[numoptions++] = OPT_RUN;
-        options[numoptions++] = OPT_FPS;
-        if (plat_fullscreen() >= 0) {
-            options[numoptions++] = OPT_FULLSCREEN;
-            settings.fullscreen = plat_fullscreen() == 1; /* F11 may have changed it */
-        }
-        option = 0;
-        state = M_OPTIONS;
+        choose_options();
         break;
     case ITEM_HELP:
         open_page(TXT_MENU_HELP, help);
@@ -320,7 +413,24 @@ static void move_cursor(int *cur, int n)
         *cur = (*cur + 1) % n;
 }
 
+static void update_state(const bool *pressed, const bool *down);
+
 void menu_update(const bool *pressed, const bool *down)
+{
+    /* Sounds: moving the cursor, going into a screen or choosing, going
+       back. (Changing an option sounds in change_option.) */
+    menu_state was = state;
+    int was_item = item, was_slot = slot, was_option = option;
+    update_state(pressed, down);
+    if (state != was)
+        sound_start(NULL, pressed[KEY_ESCAPE] ? SFX_MENU_BACK : SFX_MENU_SELECT);
+    else if (item != was_item || slot != was_slot ||
+               ((state == M_OPTIONS || state == M_SOUND) && option != was_option)) {
+        sound_start(NULL, SFX_MENU_MOVE);
+    }
+}
+
+static void update_state(const bool *pressed, const bool *down)
 {
     pressed_keys = pressed;
     down_keys = down;
@@ -360,6 +470,19 @@ void menu_update(const bool *pressed, const bool *down)
     case M_OPTIONS:
         if (pressed[KEY_ESCAPE]) {
             state = M_MAIN;
+            break;
+        }
+        move_cursor(&option, numoptions);
+        if (hit(KEY_LEFT))
+            change_option(-1);
+        else if (hit(KEY_RIGHT) || accept())
+            change_option(1);
+        break;
+    case M_SOUND:
+        if (pressed[KEY_ESCAPE]) {
+            /* Back to the options, on "sound setup". */
+            choose_options();
+            option = numoptions - 1;
             break;
         }
         move_cursor(&option, numoptions);
@@ -564,8 +687,23 @@ static void draw_slots(void)
     }
 }
 
+static const char *device_name(music_device d)
+{
+    switch (d) {
+    case MUS_AUTO:      return T(TXT_OPT_MUSIC_AUTO);
+    case MUS_MIDI:      return T(TXT_OPT_MUSIC_MIDI);
+    case MUS_SOUNDFONT: return "SOUNDFONT";
+    case MUS_AWE32:     return "AWE32";
+    case MUS_OPL3:      return "OPL3";
+    case MUS_OPL2:      return "OPL2";
+    case MUS_MPU401:    return "MPU-401";
+    default:            return T(TXT_OPT_OFF);
+    }
+}
+
 static const char *option_value(option_id id)
 {
+    static char buf[40];
     static const text_id details[DETAIL_COUNT] = {
         TXT_OPT_DETAIL_HIGH, TXT_OPT_DETAIL_LOW, TXT_OPT_DETAIL_POTATO
     };
@@ -582,6 +720,48 @@ static const char *option_value(option_id id)
     case OPT_FULLSCREEN:
         on = settings.fullscreen;
         break;
+    case OPT_MUSIC:
+        if (settings.music_device == MUS_AUTO) {
+            /* Auto: say what it found. */
+            snprintf(buf, sizeof buf, "%s (%s)", device_name(MUS_AUTO),
+                     device_name(music_device_playing()));
+            return buf;
+        }
+        if (settings.music_device != MUS_NONE && music_device_playing() == MUS_NONE) {
+            snprintf(buf, sizeof buf, "%s (%s)", device_name((music_device)settings.music_device),
+                     T(TXT_OPT_OFF));
+            return buf;
+        }
+        return device_name((music_device)settings.music_device);
+    case OPT_MUSIC_VOLUME:
+        snprintf(buf, sizeof buf, "%d", settings.music_volume);
+        return buf;
+    case OPT_SOUND_SETUP:
+        return "";
+    case OPT_SOUND: {
+        const char *name = sound_device_name();
+        if (!name)
+            return T(TXT_OPT_SOUND_NONE);
+        if (!settings.sound_on)
+            return T(TXT_OPT_OFF);
+        if (!sound_active()) {
+            snprintf(buf, sizeof buf, "%s (%s)", name[0] ? name : T(TXT_OPT_ON), T(TXT_OPT_OFF));
+            return buf;
+        }
+        return name[0] ? name : T(TXT_OPT_ON); /* the card's name on DOS */
+    }
+    case OPT_SOUND_VOLUME:
+        snprintf(buf, sizeof buf, "%d", settings.sound_volume);
+        return buf;
+    case OPT_SOUND_CHANNELS:
+        snprintf(buf, sizeof buf, "%d", settings.sound_channels);
+        return buf;
+    case OPT_SOUND_RATE:
+        snprintf(buf, sizeof buf, "%d HZ", settings.sound_rate);
+        return buf;
+    case OPT_SOUND_STEREO:
+        on = settings.sound_stereo;
+        break;
     default:
         break;
     }
@@ -591,15 +771,20 @@ static const char *option_value(option_id id)
 static void draw_options(void)
 {
     static const text_id labels[NUM_OPTIONS] = {
-        TXT_OPT_DETAIL, TXT_OPT_RUN, TXT_OPT_FPS, TXT_OPT_FULLSCREEN
+        TXT_OPT_DETAIL, TXT_OPT_RUN, TXT_OPT_FPS, TXT_OPT_FULLSCREEN, TXT_OPT_SOUND_SETUP,
+        TXT_OPT_MUSIC, TXT_OPT_MUSIC_VOLUME, TXT_OPT_SOUND, TXT_OPT_SOUND_VOLUME,
+        TXT_OPT_SOUND_CHANNELS, TXT_OPT_SOUND_RATE, TXT_OPT_SOUND_STEREO
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;
-    int y = 64;
-    draw_heading(24, TXT_MENU_OPTIONS);
-    dim_box(x - 36, y - 8, right - x + 44, numoptions * ITEM_STEP + 12);
+    /* The sound page has more rows: closer together, so they fit above
+       the status bar. */
+    int step = numoptions > 6 ? 16 : ITEM_STEP;
+    int y = numoptions > 6 ? 52 : 64;
+    draw_heading(24, state == M_SOUND ? TXT_MENU_SOUND : TXT_MENU_OPTIONS);
+    dim_box(x - 36, y - 8, right - x + 44, numoptions * step + 12);
     for (int i = 0; i < numoptions; i++) {
-        int iy = y + i * ITEM_STEP;
+        int iy = y + i * step;
         const char *value = option_value(options[i]);
         font_draw(FONT_MEDIUM, x, iy, T(labels[options[i]]), i == option ? TINT_GOLD : TINT_CHROME);
         font_draw(FONT_MEDIUM, right - font_width(FONT_MEDIUM, value), iy, value, TINT_RED);
@@ -659,6 +844,7 @@ void menu_draw(const gfx_color *palette)
         draw_slots();
         break;
     case M_OPTIONS:
+    case M_SOUND:
         draw_options();
         break;
     case M_CONFIRM_NEW:

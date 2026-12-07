@@ -10,6 +10,8 @@
 #include "image.h"
 #include "lang.h"
 #include "menu.h"
+#include "music.h"
+#include "sound.h"
 #include "pak.h"
 #include "platform.h"
 #include "play.h"
@@ -55,7 +57,7 @@ static const char *title_note;      /* shown on the title for a while */
 static bool keys_down[KEY_COUNT], keys_pressed[KEY_COUNT];
 static int turnheld;
 
-settings_t settings = { DETAIL_HIGH, false, true, false };
+settings_t settings = { DETAIL_HIGH, false, false, false, MUS_AUTO, 12, true, 12, 4, 11025, true };
 static int fps = -1;
 static unsigned fps_frames;
 static uint32_t fps_start;
@@ -139,6 +141,26 @@ static bool load_level(void)
     return true;
 }
 
+static void play_scene_music(void)
+{
+    char name[16];
+    switch (scene) {
+    case SCENE_TITLE:
+        music_play("title");
+        break;
+    case SCENE_PLAY:
+        snprintf(name, sizeof name, "level%02d", level);
+        music_play(name);
+        break;
+    case SCENE_INTERMISSION:
+        music_play("inter");
+        break;
+    case SCENE_WIN:
+        music_play("ending");
+        break;
+    }
+}
+
 static void enter_scene(scene_id id)
 {
     if (id == SCENE_PLAY && pending_load != NO_LOAD) {
@@ -156,6 +178,7 @@ static void enter_scene(scene_id id)
     scene = id;
     scene_tick = 0;
     menu_close();
+    play_scene_music();
     fade = 0;
     leaving = false;
     fps = -1;
@@ -215,6 +238,21 @@ static void load_settings(void)
                 settings.show_fps = v != 0;
             else if (sscanf(line, "fullscreen = %d", &v) == 1)
                 settings.fullscreen = v != 0;
+            else if (sscanf(line, "music_device = %d", &v) == 1 && v >= 0 && v < NUM_MUSIC_DEVICES)
+                settings.music_device = v;
+            else if (sscanf(line, "music_volume = %d", &v) == 1 && v >= 0 && v <= MUSIC_VOLUME_MAX)
+                settings.music_volume = v;
+            else if (sscanf(line, "sound = %d", &v) == 1)
+                settings.sound_on = v != 0;
+            else if (sscanf(line, "sound_volume = %d", &v) == 1 && v >= 0 && v <= SOUND_VOLUME_MAX)
+                settings.sound_volume = v;
+            else if (sscanf(line, "sound_channels = %d", &v) == 1 && v >= 1 && v <= SOUND_CHANNELS_MAX)
+                settings.sound_channels = v;
+            else if (sscanf(line, "sound_rate = %d", &v) == 1 && v >= sound_rates[0] &&
+                     v <= sound_rates[SOUND_NUM_RATES - 1])
+                settings.sound_rate = v;
+            else if (sscanf(line, "sound_stereo = %d", &v) == 1)
+                settings.sound_stereo = v != 0;
         }
         fclose(f);
     }
@@ -225,14 +263,24 @@ static void load_settings(void)
 void game_apply_settings(void)
 {
     r_set_detail(settings.detail);
+    if ((music_device)settings.music_device != music_device_chosen())
+        music_set_device((music_device)settings.music_device);
+    music_set_volume(settings.music_volume);
+    sound_configure(settings.sound_on, settings.sound_rate, settings.sound_stereo,
+                    settings.sound_channels, settings.sound_volume);
     if (plat_fullscreen() >= 0 && settings.fullscreen != (plat_fullscreen() == 1))
         plat_set_fullscreen(settings.fullscreen);
     char path[512];
     settings_path(path, sizeof path);
     FILE *f = fopen(path, "w");
     if (f) {
-        fprintf(f, "detail = %d\nalways_run = %d\nshow_fps = %d\nfullscreen = %d\n",
-                settings.detail, settings.always_run, settings.show_fps, settings.fullscreen);
+        fprintf(f, "detail = %d\nalways_run = %d\nshow_fps = %d\nfullscreen = %d\n"
+                   "music_device = %d\nmusic_volume = %d\nsound = %d\nsound_volume = %d\n"
+                   "sound_channels = %d\nsound_rate = %d\nsound_stereo = %d\n",
+                settings.detail, settings.always_run, settings.show_fps, settings.fullscreen,
+                settings.music_device, settings.music_volume, settings.sound_on,
+                settings.sound_volume, settings.sound_channels, settings.sound_rate,
+                settings.sound_stereo);
         fclose(f);
     }
 }
@@ -317,7 +365,9 @@ const char *game_init(const char *lang)
 
 void game_shutdown(void)
 {
+    music_shutdown();
     p_free_level();
+    sound_shutdown();
     menu_shutdown();
     hud_free();
     r_shutdown();
@@ -455,6 +505,10 @@ bool game_update(void)
         screen_set = true;
         if (settings.fullscreen && plat_fullscreen() == 0)
             plat_set_fullscreen(true);
+        /* Sound needs the platform up too. */
+        music_init((music_device)settings.music_device, settings.music_volume);
+        sound_init(settings.sound_on, settings.sound_rate, settings.sound_stereo,
+                   settings.sound_channels, settings.sound_volume);
     }
     read_keys();
     scene_tick++;

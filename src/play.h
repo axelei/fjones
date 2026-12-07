@@ -58,6 +58,9 @@ typedef struct monsterinfo_s {
     bool ranged;        /* shoots (from any distance) instead of hitting */
     const char *drop;   /* thing type left when it dies, or NULL */
     anim_t idle, walk, attack, death;
+    /* Sounds (sfx_id, sound.h): on seeing the player, now and then while
+       chasing, on attacking, when hurt, on dying. */
+    int sight_sound, active_sound, attack_sound, pain_sound, death_sound;
 } monsterinfo_t;
 
 typedef struct {
@@ -254,6 +257,7 @@ typedef struct {
     const char *sprite;
     int tics;
     bool fire;          /* the shot/swing happens on this frame */
+    int sound;          /* sfx_id played on entering the frame, or 0 */
 } weaponframe_t;
 
 typedef struct {

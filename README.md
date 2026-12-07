@@ -51,7 +51,9 @@ choose, Esc goes back.
   loads it, so the level starts again with what the player had on
   entering it.
 - **Options**: detail level, always run, show FPS, full screen (not on
-  DOS). They are kept in `FJONES.CFG`.
+  DOS), and **Sound setup**: music device and volume, sound effects on or
+  off, their volume, how many play at once, mixing rate and stereo. They
+  are kept in `FJONES.CFG`.
 - **Help** and **Story** are pages of text that scroll (Up/Down,
   PgUp/PgDn, Home/End).
 
@@ -59,6 +61,71 @@ Saves (`FJSAVE0.SAV`..`FJSAVE5.SAV`, `FJAUTO.SAV`) and `FJONES.CFG` go in
 the user's data folder (`%APPDATA%\Frankie Jones 3D` on Windows,
 `~/.local/share/Frankie Jones 3D` on Linux), and next to `FJONES.EXE` on
 DOS. Saves are the same on every system and can be copied between them.
+
+## Music
+
+Each level has its own song, plus the title, the intermission between
+levels and the ending: 90's rock, from the title's Duke-style blast to
+slow doom riffs, about an hour in all. They are General MIDI files in
+`data/music/`, written by `tools/compose_music.py` (a small riff and drum
+notation in Python; run it to regenerate them).
+
+The song is played by whatever the machine has. Options > Music picks one;
+AUTO takes the first one found, in this order:
+
+| System | Devices |
+|---|---|
+| Windows | Windows MIDI (the system synth, normally the Microsoft GS Wavetable Synth), SoundFont |
+| Linux, macOS | SoundFont |
+| DOS | AWE32/AWE64, OPL3, OPL2; MPU-401 only when picked |
+
+- **SoundFont**: [TinySoundFont](https://github.com/schellingb/TinySoundFont)
+  plays `TIMGM6MB.SF2` (TimGM6mb, an AWE32-like 6 MB General MIDI bank),
+  which must be next to the program.
+- **AWE32/AWE64**: the game uploads its own bank, `music/awe32.bnk`, into
+  the card's 512 KB of sample RAM and drives the EMU8000 directly, so the
+  card's ROM and SYNTHGM.SBK aren't needed. The bank holds only the
+  instruments and drums the songs use, cut from TimGM6mb by
+  `tools/build_awe_bank.py` (run it after changing the songs' instruments).
+  Uploading takes about a second on a 486.
+- **OPL3 / OPL2** (AdLib, Sound Blaster, ...): FM with the DMXOPL instrument
+  bank (`music/genmidi.op2`), 18 or 9 voices.
+- **MPU-401**: MIDI to an external or daughterboard synth (Sound Canvas,
+  Wave Blaster, ...) in UART mode.
+
+On DOS the ports come from the `BLASTER` variable (`E620` for the EMU8000,
+`P330` for the MPU-401), and the song is timed by the real-time clock's
+interrupt at 256 Hz, which leaves the PC timer alone. To try the AWE32 in
+DOSBox-X, set `sbtype = awe32`; DOSBox-X only turns the EMU8000 on when it
+finds a ROM dump (`rompath` in `[emu8k]`), but since the game uses only
+its own samples, any 1 MB file does for testing.
+
+## Sound effects
+
+Guns, the knife, doors, lifts, pickups, the barrels, the player's grunts,
+and the zombie's and the cop's voices (sighting, growling or radio chatter
+while hunting, attacking, pain, death), plus the menu: 34 sounds, all
+synthesised by `tools/make_sounds.py` (oscillators, noise and filters; the
+voices come from a small vocal-tract model). Run it to remake them into
+`data/sounds/`; any 8- or 16-bit WAV dropped there is packed too, converted
+to 22 kHz mono.
+
+The game mixes them itself, the same way on every system: up to 32 at
+once (4 by default), at 11 kHz (default), 22 kHz or 44 kHz, in stereo
+(default) or mono. Stereo comes from where a sound is: things to the left
+sound on the left, and farther things are quieter. The mix goes to SDL on
+Windows, Linux and macOS, and to the Sound Blaster on DOS, found through
+`BLASTER` (`A220 I7 D1 H5`). Options > Sound setup only offers what the card
+can do:
+
+| Card (DSP version) | Mixing |
+|---|---|
+| Sound Blaster 1.0/1.5 (1.xx) | 8-bit mono, 11 or 22 kHz |
+| Sound Blaster 2.0 (2.00 / 2.01+) | 8-bit mono, up to 22 / 44 kHz |
+| Sound Blaster Pro (3.xx) | 8-bit, mono up to 44 kHz, stereo up to 22 kHz |
+| Sound Blaster 16, AWE32/64 (4.xx) | 16-bit, mono or stereo up to 44 kHz |
+
+On a 486, 11 kHz and a few channels leave the most time for drawing.
 
 ## Language
 
@@ -182,6 +249,7 @@ data it can use directly. The full formats are documented at the top of
 | `hud/*.png`          | `.pic`            | status bar graphics |
 | `colormap.cmap`      | `colormap.lmp`    | 32 light tables computed from `palette.pal` |
 | `maps/*.json`        | `.map`            | level, compiled to lines, sides, sectors and a BSP |
+| `sounds/*.wav`       | `.snd`            | sound effect: 22 kHz, 8-bit mono |
 | `fonts/<name>/`      | `fonts/<name>.fnt` | a font: `font.json` plus one `uXXXX.png` per character |
 | `lang/<code>.ini`    | `lang/<code>.ini` | the texts of one language, checked against `en.ini` |
 | `lang/<code>/<path>` | `lang/<code>/<entry>` | `<path>` in that language, converted like the original |
@@ -575,3 +643,12 @@ compiler targets i586 by default).
   and all art and levels here are original.
 - [CWSDPMI](http://sandmann.dotster.com/cwsdpmi/) by Charles W. Sandmann —
   free to redistribute unmodified with programs.
+- [TinySoundFont](https://github.com/schellingb/TinySoundFont) by Bernhard
+  Schelling — MIT (`src/third_party/`).
+- TimGM6mb SoundFont by Tim Brechbill — GPL v2 (`soundfont/`). The AWE32
+  bank `data/music/awe32.bnk` is cut from it, so it is GPL v2 too.
+- [DMXOPL](https://github.com/sneakernets/DMXOPL) OPL instrument bank by
+  sneakernets — MIT (`data/music/genmidi.op2`).
+- The EMU8000 start-up tables come from Creative's AWE32 developer
+  information, as used by every AWE driver; the register usage follows the
+  Linux kernel's EMU8000 driver.

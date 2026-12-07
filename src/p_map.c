@@ -1,6 +1,7 @@
 /* Movement and collision against lines and things. */
 
 #include "play.h"
+#include "sound.h"
 
 #include <stdlib.h>
 
@@ -91,6 +92,9 @@ static void touch_special(mobj_t *special)
     if (!p_give_pickup(&player, info))
         return; /* not needed now: leave it for later */
     player.stats.score += info->score;
+    sound_start(NULL, info->pickup == PICKUP_SHOTGUN ? SFX_WEAPON_PICKUP
+                      : info->pickup == PICKUP_REDCARD || info->pickup == PICKUP_YELLOWCARD
+                          ? SFX_KEY_PICKUP : SFX_ITEM_PICKUP);
     if (info->message != TXT_NONE) {
         player.message = T(info->message);
         player.message_tics = 2 * 35;

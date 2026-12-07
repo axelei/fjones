@@ -5,6 +5,7 @@
  */
 
 #include "play.h"
+#include "sound.h"
 
 #include <stdio.h>
 
@@ -15,15 +16,15 @@
 #define BONUSTICS    (2 * 35)
 
 static const weaponframe_t knife_frames[] = {
-    { "w_knife2", 4, false }, { "w_knife3", 4, true }, { "w_knife2", 5, false },
+    { "w_knife2", 4, false, 0 }, { "w_knife3", 4, true, 0 }, { "w_knife2", 5, false, 0 },
 };
 static const weaponframe_t pistol_frames[] = {
-    { "w_pistol", 4, false }, { "w_pistol2", 6, true }, { "w_pistol", 4, false },
-    { "w_pistol", 5, false },
+    { "w_pistol", 4, false, 0 }, { "w_pistol2", 6, true, 0 }, { "w_pistol", 4, false, 0 },
+    { "w_pistol", 5, false, 0 },
 };
 static const weaponframe_t shotgun_frames[] = {
-    { "w_sgun", 3, false }, { "w_sgun2", 7, true }, { "w_sgun3", 7, false },
-    { "w_sgun4", 7, false }, { "w_sgun3", 6, false }, { "w_sgun", 5, false },
+    { "w_sgun", 3, false, 0 }, { "w_sgun2", 7, true, 0 }, { "w_sgun3", 7, false, SFX_SHOTGUN_PUMP },
+    { "w_sgun4", 7, false, 0 }, { "w_sgun3", 6, false, 0 }, { "w_sgun", 5, false, 0 },
 };
 
 #define FRAMES(f) f, (int)(sizeof f / sizeof f[0])
@@ -103,6 +104,8 @@ static void enter_frame(player_t *pl, int step)
     const weaponinfo_t *wi = &weaponinfo[pl->stats.readyweapon];
     pl->psp.step = step;
     pl->psp.tics = wi->frames[step].tics;
+    if (wi->frames[step].sound)
+        sound_start(pl->mo, (sfx_id)wi->frames[step].sound);
     if (wi->frames[step].fire) {
         if (wi->ammo != AM_NONE)
             pl->stats.ammo[wi->ammo] -= wi->per_shot;

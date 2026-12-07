@@ -50,19 +50,31 @@
     X(TXT_MENU_CONFIRM_QUIT,  "menu.confirm_quit",        "")  \
     X(TXT_MENU_YES_NO,        "menu.yes_no",              "")  \
     X(TXT_MENU_TEXT_HINT,     "menu.text_hint",           "")  \
-    X(TXT_OPT_DETAIL,         "options.detail",           "")  \
-    X(TXT_OPT_DETAIL_HIGH,    "options.detail.high",      "")  \
-    X(TXT_OPT_DETAIL_LOW,     "options.detail.low",       "")  \
-    X(TXT_OPT_DETAIL_POTATO,  "options.detail.potato",    "")  \
-    X(TXT_OPT_RUN,            "options.always_run",       "")  \
-    X(TXT_OPT_FPS,            "options.show_fps",         "")  \
-    X(TXT_OPT_FULLSCREEN,     "options.fullscreen",       "")  \
-    X(TXT_OPT_ON,             "options.on",               "")  \
-    X(TXT_OPT_OFF,            "options.off",              "")  \
+    X(TXT_OPT_DETAIL,         "options.detail",         "")  \
+    X(TXT_OPT_DETAIL_HIGH,    "options.detail.high",    "")  \
+    X(TXT_OPT_DETAIL_LOW,     "options.detail.low",     "")  \
+    X(TXT_OPT_DETAIL_POTATO,  "options.detail.potato",  "")  \
+    X(TXT_OPT_RUN,            "options.always_run",     "")  \
+    X(TXT_OPT_FPS,            "options.show_fps",       "")  \
+    X(TXT_OPT_FULLSCREEN,     "options.fullscreen",     "")  \
+    X(TXT_OPT_ON,             "options.on",             "")  \
+    X(TXT_OPT_OFF,            "options.off",            "")  \
     X(TXT_GAME_SAVED,         "game.saved",               "")  \
     X(TXT_GAME_SAVE_FAILED,   "game.save_failed",         "")  \
     X(TXT_GAME_LOADED,        "game.loaded",              "")  \
-    X(TXT_GAME_LOAD_FAILED,   "game.load_failed",         "")
+    X(TXT_GAME_LOAD_FAILED,   "game.load_failed",         "") \
+    X(TXT_OPT_MUSIC,          "options.music",            "") \
+    X(TXT_OPT_MUSIC_VOLUME,   "options.music_volume",     "") \
+    X(TXT_OPT_MUSIC_AUTO,     "options.music.auto",       "") \
+    X(TXT_OPT_MUSIC_MIDI,     "options.music.midi",       "") \
+    X(TXT_OPT_SOUND_SETUP,    "options.sound_setup",      "") \
+    X(TXT_MENU_SOUND,         "menu.sound",               "") \
+    X(TXT_OPT_SOUND,          "options.sound",            "") \
+    X(TXT_OPT_SOUND_NONE,     "options.sound.none",       "") \
+    X(TXT_OPT_SOUND_VOLUME,   "options.sound_volume",     "") \
+    X(TXT_OPT_SOUND_CHANNELS, "options.sound_channels",   "") \
+    X(TXT_OPT_SOUND_RATE,     "options.sound_rate",       "") \
+    X(TXT_OPT_SOUND_STEREO,   "options.sound_stereo",     "")
 
 typedef enum {
     TXT_NONE = -1,

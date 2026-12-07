@@ -1,0 +1,85 @@
+#ifndef FJ_SOUND_H
+#define FJ_SOUND_H
+
+/*
+ * Sound effects: up to SOUND_CHANNELS_MAX sounds mixed in software, at
+ * the chosen rate, in stereo or mono, into what the platform plays (the
+ * Sound Blaster on DOS, SDL elsewhere). Sounds from things in the level
+ * are quieter with distance and panned by where they are; sounds the
+ * player makes, and the menu's, play centred.
+ *
+ * The sounds are sounds/<name>.snd in DATA.PAK, made by
+ * tools/make_sounds.py.
+ */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "fixed.h"
+
+typedef enum {
+    SFX_NONE,
+    SFX_PISTOL, SFX_SHOTGUN, SFX_SHOTGUN_PUMP, SFX_KNIFE_SWING, SFX_KNIFE_HIT, SFX_KNIFE_WALL,
+    SFX_COP_SHOT,
+    SFX_PLAYER_PAIN, SFX_PLAYER_DEATH, SFX_OOF,
+    SFX_ITEM_PICKUP, SFX_WEAPON_PICKUP, SFX_KEY_PICKUP,
+    SFX_LOCKED, SFX_DOOR_OPEN, SFX_DOOR_CLOSE, SFX_LIFT_START, SFX_LIFT_STOP,
+    SFX_BARREL_EXPLODE, SFX_EXIT_SWITCH,
+    SFX_ZOMBIE_SIGHT, SFX_ZOMBIE_ACTIVE, SFX_ZOMBIE_ATTACK, SFX_ZOMBIE_PAIN, SFX_ZOMBIE_DEATH,
+    SFX_COP_SIGHT, SFX_COP_ACTIVE, SFX_COP_PAIN, SFX_COP_DEATH,
+    SFX_MENU_MOVE, SFX_MENU_CHANGE, SFX_MENU_SELECT, SFX_MENU_BACK, SFX_MENU_OPEN,
+    NUM_SFX
+} sfx_id;
+
+#define SOUND_VOLUME_MAX   15
+#define SOUND_CHANNELS_MAX 32
+
+/* Mixing rates offered, lowest first. */
+#define SOUND_NUM_RATES 3
+extern const int sound_rates[SOUND_NUM_RATES];
+
+/* Loads the sounds and opens the output with these settings (or not, if
+   `on` is false or there is no device). */
+void sound_init(bool on, int rate, bool stereo, int channels, int volume);
+void sound_shutdown(void);
+/* Changes the settings; reopens the output if needed. */
+void sound_configure(bool on, int rate, bool stereo, int channels, int volume);
+
+/* The device found ("SB PRO", ...; "" if it has no name), or NULL if none. */
+const char *sound_device_name(void);
+/* Output is open and playing. */
+bool sound_active(void);
+/* What the device can do. */
+bool sound_can_stereo(void);
+bool sound_rate_ok(int rate, bool stereo);
+
+/* A sound from a thing (NULL, or the player: played centred). A thing
+   plays one sound at a time: a new one replaces its last. */
+struct mobj_s;
+void sound_start(const struct mobj_s *origin, sfx_id id);
+/* A sound from a fixed point, e.g. a door; `key` (the sector) plays one at
+   a time like a thing. */
+void sound_start_at(const void *key, fixed_t x, fixed_t y, sfx_id id);
+/* A thing is going away: its sounds play on from where it was. */
+void sound_forget_origin(const struct mobj_s *origin);
+/* The level is going away: stops its sounds (the menu's play on). */
+void sound_stop_level(void);
+/* Once per tic in a level: follows moving things and the listener. */
+void sound_update(void);
+/* True with a chance of n/256, from a generator of its own, so that sounds
+   can be random without changing the game. */
+bool sound_chance(int n);
+
+/* --- for the platform ---------------------------------------------------------- */
+
+typedef struct {
+    int rate;     /* samples per second, as actually played */
+    bool stereo;  /* left, right interleaved */
+    bool bits16;  /* signed 16-bit, else unsigned 8-bit */
+} sound_format_t;
+
+/* Mixes the next `frames` frames into `buf` (called from the platform's
+   audio callback or interrupt, with the sound lock held). Integer only. */
+void sound_mix(void *buf, int frames, const sound_format_t *fmt);
+
+#endif

@@ -1,6 +1,7 @@
 /* Things ("map objects"): spawning, sector links and level setup. */
 
 #include "play.h"
+#include "sound.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -181,6 +182,7 @@ int p_random(void)
 
 void p_remove_mobj(mobj_t *mo)
 {
+    sound_forget_origin(mo);
     p_unset_thing_position(mo);
     if (mo->prev)
         mo->prev->next = mo->next;
@@ -193,6 +195,7 @@ void p_remove_mobj(mobj_t *mo)
 
 void p_free_level(void)
 {
+    sound_stop_level();
     p_free_movers();
     while (mobjs) {
         mobj_t *next = mobjs->next;

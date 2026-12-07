@@ -43,6 +43,11 @@ onto black.
                               color to its nearest match darkened by
                               level / N (level 0 = full brightness)
     maps/*.json     -> .map   see tools/mapbuild.py
+    sounds/*.wav    -> .snd   u16 sample rate (22050), u16 0, u32 length,
+                              then 8-bit unsigned mono samples. PCM WAV of
+                              8 or 16 bits, any rate (resampled to 22050),
+                              mono or stereo (mixed down: the game places
+                              sounds left and right itself)
     lang/CODE.ini   -> as is, after checking: texts of one language as
                               UTF-8 "key = value" lines (see src/lang.c).
                               Other languages are checked against en.ini:
@@ -531,6 +536,47 @@ def convert_lang(path, ctx):
     return path.read_bytes()
 
 
+SOUND_RATE = 22050
+
+
+def convert_snd(path, ctx):
+    import wave
+    try:
+        with wave.open(str(path), "rb") as w:
+            channels, width, rate = w.getnchannels(), w.getsampwidth(), w.getframerate()
+            frames = w.readframes(w.getnframes())
+    except (wave.Error, EOFError) as e:
+        fail(f"{path}: not a PCM WAV file ({e})")
+    if width not in (1, 2):
+        fail(f"{path}: {8 * width}-bit samples (8 or 16 expected)")
+    if width == 1:
+        values = [b - 128 for b in frames]
+        scale = 1
+    else:
+        values = list(struct.unpack(f"<{len(frames) // 2}h", frames))
+        scale = 256
+    mono = [sum(values[i:i + channels]) / channels / scale
+            for i in range(0, len(values) - channels + 1, channels)]
+    if rate != SOUND_RATE and mono:
+        # Linear interpolation; going down, a moving average first so
+        # what's above the new Nyquist doesn't fold back.
+        if rate > SOUND_RATE:
+            k = max(1, round(rate / SOUND_RATE))
+            mono = [sum(mono[max(0, i - k + 1):i + 1]) / min(k, i + 1) for i in range(len(mono))]
+        n = int(len(mono) * SOUND_RATE / rate)
+        out_vals = []
+        for j in range(n):
+            t = j * rate / SOUND_RATE
+            i = int(t)
+            f = t - i
+            a = mono[min(i, len(mono) - 1)]
+            b = mono[min(i + 1, len(mono) - 1)]
+            out_vals.append(a + (b - a) * f)
+        mono = out_vals
+    out = bytes(max(0, min(255, int(round(v)) + 128)) for v in mono)
+    return struct.pack("<HHI", SOUND_RATE, 0, len(out)) + out
+
+
 def converter_for(rel):
     """Returns (packed extension, converter) for a source path, or None."""
     parts, ext = rel.parts, rel.suffix.lower()
@@ -554,6 +600,8 @@ def converter_for(rel):
         return (".lmp", convert_cmap)
     if ext == ".json" and top == "maps":
         return (".map", convert_map)
+    if ext == ".wav" and top == "sounds":
+        return (".snd", convert_snd)
     return None
 
 

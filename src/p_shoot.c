@@ -11,6 +11,7 @@
  */
 
 #include "play.h"
+#include "sound.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -330,20 +331,22 @@ static int spread(int shift)
 }
 
 /* One bullet, pellet or swing: hurts what it hits if that can be hurt;
-   blood on a monster or the player, `effect` on anything else. */
-static void shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
+   blood on a monster or the player, `effect` on anything else. Returns
+   1 if it drew blood, 0 if it hit something else, -1 if nothing. */
+static int shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
                   int damage, const char *effect)
 {
     fixed_t x, y, z;
     mobj_t *thing = NULL;
     hit_t hit = p_trace_shot(shooter, angle, slope, range, &x, &y, &z, &thing);
     if (hit == HIT_NONE || hit == HIT_SKY)
-        return;
+        return -1;
     /* Monsters and the player bleed; a barrel just takes the hit. */
     bool bleeds = hit == HIT_THING && (thing->info->monster || thing == player.mo);
     p_spawn_effect(x, y, z, p_find_mobjinfo(bleeds ? "blood" : effect));
     if (hit == HIT_THING && (thing->flags & MF_SHOOTABLE))
         p_damage_mobj(thing, shooter, damage);
+    return bleeds ? 1 : 0;
 }
 
 void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage)
@@ -366,15 +369,18 @@ void p_fire_weapon(player_t *pl)
 {
     mobj_t *mo = pl->mo;
     switch (pl->stats.readyweapon) {
-    case WP_MELEE:
-        shoot(mo, mo->angle + spread(16), aim_slope(mo, mo->angle, MELEERANGE), MELEERANGE,
-              (p_random() % 10 + 1) * 2, "spark");
+    case WP_MELEE: {
+        int r = shoot(mo, mo->angle + spread(16), aim_slope(mo, mo->angle, MELEERANGE), MELEERANGE,
+                      (p_random() % 10 + 1) * 2, "spark");
+        sound_start(mo, r > 0 ? SFX_KNIFE_HIT : r == 0 ? SFX_KNIFE_WALL : SFX_KNIFE_SWING);
         break;
+    }
     case WP_PISTOL: {
         /* Accurate when tapped, wandering when the trigger is held. */
         fixed_t aim = aim_slope(mo, mo->angle, MISSILERANGE);
         shoot(mo, mo->angle + (pl->attacktics > 8 ? spread(17) : 0), aim + spread(3),
               MISSILERANGE, 5 * (p_random() % 3 + 1), "puff");
+        sound_start(mo, SFX_PISTOL);
         p_noise_alert();
         break;
     }
@@ -383,6 +389,7 @@ void p_fire_weapon(player_t *pl)
         for (int i = 0; i < PELLETS; i++)
             shoot(mo, mo->angle + spread(18), aim + spread(4), MISSILERANGE,
                   5 * (p_random() % 3 + 1), "puff");
+        sound_start(mo, SFX_SHOTGUN);
         p_noise_alert();
         break;
     }

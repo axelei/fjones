@@ -22,6 +22,10 @@ add_executable(fjones
     src/image.c
     src/font.c
     src/lang.c
+    src/music.c
+    src/platform/mus_${FJ_PLATFORM}.c
+    src/sound.c
+    src/platform/snd_${FJ_PLATFORM}.c
     src/font8x8.c
     src/pak.c
     src/tables.c
@@ -77,6 +81,16 @@ else()
     include(SDL3)
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_SDL3)
     target_link_libraries(fjones PRIVATE SDL3::SDL3)
+    if(WIN32)
+        target_link_libraries(fjones PRIVATE winmm)
+    endif()
+    # The SoundFont synth's instruments (TimGM6mb, GPL v2: see soundfont/).
+    add_custom_command(TARGET fjones POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2"
+            "$<TARGET_FILE_DIR:fjones>/TIMGM6MB.SF2"
+        VERBATIM
+    )
     set_target_properties(fjones PROPERTIES WIN32_EXECUTABLE ON)
     if(MINGW)
         # Avoid shipping libgcc / libwinpthread DLLs next to the executable.

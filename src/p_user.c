@@ -1,6 +1,7 @@
 /* Player movement and the per-tic update. */
 
 #include "play.h"
+#include "sound.h"
 
 #include <stdlib.h>
 
@@ -76,8 +77,11 @@ static void z_movement(mobj_t *mo)
     mo->z += mo->momz;
     if (mo->z <= mo->floorz) {
         if (mo->momz < 0) {
-            if (mo->momz < -GRAVITY * 8)
+            if (mo->momz < -GRAVITY * 8) {
                 player.deltaviewheight = mo->momz >> 3; /* landing squat */
+                if (!player.dead)
+                    sound_start(mo, SFX_OOF);
+            }
             mo->momz = 0;
         }
         mo->z = mo->floorz;
@@ -157,6 +161,7 @@ void p_ticker(const ticcmd_t *cmd)
             player.damagecount--;
         if (player.message_tics > 0 && --player.message_tics == 0)
             player.message = NULL;
+        sound_update();
         return;
     }
 
@@ -185,4 +190,5 @@ void p_ticker(const ticcmd_t *cmd)
         player.bonustics--;
     if (player.message_tics > 0 && --player.message_tics == 0)
         player.message = NULL;
+    sound_update();
 }

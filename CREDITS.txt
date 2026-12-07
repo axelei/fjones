@@ -50,3 +50,49 @@ CWSDPMI (DOS build)
 -------------------
 
 CWSDPMI by Charles W. Sandmann, distributed unmodified.
+
+TinySoundFont (Windows, Linux and macOS builds)
+-----------------------------------------------
+
+TinySoundFont by Bernhard Schelling, https://github.com/schellingb/TinySoundFont,
+under the MIT license (src/third_party/LICENSE.TinySoundFont.txt).
+
+TimGM6mb SoundFont (music)
+--------------------------
+
+TIMGM6MB.SF2 by Tim Brechbill, under the GNU GPL v2 (the license is included
+as TIMGM6MB-LICENSE, or GPL2.TXT on DOS, and in soundfont/ in the source). The AWE32 sample bank
+in DATA.PAK (music/awe32.bnk) is made from it and is under the GPL v2 too.
+
+DMXOPL (music on OPL2/OPL3)
+---------------------------
+
+The FM instrument bank in DATA.PAK (music/genmidi.op2) is DMXOPL by
+sneakernets, https://github.com/sneakernets/DMXOPL, under the MIT license:
+
+    Copyright (c) 2017
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to permit
+    persons to whom the Software is furnished to do so, subject to the
+    following conditions:
+
+    The above copyright notice and this permission notice shall be included
+    in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+    OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+    NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+    DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+    OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+    USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+EMU8000 (AWE32 music)
+---------------------
+
+The EMU8000 start-up tables come from Creative Labs' AWE32 developer
+information; the driver follows the Linux kernel's EMU8000 driver.

@@ -7,6 +7,7 @@
  */
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "gfx.h"
@@ -79,5 +80,39 @@ void plat_set_palette(const gfx_color palette[256]);
 void plat_present(const uint8_t *framebuffer);
 
 uint32_t plat_ticks_ms(void);
+
+/* Music output (src/platform/mus_*.c); `device` is a music_device from
+   music.h. The platform calls music_advance() from its own clock. */
+/* The device exists on this system (it may still fail to open). */
+bool plat_music_available(int device);
+bool plat_music_open(int device);
+void plat_music_close(void);
+/* Keeps music_advance() from running meanwhile. */
+void plat_music_lock(void);
+void plat_music_unlock(void);
+/* A MIDI channel message (note, controller, program, pitch bend). Called
+   only from music_advance() or under the lock. */
+void plat_music_send(uint8_t status, uint8_t data1, uint8_t data2);
+/* Memory music_advance() will read: kept in RAM (DOS: no paging in the
+   timer interrupt). */
+void plat_music_lock_memory(const void *p, size_t size);
+
+/* Sound effects output (src/platform/snd_*.c): the platform plays what
+   sound_mix() (sound.h) mixes, calling it from its audio callback or
+   interrupt. */
+typedef struct {
+    char name[32];       /* shown in the options: "SB PRO", ...; "" for just ON */
+    int max_rate_mono;   /* highest mixing rate it can play */
+    int max_rate_stereo; /* in stereo; 0 if it can't */
+} plat_sound_caps_t;
+/* Looks for the device; false if there is none. */
+bool plat_sound_detect(plat_sound_caps_t *caps);
+bool plat_sound_open(int rate, bool stereo);
+void plat_sound_close(void);
+/* Keeps sound_mix() from running meanwhile. */
+void plat_sound_lock(void);
+void plat_sound_unlock(void);
+/* Memory sound_mix() reads (DOS: kept in RAM for the interrupt). */
+void plat_sound_lock_memory(const void *p, size_t size);
 
 #endif
