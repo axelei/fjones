@@ -163,6 +163,16 @@ const char *p_init_effects(void)
 
 static uint32_t rndseed;
 
+uint32_t p_get_random_seed(void)
+{
+    return rndseed;
+}
+
+void p_set_random_seed(uint32_t seed)
+{
+    rndseed = seed;
+}
+
 int p_random(void)
 {
     rndseed = rndseed * 1664525u + 1013904223u;

@@ -134,6 +134,21 @@ const char *plat_base_dir(void)
     return dir;
 }
 
+int plat_fullscreen(void)
+{
+    return -1;
+}
+
+void plat_set_fullscreen(bool on)
+{
+    (void)on;
+}
+
+const char *plat_save_dir(void)
+{
+    return plat_base_dir();
+}
+
 void plat_error(const char *message)
 {
     printf("Frankie Jones 3D: %s\n", message);

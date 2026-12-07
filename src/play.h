@@ -174,6 +174,8 @@ void p_run_effects(void);
 const char *p_init_effects(void);
 /* 0..255, deterministic per level. */
 int p_random(void);
+uint32_t p_get_random_seed(void);
+void p_set_random_seed(uint32_t seed);
 void p_remove_mobj(mobj_t *mo);
 void p_set_thing_position(mobj_t *mo);
 void p_unset_thing_position(mobj_t *mo);
@@ -221,11 +223,31 @@ void p_run_explosives(void);
 void p_noise_alert(void);
 /* True if nothing solid blocks the line between the eyes of a and b. */
 bool p_check_sight(const mobj_t *a, const mobj_t *b);
+/* Saved games: which animation a monster shows (0 idle, 1 walk, 2 attack,
+   3 death), and setting it back; false if out of range. */
+int p_monster_anim(const mobj_t *mo);
+bool p_set_monster_anim(mobj_t *mo, int which, int frame, int tics);
 
 /* p_spec.c */
 void p_use_lines(player_t *pl);
 void p_run_movers(void);
 void p_free_movers(void);
+/* Saved games: the doors and lifts on the move. */
+int p_num_movers(void);
+void p_get_mover(int i, int *sector, int *state, int *wait, fixed_t *top);
+bool p_add_mover(int sector, int state, int wait, fixed_t top);
+
+/* p_saveg.c */
+#define SAVE_DESC_LEN 24 /* description, with its terminating zero */
+/* Saves the level being played; `entered` is what the player had on
+   entering it. False if the file can't be written. */
+bool p_save_game(const char *path, const char *description, int level,
+                 const player_stats_t *entered);
+/* Reads a save's description and level without loading it. */
+bool p_save_info(const char *path, char desc[SAVE_DESC_LEN], int *level);
+/* Replaces the level with a saved one. NULL on success, or an error (the
+   level is then gone: p_free_level was called). */
+const char *p_load_game(const char *path, int *level, player_stats_t *entered);
 
 /* p_weapon.c */
 typedef struct {

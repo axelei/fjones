@@ -124,6 +124,43 @@ void p_free_movers(void)
     }
 }
 
+int p_num_movers(void)
+{
+    int n = 0;
+    for (const mover_t *m = movers; m; m = m->next)
+        n++;
+    return n;
+}
+
+void p_get_mover(int i, int *sector, int *state, int *wait, fixed_t *top)
+{
+    const mover_t *m = movers;
+    while (i-- > 0)
+        m = m->next;
+    *sector = (int)(m->sector - sectors);
+    *state = m->state;
+    *wait = m->wait;
+    *top = m->top;
+}
+
+bool p_add_mover(int sector, int state, int wait, fixed_t top)
+{
+    sector_t *sec = &sectors[sector];
+    if (sec->mover || state < MOVE_OPENING || state > MOVE_CLOSING)
+        return false;
+    mover_t *m = calloc(1, sizeof *m);
+    if (!m)
+        return false;
+    *m = (mover_t){ sec, (move_state_t)state, wait, top, NULL };
+    /* Saved head first: appending keeps the order. */
+    mover_t **link = &movers;
+    while (*link)
+        link = &(*link)->next;
+    *link = m;
+    sec->mover = m;
+    return true;
+}
+
 static void activate(player_t *pl, sector_t *sec)
 {
     if (sec->lock != LOCK_NONE && !pl->cards[sec->lock - 1]) {

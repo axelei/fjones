@@ -28,14 +28,37 @@ placeholder art first. See *Requirements* below for the tools they need.
 | Up / W, Down / S | move forward / back |
 | Left, Right | turn (strafe while Alt is held) |
 | A / `,`, D / `.` | strafe left / right |
-| Shift | run |
+| Shift | run (walk, with *always run* on) |
 | Space / E | use (open doors, call lifts, press the exit) |
 | Ctrl | fire (hold to keep firing) |
 | 1-6 | select weapon: 1 knife, 2 pistol, 3 double-barrel shotgun (4-6 not yet) |
-| F5 | detail: high (320 columns), low (160), potato (80) |
+| F5 | detail: high (320 columns), low (160), potato (80); also in Options |
 | F12 | frame counter on/off |
-| Esc | back to the title screen; on the title screen, quit |
+| Esc | menu (the game waits); Esc again closes it |
 | Alt+Enter / F11 | fullscreen (Windows, Linux, macOS) |
+
+## Menus and saved games
+
+Esc (or Enter on the title screen) opens the menu: Resume (in a game), New
+game, Load game, Save game, Options, Help, Story, Quit. Up/Down and Enter
+choose, Esc goes back.
+
+- **Save game**: six slots. Pick one, type a name (it starts as the level's
+  name) and press Enter. A save holds the whole level as it is: every
+  monster mid-stride, barrels mid-fuse, doors on the move, the random seed,
+  so playing on from a loaded game goes exactly as it would have.
+- **Level start**: entering a level also saves to a hidden slot. Dying
+  loads it, so the level starts again with what the player had on
+  entering it.
+- **Options**: detail level, always run, show FPS, full screen (not on
+  DOS). They are kept in `FJONES.CFG`.
+- **Help** and **Story** are pages of text that scroll (Up/Down,
+  PgUp/PgDn, Home/End).
+
+Saves (`FJSAVE0.SAV`..`FJSAVE5.SAV`, `FJAUTO.SAV`) and `FJONES.CFG` go in
+the user's data folder (`%APPDATA%\Frankie Jones 3D` on Windows,
+`~/.local/share/Frankie Jones 3D` on Linux), and next to `FJONES.EXE` on
+DOS. Saves are the same on every system and can be copied between them.
 
 ## Language
 
@@ -49,7 +72,9 @@ falls back to English. `-lang CODE` overrides it, e.g. `fjones -lang es` or
 ```
 src/
   main.c          fixed-timestep loop
-  game.c          title, levels, intermission and win screens, input
+  game.c          title, levels, intermission and win screens, input,
+                  settings, the saves behind the menu
+  menu.c          main menu, load/save slots, options, help and story pages
   gfx.c           320x200 8-bit framebuffer + 256-color palette, 8x8 text
   font.c          small and medium fonts: UTF-8/Latin-1 text, tints, wrapping
   font8x8.c       public-domain 8x8 font (debug output only)
@@ -70,6 +95,7 @@ src/
   p_map.c           collision against lines and things
   p_user.c          player movement, view bob, step smoothing
   p_spec.c          doors, lifts, the use key
+  p_saveg.c         saved games: the whole level, in a portable format
   p_weapon.c        weapons: switching, firing, ammo, pickups
   p_shoot.c         shots: hitscan traces, bullets, pellets, knife swings;
                     line of sight
@@ -214,6 +240,8 @@ Art that needs arranging has its sources in `art/`, and
   `lang/<code>/gfx/logo.png`, in the same palette.
   `art/title/unused/` keeps earlier versions (a close-up of the scene, the
   old FJONES logo, another take on the new one).
+- `art/menu/skull.png`: the menu cursor, a skull in sunglasses (PixelLab).
+  It keeps its own colors; the game matches them to the palette showing.
 - `art/skies/`: the four skies (day, afternoon, sunset, night), sky and
   clouds only, drawn 320 wide. The script makes 256x128 textures that wrap
   without a visible seam: the 64 extra columns overlap the first ones, and
@@ -227,8 +255,7 @@ Art that needs arranging has its sources in `art/`, and
 
 Every text the player sees lives in `data/lang/<code>.ini`: `en.ini`
 (English, the reference) and `es.ini` (Spanish). Lines are `key = value`,
-UTF-8, `#` for comments, `
-` for a line break:
+UTF-8, `#` for comments, `\n` for a line break:
 
 ```ini
 door.need_red = NECESITAS UNA TARJETA ROJA
@@ -250,6 +277,10 @@ is active, `data/lang/es/hud/stbar.png` replaces `data/hud/stbar.png`, and
 so on for images, sprites, textures, anything. Spanish has its own status
 bar labels, exit sign and win screen this way. The packer rejects a
 translation whose original does not exist.
+
+**Longer texts.** `data/text/help.txt` and `data/text/story.txt` are the
+Help and Story pages: plain UTF-8, wrapped to the screen, a blank line
+between paragraphs. Translate them as `data/lang/<code>/text/...`.
 
 **Adding a language:** copy `en.ini` to `<code>.ini` (ISO 639 code, e.g.
 `fr.ini`) and translate it, add translated images under `data/lang/<code>/`

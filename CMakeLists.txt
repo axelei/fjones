@@ -27,6 +27,7 @@ add_executable(fjones
     src/tables.c
     src/level.c
     src/hud.c
+    src/menu.c
     src/r_main.c
     src/r_bsp.c
     src/r_segs.c
@@ -36,6 +37,7 @@ add_executable(fjones
     src/r_data.c
     src/p_mobj.c
     src/p_map.c
+    src/p_saveg.c
     src/p_spec.c
     src/p_user.c
     src/p_weapon.c

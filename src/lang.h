@@ -34,7 +34,35 @@
     X(TXT_PICKUP_YELLOWCARD,  "pickup.yellowcard",        "")    \
     X(TXT_DOOR_NEED_RED,      "door.need_red",            "")    \
     X(TXT_DOOR_NEED_YELLOW,   "door.need_yellow",         "")    \
-    X(TXT_DEATH,              "death.restart",            "")
+    X(TXT_DEATH,              "death.restart",            "")  \
+    X(TXT_MENU_RESUME,        "menu.resume",              "")  \
+    X(TXT_MENU_NEW,           "menu.new_game",            "")  \
+    X(TXT_MENU_LOAD,          "menu.load_game",           "")  \
+    X(TXT_MENU_SAVE,          "menu.save_game",           "")  \
+    X(TXT_MENU_OPTIONS,       "menu.options",             "")  \
+    X(TXT_MENU_HELP,          "menu.help",                "")  \
+    X(TXT_MENU_STORY,         "menu.story",               "")  \
+    X(TXT_MENU_QUIT,          "menu.quit",                "")  \
+    X(TXT_MENU_EMPTY,         "menu.empty_slot",          "")  \
+    X(TXT_MENU_SLOT_LEVEL,    "menu.slot_level",          "d") \
+    X(TXT_MENU_SAVE_HINT,     "menu.save_hint",           "")  \
+    X(TXT_MENU_CONFIRM_NEW,   "menu.confirm_new",         "")  \
+    X(TXT_MENU_CONFIRM_QUIT,  "menu.confirm_quit",        "")  \
+    X(TXT_MENU_YES_NO,        "menu.yes_no",              "")  \
+    X(TXT_MENU_TEXT_HINT,     "menu.text_hint",           "")  \
+    X(TXT_OPT_DETAIL,         "options.detail",           "")  \
+    X(TXT_OPT_DETAIL_HIGH,    "options.detail.high",      "")  \
+    X(TXT_OPT_DETAIL_LOW,     "options.detail.low",       "")  \
+    X(TXT_OPT_DETAIL_POTATO,  "options.detail.potato",    "")  \
+    X(TXT_OPT_RUN,            "options.always_run",       "")  \
+    X(TXT_OPT_FPS,            "options.show_fps",         "")  \
+    X(TXT_OPT_FULLSCREEN,     "options.fullscreen",       "")  \
+    X(TXT_OPT_ON,             "options.on",               "")  \
+    X(TXT_OPT_OFF,            "options.off",              "")  \
+    X(TXT_GAME_SAVED,         "game.saved",               "")  \
+    X(TXT_GAME_SAVE_FAILED,   "game.save_failed",         "")  \
+    X(TXT_GAME_LOADED,        "game.loaded",              "")  \
+    X(TXT_GAME_LOAD_FAILED,   "game.load_failed",         "")
 
 typedef enum {
     TXT_NONE = -1,

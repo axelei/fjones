@@ -1,0 +1,412 @@
+/*
+ * Saved games: the whole state of a level, as Doom saves it, so loading
+ * puts everything back as it was: the player, every thing (monsters
+ * mid-stride, barrels mid-fuse, puffs of smoke), floors and ceilings,
+ * doors and lifts on the move, the level time and the random seed.
+ *
+ * The file is a header (magic, version, description, level), the stats
+ * the player had on entering the level (for the scoreboard), then the
+ * level. Every number is stored as 32 bits little-endian whatever the
+ * machine, so saves move between DOS and the other systems. Things are
+ * stored by type name, so adding types to the table doesn't break saves.
+ */
+
+#include "play.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "render.h"
+
+#define SAVE_MAGIC   "FJSV"
+#define SAVE_VERSION 1
+#define NAME_LEN     16 /* thing type names, stored padded */
+
+/* --- writing ----------------------------------------------------------------- */
+
+static FILE *out;
+static bool write_ok;
+
+static void w32(int32_t v)
+{
+    uint8_t b[4] = { (uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), (uint8_t)(v >> 24) };
+    if (fwrite(b, 1, 4, out) != 4)
+        write_ok = false;
+}
+
+static void wbytes(const void *p, size_t n)
+{
+    if (fwrite(p, 1, n, out) != n)
+        write_ok = false;
+}
+
+static void write_stats(const player_stats_t *s)
+{
+    w32(s->health);
+    w32(s->armor);
+    for (int i = 0; i < NUMAMMO; i++)
+        w32(s->ammo[i]);
+    for (int i = 0; i < NUMWEAPONS; i++)
+        w32(s->weaponowned[i]);
+    w32(s->readyweapon);
+    w32((int32_t)s->score);
+}
+
+/* Index of a thing in the list, or -1. */
+static int32_t mobj_index(const mobj_t *target)
+{
+    int32_t i = 0;
+    for (const mobj_t *mo = mobjs; mo; mo = mo->next, i++)
+        if (mo == target)
+            return i;
+    return -1;
+}
+
+bool p_save_game(const char *path, const char *description, int level,
+                 const player_stats_t *entered)
+{
+    out = fopen(path, "wb");
+    if (!out)
+        return false;
+    write_ok = true;
+
+    char desc[SAVE_DESC_LEN] = { 0 };
+    snprintf(desc, sizeof desc, "%s", description);
+    wbytes(SAVE_MAGIC, 4);
+    w32(SAVE_VERSION);
+    wbytes(desc, sizeof desc);
+    w32(level);
+    write_stats(entered);
+
+    w32((int32_t)leveltime);
+    w32((int32_t)p_get_random_seed());
+
+    w32(numsectors);
+    for (int i = 0; i < numsectors; i++) {
+        w32(sectors[i].floorheight);
+        w32(sectors[i].ceilingheight);
+    }
+
+    int n = p_num_movers();
+    w32(n);
+    for (int i = 0; i < n; i++) {
+        int sector, state, wait;
+        fixed_t top;
+        p_get_mover(i, &sector, &state, &wait, &top);
+        w32(sector);
+        w32(state);
+        w32(wait);
+        w32(top);
+    }
+
+    n = 0;
+    for (const mobj_t *mo = mobjs; mo; mo = mo->next)
+        n++;
+    w32(n);
+    for (const mobj_t *mo = mobjs; mo; mo = mo->next) {
+        char name[NAME_LEN] = { 0 };
+        snprintf(name, sizeof name, "%s", mo->info->name);
+        wbytes(name, sizeof name);
+        w32(mo == player.mo);
+        w32(mo->x);
+        w32(mo->y);
+        w32(mo->z);
+        w32((int32_t)mo->angle);
+        w32(mo->momx);
+        w32(mo->momy);
+        w32(mo->momz);
+        w32(mo->floorz);
+        w32(mo->ceilingz);
+        w32(mo->flags);
+        w32(mo->tics);
+        w32(mo->frame);
+        w32(mo->health);
+        w32(mo->mstate);
+        w32(mo->info->monster ? p_monster_anim(mo) : -1);
+        w32(mobj_index(mo->target));
+        w32(mo->movedir);
+        w32(mo->movecount);
+        w32(mo->waittics);
+        w32(mo->spawnx);
+        w32(mo->spawny);
+        w32(mo->goalx);
+        w32(mo->goaly);
+    }
+
+    w32(player.viewz);
+    w32(player.viewheight);
+    w32(player.deltaviewheight);
+    w32(player.bob);
+    write_stats(&player.stats);
+    for (int i = 0; i < NUMCARDS; i++)
+        w32(player.cards[i]);
+    w32(player.pendingweapon);
+    w32(player.psp.phase);
+    w32(player.psp.step);
+    w32(player.psp.tics);
+    w32(player.psp.sy);
+    w32(player.psp.flashtics);
+    w32(player.attacktics);
+    w32(player.bonustics);
+    w32(player.damagecount);
+
+    if (fclose(out) != 0)
+        write_ok = false;
+    out = NULL;
+    if (!write_ok)
+        remove(path);
+    return write_ok;
+}
+
+/* --- reading ----------------------------------------------------------------- */
+
+static const uint8_t *in, *in_end;
+static bool read_ok;
+
+static int32_t r32(void)
+{
+    if (in_end - in < 4) {
+        read_ok = false;
+        in = in_end;
+        return 0;
+    }
+    int32_t v = (int32_t)((uint32_t)in[0] | (uint32_t)in[1] << 8 | (uint32_t)in[2] << 16 |
+                          (uint32_t)in[3] << 24);
+    in += 4;
+    return v;
+}
+
+static void rbytes(void *p, size_t n)
+{
+    if ((size_t)(in_end - in) < n) {
+        read_ok = false;
+        in = in_end;
+        memset(p, 0, n);
+        return;
+    }
+    memcpy(p, in, n);
+    in += n;
+}
+
+static void read_stats(player_stats_t *s)
+{
+    s->health = r32();
+    s->armor = r32();
+    for (int i = 0; i < NUMAMMO; i++)
+        s->ammo[i] = r32();
+    for (int i = 0; i < NUMWEAPONS; i++)
+        s->weaponowned[i] = r32() != 0;
+    s->readyweapon = (weapontype_t)r32();
+    if (s->readyweapon < 0 || s->readyweapon >= NUMWEAPONS)
+        read_ok = false;
+    s->score = r32();
+}
+
+/* Reads a whole file; NULL if it can't be read. */
+static uint8_t *slurp(const char *path, size_t *size)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return NULL;
+    uint8_t *buf = NULL;
+    if (fseek(f, 0, SEEK_END) == 0) {
+        long n = ftell(f);
+        if (n > 0 && n < (1L << 24) && fseek(f, 0, SEEK_SET) == 0 && (buf = malloc((size_t)n))) {
+            if (fread(buf, 1, (size_t)n, f) == (size_t)n) {
+                *size = (size_t)n;
+            } else {
+                free(buf);
+                buf = NULL;
+            }
+        }
+    }
+    fclose(f);
+    return buf;
+}
+
+/* Checks the header; leaves `in` just past it. */
+static bool read_header(char desc[SAVE_DESC_LEN], int *level)
+{
+    char magic[4];
+    rbytes(magic, 4);
+    if (!read_ok || memcmp(magic, SAVE_MAGIC, 4) != 0 || r32() != SAVE_VERSION)
+        return false;
+    rbytes(desc, SAVE_DESC_LEN);
+    desc[SAVE_DESC_LEN - 1] = '\0';
+    *level = r32();
+    return read_ok;
+}
+
+bool p_save_info(const char *path, char desc[SAVE_DESC_LEN], int *level)
+{
+    size_t size;
+    uint8_t *buf = slurp(path, &size);
+    if (!buf)
+        return false;
+    in = buf;
+    in_end = buf + size;
+    read_ok = true;
+    bool ok = read_header(desc, level);
+    free(buf);
+    return ok;
+}
+
+typedef struct {
+    mobj_t *mo;
+    int32_t target;
+} loaded_t;
+
+const char *p_load_game(const char *path, int *level, player_stats_t *entered)
+{
+    size_t size;
+    uint8_t *buf = slurp(path, &size);
+    if (!buf)
+        return "can't read the saved game";
+    in = buf;
+    in_end = buf + size;
+    read_ok = true;
+
+    char desc[SAVE_DESC_LEN];
+    if (!read_header(desc, level) || *level < 1) {
+        free(buf);
+        return "not a saved game of this version";
+    }
+    read_stats(entered);
+
+    /* From here on the current level is replaced: the map is loaded as
+       new, then everything in it is set as it was saved. */
+    char map[32];
+    snprintf(map, sizeof map, "maps/level%02d.map", *level);
+    const char *err = p_setup_level(map, NULL);
+    if (err) {
+        free(buf);
+        return err;
+    }
+    while (mobjs)
+        p_remove_mobj(mobjs);
+    player.mo = NULL;
+
+    loaded_t *things = NULL;
+    leveltime = (unsigned)r32();
+    p_set_random_seed((uint32_t)r32());
+
+    if (r32() != numsectors) {
+        read_ok = false;
+        goto fail;
+    }
+    for (int i = 0; i < numsectors; i++) {
+        sectors[i].floorheight = r32();
+        sectors[i].ceilingheight = r32();
+    }
+
+    int n = r32();
+    for (int i = 0; i < n && read_ok; i++) {
+        int sector = r32(), state = r32(), wait = r32();
+        fixed_t top = r32();
+        if (sector < 0 || sector >= numsectors || !p_add_mover(sector, state, wait, top))
+            read_ok = false;
+    }
+
+    n = r32();
+    if (!read_ok || n < 0 || n > 100000 || !(things = calloc((size_t)n + 1, sizeof *things)))
+        goto fail;
+    /* Spawning puts each thing at the head of the list, so the last saved
+       is spawned first and the list ends in the saved order. Read them all
+       first. */
+    typedef struct {
+        char name[NAME_LEN];
+        int32_t v[24];
+    } raw_t;
+    raw_t *raw = calloc((size_t)n + 1, sizeof *raw);
+    if (!raw)
+        goto fail;
+    for (int i = 0; i < n; i++) {
+        rbytes(raw[i].name, NAME_LEN);
+        raw[i].name[NAME_LEN - 1] = '\0';
+        for (int k = 0; k < 24; k++)
+            raw[i].v[k] = r32();
+    }
+    for (int i = n - 1; i >= 0 && read_ok; i--) {
+        const int32_t *v = raw[i].v;
+        const mobjinfo_t *info = p_find_mobjinfo(raw[i].name);
+        mobj_t *mo = info ? p_spawn_mobj(v[1], v[2], info) : NULL;
+        if (!mo) {
+            read_ok = false;
+            break;
+        }
+        if (v[0])
+            player.mo = mo;
+        mo->z = v[3];
+        mo->angle = (angle_t)v[4];
+        mo->momx = v[5];
+        mo->momy = v[6];
+        mo->momz = v[7];
+        mo->floorz = v[8];
+        mo->ceilingz = v[9];
+        mo->flags = v[10];
+        mo->tics = v[11];
+        mo->frame = v[12];
+        mo->health = v[13];
+        mo->mstate = (monstate_t)v[14];
+        if (info->monster) {
+            if (!p_set_monster_anim(mo, v[15], v[12], v[11]))
+                read_ok = false;
+        } else if (info->anim) {
+            if (mo->frame < 0 || mo->frame >= info->numanim)
+                read_ok = false;
+            else
+                mo->sprite = r_sprite_num(info->anim[mo->frame]);
+        }
+        things[i] = (loaded_t){ mo, v[16] };
+        mo->movedir = v[17];
+        mo->movecount = v[18];
+        mo->waittics = v[19];
+        mo->spawnx = v[20];
+        mo->spawny = v[21];
+        mo->goalx = v[22];
+        mo->goaly = v[23];
+    }
+    free(raw);
+    for (int i = 0; i < n && read_ok; i++) {
+        int32_t t = things[i].target;
+        if (t >= n || t < -1)
+            read_ok = false;
+        else
+            things[i].mo->target = t >= 0 ? things[t].mo : NULL;
+    }
+    if (!player.mo)
+        read_ok = false;
+
+    player.viewz = r32();
+    player.viewheight = r32();
+    player.deltaviewheight = r32();
+    player.bob = r32();
+    read_stats(&player.stats);
+    for (int i = 0; i < NUMCARDS; i++)
+        player.cards[i] = r32() != 0;
+    player.pendingweapon = (weapontype_t)r32();
+    player.psp.phase = (psp_phase_t)r32();
+    player.psp.step = r32();
+    player.psp.tics = r32();
+    player.psp.sy = r32();
+    player.psp.flashtics = r32();
+    player.attacktics = r32();
+    player.bonustics = r32();
+    player.damagecount = r32();
+    player.message = NULL;
+    player.message_tics = 0;
+    player.dead = false;
+    player.deadtics = 0;
+    level_exited = false;
+
+fail:
+    free(things);
+    free(buf);
+    if (!read_ok) {
+        p_free_level();
+        return "the saved game is damaged";
+    }
+    return NULL;
+}

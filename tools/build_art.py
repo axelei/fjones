@@ -537,6 +537,30 @@ def build_effects():
     return len(puffs) + len(sparks) + len(blood) + len(booms)
 
 
+# --- menu -------------------------------------------------------------------------
+
+
+def build_menu():
+    """art/menu/skull.png, the menu cursor, becomes an indexed picture with
+    its own colors: color 0 is transparent. The game maps the colors onto
+    whatever palette is showing (the title's or the game's)."""
+    src = Pic.load(ART / "menu" / "skull.png")
+    colors = sorted({c[:3] for c in src.px if c[3] >= 128})
+    if len(colors) > 255:
+        colors = median_cut(colors, 255)
+    palette = [(0, 0, 0)] + colors
+    index = {}
+
+    def nearest(c):
+        if c not in index:
+            index[c] = min(range(1, len(palette)), key=lambda i: sum(
+                (palette[i][k] - c[k]) ** 2 for k in range(3)))
+        return index[c]
+
+    write_indexed(DATA / "gfx" / "skull.png", src.w, src.h, palette,
+                  [nearest(c[:3]) if c[3] >= 128 else 0 for c in src.px])
+
+
 def main():
     faces = build_faces()
     weapons = build_weapons()
@@ -545,8 +569,9 @@ def main():
     monsters = build_monsters()
     logos = build_title()
     skies = build_skies()
+    build_menu()
     print(f"wrote {faces} face strip, {weapons} weapon sprites, {props} props, "
-          f"{effects} effect frames, {monsters} monster frames, title and {logos} logo(s), {skies} skies")
+          f"{effects} effect frames, {monsters} monster frames, title and {logos} logo(s), {skies} skies, menu cursor")
 
 
 if __name__ == "__main__":

@@ -41,6 +41,10 @@ int font_draw(font_id font, int x, int y, const char *text, tint_id tint);
 int font_draw_centered(font_id font, int y, const char *text, tint_id tint);
 /* Draws text word-wrapped to `width` pixels; returns the number of lines. */
 int font_draw_wrapped(font_id font, int x, int y, int width, const char *text, tint_id tint);
+/* The same, drawing only the lines wholly between rows top and bottom
+   (exclusive); still returns the number of lines of the whole text. */
+int font_draw_wrapped_clipped(font_id font, int x, int y, int width, const char *text,
+                              tint_id tint, int top, int bottom);
 
 int font_width(font_id font, const char *text);
 /* Height of the capitals, and the distance between lines of text. */

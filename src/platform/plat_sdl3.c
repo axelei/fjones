@@ -63,6 +63,12 @@ static void init_keymap(void)
         sdl_to_pc[SDL_SCANCODE_F1 + i] = (uint8_t)(KEY_F1 + i);
     sdl_to_pc[SDL_SCANCODE_F11] = KEY_F11;
     sdl_to_pc[SDL_SCANCODE_F12] = KEY_F12;
+    sdl_to_pc[SDL_SCANCODE_MINUS] = KEY_MINUS;
+    sdl_to_pc[SDL_SCANCODE_BACKSPACE] = KEY_BACKSPACE;
+    sdl_to_pc[SDL_SCANCODE_HOME] = KEY_HOME;
+    sdl_to_pc[SDL_SCANCODE_END] = KEY_END;
+    sdl_to_pc[SDL_SCANCODE_PAGEUP] = KEY_PGUP;
+    sdl_to_pc[SDL_SCANCODE_PAGEDOWN] = KEY_PGDN;
     sdl_to_pc[SDL_SCANCODE_UP] = KEY_UP;
     sdl_to_pc[SDL_SCANCODE_DOWN] = KEY_DOWN;
     sdl_to_pc[SDL_SCANCODE_LEFT] = KEY_LEFT;
@@ -117,6 +123,17 @@ const char *plat_base_dir(void)
     return dir ? dir : "";
 }
 
+const char *plat_save_dir(void)
+{
+    static char dir[512];
+    if (!dir[0]) {
+        char *pref = SDL_GetPrefPath(NULL, "Frankie Jones 3D");
+        SDL_strlcpy(dir, pref ? pref : plat_base_dir(), sizeof dir);
+        SDL_free(pref);
+    }
+    return dir;
+}
+
 const char *plat_language(void)
 {
     static char lang[8];
@@ -135,10 +152,20 @@ void plat_error(const char *message)
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Frankie Jones 3D", message, NULL);
 }
 
+int plat_fullscreen(void)
+{
+    return window && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+}
+
+void plat_set_fullscreen(bool on)
+{
+    if (window)
+        SDL_SetWindowFullscreen(window, on);
+}
+
 static void toggle_fullscreen(void)
 {
-    bool fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-    SDL_SetWindowFullscreen(window, !fullscreen);
+    plat_set_fullscreen(!plat_fullscreen());
 }
 
 void plat_poll(void)

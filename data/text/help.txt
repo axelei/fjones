@@ -1,0 +1,30 @@
+KEYS
+
+UP / DOWN or W / S: walk forward and back
+LEFT / RIGHT: turn
+A / D or , / .: step sideways
+ALT + LEFT / RIGHT: step sideways
+SHIFT (held): run, or walk if ALWAYS RUN is on
+CTRL: fire
+SPACE or E: open doors, ride lifts
+1 2 3: knife, pistol, shotgun
+ESC: menu (the game waits)
+F5: change the detail level
+F12: show or hide the frame rate
+F11 or ALT + ENTER: full screen or window (not on DOS)
+
+PLAYING
+
+Find the exit of each level and use it. Some doors are locked: the red or yellow keycard opens them, and keycards are only good in the level where you found them.
+
+Zombies hit hard up close. Mutant policemen shoot from far away: keep moving and use the corners. Your shots aim up and down on their own, so just turn towards your target.
+
+Barrels explode when shot. The blast hurts everything near it, you included, and throws things around. One barrel can set off the next.
+
+Medkits give back 25 health. Clips give bullets, shell boxes give shells. The shotgun is hidden somewhere in the levels.
+
+What you carry stays with you from one level to the next. If you die, you start the level again with what you had when you entered it.
+
+SAVING
+
+SAVE GAME in the menu keeps the game exactly as it is, in one of six slots. Type a name and press ENTER. LOAD GAME takes you back there.

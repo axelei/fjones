@@ -1,0 +1,674 @@
+#include "menu.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "font.h"
+#include "gfx.h"
+#include "image.h"
+#include "lang.h"
+#include "pak.h"
+#include "platform.h"
+#include "play.h"
+#include "render.h"
+
+#define ITEM_STEP   18 /* main and options menus: rows apart */
+#define SLOT_STEP   20 /* load and save screens */
+#define REPEAT_WAIT 12 /* tics a key is held before it repeats */
+#define REPEAT_RATE 3
+#define BLINK       8  /* text cursor blink, tics */
+
+/* Game palette only (see tools/gen_placeholder_art.py). */
+enum { COL_PANEL = 13 * 16 + 2 };
+
+typedef enum {
+    M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_CONFIRM_NEW, M_CONFIRM_QUIT, M_TEXT
+} menu_state;
+
+typedef enum {
+    ITEM_RESUME, ITEM_NEW, ITEM_LOAD, ITEM_SAVE, ITEM_OPTIONS, ITEM_HELP, ITEM_STORY, ITEM_QUIT
+} item_id;
+
+typedef enum { OPT_DETAIL, OPT_RUN, OPT_FPS, OPT_FULLSCREEN, NUM_OPTIONS } option_id;
+
+static menu_state state;
+static item_id items[8];
+static int numitems, item;
+static option_id options[NUM_OPTIONS];
+static int numoptions, option;
+
+static int slot;
+static bool slot_used[SAVE_SLOTS];
+static char slot_desc[SAVE_SLOTS][SAVE_DESC_LEN];
+static int slot_level[SAVE_SLOTS];
+static char edit[SAVE_DESC_LEN];
+
+static char *story, *help;
+static const char *page_text;
+static text_id page_title;
+static int page_scroll, page_max;
+
+static unsigned tics;
+static int held[KEY_COUNT];
+static const bool *pressed_keys, *down_keys;
+
+static image skull;
+/* For the palette showing: darker versions of each color, and the
+   skull's colors. */
+static gfx_color mapped_palette[256];
+static bool mapped;
+static uint8_t dim[256], skull_map[256];
+static uint8_t col_light, col_dark;
+
+/* --- text files -------------------------------------------------------------------- */
+
+static char *load_text(const char *name)
+{
+    uint32_t size;
+    uint8_t *data = pak_load(name, &size);
+    if (!data)
+        return NULL;
+    char *text = malloc(size + 1);
+    if (text) {
+        size_t n = 0;
+        for (uint32_t i = 0; i < size; i++)
+            if (data[i] != '\r')
+                text[n++] = (char)data[i];
+        text[n] = '\0';
+    }
+    free(data);
+    return text;
+}
+
+const char *menu_init(void)
+{
+    const char *err = image_load("gfx/skull.img", &skull);
+    if (err)
+        return err;
+    if (!(story = load_text("text/story.txt")) || !(help = load_text("text/help.txt")))
+        return pak_error();
+    return NULL;
+}
+
+void menu_shutdown(void)
+{
+    image_free(&skull);
+    free(story);
+    free(help);
+    story = help = NULL;
+}
+
+/* --- state ------------------------------------------------------------------------ */
+
+bool menu_active(void)
+{
+    return state != M_CLOSED;
+}
+
+bool menu_fullscreen(void)
+{
+    return state == M_TEXT;
+}
+
+void menu_open(void)
+{
+    numitems = 0;
+    if (game_in_level())
+        items[numitems++] = ITEM_RESUME;
+    items[numitems++] = ITEM_NEW;
+    items[numitems++] = ITEM_LOAD;
+    items[numitems++] = ITEM_SAVE;
+    items[numitems++] = ITEM_OPTIONS;
+    items[numitems++] = ITEM_HELP;
+    items[numitems++] = ITEM_STORY;
+    items[numitems++] = ITEM_QUIT;
+    item = 0;
+    state = M_MAIN;
+    memset(held, 0, sizeof held);
+}
+
+void menu_close(void)
+{
+    state = M_CLOSED;
+}
+
+static void read_slots(void)
+{
+    for (int i = 0; i < SAVE_SLOTS; i++) {
+        char path[512];
+        game_save_path(i, path, sizeof path);
+        slot_used[i] = p_save_info(path, slot_desc[i], &slot_level[i]);
+    }
+}
+
+static void open_page(text_id title, const char *text)
+{
+    state = M_TEXT;
+    page_title = title;
+    page_text = text;
+    page_scroll = 0;
+}
+
+/* --- input ------------------------------------------------------------------------ */
+
+/* Pressed now, or held long enough to repeat. */
+static bool hit(int key)
+{
+    return pressed_keys[key] ||
+           (held[key] > REPEAT_WAIT && (held[key] - REPEAT_WAIT) % REPEAT_RATE == 0);
+}
+
+static bool accept(void)
+{
+    return pressed_keys[KEY_ENTER] || pressed_keys[KEY_SPACE];
+}
+
+/* The character a key types (scan code set 1, US layout), or 0. */
+static char key_char(int key, bool shift)
+{
+    static const char *const rows[] = {
+        "\0\0" "1234567890-",  /* 0x00.. */
+        "qwertyuiop",          /* 0x10.. */
+        "asdfghjkl",           /* 0x1E.. */
+        "zxcvbnm,.",           /* 0x2C.. */
+    };
+    static const int starts[] = { 0x00, 0x10, 0x1E, 0x2C };
+    static const int lens[] = { 13, 10, 9, 9 };
+    if (key == KEY_SPACE)
+        return ' ';
+    for (int r = 0; r < 4; r++) {
+        if (key >= starts[r] && key < starts[r] + lens[r]) {
+            char c = rows[r][key - starts[r]];
+            if (c >= 'a' && c <= 'z')
+                c = (char)(c - 'a' + 'A'); /* the small font has capitals only */
+            if (shift && c == '-')
+                c = '_';
+            return c;
+        }
+    }
+    return 0;
+}
+
+static void update_edit(void)
+{
+    size_t len = strlen(edit);
+    if (pressed_keys[KEY_ESCAPE]) {
+        state = M_SAVE;
+        return;
+    }
+    if (pressed_keys[KEY_ENTER]) {
+        if (len > 0) {
+            menu_close();
+            game_save(slot, edit);
+        }
+        return;
+    }
+    if (hit(KEY_BACKSPACE) && len > 0) {
+        /* Remove a whole UTF-8 character. */
+        do
+            len--;
+        while (len > 0 && ((unsigned char)edit[len] & 0xC0) == 0x80);
+        edit[len] = '\0';
+        return;
+    }
+    bool shift = down_keys[KEY_LSHIFT] || down_keys[KEY_RSHIFT];
+    for (int k = 0; k < KEY_COUNT; k++) {
+        if (!pressed_keys[k])
+            continue;
+        char c = key_char(k, shift);
+        if (c && len + 1 < SAVE_DESC_LEN) {
+            edit[len++] = c;
+            edit[len] = '\0';
+            if (font_width(FONT_SMALL, edit) > 170)
+                edit[--len] = '\0';
+        }
+    }
+}
+
+static void start_edit(void)
+{
+    const char *src = slot_used[slot] ? slot_desc[slot] : game_level_name();
+    snprintf(edit, sizeof edit, "%s", src);
+    /* Don't leave half a UTF-8 character at the end. */
+    size_t len = strlen(edit);
+    size_t i = len;
+    while (i > 0 && ((unsigned char)edit[i - 1] & 0xC0) == 0x80)
+        i--;
+    if (i > 0 && ((unsigned char)edit[i - 1] & 0x80)) {
+        unsigned char lead = (unsigned char)edit[i - 1];
+        size_t need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2;
+        if (len - (i - 1) < need)
+            edit[i - 1] = '\0';
+    }
+    state = M_EDIT;
+}
+
+static void change_option(int dir)
+{
+    switch (options[option]) {
+    case OPT_DETAIL:
+        settings.detail = (settings.detail + DETAIL_COUNT + dir) % DETAIL_COUNT;
+        break;
+    case OPT_RUN:
+        settings.always_run = !settings.always_run;
+        break;
+    case OPT_FPS:
+        settings.show_fps = !settings.show_fps;
+        break;
+    case OPT_FULLSCREEN:
+        settings.fullscreen = !settings.fullscreen;
+        break;
+    default:
+        break;
+    }
+    game_apply_settings();
+}
+
+static void choose_item(void)
+{
+    switch (items[item]) {
+    case ITEM_RESUME:
+        menu_close();
+        break;
+    case ITEM_NEW:
+        if (game_in_level())
+            state = M_CONFIRM_NEW;
+        else
+            game_new_game();
+        break;
+    case ITEM_LOAD:
+        read_slots();
+        state = M_LOAD;
+        break;
+    case ITEM_SAVE:
+        if (game_can_save()) {
+            read_slots();
+            state = M_SAVE;
+        }
+        break;
+    case ITEM_OPTIONS:
+        numoptions = 0;
+        options[numoptions++] = OPT_DETAIL;
+        options[numoptions++] = OPT_RUN;
+        options[numoptions++] = OPT_FPS;
+        if (plat_fullscreen() >= 0) {
+            options[numoptions++] = OPT_FULLSCREEN;
+            settings.fullscreen = plat_fullscreen() == 1; /* F11 may have changed it */
+        }
+        option = 0;
+        state = M_OPTIONS;
+        break;
+    case ITEM_HELP:
+        open_page(TXT_MENU_HELP, help);
+        break;
+    case ITEM_STORY:
+        open_page(TXT_MENU_STORY, story);
+        break;
+    case ITEM_QUIT:
+        state = M_CONFIRM_QUIT;
+        break;
+    }
+}
+
+/* Moves a cursor through n entries, wrapping. */
+static void move_cursor(int *cur, int n)
+{
+    if (hit(KEY_UP))
+        *cur = (*cur + n - 1) % n;
+    if (hit(KEY_DOWN))
+        *cur = (*cur + 1) % n;
+}
+
+void menu_update(const bool *pressed, const bool *down)
+{
+    pressed_keys = pressed;
+    down_keys = down;
+    tics++;
+    for (int k = 0; k < KEY_COUNT; k++)
+        held[k] = down[k] ? held[k] + 1 : 0;
+
+    switch (state) {
+    case M_CLOSED:
+        break;
+    case M_MAIN:
+        if (pressed[KEY_ESCAPE]) {
+            menu_close();
+            break;
+        }
+        move_cursor(&item, numitems);
+        if (accept())
+            choose_item();
+        break;
+    case M_LOAD:
+    case M_SAVE:
+        if (pressed[KEY_ESCAPE]) {
+            state = M_MAIN;
+            break;
+        }
+        move_cursor(&slot, SAVE_SLOTS);
+        if (accept()) {
+            if (state == M_SAVE)
+                start_edit();
+            else if (slot_used[slot])
+                game_load(slot);
+        }
+        break;
+    case M_EDIT:
+        update_edit();
+        break;
+    case M_OPTIONS:
+        if (pressed[KEY_ESCAPE]) {
+            state = M_MAIN;
+            break;
+        }
+        move_cursor(&option, numoptions);
+        if (hit(KEY_LEFT))
+            change_option(-1);
+        else if (hit(KEY_RIGHT) || accept())
+            change_option(1);
+        break;
+    case M_CONFIRM_NEW:
+    case M_CONFIRM_QUIT:
+        if (pressed[KEY_ESCAPE]) {
+            state = M_MAIN;
+        } else if (pressed[KEY_ENTER]) {
+            if (state == M_CONFIRM_NEW)
+                game_new_game();
+            else
+                game_quit();
+        }
+        break;
+    case M_TEXT: {
+        int line = font_line_height(FONT_SMALL);
+        int page = 10 * line;
+        if (pressed[KEY_ESCAPE] || pressed[KEY_ENTER]) {
+            state = M_MAIN;
+            break;
+        }
+        if (hit(KEY_UP))
+            page_scroll -= line;
+        if (hit(KEY_DOWN))
+            page_scroll += line;
+        if (hit(KEY_PGUP))
+            page_scroll -= page;
+        if (hit(KEY_PGDN) || pressed[KEY_SPACE])
+            page_scroll += page;
+        if (pressed[KEY_HOME])
+            page_scroll = 0;
+        if (pressed[KEY_END])
+            page_scroll = page_max;
+        if (page_scroll > page_max)
+            page_scroll = page_max;
+        if (page_scroll < 0)
+            page_scroll = 0;
+        break;
+    }
+    }
+}
+
+/* --- drawing ---------------------------------------------------------------------- */
+
+static int nearest(const gfx_color *pal, int r, int g, int b)
+{
+    int best = 0;
+    long best_d = -1;
+    for (int i = 0; i < 256; i++) {
+        long dr = pal[i].r - r, dg = pal[i].g - g, db = pal[i].b - b;
+        long d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+        if (best_d < 0 || d < best_d) {
+            best_d = d;
+            best = i;
+        }
+    }
+    return best;
+}
+
+/* Rebuilds the color tables when the palette showing changes (only when
+   going between the title and the game). */
+static void map_palette(const gfx_color *pal)
+{
+    if (mapped && memcmp(pal, mapped_palette, sizeof mapped_palette) == 0)
+        return;
+    memcpy(mapped_palette, pal, sizeof mapped_palette);
+    mapped = true;
+    for (int i = 0; i < 256; i++)
+        dim[i] = (uint8_t)nearest(pal, pal[i].r * 3 / 10, pal[i].g * 3 / 10, pal[i].b * 3 / 10);
+    for (int i = 1; i < 256; i++)
+        skull_map[i] = (uint8_t)nearest(pal, skull.palette[i].r, skull.palette[i].g,
+                                        skull.palette[i].b);
+    col_light = (uint8_t)nearest(pal, 200, 200, 200);
+    col_dark = (uint8_t)nearest(pal, 60, 60, 60);
+}
+
+/* Darkens a box of the screen, so text over it reads well. */
+static void dim_box(int x, int y, int w, int h)
+{
+    if (x < 0) {
+        w += x;
+        x = 0;
+    }
+    if (y < 0) {
+        h += y;
+        y = 0;
+    }
+    if (x + w > SCREEN_W)
+        w = SCREEN_W - x;
+    if (y + h > SCREEN_H)
+        h = SCREEN_H - y;
+    for (int row = y; row < y + h; row++) {
+        uint8_t *p = gfx_framebuffer + row * SCREEN_W + x;
+        for (int i = 0; i < w; i++)
+            p[i] = dim[p[i]];
+    }
+}
+
+static void fill_box(int x, int y, int w, int h, uint8_t color)
+{
+    for (int row = y; row < y + h; row++)
+        if (row >= 0 && row < SCREEN_H)
+            for (int col = x; col < x + w; col++)
+                if (col >= 0 && col < SCREEN_W)
+                    gfx_framebuffer[row * SCREEN_W + col] = color;
+}
+
+/* The skull, centred on the row at y (its middle). */
+static void draw_skull(int x, int y)
+{
+    y -= skull.height / 2;
+    for (int row = 0; row < skull.height; row++) {
+        int sy = y + row;
+        if (sy < 0 || sy >= SCREEN_H)
+            continue;
+        for (int col = 0; col < skull.width; col++) {
+            uint8_t c = skull.pixels[row * skull.width + col];
+            int sx = x + col;
+            if (c && sx >= 0 && sx < SCREEN_W)
+                gfx_framebuffer[sy * SCREEN_W + sx] = skull_map[c];
+        }
+    }
+}
+
+static text_id item_text(item_id id)
+{
+    static const text_id texts[] = {
+        TXT_MENU_RESUME, TXT_MENU_NEW, TXT_MENU_LOAD, TXT_MENU_SAVE,
+        TXT_MENU_OPTIONS, TXT_MENU_HELP, TXT_MENU_STORY, TXT_MENU_QUIT
+    };
+    return texts[id];
+}
+
+static void draw_heading(int y, text_id text)
+{
+    int w = font_width(FONT_MEDIUM, T(text));
+    dim_box((SCREEN_W - w) / 2 - 8, y - 5, w + 16, font_cap_height(FONT_MEDIUM) + 10);
+    font_draw_centered(FONT_MEDIUM, y, T(text), TINT_GOLD);
+}
+
+static void draw_main(void)
+{
+    int width = 0;
+    for (int i = 0; i < numitems; i++) {
+        int w = font_width(FONT_MEDIUM, T(item_text(items[i])));
+        if (w > width)
+            width = w;
+    }
+    int cap = font_cap_height(FONT_MEDIUM);
+    int height = numitems * ITEM_STEP;
+    int x = (SCREEN_W - width) / 2 + 12;
+    int y = SCREEN_H - height - 12; /* low, under the logo on the title */
+    dim_box(x - 36, y - 8, width + 52, height + 12);
+    for (int i = 0; i < numitems; i++) {
+        int iy = y + i * ITEM_STEP;
+        bool off = items[i] == ITEM_SAVE && !game_can_save();
+        tint_id tint = off ? TINT_GRAY : i == item ? TINT_GOLD : TINT_CHROME;
+        font_draw(FONT_MEDIUM, x, iy, T(item_text(items[i])), tint);
+        if (i == item)
+            draw_skull(x - 30, iy + cap / 2);
+    }
+}
+
+static void draw_slots(void)
+{
+    char buf[32];
+    int cap = font_cap_height(FONT_SMALL);
+    draw_heading(24, state == M_LOAD ? TXT_MENU_LOAD : TXT_MENU_SAVE);
+    for (int i = 0; i < SAVE_SLOTS; i++) {
+        int y = 54 + i * SLOT_STEP;
+        int bx = 60, bw = 220, bh = cap + 8;
+        dim_box(bx, y - 4, bw, bh);
+        fill_box(bx, y - 4, bw, 1, col_dark);
+        fill_box(bx, y - 4 + bh - 1, bw, 1, col_dark);
+        bool editing = state == M_EDIT && i == slot;
+        if (editing) {
+            int end = font_draw(FONT_SMALL, bx + 6, y, edit, TINT_GOLD);
+            if ((tics / BLINK) % 2 == 0)
+                font_draw(FONT_SMALL, end + 1, y, "_", TINT_GOLD);
+        } else if (slot_used[i]) {
+            font_draw(FONT_SMALL, bx + 6, y, slot_desc[i], i == slot ? TINT_GOLD : TINT_CHROME);
+        } else {
+            font_draw(FONT_SMALL, bx + 6, y, T(TXT_MENU_EMPTY), TINT_GRAY);
+        }
+        if (slot_used[i] && !editing) {
+            snprintf(buf, sizeof buf, T(TXT_MENU_SLOT_LEVEL), slot_level[i]);
+            font_draw(FONT_SMALL, bx + bw - 6 - font_width(FONT_SMALL, buf), y, buf, TINT_GRAY);
+        }
+        if (i == slot)
+            draw_skull(bx - 28, y + cap / 2);
+    }
+    if (state == M_EDIT) {
+        const char *hint = T(TXT_MENU_SAVE_HINT);
+        int w = font_width(FONT_SMALL, hint);
+        dim_box((SCREEN_W - w) / 2 - 6, 176, w + 12, cap + 8);
+        font_draw_centered(FONT_SMALL, 180, hint, TINT_CHROME);
+    }
+}
+
+static const char *option_value(option_id id)
+{
+    static const text_id details[DETAIL_COUNT] = {
+        TXT_OPT_DETAIL_HIGH, TXT_OPT_DETAIL_LOW, TXT_OPT_DETAIL_POTATO
+    };
+    bool on = false;
+    switch (id) {
+    case OPT_DETAIL:
+        return T(details[settings.detail]);
+    case OPT_RUN:
+        on = settings.always_run;
+        break;
+    case OPT_FPS:
+        on = settings.show_fps;
+        break;
+    case OPT_FULLSCREEN:
+        on = settings.fullscreen;
+        break;
+    default:
+        break;
+    }
+    return T(on ? TXT_OPT_ON : TXT_OPT_OFF);
+}
+
+static void draw_options(void)
+{
+    static const text_id labels[NUM_OPTIONS] = {
+        TXT_OPT_DETAIL, TXT_OPT_RUN, TXT_OPT_FPS, TXT_OPT_FULLSCREEN
+    };
+    int cap = font_cap_height(FONT_MEDIUM);
+    int x = 38, right = SCREEN_W - 10;
+    int y = 64;
+    draw_heading(24, TXT_MENU_OPTIONS);
+    dim_box(x - 36, y - 8, right - x + 44, numoptions * ITEM_STEP + 12);
+    for (int i = 0; i < numoptions; i++) {
+        int iy = y + i * ITEM_STEP;
+        const char *value = option_value(options[i]);
+        font_draw(FONT_MEDIUM, x, iy, T(labels[options[i]]), i == option ? TINT_GOLD : TINT_CHROME);
+        font_draw(FONT_MEDIUM, right - font_width(FONT_MEDIUM, value), iy, value, TINT_RED);
+        if (i == option)
+            draw_skull(x - 30, iy + cap / 2);
+    }
+}
+
+static void draw_confirm(void)
+{
+    const char *question = T(state == M_CONFIRM_NEW ? TXT_MENU_CONFIRM_NEW : TXT_MENU_CONFIRM_QUIT);
+    const char *answer = T(TXT_MENU_YES_NO);
+    int w = font_width(FONT_SMALL, question);
+    if (font_width(FONT_SMALL, answer) > w)
+        w = font_width(FONT_SMALL, answer);
+    dim_box((SCREEN_W - w) / 2 - 12, 80, w + 24, 40);
+    font_draw_centered(FONT_SMALL, 90, question, TINT_CHROME);
+    font_draw_centered(FONT_SMALL, 106, answer, TINT_GOLD);
+}
+
+static void draw_page(void)
+{
+    const int top = 30, bottom = 180, x = 16, width = SCREEN_W - 40;
+    int line = font_line_height(FONT_SMALL);
+    gfx_clear(COL_PANEL);
+    font_draw_centered(FONT_MEDIUM, 8, T(page_title), TINT_GOLD);
+    int lines = font_draw_wrapped_clipped(FONT_SMALL, x, top + 2 - page_scroll, width,
+                                          page_text, TINT_CHROME, top, bottom);
+    page_max = lines * line - (bottom - top) + 4;
+    if (page_max < 0)
+        page_max = 0;
+    /* Scroll bar. */
+    if (page_max > 0) {
+        int track = bottom - top;
+        int thumb = track * (bottom - top) / (lines * line + 4);
+        if (thumb < 8)
+            thumb = 8;
+        int ty = top + (track - thumb) * page_scroll / page_max;
+        fill_box(SCREEN_W - 14, top, 4, track, col_dark);
+        fill_box(SCREEN_W - 14, ty, 4, thumb, col_light);
+    }
+    font_draw_centered(FONT_SMALL, 189, T(TXT_MENU_TEXT_HINT), TINT_GRAY);
+}
+
+void menu_draw(const gfx_color *palette)
+{
+    if (state == M_CLOSED)
+        return;
+    map_palette(palette);
+    switch (state) {
+    case M_MAIN:
+        draw_main();
+        break;
+    case M_LOAD:
+    case M_SAVE:
+    case M_EDIT:
+        draw_slots();
+        break;
+    case M_OPTIONS:
+        draw_options();
+        break;
+    case M_CONFIRM_NEW:
+    case M_CONFIRM_QUIT:
+        draw_confirm();
+        break;
+    case M_TEXT:
+        draw_page();
+        break;
+    case M_CLOSED:
+        break;
+    }
+}

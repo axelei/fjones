@@ -1,0 +1,30 @@
+TECLAS
+
+ARRIBA / ABAJO o W / S: andar adelante y atrás
+IZQUIERDA / DERECHA: girar
+A / D o , / .: paso lateral
+ALT + IZQUIERDA / DERECHA: paso lateral
+MAYÚSCULAS (pulsada): correr, o andar si CORRER SIEMPRE está activado
+CTRL: disparar
+ESPACIO o E: abrir puertas, subir a montacargas
+1 2 3: cuchillo, pistola, escopeta
+ESC: menú (el juego espera)
+F5: cambiar el nivel de detalle
+F12: mostrar u ocultar las imágenes por segundo
+F11 o ALT + ENTER: pantalla completa o ventana (no en DOS)
+
+CÓMO SE JUEGA
+
+Encuentra la salida de cada nivel y úsala. Algunas puertas están cerradas: las abre la tarjeta roja o la amarilla, y las tarjetas solo sirven en el nivel donde las encontraste.
+
+Los zombis pegan fuerte de cerca. Los policías mutantes disparan desde lejos: no te quedes quieto y aprovecha las esquinas. Tus disparos apuntan arriba y abajo solos; basta con girar hacia el objetivo.
+
+Los barriles explotan si les disparas. La explosión hace daño a todo lo que esté cerca, a ti también, y lanza las cosas por los aires. Un barril puede hacer estallar el siguiente.
+
+Los botiquines devuelven 25 de salud. Los cargadores dan balas y las cajas de cartuchos, cartuchos. La escopeta está escondida en algún nivel.
+
+Lo que llevas te acompaña de un nivel al siguiente. Si mueres, empiezas el nivel otra vez con lo que tenías al entrar.
+
+GUARDAR
+
+GUARDAR PARTIDA, en el menú, guarda la partida tal como está en una de seis ranuras. Escribe un nombre y pulsa ENTER. CARGAR PARTIDA te devuelve allí.

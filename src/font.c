@@ -13,6 +13,7 @@
 
 #include <stdint.h>
 #include <stdlib.h>
+#include <limits.h>
 #include <string.h>
 
 #include "pak.h"
@@ -222,7 +223,8 @@ int font_draw_centered(font_id font, int y, const char *text, tint_id tint)
     return x;
 }
 
-int font_draw_wrapped(font_id font, int x, int y, int width, const char *text, tint_id tint)
+static int wrapped(font_id font, int x, int y, int width, const char *text, tint_id tint,
+                   int top, int bottom)
 {
     const font_t *f = &fonts[font];
     int lines = 0;
@@ -242,7 +244,9 @@ int font_draw_wrapped(font_id font, int x, int y, int width, const char *text, t
             while (*p == ' ')
                 p++;
         }
-        draw_n(f, x, y + lines * font_line_height(font), line, (size_t)(end - line), tint);
+        int ly = y + lines * font_line_height(font);
+        if (ly - f->ascent >= top && ly - f->ascent + f->height <= bottom)
+            draw_n(f, x, ly, line, (size_t)(end - line), tint);
         lines++;
         line = p;
         if (*line == '\n')
@@ -252,6 +256,17 @@ int font_draw_wrapped(font_id font, int x, int y, int width, const char *text, t
                 line++;
     }
     return lines;
+}
+
+int font_draw_wrapped(font_id font, int x, int y, int width, const char *text, tint_id tint)
+{
+    return wrapped(font, x, y, width, text, tint, INT_MIN, INT_MAX);
+}
+
+int font_draw_wrapped_clipped(font_id font, int x, int y, int width, const char *text,
+                              tint_id tint, int top, int bottom)
+{
+    return wrapped(font, x, y, width, text, tint, top, bottom);
 }
 
 int font_width(font_id font, const char *text)

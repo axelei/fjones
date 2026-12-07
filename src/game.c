@@ -9,6 +9,7 @@
 #include "hud.h"
 #include "image.h"
 #include "lang.h"
+#include "menu.h"
 #include "pak.h"
 #include "platform.h"
 #include "play.h"
@@ -46,11 +47,15 @@ static player_stats_t carried;            /* kept from the previous level */
 static bool new_game;
 static int exit_timer;
 static const char *fatal_error;
+#define NO_LOAD (-2)
+static int pending_load = NO_LOAD;  /* slot loaded on entering SCENE_PLAY */
+static int autosave_level;          /* level the hidden save holds, or 0 */
+static const char *title_note;      /* shown on the title for a while */
 
 static bool keys_down[KEY_COUNT], keys_pressed[KEY_COUNT];
 static int turnheld;
 
-static bool show_fps = true;
+settings_t settings = { DETAIL_HIGH, false, true, false };
 static int fps = -1;
 static unsigned fps_frames;
 static uint32_t fps_start;
@@ -91,6 +96,10 @@ static const char *start_level(void)
         return err;
     new_game = false;
     carried = player.stats; /* what a restart after dying starts with */
+    /* The hidden save: dying brings the player back here. */
+    char save[512];
+    game_save_path(AUTO_SLOT, save, sizeof save);
+    autosave_level = p_save_game(save, "", level, &carried) ? level : 0;
     snprintf(msg, sizeof msg, T(TXT_LEVEL_START), level, level_names[level - 1]);
     player.message = msg;
     player.message_tics = 3 * GAME_TICK_HZ;
@@ -98,9 +107,44 @@ static const char *start_level(void)
     return NULL;
 }
 
+/* Loads a saved game (pending_load). On failure the level is gone, and the
+   title shows what happened. */
+static bool load_level(void)
+{
+    static char msg[80];
+    char path[512];
+    int slot = pending_load, lvl;
+    player_stats_t entered;
+    pending_load = NO_LOAD;
+    game_save_path(slot, path, sizeof path);
+    if (p_load_game(path, &lvl, &entered) != NULL || lvl > NUM_LEVELS) {
+        p_free_level();
+        title_note = T(TXT_GAME_LOAD_FAILED);
+        return false;
+    }
+    level = lvl;
+    carried = entered;
+    new_game = false;
+    exit_timer = 0;
+    if (slot == AUTO_SLOT) {
+        snprintf(msg, sizeof msg, T(TXT_LEVEL_START), level, level_names[level - 1]);
+        player.message = msg;
+    } else {
+        /* The hidden save is of another level or game now: dying restarts
+           this level from what the player entered it with. */
+        autosave_level = 0;
+        player.message = T(TXT_GAME_LOADED);
+    }
+    player.message_tics = 3 * GAME_TICK_HZ;
+    return true;
+}
+
 static void enter_scene(scene_id id)
 {
-    if (id == SCENE_PLAY && (fatal_error = start_level()) != NULL) {
+    if (id == SCENE_PLAY && pending_load != NO_LOAD) {
+        if (!load_level())
+            id = SCENE_TITLE;
+    } else if (id == SCENE_PLAY && (fatal_error = start_level()) != NULL) {
         /* Every level loaded at startup, so this only fails if the data
            changed underneath us: fade out and report it. */
         quitting = true;
@@ -111,6 +155,7 @@ static void enter_scene(scene_id id)
     }
     scene = id;
     scene_tick = 0;
+    menu_close();
     fade = 0;
     leaving = false;
     fps = -1;
@@ -147,6 +192,106 @@ static const char *check_levels(void)
     return NULL;
 }
 
+/* --- settings and saves ----------------------------------------------------------- */
+
+static void settings_path(char *buf, size_t size)
+{
+    snprintf(buf, size, "%sFJONES.CFG", plat_save_dir());
+}
+
+static void load_settings(void)
+{
+    char path[512], line[64];
+    settings_path(path, sizeof path);
+    FILE *f = fopen(path, "r");
+    if (f) {
+        while (fgets(line, sizeof line, f)) {
+            int v;
+            if (sscanf(line, "detail = %d", &v) == 1 && v >= 0 && v < DETAIL_COUNT)
+                settings.detail = v;
+            else if (sscanf(line, "always_run = %d", &v) == 1)
+                settings.always_run = v != 0;
+            else if (sscanf(line, "show_fps = %d", &v) == 1)
+                settings.show_fps = v != 0;
+            else if (sscanf(line, "fullscreen = %d", &v) == 1)
+                settings.fullscreen = v != 0;
+        }
+        fclose(f);
+    }
+    r_set_detail(settings.detail);
+    /* Full screen is set on the first update: the window isn't open yet. */
+}
+
+void game_apply_settings(void)
+{
+    r_set_detail(settings.detail);
+    if (plat_fullscreen() >= 0 && settings.fullscreen != (plat_fullscreen() == 1))
+        plat_set_fullscreen(settings.fullscreen);
+    char path[512];
+    settings_path(path, sizeof path);
+    FILE *f = fopen(path, "w");
+    if (f) {
+        fprintf(f, "detail = %d\nalways_run = %d\nshow_fps = %d\nfullscreen = %d\n",
+                settings.detail, settings.always_run, settings.show_fps, settings.fullscreen);
+        fclose(f);
+    }
+}
+
+void game_save_path(int slot, char *buf, size_t size)
+{
+    if (slot == AUTO_SLOT)
+        snprintf(buf, size, "%sFJAUTO.SAV", plat_save_dir());
+    else
+        snprintf(buf, size, "%sFJSAVE%d.SAV", plat_save_dir(), slot);
+}
+
+bool game_in_level(void)
+{
+    return scene == SCENE_PLAY;
+}
+
+bool game_can_save(void)
+{
+    return scene == SCENE_PLAY && !player.dead && !exit_timer;
+}
+
+const char *game_level_name(void)
+{
+    return level >= 1 ? level_names[level - 1] : "";
+}
+
+void game_new_game(void)
+{
+    menu_close();
+    new_game = true;
+    next_level = 1;
+    pending_load = NO_LOAD;
+    leave_to(SCENE_PLAY);
+}
+
+void game_load(int slot)
+{
+    menu_close();
+    pending_load = slot;
+    leave_to(SCENE_PLAY);
+}
+
+void game_save(int slot, const char *description)
+{
+    char path[512];
+    game_save_path(slot, path, sizeof path);
+    bool ok = p_save_game(path, description, level, &carried);
+    player.message = T(ok ? TXT_GAME_SAVED : TXT_GAME_SAVE_FAILED);
+    player.message_tics = 2 * GAME_TICK_HZ;
+}
+
+void game_quit(void)
+{
+    menu_close();
+    quitting = true;
+    leave_to(scene);
+}
+
 const char *game_init(const char *lang)
 {
     const char *err;
@@ -162,8 +307,10 @@ const char *game_init(const char *lang)
         (err = p_init_weapons()) ||
         (err = p_init_effects()) ||
         (err = p_init_monsters()) ||
+        (err = menu_init()) ||
         (err = check_levels()))
         return err;
+    load_settings();
     enter_scene(SCENE_TITLE);
     return NULL;
 }
@@ -171,6 +318,7 @@ const char *game_init(const char *lang)
 void game_shutdown(void)
 {
     p_free_level();
+    menu_shutdown();
     hud_free();
     r_shutdown();
     image_free(&title);
@@ -195,7 +343,8 @@ static void build_ticcmd(ticcmd_t *cmd)
     static const int sidemove[2] = { 24, 40 };
     static const int angleturn[3] = { 640, 1280, 320 }; /* normal, run, slow start */
 
-    int speed = keys_down[KEY_LSHIFT] || keys_down[KEY_RSHIFT];
+    /* Shift runs, or walks with "always run" on. */
+    int speed = (keys_down[KEY_LSHIFT] || keys_down[KEY_RSHIFT]) != settings.always_run;
     bool left = keys_down[KEY_LEFT], right = keys_down[KEY_RIGHT];
     memset(cmd, 0, sizeof *cmd);
 
@@ -241,13 +390,15 @@ static void update_play(void)
         static const text_id names[DETAIL_COUNT] = {
             TXT_DETAIL_HIGH, TXT_DETAIL_LOW, TXT_DETAIL_POTATO
         };
-        int detail = (r_detail() + 1) % DETAIL_COUNT;
-        r_set_detail(detail);
-        player.message = T(names[detail]);
+        settings.detail = (settings.detail + 1) % DETAIL_COUNT;
+        game_apply_settings();
+        player.message = T(names[settings.detail]);
         player.message_tics = 2 * GAME_TICK_HZ;
     }
-    if (keys_pressed[KEY_F12])
-        show_fps = !show_fps;
+    if (keys_pressed[KEY_F12]) {
+        settings.show_fps = !settings.show_fps;
+        game_apply_settings();
+    }
 
     ticcmd_t cmd;
     build_ticcmd(&cmd);
@@ -274,7 +425,13 @@ static void update_play(void)
         player.message = T(TXT_DEATH);
         player.message_tics = 2;
         if (confirm_pressed() || keys_pressed[KEY_CTRL]) {
-            next_level = level;
+            /* Back to the hidden save made on entering the level; if it
+               isn't this level's (a saved game was loaded since), the
+               level starts again with what the player entered it with. */
+            if (autosave_level == level)
+                pending_load = AUTO_SLOT;
+            else
+                next_level = level;
             leave_to(SCENE_PLAY);
         }
         return;
@@ -293,6 +450,12 @@ static bool confirm_pressed(void)
 
 bool game_update(void)
 {
+    static bool screen_set;
+    if (!screen_set) {
+        screen_set = true;
+        if (settings.fullscreen && plat_fullscreen() == 0)
+            plat_set_fullscreen(true);
+    }
     read_keys();
     scene_tick++;
 
@@ -307,26 +470,27 @@ bool game_update(void)
     if (fade < FADE_TICKS)
         fade++;
 
+    if (title_note && scene_tick > 3 * GAME_TICK_HZ)
+        title_note = NULL;
+    if (menu_active()) {
+        /* The game waits while the menu is up. */
+        menu_update(keys_pressed, keys_down);
+        return true;
+    }
     switch (scene) {
     case SCENE_TITLE:
-        if (keys_pressed[KEY_ESCAPE]) {
-            quitting = true;
-            leave_to(SCENE_TITLE);
-        } else if (confirm_pressed()) {
-            new_game = true;
-            next_level = 1;
-            leave_to(SCENE_PLAY);
-        }
+        if (keys_pressed[KEY_ESCAPE] || confirm_pressed())
+            menu_open();
         break;
     case SCENE_PLAY:
         if (keys_pressed[KEY_ESCAPE])
-            leave_to(SCENE_TITLE);
+            menu_open();
         else
             update_play();
         break;
     case SCENE_INTERMISSION:
         if (keys_pressed[KEY_ESCAPE]) {
-            leave_to(SCENE_TITLE);
+            menu_open();
         } else if (confirm_pressed()) {
             /* `level` stays as it is while this screen fades out. */
             next_level = level + 1;
@@ -334,7 +498,9 @@ bool game_update(void)
         }
         break;
     case SCENE_WIN:
-        if (keys_pressed[KEY_ESCAPE] || confirm_pressed())
+        if (keys_pressed[KEY_ESCAPE])
+            menu_open();
+        else if (confirm_pressed())
             leave_to(SCENE_TITLE);
         break;
     }
@@ -356,7 +522,7 @@ static void draw_heading(int y, const char *text, tint_id tint)
 
 static void draw_prompt(int y)
 {
-    if (!leaving && (scene_tick / BLINK_TICKS) % 2 == 0)
+    if (!leaving && !menu_active() && (scene_tick / BLINK_TICKS) % 2 == 0)
         font_draw_centered(FONT_SMALL, y, T(TXT_PRESS_ENTER), TINT_CHROME);
 }
 
@@ -373,7 +539,20 @@ static void draw_title(void)
     /* The game's name, a separate picture so each language can have its
        own (lang/<code>/gfx/logo.png). It uses the title's palette, with
        color 0 transparent. */
-    gfx_blit_masked((SCREEN_W - logo.width) / 2, LOGO_Y, logo.width, logo.height, logo.pixels);
+    if (!menu_active()) {
+        gfx_blit_masked((SCREEN_W - logo.width) / 2, LOGO_Y, logo.width, logo.height, logo.pixels);
+    } else {
+        /* Half size, leaving room for the menu under it. */
+        int w = logo.width / 2, h = logo.height / 2, x0 = (SCREEN_W - w) / 2;
+        for (int y = 0; y < h && LOGO_Y + 2 + y < SCREEN_H; y++)
+            for (int x = 0; x < w; x++) {
+                uint8_t c = logo.pixels[(y * 2) * logo.width + x * 2];
+                if (c)
+                    gfx_framebuffer[(LOGO_Y + 2 + y) * SCREEN_W + x0 + x] = c;
+            }
+    }
+    if (title_note && !menu_active())
+        font_draw_centered(FONT_SMALL, 170, title_note, TINT_RED);
     draw_prompt(182);
 }
 
@@ -415,15 +594,20 @@ static void draw_play(void)
         fps_frames = 0;
         fps_start = now;
     }
-    hud_draw(&player, show_fps ? fps : -1);
+    hud_draw(&player, settings.show_fps ? fps : -1);
 }
 
 void game_draw(void)
 {
-    const gfx_color *palette = scene == SCENE_TITLE ? title.palette
+    const gfx_color *palette = menu_fullscreen()    ? game_palette
+                             : scene == SCENE_TITLE ? title.palette
                              : scene == SCENE_WIN   ? win.palette
                                                     : game_palette;
     font_set_palette(palette);
+    if (menu_fullscreen()) {
+        menu_draw(palette);
+        goto set_palette;
+    }
     switch (scene) {
     case SCENE_TITLE:
         draw_title();
@@ -438,10 +622,12 @@ void game_draw(void)
         draw_win();
         break;
     }
+    menu_draw(palette);
 
     /* Hurt: the picture flashes red, more for more damage (out of 256). */
+set_palette:;
     int red = 0;
-    if (scene == SCENE_PLAY && player.damagecount > 0)
+    if (scene == SCENE_PLAY && !menu_fullscreen() && player.damagecount > 0)
         red = player.damagecount * 8 > 200 ? 200 : player.damagecount * 8;
     for (int i = 0; i < 256; i++) {
         int r = palette[i].r + (255 - palette[i].r) * red / 256;

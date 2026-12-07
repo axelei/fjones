@@ -1,0 +1,65 @@
+#ifndef FJ_MENU_H
+#define FJ_MENU_H
+
+/*
+ * The menus, Doom style: a list of big items with a skull for a cursor,
+ * drawn over whatever is showing (the title, or the game, which waits).
+ *
+ *   main     resume (in a game), new game, load, save, options, help,
+ *            story, quit
+ *   load     six slots; save: the same, then the slot's name is typed
+ *   options  detail, always run, show FPS, full screen
+ *   help, story   a page of text that scrolls (text/help.txt and
+ *            text/story.txt, translatable)
+ *
+ * The menu calls back into the game (game.c) for what it can't do itself.
+ */
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#include "gfx.h"
+
+#define SAVE_SLOTS 6
+#define AUTO_SLOT  (-1) /* the hidden save made on entering a level */
+
+const char *menu_init(void);
+void menu_shutdown(void);
+
+void menu_open(void);
+void menu_close(void);
+bool menu_active(void);
+/* A page of text is up: it covers the whole screen, in the game palette. */
+bool menu_fullscreen(void);
+/* One tic of input: keys pressed this tic and keys held. */
+void menu_update(const bool *pressed, const bool *down);
+/* Draws the menu over the screen, which shows `palette`. */
+void menu_draw(const gfx_color *palette);
+
+/* --- implemented by the game ---------------------------------------------------- */
+
+/* A level is being played (resume makes sense), and it can be saved now. */
+bool game_in_level(void);
+bool game_can_save(void);
+/* The current level's name, the suggested name of a save. */
+const char *game_level_name(void);
+/* File of a save slot (0..SAVE_SLOTS-1, or AUTO_SLOT). */
+void game_save_path(int slot, char *buf, size_t size);
+void game_new_game(void);
+void game_load(int slot);
+/* Saves to the slot; shows "game saved" or the failure. */
+void game_save(int slot, const char *description);
+void game_quit(void);
+
+/* Settings, kept in a file by the game. */
+typedef struct {
+    int detail;        /* DETAIL_HIGH .. DETAIL_POTATO */
+    bool always_run;
+    bool show_fps;
+    bool fullscreen;
+} settings_t;
+extern settings_t settings;
+/* Applies the settings and writes them to the file. */
+void game_apply_settings(void);
+
+#endif

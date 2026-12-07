@@ -96,6 +96,26 @@ static void set_anim(mobj_t *mo, const anim_t *a)
     show_frame(mo);
 }
 
+int p_monster_anim(const mobj_t *mo)
+{
+    const monsterinfo_t *m = mo->info->monster;
+    const anim_t *a = mo->anim;
+    return a == &m->idle ? 0 : a == &m->walk ? 1 : a == &m->attack ? 2 : a == &m->death ? 3 : -1;
+}
+
+bool p_set_monster_anim(mobj_t *mo, int which, int frame, int tics)
+{
+    monsterinfo_t *m = mo->info->monster;
+    const anim_t *anims[4] = { &m->idle, &m->walk, &m->attack, &m->death };
+    if (which < 0 || which > 3 || frame < 0 || frame >= anims[which]->frames)
+        return false;
+    mo->anim = anims[which];
+    mo->frame = frame;
+    mo->tics = tics;
+    show_frame(mo);
+    return true;
+}
+
 /* --- movement -------------------------------------------------------------------- */
 
 enum { DI_EAST, DI_NORTHEAST, DI_NORTH, DI_NORTHWEST, DI_WEST, DI_SOUTHWEST, DI_SOUTH,
