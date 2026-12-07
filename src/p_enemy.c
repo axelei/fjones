@@ -592,6 +592,136 @@ void p_run_missiles(void)
     }
 }
 
+/* --- grenades -------------------------------------------------------------------- */
+
+/* Quake's grenade, in map units at 35 tics a second: thrown at 600 a
+   second forward and 200 up, pulled down by 800 a second squared. A
+   bounce keeps all the speed along a surface and half of it into the
+   surface (Quake's overbounce of 1.5); landing slower than 60 a second
+   up, it stops dead. The fuse burns from the launch. */
+#define GRENADE_SPEED   ((600 << FRACBITS) / 35)
+#define GRENADE_UP      ((200 << FRACBITS) / 35)
+#define GRENADE_GRAVITY ((800 << FRACBITS) / (35 * 35))
+#define GRENADE_STOP    ((60 << FRACBITS) / 35)
+#define GRENADE_FUSE    (35 * 5 / 2)
+#define GRENADE_Z       (32 * FRACUNIT) /* launched from this high */
+
+void p_spawn_grenade(mobj_t *source, angle_t angle, fixed_t slope)
+{
+    const mobjinfo_t *info = p_find_mobjinfo("grenade");
+    mobj_t *mo = info ? p_spawn_mobj(source->x, source->y, info) : NULL;
+    if (!mo)
+        return;
+    mo->z = source->z + GRENADE_Z;
+    if (mo->z + mo->height > mo->ceilingz)
+        mo->z = mo->ceilingz - mo->height;
+    mo->angle = angle;
+    mo->momx = fixed_mul(GRENADE_SPEED, finecosine[angle >> ANGLETOFINESHIFT]);
+    mo->momy = fixed_mul(GRENADE_SPEED, finesine[angle >> ANGLETOFINESHIFT]);
+    mo->momz = GRENADE_UP + fixed_mul(slope, GRENADE_SPEED); /* auto-aim tilts the throw */
+    mo->target = source;     /* the owner: gets the blame */
+    mo->waittics = GRENADE_FUSE;
+    mo->movecount = 0;       /* 1 once it has left the owner, who can then set it off */
+    mo->tics = info->anim_tics;
+}
+
+static void grenade_explode(mobj_t *mo)
+{
+    /* Just like a barrel. Things it kills or sets off are only marked. */
+    p_spawn_effect(mo->x, mo->y, mo->z + 32 * FRACUNIT, p_find_mobjinfo("explosion"));
+    sound_start(mo, SFX_GRENADE_EXPLODE);
+    radius_attack(mo, mo->target, BLAST);
+    p_remove_mobj(mo);
+}
+
+/* Bounces the horizontal speed off a surface facing `normal` (either way
+   round: the result is the same). */
+static void bounce(mobj_t *mo, angle_t normal)
+{
+    fixed_t nx = finecosine[normal >> ANGLETOFINESHIFT], ny = finesine[normal >> ANGLETOFINESHIFT];
+    fixed_t dot = fixed_mul(mo->momx, nx) + fixed_mul(mo->momy, ny);
+    fixed_t k = dot + dot / 2;
+    mo->momx -= fixed_mul(k, nx);
+    mo->momy -= fixed_mul(k, ny);
+}
+
+static bool touches(const mobj_t *a, const mobj_t *b)
+{
+    fixed_t d = a->radius + b->radius;
+    return abs(a->x - b->x) < d && abs(a->y - b->y) < d &&
+           a->z < b->z + b->height && a->z + a->height > b->z;
+}
+
+void p_run_grenades(void)
+{
+    for (mobj_t *mo = mobjs, *next; mo; mo = next) {
+        next = mo->next;
+        if (!(mo->flags & MF_GRENADE))
+            continue;
+        if (--mo->waittics <= 0) {
+            grenade_explode(mo);
+            continue;
+        }
+        if (!mo->movecount && (!mo->target || !touches(mo, mo->target)))
+            mo->movecount = 1; /* clear of the owner, who can now set it off */
+        if (!mo->momx && !mo->momy && !mo->momz && mo->z <= mo->floorz) {
+            /* Lying still: whatever walks into it sets it off, as in Quake. */
+            mobj_t *t;
+            for (t = mobjs; t; t = t->next)
+                if (t != mo && (t->flags & MF_SHOOTABLE) && (mo->movecount || t != mo->target) &&
+                    touches(mo, t))
+                    break;
+            if (t)
+                grenade_explode(mo);
+            continue;
+        }
+        if (--mo->tics <= 0) { /* tumbling */
+            mo->frame = (mo->frame + 1) % mo->info->numanim;
+            mo->sprite = r_sprite_num(mo->info->anim[mo->frame]);
+            mo->tics = mo->info->anim_tics;
+        }
+        mo->momz -= GRENADE_GRAVITY;
+        /* In steps no longer than its width, so it can't skip through
+           a thin wall or a monster. */
+        fixed_t big = abs(mo->momx) > abs(mo->momy) ? abs(mo->momx) : abs(mo->momy);
+        if (abs(mo->momz) > big)
+            big = abs(mo->momz);
+        int steps = 1 + big / (2 * mo->radius);
+        if (steps > 8)
+            steps = 8;
+        for (int i = 0; i < steps; i++) {
+            if (!mo->movecount && (!mo->target || !touches(mo, mo->target)))
+                mo->movecount = 1;
+            mobj_t *thing;
+            const line_t *wall;
+            gmove_t r = p_grenade_move(mo, mo->x + mo->momx / steps, mo->y + mo->momy / steps,
+                                       mo->z + mo->momz / steps, !mo->movecount, &thing, &wall);
+            if (r == GM_OK)
+                continue;
+            if (r == GM_THING && (thing->flags & MF_SHOOTABLE)) {
+                grenade_explode(mo); /* a monster, the player or a barrel */
+                break;
+            }
+            if (r == GM_FLOOR && mo->momz < 0) {
+                mo->z = mo->floorz;
+                mo->momz = -mo->momz / 2;
+                if (mo->momz < GRENADE_STOP) {
+                    mo->momx = mo->momy = mo->momz = 0; /* comes to rest */
+                    break;
+                }
+            } else if (r == GM_CEILING && mo->momz > 0) {
+                mo->momz = -mo->momz / 2;
+            } else if (r == GM_WALL) {
+                bounce(mo, vector_to_angle(wall->dx, wall->dy) + ANG90);
+            } else if (r == GM_THING) {
+                bounce(mo, vector_to_angle(mo->x - thing->x, mo->y - thing->y));
+            }
+            sound_start(mo, SFX_GRENADE_BOUNCE);
+            break; /* the rest of this tic's move is lost in the bounce */
+        }
+    }
+}
+
 /* --- noise ------------------------------------------------------------------------- */
 
 static unsigned *heard;   /* per sector: noise number it was reached by */

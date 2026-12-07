@@ -289,9 +289,50 @@ def build_weapons():
         weapon_frame(load("shotgun_open"), R), weapon_frame(load("shotgun_load"), LR),
         flash(recoil, 38 + 3, 20 - 8, 13))
 
+    # The grenade launcher, held pointing up and left like the shotgun; it
+    # kicks up on firing, then breaks open to take the next grenade.
+    launcher = load("launcher")
+    recoil = weapon_frame(launcher, R, 4, -10)
+    out["w_gl"], out["w_gl2"], out["w_gl3"], out["w_glflash"] = fit(LOWER,
+        weapon_frame(launcher, R), recoil, weapon_frame(load("launcher_load"), R),
+        flash(recoil, 22 + 4, 42 - 10, 10))
+
     for name, pic in out.items():
         pic.save(DATA / "sprites" / f"{name}.png")
+    build_arms_icon()
     return len(out)
+
+
+def build_arms_icon():
+    """Slot 4 of the status bar's weapon icons (data/hud/arms.png, 24x12
+    a slot, its number on the left) becomes the grenade launcher."""
+    path = DATA / "hud" / "arms.png"
+    arms = Pic.load(path)
+    x0, w, h = 3 * 24 + 7, 24 - 7, 12
+    bg = arms.get(3 * 24 + 23, 0)
+    for y in range(h):
+        for x in range(w):
+            arms.set(x0 + x, y, bg)
+    icon = Pic.load(ART / "props" / "p_glaunch.png")
+    icon = icon.crop(*icon.bbox())
+    icon = scaled(icon, 9)
+    if icon.w > w:
+        icon = scaled(icon, max(1, icon.h * w // icon.w))
+    # Flat like the others: the shotgun icon's grey for metal, its brown
+    # for wood (the reddish pixels of the picture).
+    from collections import Counter
+    shotgun = Counter(arms.get(2 * 24 + 7 + x, y)[:3] for y in range(h) for x in range(w))
+    shotgun.pop(bg[:3], None)
+    (grey, _), (brown, _) = shotgun.most_common(2)
+    if sum(brown) > sum(grey):
+        grey, brown = brown, grey
+    ox, oy = x0 + (w - icon.w) // 2, (h - icon.h) // 2
+    for y in range(icon.h):
+        for x in range(icon.w):
+            r, g, b, a = icon.get(x, y)
+            if a >= 128:
+                arms.set(ox + x, oy + y, (brown if r > g + 25 else grey) + (255,))
+    arms.save(path)
 
 
 # --- props ---------------------------------------------------------------------------
@@ -307,7 +348,9 @@ PROPS = {"lamp": None, "column": None, "barrel": 36,
          # rock and indoors
          "micstand": 56, "guitar": 44, "drums": 40, "tv": 30, "plant": 44, "cooler": 52,
          # trees
-         "deadtree": None, "deadtree2": None, "oak": None, "palm": None}
+         "deadtree": None, "deadtree2": None, "oak": None, "palm": None,
+         # pickups: the grenade launcher and a crate of grenades
+         "p_glaunch": None, "p_grenades": 20}
 
 
 def scaled(pic, height):
@@ -556,11 +599,22 @@ def build_effects():
     # The gazer's energy ball, flying, and its burst (32x32 drawn).
     balls = [scaled(load(f"ball{n}"), 16) for n in (1, 2, 3)]
     zaps = [scaled(load(f"zap{n}"), 24) for n in (1, 2, 3, 4)]
+    # A launched grenade tumbling end over end: a quarter turn a frame.
+    gren = load("grenade")
+    gren = scaled(gren.crop(*gren.bbox()), 6)
+    grens = [gren]
+    for _ in range(3):
+        g = grens[-1]
+        r = Pic(g.h, g.w)
+        for y in range(g.h):
+            for x in range(g.w):
+                r.set(g.h - 1 - y, x, g.get(x, y))
+        grens.append(r)
     for name, frames in (("puff", puffs), ("spark", sparks), ("blood", blood),
-                         ("boom", booms), ("ball", balls), ("zap", zaps)):
+                         ("boom", booms), ("ball", balls), ("zap", zaps), ("gren", grens)):
         for i, pic in enumerate(frames):
             pic.save(DATA / "sprites" / f"{name}{i + 1}.png")
-    return len(puffs) + len(sparks) + len(blood) + len(booms) + len(balls) + len(zaps)
+    return len(puffs) + len(sparks) + len(blood) + len(booms) + len(balls) + len(zaps) + len(grens)
 
 
 # --- menu -------------------------------------------------------------------------

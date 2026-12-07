@@ -31,7 +31,7 @@ placeholder art first. See *Requirements* below for the tools they need.
 | Shift | run (walk, with *always run* on) |
 | Space / E | use (open doors, call lifts, press the exit) |
 | Ctrl | fire (hold to keep firing) |
-| 1-6 | select weapon: 1 knife, 2 pistol, 3 double-barrel shotgun (4-6 not yet) |
+| 1-6 | select weapon: 1 knife, 2 pistol, 3 double-barrel shotgun, 4 grenade launcher (5-6 not yet) |
 | F5 | detail: high (320 columns), low (160), potato (80); also in Options |
 | F12 | frame counter on/off |
 | Esc | menu (the game waits); Esc again closes it |
@@ -286,8 +286,12 @@ Art that needs arranging has its sources in `art/`, and
   same. The script builds the 26 status bar frames: looking left and right
   by moving pupils and head, and grin and rage at each pain level by laying
   that level's injuries over them.
-- `art/weapons/`: first-person knife, pistol and shotgun (plus the shotgun
-  broken open and being loaded). The script makes the swing and recoil
+- `art/weapons/`: first-person knife, pistol, shotgun and grenade launcher
+  (plus the shotgun and the launcher broken open and being loaded).
+  The launcher's pickup is `art/props/p_glaunch.png`, the grenade crate
+  `p_grenades.png`, and the grenade in flight `art/effects/grenade.png`,
+  which the script turns a quarter at a time into `gren1-4`; the status
+  bar's slot 4 icon (`data/hud/arms.png`) is drawn from the pickup. The script makes the swing and recoil
   frames by moving them, draws the muzzle flashes, and extends arms that
   the picture cuts off at a side, so they reach the edge of the screen.
 - `art/effects/`: bullet puff and knife spark, three frames each, halved
@@ -447,7 +451,8 @@ the decorations `skeleton`, `bones` (the only one that doesn't block), `skullpol
 `deadtree2`, `oak`, `palm` (about 110-120 units tall: for outdoor areas),
 the monsters `zombie`, `cop`, `dog` and `gazer` (their `angle` is the way it first faces), and pickups: `medkit` (+25 health), `clip` (10 bullets), `shells` (4
 shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
-owned), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
+owned), `glauncher` (the grenade launcher plus 5 grenades, or just the
+grenades), `grenades` (5), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
 docstring of `tools/mapbuild.py` for all options.
 
 `sky` picks the sky shown over sectors whose ceiling is `"sky"`: any
@@ -460,11 +465,12 @@ four times around the player.
 ### Player and weapons
 
 A new game starts with the knife and the pistol and 50 bullets. The
-shotgun is found in the levels. Health, weapons, ammo (max 200 bullets, 50
-shells) and score carry over from level to level. Switching weapons lowers
+shotgun and the grenade launcher are found in the levels. Health, weapons,
+ammo (max 200 bullets, 50 shells, 50 grenades) and score carry over from level to level. Switching weapons lowers
 the current one out of view and raises the new one; firing with no ammo
-switches to the best weapon that has some. Weapons, ammo and frame timings
-are defined in `src/p_weapon.c`; slots 4-6 are reserved for later weapons.
+switches to the best weapon that has some (never the grenade launcher,
+which is only taken up on purpose). Weapons, ammo and frame timings are
+defined in `src/p_weapon.c`; slots 5-6 are reserved for later weapons.
 Pickups add to the score. Keycards only count for the level they are found
 in: a new level starts without any.
 
@@ -492,7 +498,19 @@ each point of damage: the player, monsters, and other barrels, which may
 blow up in turn. Monsters killed by a barrel the player set off count for
 the player's score.
 
-Pistol and shotgun shots are heard: they wake every monster within 768
+The grenade launcher throws a grenade on an arc, as in Quake (in map
+units: 600 a second forward, 200 up, gravity 800), one every 0.6 s; it lands
+about 390 units ahead on level ground. Auto-aim tilts the throw towards a
+target in line. The grenade (`src/p_enemy.c`, moved by `p_grenade_move` in
+`src/p_map.c`) bounces off walls, ledges, ceilings and solid things,
+keeping its speed along the surface and half of it into it, and rolls to a
+stop once it lands slowly. It blows up like a barrel, the player getting
+the blame, 2.5 s after it was fired, or at once when it touches anything
+that can be hurt: a monster, a barrel, or the player, once it has left the
+player who fired it (so a grenade bounced back hurts its owner). One lying
+on the floor goes off when something that can be hurt walks into it.
+
+Pistol, shotgun and launcher shots are heard: they wake every monster within 768
 units that the sound can reach through open doorways (a closed door stops
 it). When the player is hurt the screen flashes red, more for more damage.
 At 0 health the view sinks to the floor and the weapon drops; a key

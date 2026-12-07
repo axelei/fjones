@@ -7,7 +7,7 @@ ALT + LEFT / RIGHT: step sideways
 SHIFT (held): run, or walk if ALWAYS RUN is on
 CTRL: fire
 SPACE or E: open doors, ride lifts
-1 2 3: knife, pistol, shotgun
+1 2 3 4: knife, pistol, shotgun, grenade launcher
 ESC: menu (the game waits)
 F5: change the detail level
 F12: show or hide the frame rate
@@ -21,7 +21,7 @@ Zombies hit hard up close, and zombie dogs are on you twice as fast. Mutant poli
 
 Barrels explode when shot. The blast hurts everything near it, you included, and throws things around. One barrel can set off the next.
 
-Medkits give back 25 health. Clips give bullets, shell boxes give shells. The shotgun is hidden somewhere in the levels.
+Medkits give back 25 health. Clips give bullets, shell boxes give shells. Grenade crates give grenades. The shotgun and the grenade launcher are hidden somewhere in the levels. Grenades bounce, and blow up when they touch someone or after 2.5 seconds; don't stand too close.
 
 What you carry stays with you from one level to the next. If you die, you start the level again with what you had when you entered it.
 

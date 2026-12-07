@@ -27,18 +27,24 @@ static const weaponframe_t shotgun_frames[] = {
     { "w_sgun4", 7, false, 0 }, { "w_sgun3", 6, false, 0 }, { "w_sgun", 5, false, 0 },
 };
 
+/* Fires, kicks, breaks open to take the next grenade (0.6 s, as Quake's). */
+static const weaponframe_t launcher_frames[] = {
+    { "w_gl", 2, false, 0 }, { "w_gl2", 6, true, 0 }, { "w_gl3", 9, false, SFX_GLAUNCHER_LOAD },
+    { "w_gl", 4, false, 0 },
+};
+
 #define FRAMES(f) f, (int)(sizeof f / sizeof f[0])
 
 const weaponinfo_t weaponinfo[NUMWEAPONS] = {
     { "KNIFE",   AM_NONE,    0, "w_knife",  FRAMES(knife_frames),   NULL,       0 },
     { "PISTOL",  AM_BULLETS, 1, "w_pistol", FRAMES(pistol_frames),  "w_pflash", 5 },
     { "SHOTGUN", AM_SHELLS,  2, "w_sgun",   FRAMES(shotgun_frames), "w_sflash", 5 },
-    { NULL, AM_NONE, 0, NULL, NULL, 0, NULL, 0 },
+    { "GRENADE LAUNCHER", AM_GRENADES, 1, "w_gl", FRAMES(launcher_frames), "w_glflash", 4 },
     { NULL, AM_NONE, 0, NULL, NULL, 0, NULL, 0 },
     { NULL, AM_NONE, 0, NULL, NULL, 0, NULL, 0 },
 };
 
-const int maxammo[NUMAMMO] = { 200, 50 };
+const int maxammo[NUMAMMO] = { 200, 50, 50 };
 
 /* Resolved sprite numbers. */
 static int ready_sprite[NUMWEAPONS], flash_sprite[NUMWEAPONS];
@@ -82,11 +88,12 @@ static bool has_ammo(const player_stats_t *s, weapontype_t w)
     return wi->ammo == AM_NONE || s->ammo[wi->ammo] >= wi->per_shot;
 }
 
-/* Best owned weapon with ammo, preferring the strongest. */
+/* Best owned weapon with ammo, preferring the strongest; never the
+   grenade launcher, which is only taken up on purpose (as in Doom). */
 static weapontype_t best_weapon(const player_stats_t *s)
 {
     for (int w = NUMWEAPONS - 1; w >= 0; w--)
-        if (weaponinfo[w].name && s->weaponowned[w] && has_ammo(s, (weapontype_t)w))
+        if (weaponinfo[w].name && w != WP_LAUNCHER && s->weaponowned[w] && has_ammo(s, (weapontype_t)w))
             return (weapontype_t)w;
     return WP_MELEE;
 }
@@ -226,6 +233,16 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         s->weaponowned[WP_SHOTGUN] = true;
         give_ammo(s, AM_SHELLS, info->amount);
         pl->pendingweapon = WP_SHOTGUN; /* a new weapon is switched to */
+        pl->bonustics = BONUSTICS;
+        return true;
+    case PICKUP_GRENADES:
+        return give_ammo(s, AM_GRENADES, info->amount);
+    case PICKUP_LAUNCHER:
+        if (s->weaponowned[WP_LAUNCHER])
+            return give_ammo(s, AM_GRENADES, info->amount);
+        s->weaponowned[WP_LAUNCHER] = true;
+        give_ammo(s, AM_GRENADES, info->amount);
+        pl->pendingweapon = WP_LAUNCHER;
         pl->bonustics = BONUSTICS;
         return true;
     case PICKUP_REDCARD:

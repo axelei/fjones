@@ -384,6 +384,16 @@ void p_fire_weapon(player_t *pl)
         p_noise_alert();
         break;
     }
+    case WP_LAUNCHER: {
+        /* Thrown on a Quake arc, tilted towards whatever auto-aim finds. */
+        fixed_t slope;
+        if (!aim(mo, mo->angle, MISSILERANGE, &slope))
+            slope = 0;
+        p_spawn_grenade(mo, mo->angle, slope);
+        sound_start(mo, SFX_GLAUNCHER);
+        p_noise_alert();
+        break;
+    }
     case WP_SHOTGUN: {
         fixed_t aim = aim_slope(mo, mo->angle, MISSILERANGE);
         for (int i = 0; i < PELLETS; i++)

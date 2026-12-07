@@ -22,21 +22,22 @@
 #define MF_SHOOTABLE  0x20 /* takes damage (monsters, the player, barrels) */
 #define MF_EXPLODES   0x40 /* blows up when its health runs out (barrels) */
 #define MF_MISSILE    0x80 /* flies on until it hits something (energy balls) */
+#define MF_GRENADE    0x100 /* falls, bounces, and blows up on a fuse or on contact */
 
 typedef enum {
-    WP_MELEE, WP_PISTOL, WP_SHOTGUN, WP_SLOT4, WP_SLOT5, WP_SLOT6,
+    WP_MELEE, WP_PISTOL, WP_SHOTGUN, WP_LAUNCHER, WP_SLOT5, WP_SLOT6,
     NUMWEAPONS,
     WP_NONE = -1
 } weapontype_t;
 
-typedef enum { AM_BULLETS, AM_SHELLS, NUMAMMO, AM_NONE = -1 } ammotype_t;
+typedef enum { AM_BULLETS, AM_SHELLS, AM_GRENADES, NUMAMMO, AM_NONE = -1 } ammotype_t;
 
 /* Keycards; card = lock - 1 (see LOCK_* in level.h). */
 typedef enum { CARD_RED, CARD_YELLOW, NUMCARDS } card_t;
 
 typedef enum {
     PICKUP_NONE, PICKUP_HEALTH, PICKUP_BULLETS, PICKUP_SHELLS, PICKUP_SHOTGUN,
-    PICKUP_REDCARD, PICKUP_YELLOWCARD
+    PICKUP_REDCARD, PICKUP_YELLOWCARD, PICKUP_GRENADES, PICKUP_LAUNCHER
 } pickup_t;
 
 /* A monster animation: sprites/<prefix><frame>_<rotation>.spr, frames from
@@ -199,6 +200,12 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y);
    the ceiling or a solid or shootable thing (not the one that fired it)
    there, with *thing set to that thing or NULL. */
 bool p_missile_move(mobj_t *mo, fixed_t x, fixed_t y, mobj_t **thing);
+/* Moves a grenade to (x, y, z). Returns what stops it there, with the wall
+   line or the thing it hit; GM_OK if it moved. Its owner (target) is
+   ignored while `ignore_owner`. */
+typedef enum { GM_OK, GM_WALL, GM_FLOOR, GM_CEILING, GM_THING } gmove_t;
+gmove_t p_grenade_move(mobj_t *mo, fixed_t x, fixed_t y, fixed_t z, bool ignore_owner,
+                       mobj_t **thing, const line_t **wall);
 /* Recomputes floorz/ceilingz of every thing after a sector moved; returns
    false if something no longer fits. */
 bool p_change_sector(sector_t *sec);
@@ -238,6 +245,11 @@ void p_run_explosives(void);
 void p_spawn_missile(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, int damage);
 /* Flies the missiles, bursting those that hit something. */
 void p_run_missiles(void);
+/* Fires a grenade from `source` along angle, its throw tilted by `slope`
+   (rise per unit, from auto-aim; 0 for the usual arc). */
+void p_spawn_grenade(mobj_t *source, angle_t angle, fixed_t slope);
+/* Moves, bounces and blows up grenades. */
+void p_run_grenades(void);
 /* A gunshot: wakes up monsters within earshot that the sound can reach. */
 void p_noise_alert(void);
 /* True if nothing solid blocks the line between the eyes of a and b. */

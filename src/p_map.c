@@ -92,7 +92,7 @@ static void touch_special(mobj_t *special)
     if (!p_give_pickup(&player, info))
         return; /* not needed now: leave it for later */
     player.stats.score += info->score;
-    sound_start(NULL, info->pickup == PICKUP_SHOTGUN ? SFX_WEAPON_PICKUP
+    sound_start(NULL, info->pickup == PICKUP_SHOTGUN || info->pickup == PICKUP_LAUNCHER ? SFX_WEAPON_PICKUP
                       : info->pickup == PICKUP_REDCARD || info->pickup == PICKUP_YELLOWCARD
                           ? SFX_KEY_PICKUP : SFX_ITEM_PICKUP);
     if (info->message != TXT_NONE) {
@@ -155,6 +155,60 @@ bool p_missile_move(mobj_t *mo, fixed_t x, fixed_t y, mobj_t **thing)
     return true;
 }
 
+gmove_t p_grenade_move(mobj_t *mo, fixed_t x, fixed_t y, fixed_t z, bool ignore_owner,
+                       mobj_t **thing, const line_t **wall)
+{
+    *thing = NULL;
+    *wall = NULL;
+    set_bbox(mo, x, y);
+    sector_t *sec = point_in_subsector(x, y)->sector;
+    fixed_t floor = sec->floorheight, ceiling = sec->ceilingheight;
+    /* A one-sided line, or a two-sided one whose opening it doesn't fit
+       through at this height (a step, a lintel), is a wall to bounce off. */
+    for (int i = 0; i < numlines; i++) {
+        const line_t *ld = &lines[i];
+        if (tmbbox[BOXRIGHT] <= ld->bbox[BOXLEFT] || tmbbox[BOXLEFT] >= ld->bbox[BOXRIGHT] ||
+            tmbbox[BOXTOP] <= ld->bbox[BOXBOTTOM] || tmbbox[BOXBOTTOM] >= ld->bbox[BOXTOP] ||
+            box_on_line_side(tmbbox, ld) != -1)
+            continue;
+        if (!ld->backsector) {
+            *wall = ld;
+            return GM_WALL;
+        }
+        opening_t o = line_opening(ld);
+        if (z < o.bottom || z + mo->height > o.top) {
+            *wall = ld;
+            return GM_WALL;
+        }
+        if (o.bottom > floor)
+            floor = o.bottom;
+        if (o.top < ceiling)
+            ceiling = o.top;
+    }
+    if (z < floor)
+        return GM_FLOOR;
+    if (z + mo->height > ceiling)
+        return GM_CEILING;
+    for (mobj_t *t = mobjs; t; t = t->next) {
+        if (t == mo || (ignore_owner && t == mo->target) || !(t->flags & (MF_SOLID | MF_SHOOTABLE)))
+            continue;
+        fixed_t blockdist = t->radius + mo->radius;
+        if (abs(t->x - x) >= blockdist || abs(t->y - y) >= blockdist ||
+            z >= t->z + t->height || z + mo->height <= t->z)
+            continue;
+        *thing = t;
+        return GM_THING;
+    }
+    p_unset_thing_position(mo);
+    mo->floorz = floor;
+    mo->ceilingz = ceiling;
+    mo->x = x;
+    mo->y = y;
+    mo->z = z;
+    p_set_thing_position(mo);
+    return GM_OK;
+}
+
 bool p_change_sector(sector_t *sec)
 {
     (void)sec; /* every thing is rechecked; the maps are small */
@@ -169,7 +223,7 @@ bool p_change_sector(sector_t *sec)
             mo->z = mo->floorz;
         if (mo->z + mo->height > mo->ceilingz)
             mo->z = mo->ceilingz - mo->height;
-        if (mo->ceilingz - mo->floorz < mo->height && !(mo->flags & MF_MISSILE))
+        if (mo->ceilingz - mo->floorz < mo->height && !(mo->flags & (MF_MISSILE | MF_GRENADE)))
             fits = false; /* (a missile in a closing door just bursts) */
     }
     return fits;

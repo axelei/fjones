@@ -21,7 +21,7 @@
 #include "render.h"
 
 #define SAVE_MAGIC   "FJSV"
-#define SAVE_VERSION 1
+#define SAVE_VERSION 2 /* 2: grenades, a third ammo type */
 #define NAME_LEN     16 /* thing type names, stored padded */
 
 /* --- writing ----------------------------------------------------------------- */

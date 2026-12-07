@@ -7,7 +7,7 @@ ALT + IZQUIERDA / DERECHA: paso lateral
 MAYÚSCULAS (pulsada): correr, o andar si CORRER SIEMPRE está activado
 CTRL: disparar
 ESPACIO o E: abrir puertas, subir a montacargas
-1 2 3: cuchillo, pistola, escopeta
+1 2 3 4: cuchillo, pistola, escopeta, lanzagranadas
 ESC: menú (el juego espera)
 F5: cambiar el nivel de detalle
 F12: mostrar u ocultar las imágenes por segundo
@@ -21,7 +21,7 @@ Los zombis pegan fuerte de cerca, y los perros zombi te alcanzan el doble de rá
 
 Los barriles explotan si les disparas. La explosión hace daño a todo lo que esté cerca, a ti también, y lanza las cosas por los aires. Un barril puede hacer estallar el siguiente.
 
-Los botiquines devuelven 25 de salud. Los cargadores dan balas y las cajas de cartuchos, cartuchos. La escopeta está escondida en algún nivel.
+Los botiquines devuelven 25 de salud. Los cargadores dan balas y las cajas de cartuchos, cartuchos. Las cajas de granadas dan granadas. La escopeta y el lanzagranadas están escondidos en algún nivel. Las granadas rebotan y estallan al tocar a alguien o a los 2,5 segundos; no te quedes demasiado cerca.
 
 Lo que llevas te acompaña de un nivel al siguiente. Si mueres, empiezas el nivel otra vez con lo que tenías al entrar.
 

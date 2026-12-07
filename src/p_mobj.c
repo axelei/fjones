@@ -17,6 +17,7 @@ static const char *const blood_anim[] = { "blood1", "blood2", "blood3", "blood4"
 static const char *const boom_anim[] = { "boom1", "boom2", "boom3", "boom4", "boom5" };
 static const char *const ball_anim[] = { "ball1", "ball2", "ball3" };
 static const char *const zap_anim[] = { "zap1", "zap2", "zap3", "zap4" };
+static const char *const gren_anim[] = { "gren1", "gren2", "gren3", "gren4" };
 
 static const mobjinfo_t mobjinfo[] = {
     /* name      sprite      r   h   flags                    pickup          amount score message   anim */
@@ -31,6 +32,10 @@ static const mobjinfo_t mobjinfo[] = {
     { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0 },
     { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0 },
     { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0 },
+    { .name = "grenades", .sprite = "p_grenades", .radius = 12, .height = 16, .flags = MF_SPECIAL,
+      .pickup = PICKUP_GRENADES, .amount = 5, .score = 20, .message = TXT_PICKUP_GRENADES },
+    { .name = "glauncher", .sprite = "p_glaunch", .radius = 16, .height = 12, .flags = MF_SPECIAL,
+      .pickup = PICKUP_LAUNCHER, .amount = 5, .score = 100, .message = TXT_PICKUP_LAUNCHER },
     /* Decorations */
     { .name = "skeleton", .sprite = "skeleton", .radius = 12, .height = 30, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "bones", .sprite = "bones", .radius = 10, .height = 16, .flags = 0, .message = TXT_NONE },
@@ -73,6 +78,8 @@ static const mobjinfo_t mobjinfo[] = {
       .flags = MF_SOLID | MF_SHOOTABLE, .score = 150, .message = TXT_NONE,
       .monster = &gazer_info },
     /* Missiles: not placed in maps, fired by monsters. */
+    { .name = "grenade", .sprite = "gren1", .radius = 4, .height = 8, .flags = MF_GRENADE,
+      .message = TXT_NONE, .anim = gren_anim, .numanim = 4, .anim_tics = 2 },
     { .name = "energyball", .sprite = "ball1", .radius = 6, .height = 12,
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = ball_anim, .numanim = 3, .anim_tics = 3,
@@ -177,8 +184,8 @@ void p_run_effects(void)
 {
     for (mobj_t *mo = mobjs, *next; mo; mo = next) {
         next = mo->next;
-        if (!mo->info->anim || (mo->flags & MF_MISSILE))
-            continue; /* missiles animate as they fly */
+        if (!mo->info->anim || (mo->flags & (MF_MISSILE | MF_GRENADE)))
+            continue; /* missiles and grenades animate as they fly */
         mo->z += mo->momz;
         if (mo->z < mo->floorz)
             mo->z = mo->floorz;
