@@ -103,12 +103,13 @@ its own samples, any 1 MB file does for testing.
 ## Sound effects
 
 Guns, the knife, doors, lifts, pickups, the barrels, the player's grunts,
-and the zombie's and the cop's voices (sighting, growling or radio chatter
-while hunting, attacking, pain, death), plus the menu: 34 sounds, all
-synthesised by `tools/make_sounds.py` (oscillators, noise and filters; the
-voices come from a small vocal-tract model). Run it to remake them into
-`data/sounds/`; any 8- or 16-bit WAV dropped there is packed too, converted
-to 22 kHz mono.
+the zombie's, the cop's, the zombie dog's and the gazer's voices (sighting, growling or radio chatter
+while hunting, attacking, pain, death), the energy ball's burst, plus the menu: 45 sounds in
+`data/sounds/`, generated with ElevenLabs' sound-effects model and trimmed
+to game length. Any 8- or 16-bit WAV dropped there is packed, converted to
+22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all of
+them (oscillators, noise and filters; the voices from a small vocal-tract
+model) into `build/synth_sounds/`, or over the real ones with `--install`.
 
 The game mixes them itself, the same way on every system: up to 32 at
 once (4 by default), at 11 kHz (default), 22 kHz or 44 kHz, in stereo
@@ -166,7 +167,8 @@ src/
   p_weapon.c        weapons: switching, firing, ammo, pickups
   p_shoot.c         shots: hitscan traces, bullets, pellets, knife swings;
                     line of sight
-  p_enemy.c         monsters: wandering, noticing, chasing, attacking, dying
+  p_enemy.c         monsters: wandering, noticing, chasing, attacking, dying;
+                    missiles
   hud.c           status bar (ammo, health, face, weapon slots, score),
                   first-person weapon, messages
   platform.h      the host interface: input, timing, palette, present
@@ -438,7 +440,7 @@ A door with `"lock": "red"` or `"lock": "yellow"` opens only for a player
 holding that keycard (otherwise it says which card is needed); it gets
 red/yellow banded door and track textures unless the sector names its own.
 Thing types: `player` (exactly one), `exit`, `lamp`, `column`, `barrel`,
-the monsters `zombie` and `cop` (their `angle` is the way it first faces), and pickups: `medkit` (+25 health), `clip` (10 bullets), `shells` (4
+the monsters `zombie`, `cop`, `dog` and `gazer` (their `angle` is the way it first faces), and pickups: `medkit` (+25 health), `clip` (10 bullets), `shells` (4
 shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
 docstring of `tools/mapbuild.py` for all options.
@@ -512,6 +514,11 @@ attacking or dead:
   in sight, more readily the closer it is, and not again straight away);
   the bullet is an instant trace aimed at the player with up to about 20
   degrees of spread, so it can miss, and it hits whatever is in the way.
+- The gazer fires an energy ball instead: a missile that flies 10 units a
+  tic (a bit slower than the player runs) straight at where the player was,
+  so stepping aside dodges it. It bursts on the first wall, floor, ceiling
+  or solid thing it touches, hurting it if it can be hurt (a barrel, another
+  monster, the player); it passes over corpses and pickups.
 - Dead, it plays its death frames (seen from the front only), lies there,
   and no longer blocks or takes shots. Some leave an item.
 
@@ -519,9 +526,12 @@ attacking or dead:
 |---------|------|--------|--------|--------|-------|-------|
 | Zombie | `zombie` | 20 | melee | 3-15 | 100 | - |
 | Mutant policeman | `cop` | 20 | pistol, any range | 3-15 | 150 | `clip` |
+| Zombie dog | `dog` | 20 | melee (bite) | 3-15 | 100 | - |
+| Gazer | `gazer` | 20 | energy ball, any range | 5-20 | 150 | - |
 
-20 health is a shotgun blast or two to four pistol shots; both walk 8 units
-a step. On the 486 profile
+20 health is a shotgun blast or two to four pistol shots. The zombie,
+the cop and the gazer (which floats, but over the same ground) walk 8 units a step, a step every 5 tics; the dog runs 10 units a
+step, a step every 3 tics (about twice as fast), and bites a little quicker. On the 486 profile
 the monsters take about 0.1 ms per tic when idle, and 2 ms on average with
 all 30 of the last level's chasing at once (14 ms on the worst tic).
 

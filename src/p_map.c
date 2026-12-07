@@ -129,6 +129,32 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
     return true;
 }
 
+bool p_missile_move(mobj_t *mo, fixed_t x, fixed_t y, mobj_t **thing)
+{
+    *thing = NULL;
+    set_bbox(mo, x, y);
+    if (!check_lines() || mo->z < tmfloorz || mo->z + mo->height > tmceilingz)
+        return false;
+    for (mobj_t *t = mobjs; t; t = t->next) {
+        if (t == mo || t == mo->target || !(t->flags & (MF_SOLID | MF_SHOOTABLE)))
+            continue;
+        fixed_t blockdist = t->radius + mo->radius;
+        if (abs(t->x - x) >= blockdist || abs(t->y - y) >= blockdist)
+            continue;
+        if (mo->z >= t->z + t->height || mo->z + mo->height <= t->z)
+            continue; /* over or under it */
+        *thing = t;
+        return false;
+    }
+    p_unset_thing_position(mo);
+    mo->floorz = tmfloorz;
+    mo->ceilingz = tmceilingz;
+    mo->x = x;
+    mo->y = y;
+    p_set_thing_position(mo);
+    return true;
+}
+
 bool p_change_sector(sector_t *sec)
 {
     (void)sec; /* every thing is rechecked; the maps are small */
@@ -143,8 +169,8 @@ bool p_change_sector(sector_t *sec)
             mo->z = mo->floorz;
         if (mo->z + mo->height > mo->ceilingz)
             mo->z = mo->ceilingz - mo->height;
-        if (mo->ceilingz - mo->floorz < mo->height)
-            fits = false;
+        if (mo->ceilingz - mo->floorz < mo->height && !(mo->flags & MF_MISSILE))
+            fits = false; /* (a missile in a closing door just bursts) */
     }
     return fits;
 }

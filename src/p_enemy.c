@@ -54,7 +54,34 @@ monsterinfo_t cop_info = {
     .attack_sound = SFX_COP_SHOT, .pain_sound = SFX_COP_PAIN, .death_sound = SFX_COP_DEATH,
 };
 
-static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info };
+/* The zombie dog: a zombie on four legs, twice as fast (a longer step,
+   taken more often) and quicker to bite. */
+monsterinfo_t dog_info = {
+    .health = 20, .speed = 10, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
+    .idle   = { "dog_idle",   8, 5,  true },
+    .walk   = { "dog_walk",   4, 3,  true },
+    .attack = { "dog_attack", 4, 4,  true },
+    .death  = { "dog_die",    7, 5,  false },
+    .sight_sound = SFX_DOG_SIGHT, .active_sound = SFX_DOG_ACTIVE,
+    .attack_sound = SFX_DOG_ATTACK, .pain_sound = SFX_DOG_PAIN,
+    .death_sound = SFX_DOG_DEATH,
+};
+
+/* The gazer: a floating head with tentacles. It fights like the cop, but
+   spits energy balls that fly at their own speed and can be dodged. */
+monsterinfo_t gazer_info = {
+    .health = 20, .speed = 8, .attack_frame = 2, .damage_min = 5, .damage_max = 20,
+    .ranged = true, .missile = "energyball",
+    .idle   = { "gaz_idle",   4, 10, true },
+    .walk   = { "gaz_walk",   4, 5,  true },
+    .attack = { "gaz_attack", 4, 6,  true },
+    .death  = { "gaz_die",    8, 5,  false },
+    .sight_sound = SFX_GAZER_SIGHT, .active_sound = SFX_GAZER_ACTIVE,
+    .attack_sound = SFX_GAZER_ATTACK, .pain_sound = SFX_GAZER_PAIN,
+    .death_sound = SFX_GAZER_DEATH,
+};
+
+static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &dog_info, &gazer_info };
 
 static bool resolve(anim_t *a, char *error, size_t size)
 {
@@ -329,7 +356,10 @@ static void frame_action(mobj_t *mo)
             sound_start(mo, (sfx_id)m->attack_sound);
             int range = m->damage_max - m->damage_min + 1;
             int damage = m->damage_min + p_random() % range;
-            if (m->ranged) {
+            if (m->missile) {
+                p_spawn_missile(mo, mo->target, p_find_mobjinfo(m->missile), damage);
+                mo->movecount = 2 + (p_random() & 7);
+            } else if (m->ranged) {
                 p_monster_shot(mo, mo->target, damage);
                 mo->movecount = 2 + (p_random() & 7); /* walks a bit before firing again */
             } else if (in_reach(mo)) {
@@ -497,6 +527,68 @@ void p_run_explosives(void)
         sound_start(mo, SFX_BARREL_EXPLODE);
         radius_attack(mo, mo->target, BLAST);
         p_remove_mobj(mo);
+    }
+}
+
+/* --- missiles ------------------------------------------------------------------- */
+
+void p_spawn_missile(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, int damage)
+{
+    if (!info)
+        return;
+    mobj_t *mo = p_spawn_mobj(source->x, source->y, info);
+    if (!mo)
+        return;
+    /* From two thirds of the way up the shooter, straight at the middle of
+       the target as it is now: moving keeps you out of the way. */
+    mo->z = source->z + source->height * 2 / 3 - mo->height / 2;
+    mo->angle = vector_to_angle(target->x - source->x, target->y - source->y);
+    fixed_t speed = info->speed * FRACUNIT;
+    mo->momx = fixed_mul(speed, finecosine[mo->angle >> ANGLETOFINESHIFT]);
+    mo->momy = fixed_mul(speed, finesine[mo->angle >> ANGLETOFINESHIFT]);
+    int tics = approx_distance(target->x - source->x, target->y - source->y) / speed;
+    mo->momz = (target->z + target->height / 2 - (mo->z + mo->height / 2)) / (tics > 0 ? tics : 1);
+    mo->target = source;
+    mo->health = damage;
+    mo->tics = info->anim_tics;
+}
+
+static void burst(mobj_t *mo, mobj_t *hit)
+{
+    if (hit && (hit->flags & MF_SHOOTABLE))
+        p_damage_mobj(hit, mo->target, mo->health);
+    if (mo->info->burst)
+        p_spawn_effect(mo->x, mo->y, mo->z + mo->height / 2, p_find_mobjinfo(mo->info->burst));
+    sound_start(mo, (sfx_id)mo->info->burst_sound);
+    p_remove_mobj(mo);
+}
+
+void p_run_missiles(void)
+{
+    /* Things a burst kills are only marked (a monster's drop is put at the
+       head of the list), so the list stays intact as it is walked. */
+    for (mobj_t *mo = mobjs, *next; mo; mo = next) {
+        next = mo->next;
+        if (!(mo->flags & MF_MISSILE))
+            continue;
+        if (--mo->tics <= 0) {
+            mo->frame = (mo->frame + 1) % mo->info->numanim;
+            mo->sprite = r_sprite_num(mo->info->anim[mo->frame]);
+            mo->tics = mo->info->anim_tics;
+        }
+        /* In steps no longer than its width, so it can't pass through a
+           thin thing. */
+        fixed_t big = abs(mo->momx) > abs(mo->momy) ? abs(mo->momx) : abs(mo->momy);
+        int steps = 1 + big / (2 * mo->radius);
+        bool hit = false;
+        for (int i = 0; i < steps && !hit; i++) {
+            mobj_t *thing;
+            mo->z += mo->momz / steps;
+            if (!p_missile_move(mo, mo->x + mo->momx / steps, mo->y + mo->momy / steps, &thing)) {
+                burst(mo, thing);
+                hit = true;
+            }
+        }
     }
 }
 

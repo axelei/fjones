@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Synthesises the game's sound effects: data/sounds/*.wav.
+"""Synthesises stand-ins for the game's sound effects.
 
-    python tools/make_sounds.py [NAME...]
+    python tools/make_sounds.py [--install] [NAME...]
+
+The game's sounds in data/sounds/ are now ElevenLabs recordings; this writes
+synthesised versions to build/synth_sounds/ to compare or to fill in a new
+sound. --install writes into data/sounds/ instead, replacing what is there.
 
 Every sound is made here from oscillators, noise and filters, so the set is
 original and can be changed and regenerated. Voices (the zombie, the cop,
@@ -21,7 +25,8 @@ import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "data" / "sounds"
+OUT = ROOT / "build" / "synth_sounds"
+INSTALL = ROOT / "data" / "sounds"
 SR = 22050
 TAU = 2 * math.pi
 
@@ -595,7 +600,12 @@ def write_wav(path, x):
 
 
 def main():
-    names = sys.argv[1:] or sorted(SOUNDS)
+    global OUT
+    args = sys.argv[1:]
+    if "--install" in args:
+        args.remove("--install")
+        OUT = INSTALL
+    names = args or sorted(SOUNDS)
     OUT.mkdir(parents=True, exist_ok=True)
     total = 0
     for name in names:
@@ -606,7 +616,7 @@ def main():
         write_wav(OUT / f"{name}.wav", x)
         total += len(x)
         print(f"{name:16} {len(x) / SR:5.2f} s")
-    print(f"{len(names)} sounds, {total / SR:.1f} s, {total // 1024} KB")
+    print(f"{len(names)} sounds, {total / SR:.1f} s, {total // 1024} KB, in {OUT}")
 
 
 if __name__ == "__main__":

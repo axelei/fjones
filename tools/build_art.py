@@ -329,9 +329,15 @@ def scaled(pic, height):
 # viewer, then clockwise seen from above) is this direction.
 DIRECTIONS = ("south", "south-west", "west", "north-west",
               "north", "north-east", "east", "south-east")
-# name: sprite prefix, animations that rotate, the one that doesn't (front only)
-MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death"),
-            "cop": ("cop", ("idle", "walk", "attack"), "death")}
+# name: sprite prefix, animations that rotate, the one that doesn't (front
+# only), the size to draw it at (PixelLab draws every character about as
+# tall as its canvas, so the dog would stand as tall as a man), and for a
+# floating monster how many pixels (before scaling) it hovers above the
+# floor while alive.
+MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death", 1.0, 0),
+            "cop": ("cop", ("idle", "walk", "attack"), "death", 1.0, 0),
+            "dog": ("dog", ("idle", "walk", "attack"), "death", 0.7, 0),
+            "gazer": ("gaz", ("idle", "walk", "attack"), "death", 0.8, 14)}
 FOOT = 64  # PixelLab canvases are centred on a 64-pixel one, feet on its bottom row
 
 
@@ -340,7 +346,11 @@ def build_monsters():
     bottom-centre origin keeps the monster in place as it turns and moves.
     The death frames are dropped to the floor one by one."""
     count = 0
-    for name, (prefix, rotating, front) in MONSTERS.items():
+    for name, (prefix, rotating, front, scale, lift) in MONSTERS.items():
+        def save(pic, sprite):
+            if scale != 1.0:
+                pic = scaled(pic, round(pic.h * scale))
+            pic.save(DATA / "sprites" / f"{sprite}.png")
         root = ART / "monsters" / name
         frames = lambda anim, d: [Pic.load(f) for f in sorted((root / anim / d).glob("frame_*.png"))]
         anims = {a: [frames(a, d) for d in DIRECTIONS] for a in rotating}
@@ -361,13 +371,15 @@ def build_monsters():
                 for f, pic in enumerate(pics):
                     s = (pic.w - FOOT) // 2
                     out = pic.crop(s + FOOT // 2 - half, s + top, s + FOOT // 2 - 1 + half, s + FOOT - 1)
-                    out.save(DATA / "sprites" / f"{prefix}_{anim}{f + 1}_{r}.png")
+                    if lift:
+                        out = out.crop(0, 0, out.w - 1, out.h - 1 + lift)  # blank rows below
+                    save(out, f"{prefix}_{anim}{f + 1}_{r}")
                     count += 1
         for f, pic in enumerate(death):
             s = (pic.w - FOOT) // 2
             bottom = pic.bbox()[3]
             out = pic.crop(s + FOOT // 2 - half, bottom - height + 1, s + FOOT // 2 - 1 + half, bottom)
-            out.save(DATA / "sprites" / f"{prefix}_die{f + 1}.png")
+            save(out, f"{prefix}_die{f + 1}")
             count += 1
     return count
 
@@ -530,11 +542,14 @@ def build_effects():
     sparks.append(fade(sparks[2], 0.4, 0.6))
     blood = [scaled(load(f"blood{n}"), 16) for n in (1, 2, 3, 4)]
     booms = [load(f"boom{n}") for n in (1, 2, 3, 4, 5)]  # full size, 64x64
+    # The gazer's energy ball, flying, and its burst (32x32 drawn).
+    balls = [scaled(load(f"ball{n}"), 16) for n in (1, 2, 3)]
+    zaps = [scaled(load(f"zap{n}"), 24) for n in (1, 2, 3, 4)]
     for name, frames in (("puff", puffs), ("spark", sparks), ("blood", blood),
-                         ("boom", booms)):
+                         ("boom", booms), ("ball", balls), ("zap", zaps)):
         for i, pic in enumerate(frames):
             pic.save(DATA / "sprites" / f"{name}{i + 1}.png")
-    return len(puffs) + len(sparks) + len(blood) + len(booms)
+    return len(puffs) + len(sparks) + len(blood) + len(booms) + len(balls) + len(zaps)
 
 
 # --- menu -------------------------------------------------------------------------

@@ -8,8 +8,8 @@
  * are quieter with distance and panned by where they are; sounds the
  * player makes, and the menu's, play centred.
  *
- * The sounds are sounds/<name>.snd in DATA.PAK, made by
- * tools/make_sounds.py.
+ * The sounds are sounds/<name>.snd in DATA.PAK, packed from
+ * data/sounds/<name>.wav.
  */
 
 #include <stdbool.h>
@@ -27,6 +27,9 @@ typedef enum {
     SFX_BARREL_EXPLODE, SFX_EXIT_SWITCH,
     SFX_ZOMBIE_SIGHT, SFX_ZOMBIE_ACTIVE, SFX_ZOMBIE_ATTACK, SFX_ZOMBIE_PAIN, SFX_ZOMBIE_DEATH,
     SFX_COP_SIGHT, SFX_COP_ACTIVE, SFX_COP_PAIN, SFX_COP_DEATH,
+    SFX_DOG_SIGHT, SFX_DOG_ACTIVE, SFX_DOG_ATTACK, SFX_DOG_PAIN, SFX_DOG_DEATH,
+    SFX_GAZER_SIGHT, SFX_GAZER_ACTIVE, SFX_GAZER_ATTACK, SFX_GAZER_PAIN, SFX_GAZER_DEATH,
+    SFX_BALL_HIT,
     SFX_MENU_MOVE, SFX_MENU_CHANGE, SFX_MENU_SELECT, SFX_MENU_BACK, SFX_MENU_OPEN,
     NUM_SFX
 } sfx_id;

@@ -21,6 +21,7 @@
 #define MF_EXIT       0x10 /* using it ends the level */
 #define MF_SHOOTABLE  0x20 /* takes damage (monsters, the player, barrels) */
 #define MF_EXPLODES   0x40 /* blows up when its health runs out (barrels) */
+#define MF_MISSILE    0x80 /* flies on until it hits something (energy balls) */
 
 typedef enum {
     WP_MELEE, WP_PISTOL, WP_SHOTGUN, WP_SLOT4, WP_SLOT5, WP_SLOT6,
@@ -56,6 +57,7 @@ typedef struct monsterinfo_s {
     int attack_frame;   /* frame of the attack on which the blow lands or it fires */
     int damage_min, damage_max;
     bool ranged;        /* shoots (from any distance) instead of hitting */
+    const char *missile; /* ranged: thing type it fires, or NULL for bullets */
     const char *drop;   /* thing type left when it dies, or NULL */
     anim_t idle, walk, attack, death;
     /* Sounds (sfx_id, sound.h): on seeing the player, now and then while
@@ -73,12 +75,18 @@ typedef struct {
     int score;
     text_id message;    /* shown when picked up, or TXT_NONE */
     /* Effects (puffs, sparks): sprites shown in turn, anim_tics each, then
-       the thing is removed. It rises by `rise` per tic. */
+       the thing is removed. It rises by `rise` per tic. Missiles show
+       theirs over and over. */
     const char *const *anim;
     int numanim, anim_tics;
     fixed_t rise;
     monsterinfo_t *monster; /* monsters only */
     int health;             /* shootable things other than monsters */
+    /* Missiles: map units flown per tic, the effect left where one bursts
+       and the sound it makes (sfx_id). */
+    int speed;
+    const char *burst;
+    int burst_sound;
 } mobjinfo_t;
 
 typedef enum { MS_IDLE, MS_WANDER, MS_CHASE, MS_ATTACK, MS_DEAD } monstate_t;
@@ -95,10 +103,10 @@ typedef struct mobj_s {
     int tics, frame;    /* effects and monsters: tics left in the animation frame */
     const int *rotations; /* sprites for the 8 rotations, or NULL */
     /* Monsters */
-    int health;                 /* monsters and barrels */
+    int health;                 /* monsters and barrels; missiles: their damage */
     monstate_t mstate;
     const anim_t *anim;
-    struct mobj_s *target;
+    struct mobj_s *target;      /* missiles: who fired it */
     int movedir, movecount;
     int waittics;               /* idle: until it wanders off again */
     fixed_t spawnx, spawny;     /* wanders around here */
@@ -187,6 +195,10 @@ const mobjinfo_t *p_find_mobjinfo(const char *name);
 /* p_map.c */
 bool p_check_position(mobj_t *mo, fixed_t x, fixed_t y);
 bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y);
+/* Moves a missile to (x, y) at its z. False if it hits a wall, the floor,
+   the ceiling or a solid or shootable thing (not the one that fired it)
+   there, with *thing set to that thing or NULL. */
+bool p_missile_move(mobj_t *mo, fixed_t x, fixed_t y, mobj_t **thing);
 /* Recomputes floorz/ceilingz of every thing after a sector moved; returns
    false if something no longer fits. */
 bool p_change_sector(sector_t *sec);
@@ -210,7 +222,7 @@ void p_fire_weapon(player_t *pl);
 void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage);
 
 /* p_enemy.c */
-extern monsterinfo_t zombie_info, cop_info;
+extern monsterinfo_t zombie_info, cop_info, dog_info, gazer_info;
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);
 /* Sets up a monster just spawned from the map. */
@@ -222,6 +234,10 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage);
 /* Barrels about to blow up: counts their fuses down and explodes them.
    Also moves monsters and barrels a blast has thrown. */
 void p_run_explosives(void);
+/* Fires a missile of type `info` from `source` at the target's middle. */
+void p_spawn_missile(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, int damage);
+/* Flies the missiles, bursting those that hit something. */
+void p_run_missiles(void);
 /* A gunshot: wakes up monsters within earshot that the sound can reach. */
 void p_noise_alert(void);
 /* True if nothing solid blocks the line between the eyes of a and b. */

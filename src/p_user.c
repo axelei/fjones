@@ -155,6 +155,7 @@ void p_ticker(const ticcmd_t *cmd)
         p_tick_weapon(&player, &nothing);
         p_run_movers();
         p_run_monsters();
+        p_run_missiles();
         p_run_explosives();
         p_run_effects();
         if (player.damagecount > 0)
@@ -180,6 +181,7 @@ void p_ticker(const ticcmd_t *cmd)
         p_use_lines(&player);
     p_tick_weapon(&player, cmd);
     p_run_monsters();
+    p_run_missiles();
     p_run_explosives();
     p_run_effects();
     if (player.damagecount > 0)
