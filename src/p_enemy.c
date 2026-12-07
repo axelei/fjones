@@ -27,6 +27,8 @@
 #define HEARRANGE    (768 * FRACUNIT)
 #define WANDERRADIUS (160 * FRACUNIT)
 #define LOOKPERIOD   8   /* tics between looks, staggered between monsters */
+#define FUSE         3   /* tics from a barrel's last hit to its blast */
+#define BLAST        128 /* blast damage at the centre, 0 at this distance */
 #define REACH        (MELEERANGE - 20 * FRACUNIT) /* plus the target's radius */
 
 monsterinfo_t zombie_info = {
@@ -37,7 +39,16 @@ monsterinfo_t zombie_info = {
     .death  = { "zom_die",    7, 5,  false },
 };
 
-static monsterinfo_t *const monsters[] = { &zombie_info };
+monsterinfo_t cop_info = {
+    .health = 20, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
+    .ranged = true, .drop = "clip",
+    .idle   = { "cop_idle",   4, 10, true },
+    .walk   = { "cop_walk",   4, 5,  true },
+    .attack = { "cop_attack", 4, 6,  true },
+    .death  = { "cop_die",    7, 5,  false },
+};
+
+static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info };
 
 static bool resolve(anim_t *a, char *error, size_t size)
 {
@@ -225,6 +236,22 @@ static bool sees_player(const mobj_t *mo)
     return p_check_sight(mo, pmo);
 }
 
+/* A shooter decides to fire, like Doom's P_CheckMissileRange: only when
+   it sees the target, and more readily the closer it is. */
+static bool wants_to_shoot(const mobj_t *mo)
+{
+    const mobj_t *t = mo->target;
+    if (!p_check_sight(mo, t))
+        return false;
+    fixed_t dist = approx_distance(t->x - mo->x, t->y - mo->y);
+    if (dist > MISSILERANGE)
+        return false;
+    int d = (dist >> FRACBITS) - 192; /* no melee attack, so it fires more */
+    if (d > 200)
+        d = 200;
+    return d < 0 || p_random() >= d;
+}
+
 static bool in_reach(const mobj_t *mo)
 {
     const mobj_t *t = mo->target;
@@ -258,7 +285,7 @@ static void frame_action(mobj_t *mo)
             go_wander(mo);
             break;
         }
-        if (in_reach(mo)) {
+        if (m->ranged ? mo->movecount <= 0 && wants_to_shoot(mo) : in_reach(mo)) {
             mo->mstate = MS_ATTACK;
             face(mo, mo->target);
             set_anim(mo, &m->attack);
@@ -268,9 +295,15 @@ static void frame_action(mobj_t *mo)
         break;
     case MS_ATTACK:
         face(mo, mo->target);
-        if (mo->frame == m->attack_frame && !player.dead && in_reach(mo)) {
+        if (mo->frame == m->attack_frame && !player.dead) {
             int range = m->damage_max - m->damage_min + 1;
-            p_damage_mobj(mo->target, mo, m->damage_min + p_random() % range);
+            int damage = m->damage_min + p_random() % range;
+            if (m->ranged) {
+                p_monster_shot(mo, mo->target, damage);
+                mo->movecount = 2 + (p_random() & 7); /* walks a bit before firing again */
+            } else if (in_reach(mo)) {
+                p_damage_mobj(mo->target, mo, damage);
+            }
         }
         break;
     default:
@@ -336,6 +369,11 @@ static void kill(mobj_t *mo, mobj_t *source)
     mo->target = NULL;
     set_anim(mo, &mo->info->monster->death);
     player.stats.score += mo->info->score;
+    if (mo->info->monster->drop) {
+        const mobjinfo_t *info = p_find_mobjinfo(mo->info->monster->drop);
+        if (info)
+            p_spawn_mobj(mo->x, mo->y, info);
+    }
 }
 
 void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
@@ -357,12 +395,72 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
         return;
     }
     target->health -= damage;
+    if (!target->info->monster) {
+        if (target->health <= 0 && (target->flags & MF_EXPLODES)) {
+            /* Lit: it blows up when the fuse has burnt. Whoever set it off
+               gets the blame (a barrel passes on its own culprit, so
+               no pointer to a barrel that is gone is kept). */
+            target->flags &= ~MF_SHOOTABLE;
+            target->tics = FUSE;
+            target->target = source && (source->flags & MF_EXPLODES) ? source->target : source;
+        }
+        return;
+    }
     if (target->health <= 0) {
         kill(target, source);
         return;
     }
     if (source == player.mo)
         wake(target);
+}
+
+/* --- explosions ------------------------------------------------------------------- */
+
+/* Hurts every shootable thing that the blast can see, by `damage` at the
+   centre and one point less per unit of distance (Doom's P_RadiusAttack). */
+static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
+{
+    for (mobj_t *mo = mobjs; mo; mo = mo->next) {
+        if (mo == bomb || !(mo->flags & MF_SHOOTABLE))
+            continue;
+        fixed_t dx = abs(mo->x - bomb->x), dy = abs(mo->y - bomb->y);
+        fixed_t dist = (dx > dy ? dx : dy) - mo->radius;
+        int d = dist > 0 ? dist >> FRACBITS : 0;
+        if (d >= damage || !p_check_sight(bomb, mo))
+            continue;
+        /* Thrown away from the blast as in Doom (P_DamageMobj, mass 100):
+           1/8 unit per tic for each point of damage. */
+        angle_t an = vector_to_angle(mo->x - bomb->x, mo->y - bomb->y);
+        fixed_t thrust = (damage - d) * (FRACUNIT / 8);
+        if (mo->x == bomb->x && mo->y == bomb->y)
+            an = (angle_t)p_random() << 24; /* right on top: any way */
+        mo->momx += fixed_mul(thrust, finecosine[an >> ANGLETOFINESHIFT]);
+        mo->momy += fixed_mul(thrust, finesine[an >> ANGLETOFINESHIFT]);
+        p_damage_mobj(mo, source, damage - d);
+    }
+}
+
+void p_run_explosives(void)
+{
+    /* Thrown things (not the player, who moves in p_user.c) slide, slowed by
+       friction, and drop to the floor they end up over. */
+    for (mobj_t *mo = mobjs; mo; mo = mo->next) {
+        if (mo == player.mo || mo->info->anim || (!mo->momx && !mo->momy))
+            continue;
+        p_xy_movement(mo, false);
+        mo->z = mo->floorz;
+    }
+
+    for (mobj_t *mo = mobjs, *next; mo; mo = next) {
+        next = mo->next;
+        if (!(mo->flags & MF_EXPLODES) || (mo->flags & MF_SHOOTABLE) || --mo->tics > 0)
+            continue;
+        /* A fireball standing on the floor where the barrel was. Things it
+           kills or sets off are only marked, so the list stays intact. */
+        p_spawn_effect(mo->x, mo->y, mo->z + 32 * FRACUNIT, p_find_mobjinfo("explosion"));
+        radius_attack(mo, mo->target, BLAST);
+        p_remove_mobj(mo);
+    }
 }
 
 /* --- noise ------------------------------------------------------------------------- */

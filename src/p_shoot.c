@@ -129,12 +129,13 @@ static fixed_t plane_distance(fixed_t h, fixed_t z0, fixed_t slope, fixed_t fall
     return (fixed_t)(((int64_t)(h - z0) << FRACBITS) / slope);
 }
 
-hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
-                   fixed_t *hx, fixed_t *hy, fixed_t *hz, mobj_t **hthing)
+/* The lines and solid things along a line from the shooter, sorted by
+   distance into intercepts[]; returns how many, or -1 out of memory. */
+static int gather(const mobj_t *shooter, angle_t angle, fixed_t range)
 {
     unsigned fine = angle >> ANGLETOFINESHIFT;
     fixed_t cosine = finecosine[fine], sine = finesine[fine];
-    fixed_t x0 = shooter->x, y0 = shooter->y, z0 = shooter->z + SHOOTHEIGHT;
+    fixed_t x0 = shooter->x, y0 = shooter->y;
     segment_t s;
     segment(&s, x0, y0, x0 + fixed_mul(range, cosine), y0 + fixed_mul(range, sine));
     int32_t len = range >> 8;
@@ -143,7 +144,7 @@ hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t 
     for (int i = 0; i < numlines; i++) {
         fixed_t frac;
         if (crosses(&s, &lines[i], &frac) && !add_intercept(frac, &lines[i], NULL, &n))
-            return HIT_NONE;
+            return -1;
     }
 
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
@@ -164,10 +165,75 @@ hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t 
            is dot / len along. */
         fixed_t centre = ratio(dot, lensq), radius = ratio(r, len);
         if (!add_intercept(centre > radius ? centre - radius : 0, NULL, mo, &n))
-            return HIT_NONE;
+            return -1;
     }
 
     qsort(intercepts, n, sizeof *intercepts, compare_intercepts);
+    return n;
+}
+
+/* Auto-aim, as Doom's P_AimLineAttack: the slope to the middle of the
+   first shootable thing along the angle that can be seen, through a
+   window that openings narrow, starting 100/160 up and down. False (and
+   a level slope) if there is none. */
+static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *slope)
+{
+    *slope = 0;
+    int n = gather(shooter, angle, range);
+    fixed_t z0 = shooter->z + SHOOTHEIGHT;
+    fixed_t top = 100 * FRACUNIT / 160, bottom = -top;
+    for (int i = 0; i < n; i++) {
+        fixed_t d = fixed_mul(intercepts[i].frac, range);
+        if (d < FRACUNIT)
+            d = FRACUNIT;
+        const line_t *ld = intercepts[i].line;
+        if (ld) {
+            if (!ld->backsector)
+                return false;
+            opening_t o = line_opening(ld);
+            if (o.range <= 0)
+                return false;
+            fixed_t b = fixed_div(o.bottom - z0, d), t = fixed_div(o.top - z0, d);
+            if (b > bottom)
+                bottom = b;
+            if (t < top)
+                top = t;
+            if (top <= bottom)
+                return false;
+            continue;
+        }
+        const mobj_t *mo = intercepts[i].thing;
+        if (!(mo->flags & MF_SHOOTABLE))
+            continue;
+        fixed_t t = fixed_div(mo->z + mo->height - z0, d), b = fixed_div(mo->z - z0, d);
+        if (t < bottom || b > top)
+            continue; /* out of sight above or below */
+        if (t > top)
+            t = top;
+        if (b < bottom)
+            b = bottom;
+        *slope = (t + b) / 2;
+        return true;
+    }
+    return false;
+}
+
+static fixed_t aim_slope(const mobj_t *shooter, angle_t angle, fixed_t range)
+{
+    fixed_t slope;
+    aim(shooter, angle, range, &slope);
+    return slope;
+}
+
+hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
+                   fixed_t *hx, fixed_t *hy, fixed_t *hz, mobj_t **hthing)
+{
+    unsigned fine = angle >> ANGLETOFINESHIFT;
+    fixed_t cosine = finecosine[fine], sine = finesine[fine];
+    fixed_t x0 = shooter->x, y0 = shooter->y, z0 = shooter->z + SHOOTHEIGHT;
+    int n = gather(shooter, angle, range);
+    if (n < 0)
+        return HIT_NONE;
 
     const sector_t *sec = shooter->subsector->sector;
     hit_t hit = HIT_NONE;
@@ -263,8 +329,8 @@ static int spread(int shift)
     return (p_random() - p_random()) * (1 << shift);
 }
 
-/* One bullet, pellet or swing: hurts a monster it hits (with blood), or
-   leaves `effect` on anything else. */
+/* One bullet, pellet or swing: hurts what it hits if that can be hurt;
+   blood on a monster or the player, `effect` on anything else. */
 static void shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
                   int damage, const char *effect)
 {
@@ -273,12 +339,27 @@ static void shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
     hit_t hit = p_trace_shot(shooter, angle, slope, range, &x, &y, &z, &thing);
     if (hit == HIT_NONE || hit == HIT_SKY)
         return;
-    if (hit == HIT_THING && (thing->flags & MF_SHOOTABLE)) {
-        p_spawn_effect(x, y, z, p_find_mobjinfo("blood"));
+    /* Monsters and the player bleed; a barrel just takes the hit. */
+    bool bleeds = hit == HIT_THING && (thing->info->monster || thing == player.mo);
+    p_spawn_effect(x, y, z, p_find_mobjinfo(bleeds ? "blood" : effect));
+    if (hit == HIT_THING && (thing->flags & MF_SHOOTABLE))
         p_damage_mobj(thing, shooter, damage);
-        return;
+}
+
+void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage)
+{
+    /* Turned to the target, auto-aimed up or down like the player's shots
+       (at whatever can be hurt first in that direction, which may be a
+       barrel in the way), then up to about 20 degrees off sideways. If
+       nothing is in view, straight at the middle of the target. */
+    angle_t angle = vector_to_angle(target->x - mo->x, target->y - mo->y);
+    fixed_t slope;
+    if (!aim(mo, angle, MISSILERANGE, &slope)) {
+        fixed_t dist = approx_distance(target->x - mo->x, target->y - mo->y);
+        fixed_t dz = target->z + target->height / 2 - (mo->z + SHOOTHEIGHT);
+        slope = dist > FRACUNIT ? fixed_div(dz, dist) : 0;
     }
-    p_spawn_effect(x, y, z, p_find_mobjinfo(effect));
+    shoot(mo, angle + spread(20), slope, MISSILERANGE, damage, "puff");
 }
 
 void p_fire_weapon(player_t *pl)
@@ -286,20 +367,25 @@ void p_fire_weapon(player_t *pl)
     mobj_t *mo = pl->mo;
     switch (pl->stats.readyweapon) {
     case WP_MELEE:
-        shoot(mo, mo->angle + spread(16), 0, MELEERANGE, (p_random() % 10 + 1) * 2, "spark");
+        shoot(mo, mo->angle + spread(16), aim_slope(mo, mo->angle, MELEERANGE), MELEERANGE,
+              (p_random() % 10 + 1) * 2, "spark");
         break;
-    case WP_PISTOL:
+    case WP_PISTOL: {
         /* Accurate when tapped, wandering when the trigger is held. */
-        shoot(mo, mo->angle + (pl->attacktics > 8 ? spread(17) : 0), spread(3),
+        fixed_t aim = aim_slope(mo, mo->angle, MISSILERANGE);
+        shoot(mo, mo->angle + (pl->attacktics > 8 ? spread(17) : 0), aim + spread(3),
               MISSILERANGE, 5 * (p_random() % 3 + 1), "puff");
         p_noise_alert();
         break;
-    case WP_SHOTGUN:
+    }
+    case WP_SHOTGUN: {
+        fixed_t aim = aim_slope(mo, mo->angle, MISSILERANGE);
         for (int i = 0; i < PELLETS; i++)
-            shoot(mo, mo->angle + spread(18), spread(4), MISSILERANGE,
+            shoot(mo, mo->angle + spread(18), aim + spread(4), MISSILERANGE,
                   5 * (p_random() % 3 + 1), "puff");
         p_noise_alert();
         break;
+    }
     default:
         break;
     }

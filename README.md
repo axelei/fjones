@@ -196,7 +196,7 @@ Art that needs arranging has its sources in `art/`, and
   the picture cuts off at a side, so they reach the edge of the screen.
 - `art/effects/`: bullet puff and knife spark, three frames each, halved
   to 16x16; the script fades the third frame out for a fourth. Blood (four
-  frames) is halved too.
+  frames) is halved too. The barrel explosion (`boom1-5`) is kept at 64x64.
 - `art/monsters/<name>/<animation>/<direction>/frame_NNN.png`: monster
   animations as PixelLab exports a character (`idle`, `walk`, `attack` in
   eight directions, `death` facing south only). The script cuts every frame
@@ -214,6 +214,11 @@ Art that needs arranging has its sources in `art/`, and
   `lang/<code>/gfx/logo.png`, in the same palette.
   `art/title/unused/` keeps earlier versions (a close-up of the scene, the
   old FJONES logo, another take on the new one).
+- `art/skies/`: the four skies (day, afternoon, sunset, night), sky and
+  clouds only, drawn 320 wide. The script makes 256x128 textures that wrap
+  without a visible seam: the 64 extra columns overlap the first ones, and
+  each row switches from one to the other where they look most alike,
+  along a line that winds between the clouds ("image quilting").
 - `art/props/`: lamp, column and barrel, cropped (the barrel scaled to
   barrel height). `art/props/unused/` has props with no thing type yet
   (amplifier stack, jukebox, arcade cabinet).
@@ -334,10 +339,17 @@ A door with `"lock": "red"` or `"lock": "yellow"` opens only for a player
 holding that keycard (otherwise it says which card is needed); it gets
 red/yellow banded door and track textures unless the sector names its own.
 Thing types: `player` (exactly one), `exit`, `lamp`, `column`, `barrel`,
-the monster `zombie` (its `angle` is the way it first faces), and pickups: `medkit` (+25 health), `clip` (10 bullets), `shells` (4
+the monsters `zombie` and `cop` (their `angle` is the way it first faces), and pickups: `medkit` (+25 health), `clip` (10 bullets), `shells` (4
 shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
 docstring of `tools/mapbuild.py` for all options.
+
+`sky` picks the sky shown over sectors whose ceiling is `"sky"`: any
+texture, normally one of the four skies, a day passing through the game.
+Levels 1-4 use `sky1` (day), 5-8 `sky2` (late afternoon), 9-12 `sky3`
+(sunset) and 13-16 `sky4` (night); `gen_placeholder_levels.py` follows the
+same rule. A sky is 256 texels for a quarter turn, so a 256-wide one shows
+four times around the player.
 
 ### Player and weapons
 
@@ -359,7 +371,20 @@ The knife reaches 64 units and strikes a spark on whatever it hits. Puffs
 and sparks are short animated things (`puff1-4`, `spark1-4`) that remove
 themselves. A shotgun blast takes up to about 5 ms on the 486 profile.
 Bullets, pellets and the knife hurt monsters instead, with a splat of blood
-(`blood1-4`).
+(`blood1-4`). Aiming up and down is automatic, as in Doom: each shot is
+tilted towards the middle of the first thing that can be hurt along its
+line, if one can be seen, so short targets like barrels are hit too.
+Monsters' shots are aimed the same way, at the player's direction: a
+barrel standing in between takes the bullet.
+
+Barrels have 20 health. A barrel shot to nothing (by anyone) blows up 3
+tics later in a fireball (`boom1-5`): the blast hurts everything that can
+be hurt and that it can see, 128 points at its centre and one less per
+unit away (measured to the edge of the thing), so it ends at about 128
+units. It also throws them away from it, an eighth of a unit per tic for
+each point of damage: the player, monsters, and other barrels, which may
+blow up in turn. Monsters killed by a barrel the player set off count for
+the player's score.
 
 Pistol and shotgun shots are heard: they wake every monster within 768
 units that the sound can reach through open doorways (a closed door stops
@@ -382,13 +407,22 @@ attacking or dead:
 - Chasing works like Doom's: it heads for the player in one of eight
   directions, trying another when blocked and keeping one for a few steps.
   It moves a whole step on each walking frame.
-- Attacks are melee only: within reach it swings, and the blow lands on the
-  attack's fourth frame if the player is still in reach.
+- A melee attacker swings when within reach, and the blow lands on the
+  attack's fourth frame if the player is still in reach. A shooter decides
+  to fire now and then while chasing (as Doom's P_CheckMissileRange: only
+  in sight, more readily the closer it is, and not again straight away);
+  the bullet is an instant trace aimed at the player with up to about 20
+  degrees of spread, so it can miss, and it hits whatever is in the way.
 - Dead, it plays its death frames (seen from the front only), lies there,
-  and no longer blocks or takes shots.
+  and no longer blocks or takes shots. Some leave an item.
 
-The zombie has 20 health (a shotgun blast or two to four pistol shots), walks 8
-units a step, hits for 3-15 and is worth 100 points. On the 486 profile
+| Monster | Type | Health | Attack | Damage | Score | Drops |
+|---------|------|--------|--------|--------|-------|-------|
+| Zombie | `zombie` | 20 | melee | 3-15 | 100 | - |
+| Mutant policeman | `cop` | 20 | pistol, any range | 3-15 | 150 | `clip` |
+
+20 health is a shotgun blast or two to four pistol shots; both walk 8 units
+a step. On the 486 profile
 the monsters take about 0.1 ms per tic when idle, and 2 ms on average with
 all 30 of the last level's chasing at once (14 ms on the worst tic).
 

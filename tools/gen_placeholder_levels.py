@@ -141,7 +141,9 @@ def build_level(n, rng):
 
     return {
         "name": NAMES[n - 1] if n <= len(NAMES) else f"Sector {n:02d}",
-        "sky": "sky1",
+        # Four skies through the game, a day passing: levels 1-4 day,
+        # 5-8 afternoon, 9-12 sunset, 13-16 night.
+        "sky": f"sky{min(4, (n - 1) // 4 + 1)}",
         "sectors": sectors,
         "things": things,
     }

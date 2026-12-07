@@ -330,7 +330,8 @@ def scaled(pic, height):
 DIRECTIONS = ("south", "south-west", "west", "north-west",
               "north", "north-east", "east", "south-east")
 # name: sprite prefix, animations that rotate, the one that doesn't (front only)
-MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death")}
+MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death"),
+            "cop": ("cop", ("idle", "walk", "attack"), "death")}
 FOOT = 64  # PixelLab canvases are centred on a 64-pixel one, feet on its bottom row
 
 
@@ -438,6 +439,53 @@ def build_title():
     return len(logos)
 
 
+# --- skies ------------------------------------------------------------------------
+
+SKY_W, SKY_H = 256, 128  # 256 texels are a quarter turn: it repeats 4 times
+
+
+def build_skies():
+    """art/skies/sky<n>.png, drawn wider than the sky, become seamless
+    256x128 sky textures. The columns past 256 overlap the first ones: each
+    row switches from the overlap (on the left) to the picture's own pixels
+    at the point where the two look most alike, along a seam that winds
+    through the overlap and moves at most one column a row ("image
+    quilting"). So the right edge runs on into the left one with no cloud
+    cut or faded."""
+    count = 0
+    for path in sorted((ART / "skies").glob("sky*.png")):
+        src = Pic.load(path)
+        if src.h != SKY_H:
+            src = scaled(src, SKY_H)
+        extra = src.w - SKY_W
+        if extra <= 2:
+            raise SystemExit(f"{path}: needs to be wider than {SKY_W} to hide the seam")
+
+        def cost(x, y):
+            a, b = src.get(x, y), src.get(SKY_W + x, y)
+            return sum(abs(a[i] - b[i]) for i in range(3))
+
+        # Cheapest seam from top to bottom, by dynamic programming.
+        total = [[cost(x, 0) for x in range(extra)]]
+        for y in range(1, SKY_H):
+            prev = total[-1]
+            total.append([cost(x, y) + min(prev[max(0, x - 1):x + 2]) for x in range(extra)])
+        seam = [0] * SKY_H
+        seam[-1] = min(range(extra), key=lambda x: total[-1][x])
+        for y in range(SKY_H - 2, -1, -1):
+            x = seam[y + 1]
+            seam[y] = min(range(max(0, x - 1), min(extra, x + 2)), key=lambda c: total[y][c])
+
+        out = Pic(SKY_W, SKY_H)
+        for y in range(SKY_H):
+            for x in range(SKY_W):
+                c = src.get(SKY_W + x, y) if x < seam[y] else src.get(x, y)
+                out.set(x, y, c[:3] + (255,))
+        out.save(DATA / "textures" / path.name)
+        count += 1
+    return count
+
+
 def build_props():
     for name, height in PROPS.items():
         pic = Pic.load(ART / "props" / f"{name}.png")
@@ -481,10 +529,12 @@ def build_effects():
     puffs.append(fade(puffs[2], 0.4, 1.0))
     sparks.append(fade(sparks[2], 0.4, 0.6))
     blood = [scaled(load(f"blood{n}"), 16) for n in (1, 2, 3, 4)]
-    for name, frames in (("puff", puffs), ("spark", sparks), ("blood", blood)):
+    booms = [load(f"boom{n}") for n in (1, 2, 3, 4, 5)]  # full size, 64x64
+    for name, frames in (("puff", puffs), ("spark", sparks), ("blood", blood),
+                         ("boom", booms)):
         for i, pic in enumerate(frames):
             pic.save(DATA / "sprites" / f"{name}{i + 1}.png")
-    return len(puffs) + len(sparks) + len(blood)
+    return len(puffs) + len(sparks) + len(blood) + len(booms)
 
 
 def main():
@@ -494,8 +544,9 @@ def main():
     effects = build_effects()
     monsters = build_monsters()
     logos = build_title()
+    skies = build_skies()
     print(f"wrote {faces} face strip, {weapons} weapon sprites, {props} props, "
-          f"{effects} effect frames, {monsters} monster frames, title and {logos} logo(s)")
+          f"{effects} effect frames, {monsters} monster frames, title and {logos} logo(s), {skies} skies")
 
 
 if __name__ == "__main__":

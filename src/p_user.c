@@ -18,7 +18,7 @@ static void thrust(mobj_t *mo, angle_t angle, fixed_t move)
     mo->momy += fixed_mul(move, finesine[angle]);
 }
 
-static void xy_movement(mobj_t *mo, bool pushing)
+void p_xy_movement(mobj_t *mo, bool pushing)
 {
     if (mo->momx > MAXMOVE)
         mo->momx = MAXMOVE;
@@ -131,7 +131,7 @@ static void death_think(void)
 {
     mobj_t *mo = player.mo;
     player.deadtics++;
-    xy_movement(mo, false);
+    p_xy_movement(mo, false);
     z_movement(mo);
     player.bob = 0;
     player.deltaviewheight = 0;
@@ -151,6 +151,7 @@ void p_ticker(const ticcmd_t *cmd)
         p_tick_weapon(&player, &nothing);
         p_run_movers();
         p_run_monsters();
+        p_run_explosives();
         p_run_effects();
         if (player.damagecount > 0)
             player.damagecount--;
@@ -166,7 +167,7 @@ void p_ticker(const ticcmd_t *cmd)
         if (cmd->side)
             thrust(mo, mo->angle - ANG90, cmd->side * 2048);
     }
-    xy_movement(mo, cmd->forward || cmd->side);
+    p_xy_movement(mo, cmd->forward || cmd->side);
     z_movement(mo);
     calc_height();
 
@@ -174,6 +175,7 @@ void p_ticker(const ticcmd_t *cmd)
         p_use_lines(&player);
     p_tick_weapon(&player, cmd);
     p_run_monsters();
+    p_run_explosives();
     p_run_effects();
     if (player.damagecount > 0)
         player.damagecount--;

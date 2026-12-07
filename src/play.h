@@ -19,7 +19,8 @@
 #define MF_FULLBRIGHT 0x04 /* drawn unaffected by light */
 #define MF_NODRAW     0x08 /* not rendered (the player) */
 #define MF_EXIT       0x10 /* using it ends the level */
-#define MF_SHOOTABLE  0x20 /* takes damage (monsters, the player) */
+#define MF_SHOOTABLE  0x20 /* takes damage (monsters, the player, barrels) */
+#define MF_EXPLODES   0x40 /* blows up when its health runs out (barrels) */
 
 typedef enum {
     WP_MELEE, WP_PISTOL, WP_SHOTGUN, WP_SLOT4, WP_SLOT5, WP_SLOT6,
@@ -52,8 +53,10 @@ typedef struct {
 typedef struct monsterinfo_s {
     int health;
     int speed;          /* map units per step (one step per walk frame) */
-    int attack_frame;   /* frame of the attack on which the blow lands */
+    int attack_frame;   /* frame of the attack on which the blow lands or it fires */
     int damage_min, damage_max;
+    bool ranged;        /* shoots (from any distance) instead of hitting */
+    const char *drop;   /* thing type left when it dies, or NULL */
     anim_t idle, walk, attack, death;
 } monsterinfo_t;
 
@@ -72,6 +75,7 @@ typedef struct {
     int numanim, anim_tics;
     fixed_t rise;
     monsterinfo_t *monster; /* monsters only */
+    int health;             /* shootable things other than monsters */
 } mobjinfo_t;
 
 typedef enum { MS_IDLE, MS_WANDER, MS_CHASE, MS_ATTACK, MS_DEAD } monstate_t;
@@ -88,7 +92,7 @@ typedef struct mobj_s {
     int tics, frame;    /* effects and monsters: tics left in the animation frame */
     const int *rotations; /* sprites for the 8 rotations, or NULL */
     /* Monsters */
-    int health;
+    int health;                 /* monsters and barrels */
     monstate_t mstate;
     const anim_t *anim;
     struct mobj_s *target;
@@ -156,6 +160,9 @@ extern bool level_exited; /* set when the player uses the exit */
 const char *p_setup_level(const char *map, const player_stats_t *carry);
 void p_free_level(void);
 void p_ticker(const ticcmd_t *cmd);
+/* Moves a thing by its momentum, sliding along walls, then applies
+   friction (unless `pushing`, the player walking). */
+void p_xy_movement(mobj_t *mo, bool pushing);
 
 /* p_mobj.c */
 mobj_t *p_spawn_mobj(fixed_t x, fixed_t y, const mobjinfo_t *info);
@@ -194,9 +201,11 @@ hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t 
 /* Fires the player's ready weapon: traces its bullets, pellets or swing
    and leaves puffs or sparks where they hit. */
 void p_fire_weapon(player_t *pl);
+/* A monster's bullet at its target, aimed with some spread. */
+void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage);
 
 /* p_enemy.c */
-extern monsterinfo_t zombie_info;
+extern monsterinfo_t zombie_info, cop_info;
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);
 /* Sets up a monster just spawned from the map. */
@@ -205,6 +214,9 @@ void p_spawn_monster(mobj_t *mo);
 void p_run_monsters(void);
 /* Hurts a thing (monster or player); `source` is who did it. */
 void p_damage_mobj(mobj_t *target, mobj_t *source, int damage);
+/* Barrels about to blow up: counts their fuses down and explodes them.
+   Also moves monsters and barrels a blast has thrown. */
+void p_run_explosives(void);
 /* A gunshot: wakes up monsters within earshot that the sound can reach. */
 void p_noise_alert(void);
 /* True if nothing solid blocks the line between the eyes of a and b. */
