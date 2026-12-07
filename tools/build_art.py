@@ -296,7 +296,18 @@ def build_weapons():
 
 # --- props ---------------------------------------------------------------------------
 
-PROPS = {"lamp": None, "column": None, "barrel": 36}   # name: height to scale to
+# name: height to scale to (None: as drawn, about a map unit a pixel)
+PROPS = {"lamp": None, "column": None, "barrel": 36,
+         # horror
+         "skeleton": 30, "bones": 16, "skullpole": 56, "tombstone": 36, "gravecross": 44,
+         "candles": 52, "cage": 44, "coffin": None,
+         # street
+         "trashcan": 34, "garbage": 36, "firebarrel": 44, "cone": 24, "hydrant": 30,
+         "crate": 40, "tires": 36, "newsbox": 46, "flamingo": 48,
+         # rock and indoors
+         "micstand": 56, "guitar": 44, "drums": 40, "tv": 30, "plant": 44, "cooler": 52,
+         # trees
+         "deadtree": None, "deadtree2": None, "oak": None, "palm": None}
 
 
 def scaled(pic, height):

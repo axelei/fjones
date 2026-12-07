@@ -440,6 +440,11 @@ A door with `"lock": "red"` or `"lock": "yellow"` opens only for a player
 holding that keycard (otherwise it says which card is needed); it gets
 red/yellow banded door and track textures unless the sector names its own.
 Thing types: `player` (exactly one), `exit`, `lamp`, `column`, `barrel`,
+the decorations `skeleton`, `bones` (the only one that doesn't block), `skullpole`,
+`tombstone`, `gravecross`, `candles`, `cage`, `coffin`, `trashcan`, `garbage`,
+`firebarrel`, `cone`, `hydrant`, `crate`, `tires`, `newsbox`, `flamingo`,
+`micstand`, `guitar`, `drums`, `tv`, `plant`, `cooler` and the trees `deadtree`,
+`deadtree2`, `oak`, `palm` (about 110-120 units tall: for outdoor areas),
 the monsters `zombie`, `cop`, `dog` and `gazer` (their `angle` is the way it first faces), and pickups: `medkit` (+25 health), `clip` (10 bullets), `shells` (4
 shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
