@@ -136,8 +136,22 @@ monsterinfo_t beast_info = {
     .pain_sound = SFX_BEAST_PAIN, .death_sound = SFX_BEAST_DEATH,
 };
 
+/* The grey beast: the beast drawn grey (beastgrey: its brown swapped, no
+   sprites of its own), lean and quick. It runs like the zombie dog and
+   claws twice as fast, but it can't spit: it only comes for you. */
+monsterinfo_t beastgrey_info = {
+    .health = 250, .speed = 10, .attack_frame = 3, .damage_min = 10, .damage_max = 30,
+    .idle   = { "bst_idle",   4, 8,  true },
+    .walk   = { "bst_walk",   4, 3,  true },
+    .attack = { "bst_attack", 6, 3,  true },
+    .death  = { "bst_die",    7, 5,  false },
+    .sight_sound = SFX_BEAST_SIGHT, .active_sound = SFX_BEAST_ACTIVE,
+    .attack_sound = SFX_BEAST_CLAW, .pain_sound = SFX_BEAST_PAIN, .death_sound = SFX_BEAST_DEATH,
+};
+
 static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &dog_info, &gazer_info,
-                                           &cyborg_info, &cyborgred_info, &beast_info };
+                                           &cyborg_info, &cyborgred_info, &beast_info,
+                                           &beastgrey_info };
 
 static bool resolve(anim_t *a, char *error, size_t size)
 {

@@ -1,0 +1,13 @@
+# Colour swap built by mkpak.py into a 256-byte table: things of a type
+# with translation TR_GREY (the grey beast) are drawn through it. The
+# beast's brown fur becomes a grizzled slate grey of the same brightness
+# (every brown goes to the "weak" greyish blues: strong_saturation is
+# above 1, so no colour counts as strong). Its purple shadows, red eyes,
+# wounds and mouth and green drool are kept.
+palette = palette.pal
+from = 15-48
+min_saturation = 0.15
+min_value = 0.03
+strong = 200-240
+strong_saturation = 1.1
+weak = 195-245

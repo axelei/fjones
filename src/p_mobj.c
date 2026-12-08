@@ -109,6 +109,10 @@ static const mobjinfo_t mobjinfo[] = {
     { .name = "beast", .sprite = "bst_idle1_0", .radius = 24, .height = 64,
       .flags = MF_SOLID | MF_SHOOTABLE, .score = 400, .message = TXT_NONE,
       .monster = &beast_info },
+    /* The same beast drawn grey (no sprites of its own): faster, no acid. */
+    { .name = "beastgrey", .sprite = "bst_idle1_0", .radius = 24, .height = 64,
+      .flags = MF_SOLID | MF_SHOOTABLE, .score = 400, .message = TXT_NONE,
+      .monster = &beastgrey_info, .translation = TR_GREY },
     /* Missiles: not placed in maps, fired by monsters. */
     { .name = "grenade", .sprite = "gren1", .radius = 4, .height = 8, .flags = MF_GRENADE,
       .message = TXT_NONE, .anim = gren_anim, .numanim = 4, .anim_tics = 2 },

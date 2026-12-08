@@ -201,7 +201,8 @@ int r_detail(void)
 
 /* Colour swaps, built by mkpak.py from data/translations/NAME.trans. */
 uint8_t r_translations[NUMTRANSLATIONS][256];
-static const char *const translation_names[NUMTRANSLATIONS] = { NULL, "translations/red.lmp" };
+static const char *const translation_names[NUMTRANSLATIONS] = { NULL, "translations/red.lmp",
+                                                                 "translations/grey.lmp" };
 
 static const char *load_translations(void)
 {
