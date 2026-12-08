@@ -18,10 +18,12 @@ enum {
     KEY_ESCAPE = 0x01,
     KEY_1      = 0x02, /* 1..9, 0 are consecutive */
     KEY_MINUS  = 0x0C,
+    KEY_EQUALS = 0x0D, /* = + on US keyboards */
     KEY_BACKSPACE = 0x0E,
     KEY_TAB    = 0x0F,
     KEY_W      = 0x11,
     KEY_E      = 0x12,
+    KEY_RBRACKET = 0x1B, /* + on Spanish keyboards */
     KEY_ENTER  = 0x1C,
     KEY_CTRL   = 0x1D,
     KEY_A      = 0x1E,
@@ -30,6 +32,7 @@ enum {
     KEY_LSHIFT = 0x2A,
     KEY_COMMA  = 0x33,
     KEY_PERIOD = 0x34,
+    KEY_SLASH  = 0x35, /* - on Spanish keyboards */
     KEY_RSHIFT = 0x36,
     KEY_ALT    = 0x38,
     KEY_SPACE  = 0x39,
@@ -37,8 +40,10 @@ enum {
     KEY_HOME   = 0x47,
     KEY_UP     = 0x48,
     KEY_PGUP   = 0x49,
+    KEY_KP_MINUS = 0x4A,
     KEY_LEFT   = 0x4B,
     KEY_RIGHT  = 0x4D,
+    KEY_KP_PLUS = 0x4E,
     KEY_END    = 0x4F,
     KEY_DOWN   = 0x50,
     KEY_PGDN   = 0x51,

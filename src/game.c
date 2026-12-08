@@ -10,6 +10,7 @@
 #include "image.h"
 #include "lang.h"
 #include "menu.h"
+#include "automap.h"
 #include "music.h"
 #include "sound.h"
 #include "pak.h"
@@ -171,6 +172,7 @@ static void play_scene_music(void)
 
 static void enter_scene(scene_id id)
 {
+    am_close();
     if (id == SCENE_PLAY && pending_load != NO_LOAD) {
         if (!load_level())
             id = SCENE_TITLE;
@@ -573,10 +575,16 @@ bool game_update(void)
             menu_open();
         break;
     case SCENE_PLAY:
-        if (keys_pressed[KEY_ESCAPE])
+        if (am_active()) {
+            /* The map: the game waits. */
+            am_update(keys_pressed, keys_down);
+        } else if (keys_pressed[KEY_ESCAPE]) {
             menu_open();
-        else
+        } else if (keys_pressed[KEY_TAB] && !player.dead && !exit_timer) {
+            am_open();
+        } else {
             update_play();
+        }
         break;
     case SCENE_INTERMISSION:
         if (keys_pressed[KEY_ESCAPE]) {
@@ -780,7 +788,10 @@ void game_draw(void)
         draw_title();
         break;
     case SCENE_PLAY:
-        draw_play();
+        if (am_active())
+            am_draw(game_palette, level, level_names[level - 1]);
+        else
+            draw_play();
         break;
     case SCENE_INTERMISSION:
         draw_intermission();
@@ -794,7 +805,7 @@ void game_draw(void)
     /* Hurt: the picture flashes red, more for more damage (out of 256). */
 set_palette:;
     int red = 0;
-    if (scene == SCENE_PLAY && !menu_fullscreen() && player.damagecount > 0)
+    if (scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && player.damagecount > 0)
         red = player.damagecount * 8 > 200 ? 200 : player.damagecount * 8;
     for (int i = 0; i < 256; i++) {
         int r = palette[i].r + (255 - palette[i].r) * red / 256;

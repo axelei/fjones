@@ -23,6 +23,7 @@
 #define MF_EXPLODES   0x40 /* blows up when its health runs out (barrels) */
 #define MF_MISSILE    0x80 /* flies on until it hits something (energy balls) */
 #define MF_GRENADE    0x100 /* falls, bounces, and blows up on a fuse or on contact */
+#define MF_COUNTITEM  0x200 /* a pickup placed in the map: counts for the items total */
 
 typedef enum {
     WP_MELEE, WP_PISTOL, WP_SHOTGUN, WP_LAUNCHER, WP_SLOT5, WP_SLOT6,
@@ -171,6 +172,9 @@ extern bool level_exited; /* set when the player uses the exit */
    NULL. Returns NULL on success, or an error message. */
 const char *p_setup_level(const char *map, const player_stats_t *carry);
 void p_free_level(void);
+/* Monsters killed and pickups taken (of those placed in the map), and how
+   many the level has. */
+void p_level_counts(int *kills, int *total_kills, int *items, int *total_items);
 void p_ticker(const ticcmd_t *cmd);
 /* Moves a thing by its momentum, sliding along walls, then applies
    friction (unless `pushing`, the player walking). */

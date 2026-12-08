@@ -68,6 +68,11 @@ static void init_keymap(void)
     sdl_to_pc[SDL_SCANCODE_F11] = KEY_F11;
     sdl_to_pc[SDL_SCANCODE_F12] = KEY_F12;
     sdl_to_pc[SDL_SCANCODE_MINUS] = KEY_MINUS;
+    sdl_to_pc[SDL_SCANCODE_EQUALS] = KEY_EQUALS;
+    sdl_to_pc[SDL_SCANCODE_RIGHTBRACKET] = KEY_RBRACKET;
+    sdl_to_pc[SDL_SCANCODE_SLASH] = KEY_SLASH;
+    sdl_to_pc[SDL_SCANCODE_KP_MINUS] = KEY_KP_MINUS;
+    sdl_to_pc[SDL_SCANCODE_KP_PLUS] = KEY_KP_PLUS;
     sdl_to_pc[SDL_SCANCODE_BACKSPACE] = KEY_BACKSPACE;
     sdl_to_pc[SDL_SCANCODE_HOME] = KEY_HOME;
     sdl_to_pc[SDL_SCANCODE_END] = KEY_END;

@@ -9,6 +9,7 @@ CTRL: fire
 SPACE or E: open doors, ride lifts
 1 2 3 4: knife, pistol, shotgun, grenade launcher
 ESC: menu (the game waits)
+TAB: map (the game waits). ARROWS move it, W / S zoom, HOME finds you, END shows it all
 F5: change the detail level
 F12: show or hide the frame rate
 F11 or ALT + ENTER: full screen or window (not on DOS)

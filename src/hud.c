@@ -222,6 +222,9 @@ static void right_text(font_id font, int right, int y, const char *s, tint_id ti
     font_draw(font, right - font_width(font, s), y, s, tint);
 }
 
+static void draw_weapon_slots(const player_t *pl, int x0, int y0);
+static void draw_cards(const player_t *pl, int x, int y);
+
 static void draw_status_bar(const player_t *pl)
 {
     const player_stats_t *s = &pl->stats;
@@ -246,12 +249,29 @@ static void draw_status_bar(const player_t *pl)
 
     blit(&faces, face_frame(pl) * FACE_W, FACE_W, FACE_H, FACE_X, BAR_Y + FACE_Y, NULL);
 
-    /* Weapon slots: owned icons bright, missing ones dark, the one in hand
-       (or being switched to) framed. */
+    draw_weapon_slots(pl, ARMS_X, BAR_Y + ARMS_Y);
+
+    snprintf(buf, sizeof buf, "%ld", s->score);
+    right_text(FONT_SMALL, SCORE_RIGHT, BAR_Y + SCORE_Y, buf, TINT_CHROME);
+
+    draw_cards(pl, CARDS_X, BAR_Y + CARDS_Y);
+}
+
+void hud_draw_inventory(const player_t *pl, int x, int y)
+{
+    draw_weapon_slots(pl, x, y);
+    draw_cards(pl, x + HUD_INVENTORY_W - CARD_W, y);
+}
+
+static void draw_weapon_slots(const player_t *pl, int x0, int y0)
+{
+    /* Owned icons bright, missing ones dark, the one in hand (or being
+       switched to) framed. */
+    const player_stats_t *s = &pl->stats;
     weapontype_t current = pl->pendingweapon != WP_NONE ? pl->pendingweapon : s->readyweapon;
     for (int w = 0; w < NUMWEAPONS; w++) {
-        int x = ARMS_X + (w % 3) * (ICON_W + 2);
-        int y = BAR_Y + ARMS_Y + (w / 3) * (ICON_H + 2);
+        int x = x0 + (w % 3) * (ICON_W + 2);
+        int y = y0 + (w / 3) * (ICON_H + 2);
         blit(&arms, w * ICON_W, ICON_W, ICON_H, x, y, s->weaponowned[w] ? NULL : r_colormap(24));
         if (w == (int)current) {
             gfx_fill_rect(x - 1, y - 1, ICON_W + 2, 1, COL_YELLOW);
@@ -260,13 +280,13 @@ static void draw_status_bar(const player_t *pl)
             gfx_fill_rect(x + ICON_W, y, 1, ICON_H, COL_YELLOW);
         }
     }
+}
 
-    snprintf(buf, sizeof buf, "%ld", s->score);
-    right_text(FONT_SMALL, SCORE_RIGHT, BAR_Y + SCORE_Y, buf, TINT_CHROME);
-
+static void draw_cards(const player_t *pl, int x, int y)
+{
     for (int c = 0; c < NUMCARDS; c++)
         if (pl->cards[c])
-            blit(&cards, c * CARD_W, CARD_W, CARD_H, CARDS_X, BAR_Y + CARDS_Y + c * CARD_STEP, NULL);
+            blit(&cards, c * CARD_W, CARD_W, CARD_H, x, y + c * CARD_STEP, NULL);
 }
 
 void hud_draw(const player_t *pl, int fps)

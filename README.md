@@ -35,7 +35,29 @@ placeholder art first. See *Requirements* below for the tools they need.
 | F5 | detail: high (320 columns), low (160), potato (80); also in Options |
 | F12 | frame counter on/off |
 | Esc | menu (the game waits); Esc again closes it |
+| Tab | map (the game waits): see below |
 | Alt+Enter / F11 | fullscreen (Windows, Linux, macOS) |
+
+## The map
+
+Tab shows the level from above, north up, with the player as an arrow.
+The game waits meanwhile. Only walls the player has seen are drawn, as in
+Doom: a wall goes on the map the first time it is on screen, and saved
+games keep the map. Solid walls are light grey, steps brown, changes in
+ceiling height dark grey; what can be used is green (doors, lifts, the
+exit), and doors locked by a keycard are red or yellow.
+
+| Key | On the map |
+|-----|------------|
+| arrows | move the map (faster with Shift) |
+| W, D, +, PgUp / S, A, -, PgDn | zoom in / out |
+| Home | back to the player |
+| End | the whole level |
+| Tab, Esc | back to the game |
+
+Over it are the level's name, kills and items (out of those in the level;
+pickups that monsters drop don't count), the time spent in the level, the
+score, and the weapons and keycards carried.
 
 ## Menus and saved games
 
@@ -202,6 +224,7 @@ src/
                     line of sight
   p_enemy.c         monsters: wandering, noticing, chasing, attacking, dying;
                     missiles
+  automap.c       the map (Tab): seen walls from above, stats, inventory
   hud.c           status bar (ammo, health, face, weapon slots, score),
                   first-person weapon, messages
   platform.h      the host interface: input, timing, palette, present

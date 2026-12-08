@@ -9,6 +9,7 @@ CTRL: disparar
 ESPACIO o E: abrir puertas, subir a montacargas
 1 2 3 4: cuchillo, pistola, escopeta, lanzagranadas
 ESC: menú (el juego espera)
+TAB: mapa (el juego espera). FLECHAS para moverlo, W / S para el zoom, INICIO te busca, FIN lo enseña entero
 F5: cambiar el nivel de detalle
 F12: mostrar u ocultar las imágenes por segundo
 F11 o ALT + ENTER: pantalla completa o ventana (no en DOS)

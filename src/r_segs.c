@@ -133,6 +133,7 @@ void r_store_wall_range(int start, int stop)
 
     const side_t *sidedef = curline->sidedef;
     const line_t *linedef = curline->linedef;
+    curline->linedef->flags |= ML_MAPPED; /* on screen: now on the map */
 
     /* Perpendicular distance from the view to the wall's line. */
     rw_normalangle = curline->angle + ANG90;

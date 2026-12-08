@@ -16,6 +16,7 @@
 #define ML_TWOSIDED      4
 #define ML_DONTPEGTOP    8
 #define ML_DONTPEGBOTTOM 16
+#define ML_MAPPED        256 /* seen by the player: drawn on the map */
 
 /* Sector types */
 enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT };

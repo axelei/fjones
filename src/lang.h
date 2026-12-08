@@ -86,7 +86,12 @@
     X(TXT_OPT_SCALE_INTEGER,  "options.hud_scale.integer", "") \
     X(TXT_OPT_SCALE_EXACT,    "options.hud_scale.exact",  "") \
     X(TXT_MENU_CONFIRM_RES,   "menu.confirm_res",         "")  \
-    X(TXT_MENU_CONFIRM_RES_KEYS, "menu.confirm_res_keys", "d")
+    X(TXT_MENU_CONFIRM_RES_KEYS, "menu.confirm_res_keys", "d") \
+    X(TXT_MAP_KILLS,            "map.kills", "dd") \
+    X(TXT_MAP_ITEMS,            "map.items", "dd") \
+    X(TXT_MAP_TIME,             "map.time", "dd") \
+    X(TXT_MAP_SCORE,            "map.score", "ld") \
+    X(TXT_MAP_KEYS,             "map.keys", "")
 
 typedef enum {
     TXT_NONE = -1,

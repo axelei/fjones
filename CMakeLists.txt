@@ -31,6 +31,7 @@ add_executable(fjones
     src/tables.c
     src/level.c
     src/hud.c
+    src/automap.c
     src/menu.c
     src/r_main.c
     src/r_bsp.c

@@ -23,6 +23,7 @@
 #define SAVE_MAGIC   "FJSV"
 #define SAVE_VERSION 2 /* 2: grenades, a third ammo type */
 #define NAME_LEN     16 /* thing type names, stored padded */
+#define MAP_TAG      "MAP1" /* optional section at the end: the walls seen */
 
 /* --- writing ----------------------------------------------------------------- */
 
@@ -151,6 +152,18 @@ bool p_save_game(const char *path, const char *description, int level,
     w32(player.attacktics);
     w32(player.bonustics);
     w32(player.damagecount);
+
+    /* Added later, so older saves (without it) still load: the walls seen,
+       one bit each. */
+    wbytes(MAP_TAG, 4);
+    w32(numlines);
+    for (int i = 0; i < numlines; i += 8) {
+        uint8_t bits = 0;
+        for (int k = 0; k < 8 && i + k < numlines; k++)
+            if (lines[i + k].flags & ML_MAPPED)
+                bits |= (uint8_t)(1 << k);
+        wbytes(&bits, 1);
+    }
 
     if (fclose(out) != 0)
         write_ok = false;
@@ -395,6 +408,22 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
     player.attacktics = r32();
     player.bonustics = r32();
     player.damagecount = r32();
+    if (read_ok && in_end - in >= 8 && memcmp(in, MAP_TAG, 4) == 0) {
+        in += 4;
+        if (r32() != numlines || in_end - in < (numlines + 7) / 8) {
+            read_ok = false;
+        } else {
+            for (int i = 0; i < numlines; i++)
+                if (in[i / 8] & (1 << (i % 8)))
+                    lines[i].flags |= ML_MAPPED;
+            in += (numlines + 7) / 8;
+        }
+    } else if (read_ok) {
+        /* An older save: no map, and pickups weren't marked as the map's. */
+        for (mobj_t *mo = mobjs; mo; mo = mo->next)
+            if (mo->flags & MF_SPECIAL)
+                mo->flags |= MF_COUNTITEM;
+    }
     player.message = NULL;
     player.message_tics = 0;
     player.dead = false;

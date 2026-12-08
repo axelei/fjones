@@ -256,6 +256,23 @@ void p_free_level(void)
     level_free();
 }
 
+static int total_kills, total_items;
+
+void p_level_counts(int *kills, int *total_k, int *items, int *total_i)
+{
+    int dead = 0, left = 0;
+    for (const mobj_t *mo = mobjs; mo; mo = mo->next) {
+        if (mo->info->monster && mo->mstate == MS_DEAD)
+            dead++;
+        if (mo->flags & MF_COUNTITEM)
+            left++;
+    }
+    *kills = dead;
+    *total_k = total_kills;
+    *items = total_items - left < 0 ? 0 : total_items - left;
+    *total_i = total_items;
+}
+
 const char *p_setup_level(const char *map, const player_stats_t *carry)
 {
     static char error[96];
@@ -265,6 +282,9 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     if (err)
         return err;
 
+    for (int i = 0; i < numlines; i++)
+        lines[i].flags &= ~ML_MAPPED;
+    total_kills = total_items = 0;
     for (int i = 0; i < nummapthings; i++) {
         const mapthing_t *mt = &mapthings[i];
         const mobjinfo_t *info = p_find_mobjinfo(mt->type);
@@ -280,10 +300,16 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
             return error;
         }
         mo->angle = mt->angle;
-        if (info->monster)
+        if (info->monster) {
             p_spawn_monster(mo);
-        else
+            total_kills++;
+        } else {
             mo->health = info->health;
+        }
+        if (mo->flags & MF_SPECIAL) {
+            mo->flags |= MF_COUNTITEM;
+            total_items++;
+        }
         if (strcmp(info->name, "player") == 0)
             player.mo = mo;
     }
