@@ -50,4 +50,7 @@ if [ $target = dos ]; then
     exec "$root/scripts/run-dos.sh" --no-build
 fi
 cd "build/$target/$config"
+if [ $target = macos ]; then
+    exec "./Frankie Jones 3D.app/Contents/MacOS/Frankie Jones 3D"
+fi
 exec ./fjones

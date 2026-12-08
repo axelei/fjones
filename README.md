@@ -210,13 +210,16 @@ src/
     plat_dos.c    MS-DOS (DJGPP): VGA mode 13h, INT 9 keyboard, uclock timer
 data/             game resources, packed into DATA.PAK at build time
 art/              sources that tools/build_art.py turns into data/ (faces,
-                  weapons, props)
+                  weapons, props), and the program icon (art/icon/)
+res/              program icon: fjones.ico and fjones.rc (Windows, linked
+                  into the executable), fjones.icns (macOS app bundle)
 tools/
   mkpak.py        the packer and converters
   mapbuild.py     level compiler: sector polygons to lines and BSP
   gen_placeholder_levels.py   generates placeholder levels 02-16
   gen_placeholder_art.py   generates the palette and placeholder art
   build_art.py             builds faces, weapon frames and props from art/
+  build_icon.py            builds res/fjones.ico and res/fjones.icns
   import_freedoom_fonts.py imports the Freedoom fonts into data/fonts/
   gen_font_latin1.py       adds the Latin-1 characters to those fonts
 ```
@@ -342,6 +345,11 @@ style. Single pictures (textures, flats, pickups) go straight into `data/`.
 Art that needs arranging has its sources in `art/`, and
 `python tools/build_art.py` builds it into `data/`:
 
+- `art/icon/icon.png`: the hero's face at 128x128 for the program icon.
+  `python tools/build_icon.py` turns it into `res/fjones.ico` and
+  `res/fjones.icns`, using the status bar face (`art/faces/base.png`,
+  without its background) for 16 to 32 pixels, where it reads better, and
+  whole-number enlargements for the large sizes.
 - `art/faces/`: the hero's 32x32 portrait (`base.png`), grin, rage, four
   injured versions and dead, made by editing the portrait so he stays the
   same. The script builds the 26 status bar frames: looking left and right
@@ -658,11 +666,13 @@ SDL3 needs the usual X11/Wayland/audio development packages; see
 |----------|------------------------|----------------------------------------|-------------------------------------|
 | Windows  | `cmake --preset windows` | `cmake --build --preset windows-release` | `build/windows/Release/fjones.exe` |
 | Linux    | `cmake --preset linux`   | `cmake --build --preset linux-release`   | `build/linux/Release/fjones`       |
-| macOS    | `cmake --preset macos`   | `cmake --build --preset macos-release`   | `build/macos/Release/fjones`       |
+| macOS    | `cmake --preset macos`   | `cmake --build --preset macos-release`   | `build/macos/Release/Frankie Jones 3D.app` |
 | DOS      | `cmake --preset dos`     | `cmake --build --preset dos-release`     | `build/dos/Release/FJONES.exe` + `CWSDPMI.EXE` |
 
-`DATA.PAK` is placed next to each executable. Use the `-debug` build presets
-for debug builds.
+`DATA.PAK` is placed next to each executable (inside the app bundle's
+`Contents/Resources` on macOS, with the SoundFont). The Windows executable
+and the macOS app carry the hero's face as their icon. Use the `-debug`
+build presets for debug builds.
 
 ## Packaging
 
@@ -686,7 +696,7 @@ macOS packages have to be built on those systems.
 | DOS     | `fjones-<ver>-dos.zip`          | `FJONES\` with `FJONES.EXE`, `CWSDPMI.EXE`, `DATA.PAK`, `README.TXT`, `LICENSE.TXT` |
 | Windows | `fjones-<ver>-windows.zip`      | `fjones.exe`, `DATA.PAK`, `README.txt`, `LICENSE.txt` |
 | Linux   | `fjones-<ver>-linux.tar.gz`     | `fjones`, `DATA.PAK`, `README`, `LICENSE` |
-| macOS   | `fjones-<ver>-macos.tar.gz`     | `fjones`, `DATA.PAK`, `README`, `LICENSE` |
+| macOS   | `fjones-<ver>-macos.tar.gz`     | `Frankie Jones 3D.app`, `README`, `LICENSE` |
 
 `<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
 

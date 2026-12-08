@@ -1,5 +1,15 @@
 # Packs a data directory into DATA.PAK with tools/mkpak.py and places it
-# next to the executable.
+# next to the executable (in Contents/Resources of a macOS app bundle).
+
+# Where the game looks for its data files: SDL_GetBasePath() is the
+# executable's directory, or the bundle's Resources on macOS.
+function(fj_data_dir target out_var)
+    if(APPLE)
+        set(${out_var} "$<TARGET_BUNDLE_CONTENT_DIR:${target}>/Resources" PARENT_SCOPE)
+    else()
+        set(${out_var} "$<TARGET_FILE_DIR:${target}>" PARENT_SCOPE)
+    endif()
+endfunction()
 
 find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
 
@@ -21,8 +31,10 @@ function(fj_add_data_pak target data_dir)
 
     # A separate target (rather than POST_BUILD) so data-only changes still
     # reach the executable's directory without relinking.
+    fj_data_dir(${target} dest)
     add_custom_target(${target}_data ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${pak}" "$<TARGET_FILE_DIR:${target}>/DATA.PAK"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${dest}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${pak}" "${dest}/DATA.PAK"
         DEPENDS "${pak}"
         VERBATIM
     )

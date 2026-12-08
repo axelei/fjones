@@ -13,7 +13,7 @@
 #   dist/fjones-<version>-dos.zip        FJONES\FJONES.EXE, CWSDPMI.EXE, DATA.PAK, ...
 #   dist/fjones-<version>-windows.zip
 #   dist/fjones-<version>-linux.tar.gz
-#   dist/fjones-<version>-macos.tar.gz
+#   dist/fjones-<version>-macos.tar.gz   Frankie Jones 3D.app, ...
 
 cmake_minimum_required(VERSION 3.25)
 
@@ -181,16 +181,23 @@ foreach(target IN LISTS targets)
             set(archive "${folder}.zip")
             set(format zip)
         else()
-            file(COPY_FILE "${out}/fjones" "${stage}/fjones")
-            file(CHMOD "${stage}/fjones"
-                PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
-                            GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+            if(target STREQUAL "macos")
+                # The app bundle holds DATA.PAK and the SoundFont itself.
+                file(REMOVE "${stage}/DATA.PAK" "${stage}/TIMGM6MB.SF2")
+                file(COPY "${out}/Frankie Jones 3D.app" DESTINATION "${stage}" USE_SOURCE_PERMISSIONS)
+                set(run_hint "Open Frankie Jones 3D.app. If macOS won't open it, right-click it and choose Open.")
+            else()
+                file(COPY_FILE "${out}/fjones" "${stage}/fjones")
+                file(CHMOD "${stage}/fjones"
+                    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
+                                GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+                set(run_hint "Run ./fjones from this directory. Keep DATA.PAK and TIMGM6MB.SF2 next to it.")
+            endif()
             file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE")
             copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/TIMGM6MB-LICENSE" LF)
             copy_text("${root}/CREDITS.txt" "${stage}/CREDITS" LF)
             set(readme "${stage}/README")
             set(eol LF)
-            set(run_hint "Run ./fjones from this directory. Keep DATA.PAK and TIMGM6MB.SF2 next to it.")
             set(archive "${folder}.tar.gz")
             set(format gz)
         endif()

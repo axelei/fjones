@@ -83,12 +83,32 @@ else()
     target_link_libraries(fjones PRIVATE SDL3::SDL3)
     if(WIN32)
         target_link_libraries(fjones PRIVATE winmm)
+        # The program icon (the hero's face), built by tools/build_icon.py.
+        enable_language(RC)
+        target_sources(fjones PRIVATE res/fjones.rc)
+    elseif(APPLE)
+        # An app bundle, "Frankie Jones 3D.app", with the same icon.
+        set(icns "${CMAKE_CURRENT_SOURCE_DIR}/res/fjones.icns")
+        target_sources(fjones PRIVATE "${icns}")
+        set_source_files_properties("${icns}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+        set_target_properties(fjones PROPERTIES
+            MACOSX_BUNDLE ON
+            OUTPUT_NAME "Frankie Jones 3D"
+            MACOSX_BUNDLE_BUNDLE_NAME "Frankie Jones 3D"
+            MACOSX_BUNDLE_EXECUTABLE_NAME "Frankie Jones 3D"
+            MACOSX_BUNDLE_GUI_IDENTIFIER "com.github.axelei.fjones"
+            MACOSX_BUNDLE_ICON_FILE fjones.icns
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
+            MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+            MACOSX_BUNDLE_COPYRIGHT "GNU GPL v3"
+        )
     endif()
+    fj_data_dir(fjones data_dest)
     # The SoundFont synth's instruments (TimGM6mb, GPL v2: see soundfont/).
     add_custom_command(TARGET fjones POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2"
-            "$<TARGET_FILE_DIR:fjones>/TIMGM6MB.SF2"
+            "${data_dest}/TIMGM6MB.SF2"
         VERBATIM
     )
     set_target_properties(fjones PROPERTIES WIN32_EXECUTABLE ON)

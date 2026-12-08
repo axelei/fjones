@@ -5,3 +5,5 @@
 *.cmd text eol=crlf
 *.pal binary
 *.pak binary
+*.ico binary
+*.icns binary
