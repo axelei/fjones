@@ -14,6 +14,12 @@
  * HEARRANGE that can reach them through open sectors (closed doors stop
  * it). Being hurt also wakes them. Walking moves a whole step per walk
  * frame, as in Doom.
+ *
+ * Infighting: a monster hurt by another monster (a stray shot, a splash, a
+ * barrel it set off) turns on that one and leaves the player alone until
+ * the player hurts it again or its enemy is dead; then it goes back to the
+ * player. Now and then, rarely, one of two monsters hunting the player
+ * close together turns on the other unprovoked.
  */
 
 #include "play.h"
@@ -32,6 +38,10 @@
 #define BLAST        128 /* blast damage at the centre, 0 at this distance */
 #define REACH        (MELEERANGE - 20 * FRACUNIT) /* plus the target's radius */
 #define GRAVITY      ((800 << FRACBITS) / (35 * 35)) /* grenades and lobbed missiles */
+#define RIVALRANGE   (160 * FRACUNIT) /* picks a fight only this close */
+/* The chance of picking one, each walking step, is RIVALCHANCE in 65536:
+   two monsters hunting side by side fall out about every 100 seconds. */
+#define RIVALCHANCE  48
 
 monsterinfo_t zombie_info = {
     .health = 20, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
@@ -309,16 +319,54 @@ static void go_wander(mobj_t *mo)
     set_anim(mo, &mo->info->monster->walk);
 }
 
-static void wake(mobj_t *mo)
+/* Goes for `enemy`: wakes (with its sighting sound) if idle or
+   wandering, or just turns on it if already fighting. */
+static void go_for(mobj_t *mo, mobj_t *enemy)
 {
+    if (mo->mstate == MS_DEAD)
+        return;
+    if (mo->target != enemy) {
+        /* Rethinks its way (and may shoot) at once, free to turn right
+           round: the new enemy may be behind it. */
+        mo->movecount = 0;
+        mo->movedir = DI_NODIR;
+    }
+    mo->target = enemy;
     if (mo->mstate != MS_IDLE && mo->mstate != MS_WANDER)
         return;
-    mo->target = player.mo;
     mo->mstate = MS_CHASE;
     mo->movecount = 0;
-    face(mo, player.mo);
+    face(mo, enemy);
     set_anim(mo, &mo->info->monster->walk);
     sound_start(mo, (sfx_id)mo->info->monster->sight_sound);
+}
+
+static void wake(mobj_t *mo)
+{
+    if (mo->mstate == MS_IDLE || mo->mstate == MS_WANDER)
+        go_for(mo, player.mo);
+}
+
+/* Whether a target is still worth going for. */
+static bool alive(const mobj_t *t)
+{
+    if (!t)
+        return false;
+    if (t == player.mo)
+        return !player.dead;
+    return t->mstate != MS_DEAD && (t->flags & MF_SHOOTABLE);
+}
+
+/* Another monster close by that is after the player too, in sight: one
+   to pick a fight with. */
+static mobj_t *rival(const mobj_t *mo)
+{
+    for (mobj_t *t = mobjs; t; t = t->next)
+        if (t != mo && t->info->monster && (t->mstate == MS_CHASE || t->mstate == MS_ATTACK) &&
+            t->target == player.mo && approx_distance(t->x - mo->x, t->y - mo->y) < RIVALRANGE &&
+            p_check_sight(mo, t))
+            return t;
+    return NULL;
 }
 
 /* Sees the player: in front (or very close), in range, nothing between. */
@@ -394,10 +442,20 @@ static void frame_action(mobj_t *mo)
             go_idle(mo);
         break;
     case MS_CHASE:
-        if (player.dead) {
-            mo->target = NULL;
-            go_wander(mo);
-            break;
+        if (!alive(mo->target)) {
+            /* Its enemy is dead: back to the player, or nobody left. */
+            if (mo->target != player.mo && !player.dead) {
+                go_for(mo, player.mo);
+            } else {
+                mo->target = NULL;
+                go_wander(mo);
+                break;
+            }
+        }
+        if (mo->target == player.mo && p_random() == 0 && p_random() < RIVALCHANCE) {
+            mobj_t *other = rival(mo);
+            if (other)
+                go_for(mo, other);
         }
         if (m->ranged ? mo->movecount <= 0 && wants_to_shoot(mo) : in_reach(mo)) {
             mo->mstate = MS_ATTACK;
@@ -419,7 +477,7 @@ static void frame_action(mobj_t *mo)
     case MS_ATTACK:
         face(mo, mo->target);
         if (mo->anim == &m->spit) {
-            if (mo->frame == m->spit_frame && !player.dead) {
+            if (mo->frame == m->spit_frame && alive(mo->target)) {
                 sound_start(mo, (sfx_id)m->spit_sound);
                 int range = m->lob_damage_max - m->lob_damage_min + 1;
                 p_spawn_lob(mo, mo->target, p_find_mobjinfo(m->lob),
@@ -428,7 +486,7 @@ static void frame_action(mobj_t *mo)
             }
             break;
         }
-        if (mo->frame == m->attack_frame && !player.dead) {
+        if (mo->frame == m->attack_frame && alive(mo->target)) {
             sound_start(mo, (sfx_id)m->attack_sound);
             int range = m->damage_max - m->damage_min + 1;
             int damage = m->damage_min + p_random() % range;
@@ -554,8 +612,11 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
         return;
     }
     sound_start(target, (sfx_id)target->info->monster->pain_sound);
-    if (source == player.mo)
-        wake(target);
+    /* It turns on whoever hurt it: the player, or another monster (not
+       itself, as with its own acid's splash). */
+    if (source && source != target && (source == player.mo || alive(source)) &&
+        (source == player.mo || source->info->monster))
+        go_for(target, source);
 }
 
 /* --- explosions ------------------------------------------------------------------- */

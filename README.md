@@ -761,6 +761,16 @@ attacking or dead:
   which pushes too). Stepping aside dodges it; nearer than 160 units or
   farther than 448 it doesn't spit, it comes for you. Out to 448 units the
   arc stays under about 120 units, so it clears a 128-unit ceiling.
+- Monsters fight each other. One hurt by another (a stray bullet, a
+  missile, an acid splash, a barrel it set off) turns on that one, turning
+  right round if need be, and leaves the player alone until the player
+  hurts it again or its enemy is dead; then it goes back to the player.
+  An idle one hurt that way wakes up and goes for its attacker. And rarely,
+  unprovoked, one of two monsters hunting the player within 160 units of
+  each other and in sight turns on the other (a chance of 48 in 65536 each
+  walking step: about every 100 seconds for a pair side by side), which
+  will fight back once hit. Monsters killed by monsters still count for
+  the player's score and kills.
 - Dead, it plays its death frames (seen from the front only), lies there,
   and no longer blocks or takes shots. Some leave an item.
 
