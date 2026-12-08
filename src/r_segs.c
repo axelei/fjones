@@ -22,11 +22,50 @@ static fixed_t pixhigh, pixlow, pixhighstep, pixlowstep;
 static fixed_t topfrac, topstep, bottomfrac, bottomstep;
 static const uint8_t *const *walllights;
 
+/* Decals of the side being drawn. */
+static const decal_t *segdecals;
+static int segnumdecals;
+static fixed_t decalbase;   /* the side's floor, relative to the eye */
+static int decalorigin;     /* texture column of the side's start */
+
 static void set_texture_column(int tex, int column, fixed_t texturemid)
 {
     dc_source = r_get_column(tex, column);
     dc_mask = textures[tex].height - 1;
     dc_texturemid = texturemid;
+}
+
+/* Draws the decals over this column of a wall part that covers screen
+   rows lo..hi: masked columns, lit like the wall. */
+static void draw_decals(int column, int lo, int hi)
+{
+    int u = column - decalorigin;
+    for (int i = 0; i < segnumdecals; i++) {
+        const decal_t *d = &segdecals[i];
+        int pic = d->onpic >= 0 && d->line->switchtics != 0 ? d->onpic : d->pic;
+        const sprite_t *spr = r_sprite(pic);
+        int col = u - ((d->x >> FRACBITS) - spr->width / 2);
+        if (col < 0 || col >= spr->width)
+            continue;
+        fixed_t texturemid = decalbase + d->z + spr->height / 2 * FRACUNIT;
+        fixed_t top = centeryfrac - fixed_mul(texturemid, rw_scale);
+        for (const uint8_t *post = spr->columns[col]; *post != 0xFF; post += post[1] + 2) {
+            fixed_t topscreen = top + rw_scale * post[0];
+            fixed_t bottomscreen = topscreen + rw_scale * post[1];
+            dc_yl = (topscreen + FRACUNIT - 1) >> FRACBITS;
+            dc_yh = (bottomscreen - 1) >> FRACBITS;
+            if (dc_yl < lo)
+                dc_yl = lo;
+            if (dc_yh > hi)
+                dc_yh = hi;
+            if (dc_yl <= dc_yh) {
+                dc_source = post + 2;
+                dc_mask = 255;
+                dc_texturemid = texturemid - post[0] * FRACUNIT;
+                colfunc();
+            }
+        }
+    }
 }
 
 static void render_seg_loop(void)
@@ -80,6 +119,8 @@ static void render_seg_loop(void)
             dc_yh = yh;
             set_texture_column(midtexture, texturecolumn, rw_midtexturemid);
             colfunc();
+            if (segnumdecals)
+                draw_decals(texturecolumn, yl, yh);
             ceilingclip[rw_x] = (int16_t)viewheight;
             floorclip[rw_x] = -1;
         } else {
@@ -93,6 +134,8 @@ static void render_seg_loop(void)
                     dc_yh = mid;
                     set_texture_column(toptexture, texturecolumn, rw_toptexturemid);
                     colfunc();
+                    if (segnumdecals)
+                        draw_decals(texturecolumn, yl, mid);
                     ceilingclip[rw_x] = (int16_t)mid;
                 } else {
                     ceilingclip[rw_x] = (int16_t)(yl - 1);
@@ -111,6 +154,8 @@ static void render_seg_loop(void)
                     dc_yh = yh;
                     set_texture_column(bottomtexture, texturecolumn, rw_bottomtexturemid);
                     colfunc();
+                    if (segnumdecals)
+                        draw_decals(texturecolumn, mid, yh);
                     floorclip[rw_x] = (int16_t)mid;
                 } else {
                     floorclip[rw_x] = (int16_t)(yh + 1);
@@ -248,6 +293,10 @@ void r_store_wall_range(int start, int stop)
     }
 
     segtextured = midtexture >= 0 || toptexture >= 0 || bottomtexture >= 0;
+    segdecals = sidedef->decals;
+    segnumdecals = segtextured ? sidedef->numdecals : 0;
+    decalbase = frontsector->floorheight - viewz;
+    decalorigin = sidedef->textureoffset >> FRACBITS;
     if (segtextured) {
         offsetangle = rw_normalangle - rw_angle1;
         if (offsetangle > ANG180)

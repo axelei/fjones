@@ -27,6 +27,7 @@
 #define SAVE_OLDEST  2 /* still loaded: the launcher moves from slot 4 to 5 */
 #define NAME_LEN     16 /* thing type names, stored padded */
 #define MAP_TAG      "MAP1" /* optional section at the end: the walls seen */
+#define SWITCH_TAG   "SWT1" /* optional, after it: switches and buttons */
 
 /* --- writing ----------------------------------------------------------------- */
 
@@ -168,6 +169,18 @@ bool p_save_game(const char *path, const char *description, int level,
                 bits |= (uint8_t)(1 << k);
         wbytes(&bits, 1);
     }
+
+    /* Then each switch's and button's state (line_t.switchtics). */
+    int switches = 0;
+    for (int i = 0; i < numlines; i++)
+        switches += lines[i].special != SPECIAL_NONE;
+    wbytes(SWITCH_TAG, 4);
+    w32(switches);
+    for (int i = 0; i < numlines; i++)
+        if (lines[i].special != SPECIAL_NONE) {
+            w32(i);
+            w32(lines[i].switchtics);
+        }
 
     if (fclose(out) != 0)
         write_ok = false;
@@ -446,6 +459,19 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
         for (mobj_t *mo = mobjs; mo; mo = mo->next)
             if (mo->flags & MF_SPECIAL)
                 mo->flags |= MF_COUNTITEM;
+    }
+    if (read_ok && in_end - in >= 8 && memcmp(in, SWITCH_TAG, 4) == 0) {
+        in += 4;
+        int switches = r32();
+        if (switches < 0 || switches > numlines)
+            read_ok = false;
+        for (int k = 0; k < switches && read_ok; k++) {
+            int i = r32(), tics = r32();
+            if (i < 0 || i >= numlines || lines[i].special == SPECIAL_NONE || tics < -1)
+                read_ok = false;
+            else
+                p_set_switch(&lines[i], tics);
+        }
     }
     player.message = NULL;
     player.message_tics = 0;

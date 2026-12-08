@@ -7,7 +7,7 @@
 #include "pak.h"
 #include "render.h"
 
-#define MAP_VERSION 3
+#define MAP_VERSION 5
 #define NONE16      0xFFFF
 
 int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;
@@ -20,6 +20,8 @@ subsector_t *subsectors;
 node_t *nodes;
 int nummapthings;
 mapthing_t *mapthings;
+int numdecals;
+decal_t *decals;
 int skytexture;
 char level_name[32];
 int validcount = 1;
@@ -158,6 +160,7 @@ const char *level_load(const char *name)
     numsubsectors = (int)rd_u32(&r);
     numnodes = (int)rd_u32(&r);
     nummapthings = (int)rd_u32(&r);
+    numdecals = (int)rd_u32(&r);
     unsigned sky = rd_u32(&r);
     const uint8_t *name_field = take(&r, 32);
     if (name_field) {
@@ -167,7 +170,7 @@ const char *level_load(const char *name)
     const char (*names)[32] = (const char (*)[32])take(&r, (size_t)numnames * 32);
     if (r.bad || numvertices > 0xFFFF || numsectors > 0xFFFF || numsides > 0xFFFF ||
         numlines > 0xFFFF || numsegs > 0xFFFF || numsubsectors < 1 || numsubsectors > 0x7FFF ||
-        numnodes > 0x7FFF || nummapthings > 0xFFFF) {
+        numnodes > 0x7FFF || nummapthings > 0xFFFF || numdecals > 0xFFFF) {
         free(data);
         return fail("%s is damaged", name);
     }
@@ -180,7 +183,8 @@ const char *level_load(const char *name)
     subsectors = calloc((size_t)numsubsectors, sizeof *subsectors);
     nodes = calloc((size_t)numnodes + 1, sizeof *nodes);
     mapthings = calloc((size_t)nummapthings + 1, sizeof *mapthings);
-    if (!vertices || !sectors || !sides || !lines || !segs || !subsectors || !nodes || !mapthings) {
+    decals = calloc((size_t)numdecals + 1, sizeof *decals);
+    if (!vertices || !sectors || !sides || !lines || !segs || !subsectors || !nodes || !mapthings || !decals) {
         free(data);
         return fail("out of memory loading %s", name);
     }
@@ -200,8 +204,12 @@ const char *level_load(const char *name)
         unsigned type = rd_u8(&r);
         s->type = (int)(type & 15);
         s->lock = (int)(type >> 4);
-        if (s->lock > LOCK_YELLOW)
+        s->tag = (int)rd_u16(&r);
+        s->flags = (int)rd_u8(&r);
+        rd_u8(&r);
+        if (s->lock > LOCK_YELLOW || s->type > SECTOR_CEILING)
             bad = true;
+        s->baseheight = s->type == SECTOR_CEILING ? s->ceilingheight : s->floorheight;
         if (!resolve(names, numnames, fpic, true, &s->floorpic) ||
             !resolve(names, numnames, cpic, true, &s->ceilingpic)) {
             free(data);
@@ -231,11 +239,21 @@ const char *level_load(const char *name)
         unsigned v1 = rd_u16(&r), v2 = rd_u16(&r);
         ld->flags = (int)rd_u16(&r);
         unsigned s0 = rd_u16(&r), s1 = rd_u16(&r);
+        ld->special = (int)rd_u16(&r);
+        ld->tag = (int)rd_u16(&r);
+        unsigned on = rd_u16(&r);
         if (v1 >= (unsigned)numvertices || v2 >= (unsigned)numvertices ||
             s0 >= (unsigned)numsides || (s1 != NONE16 && s1 >= (unsigned)numsides) ||
-            (s1 == NONE16 && sides[s0].midtexture < 0)) {
+            (s1 == NONE16 && sides[s0].midtexture < 0) || ld->special > SPECIAL_BUTTON ||
+            (ld->special && s1 != NONE16)) {
             bad = true;
             break;
+        }
+        ld->offtexture = ld->ontexture = sides[s0].midtexture;
+        /* A switch drawn as a decal keeps its wall texture. */
+        if (ld->special && on != NONE16 && !resolve(names, numnames, on, false, &ld->ontexture)) {
+            free(data);
+            return fail("%s", r_error());
         }
         ld->v1 = &vertices[v1];
         ld->v2 = &vertices[v2];
@@ -301,6 +319,32 @@ const char *level_load(const char *name)
         memcpy(t->type, names[type], 31);
         t->type[31] = '\0';
     }
+    /* Decals come sorted by side: each side gets a run of them. */
+    unsigned prev_side = 0;
+    for (int i = 0; i < numdecals && !bad; i++) {
+        decal_t *d = &decals[i];
+        unsigned side = rd_u16(&r), line = rd_u16(&r), pic = rd_u16(&r), on = rd_u16(&r);
+        d->x = rd_i16(&r) * FRACUNIT;
+        d->z = rd_i16(&r) * FRACUNIT;
+        if (side >= (unsigned)numsides || line >= (unsigned)numlines || pic >= numnames ||
+            (on != NONE16 && on >= numnames) || side < prev_side ||
+            (lines[line].sidenum[0] != (int)side && lines[line].sidenum[1] != (int)side)) {
+            bad = true;
+            break;
+        }
+        prev_side = side;
+        d->line = &lines[line];
+        d->onpic = -1;
+        if ((d->pic = r_sprite_num(names[pic])) < 0 ||
+            (on != NONE16 && (d->onpic = r_sprite_num(names[on])) < 0)) {
+            free(data);
+            return fail("%s", r_error());
+        }
+        side_t *sd = &sides[side];
+        if (!sd->decals)
+            sd->decals = d;
+        sd->numdecals++;
+    }
     if (!bad && sky != 0xFFFFFFFFu) {
         if (sky >= numnames || (skytexture = r_texture_num(names[sky])) < 0) {
             free(data);
@@ -325,6 +369,7 @@ void level_free(void)
     free(subsectors);
     free(nodes);
     free(mapthings);
+    free(decals);
     free(sector_line_buf);
     vertices = NULL;
     sectors = NULL;
@@ -334,9 +379,10 @@ void level_free(void)
     subsectors = NULL;
     nodes = NULL;
     mapthings = NULL;
+    decals = NULL;
     sector_line_buf = NULL;
     numvertices = numsectors = numsides = numlines = numsegs = 0;
-    numsubsectors = numnodes = nummapthings = 0;
+    numsubsectors = numnodes = nummapthings = numdecals = 0;
     skytexture = -1;
     level_name[0] = '\0';
 }

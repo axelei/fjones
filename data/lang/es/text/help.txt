@@ -6,7 +6,7 @@ A / D o , / .: paso lateral
 ALT + IZQUIERDA / DERECHA: paso lateral
 MAYÚSCULAS (pulsada): correr, o andar si CORRER SIEMPRE está activado
 CTRL: disparar
-ESPACIO o E: abrir puertas, subir a montacargas
+ESPACIO o E: abrir puertas, subir a montacargas, usar interruptores y botones
 1 a 6: cuchillo, pistola, escopeta, subfusil, lanzagranadas, bláster de plasma
 ESC: menú (el juego espera)
 TAB: mapa (el juego espera). FLECHAS para moverlo, W / S para el zoom, INICIO te busca, FIN lo enseña entero

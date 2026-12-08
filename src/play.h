@@ -284,6 +284,8 @@ bool p_set_monster_anim(mobj_t *mo, int which, int frame, int tics);
 void p_use_lines(player_t *pl);
 void p_run_movers(void);
 void p_free_movers(void);
+/* Sets a switch or button as saved (line_t.switchtics). */
+void p_set_switch(line_t *ld, int tics);
 /* Saved games: the doors and lifts on the move. */
 int p_num_movers(void);
 void p_get_mover(int i, int *sector, int *state, int *wait, fixed_t *top);

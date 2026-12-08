@@ -596,6 +596,67 @@ def build_skies():
     return count
 
 
+# Switch and button wall textures: art/switches/{lever,button}[_on].png
+# panels set into some of the walls. Switch walls are lower-unpegged (see
+# tools/mapbuild.py), so the texture's bottom row is on the floor and the
+# panel's centre sits PANEL_Y units above it, about chest height.
+SWITCH_WALLS = {"tech": "tech1", "metal": "metal1", "stone": "stone1", "brick": "brick1",
+                "conc": "concrete1"}
+SWITCH_PANELS = {"sw": "lever", "bt": "button"}
+PANEL_Y = 48
+
+
+def build_switches():
+    count = 0
+    for prefix, panel in SWITCH_PANELS.items():
+        pics = {state: Pic.load(ART / "switches" / f"{panel}{state}.png") for state in ("", "_on")}
+        boxes = [pic.bbox() for pic in pics.values()]  # one crop: off and on line up
+        box = (min(b[0] for b in boxes), min(b[1] for b in boxes),
+               max(b[2] for b in boxes), max(b[3] for b in boxes))
+        for state, pic in pics.items():
+            pic = pic.crop(*box)
+            for name, wall in SWITCH_WALLS.items():
+                out = Pic.load(DATA / "textures" / f"{wall}.png")
+                x0 = (out.w - pic.w) // 2
+                y0 = out.h - PANEL_Y - pic.h // 2
+                for y in range(pic.h):  # a soft shadow down and to the right
+                    for x in range(pic.w):
+                        if pic.solid(x, y):
+                            for dx, dy in ((1, 1), (2, 2)):
+                                c = out.get(x0 + x + dx, y0 + y + dy)
+                                if not pic.solid(x + dx, y + dy):
+                                    out.set(x0 + x + dx, y0 + y + dy,
+                                            (c[0] * 3 // 5, c[1] * 3 // 5, c[2] * 3 // 5, 255))
+                for y in range(pic.h):
+                    for x in range(pic.w):
+                        if pic.solid(x, y):
+                            out.set(x0 + x, y0 + y, pic.get(x, y)[:3] + (255,))
+                out.save(DATA / "textures" / f"{prefix}{name}{state}.png")
+                count += 1
+    return count
+
+
+def build_decals():
+    """art/decals/<name>.png become the wall decals data/sprites/dc_<name>.png,
+    cropped to what is drawn; the switch and button panels of
+    art/switches/ become dc_lever, dc_button and their _on versions, off
+    and on cropped alike so they line up."""
+    count = 0
+    for path in sorted((ART / "decals").glob("*.png")):
+        pic = Pic.load(path)
+        pic.crop(*pic.bbox()).save(DATA / "sprites" / f"dc_{path.stem}.png")
+        count += 1
+    for panel in SWITCH_PANELS.values():
+        pics = {state: Pic.load(ART / "switches" / f"{panel}{state}.png") for state in ("", "_on")}
+        boxes = [pic.bbox() for pic in pics.values()]
+        box = (min(b[0] for b in boxes), min(b[1] for b in boxes),
+               max(b[2] for b in boxes), max(b[3] for b in boxes))
+        for state, pic in pics.items():
+            pic.crop(*box).save(DATA / "sprites" / f"dc_{panel}{state}.png")
+            count += 1
+    return count
+
+
 def build_props():
     for name, height in PROPS.items():
         pic = Pic.load(ART / "props" / f"{name}.png")
@@ -698,9 +759,12 @@ def main():
     monsters = build_monsters()
     logos = build_title()
     skies = build_skies()
+    switches = build_switches()
+    decals = build_decals()
     build_menu()
     print(f"wrote {faces} face strip, {weapons} weapon sprites, {props} props, "
-          f"{effects} effect frames, {monsters} monster frames, title and {logos} logo(s), {skies} skies, menu cursor")
+          f"{effects} effect frames, {monsters} monster frames, title and {logos} logo(s), {skies} skies, "
+          f"{switches} switch textures, {decals} decals, menu cursor")
 
 
 if __name__ == "__main__":

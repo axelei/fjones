@@ -157,10 +157,10 @@ its own samples, any 1 MB file does for testing.
 
 ## Sound effects
 
-Guns, the knife, doors, lifts, pickups, the barrels, the player's grunts,
+Guns, the knife, doors, lifts, switches, buttons and moving floors, pickups, the barrels, the player's grunts,
 the zombie's, the cop's, the zombie dog's, the gazer's and the cyborg's voices (sighting, growling or radio chatter
 while hunting, attacking, pain, death), the energy ball's and the plasma bolt's bursts,
-treasure, plus the menu: 57 sounds in
+treasure, plus the menu: 61 sounds in
 `data/sounds/`, generated with ElevenLabs' sound-effects model and trimmed
 to game length. Any 8- or 16-bit WAV dropped there is packed, converted to
 22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all of
@@ -421,6 +421,29 @@ Art that needs arranging has its sources in `art/`, and
 - `art/props/`: lamp, column and barrel, cropped (the barrel scaled to
   barrel height). `art/props/unused/` has props with no thing type yet
   (amplifier stack, jukebox, arcade cabinet).
+- `art/switches/`: a lever switch and a push button, each off and on
+  (`lever.png`, `lever_on.png`, `button.png`, `button_on.png`). The script
+  makes them the decals `dc_lever`, `dc_button` and their `_on` versions
+  (off and on cropped alike, so they line up), and also sets them into
+  five walls (`tech1`, `metal1`, `stone1`, `brick1`, `concrete1`) as the
+  textures `sw<wall>` and `bt<wall>` with their `_on` versions (`swtech`,
+  `swtech_on`, `btconc`, ...), the panel's centre 48 units above the floor,
+  with a soft shadow.
+- `art/decals/`: wall decals (PixelLab), cropped into
+  `data/sprites/dc_<name>.png`.
+
+Wall textures, flats: `brick1`, `door1`, `lift1`, `metal1`, `stone1`,
+`tech1`, `wood1` and the newer `concrete1` (cracked bunker concrete),
+`bathtile` (grimy white tiles), `pipes1` (rusty pipes and valves),
+`computer1` (mainframe panels and tape reels), `marble1` (green marble),
+`cave1` (dark rock), `neon1` (black tiles with a blue neon strip),
+`crates1` (stacked crates), `sandstn1` (sandstone blocks) and `leather1`
+(padded leather) are walls; the floors and ceilings are `floor1`, `floor2`,
+`ceil1`, `ceil2`, `dirt1`, `grass1`, `slime1`, `liftflr` and the newer
+`concflr` (concrete with yellow lines), `grate1` (steel grate), `lino1`
+(green and cream linoleum), `cobble1` (wet cobblestones), `lightpnl`
+(fluorescent light panels) and `rustceil` (rusty riveted plates). The
+PixelLab ones are 64x64 tiles; walls repeat theirs twice to 64x128.
 
 ### Texts and languages
 
@@ -541,6 +564,57 @@ few seconds) or `lift` (lowers to its lowest neighbour, waits, comes back).
 A door with `"lock": "red"` or `"lock": "yellow"` opens only for a player
 holding that keycard (otherwise it says which card is needed); it gets
 red/yellow banded door and track textures unless the sector names its own.
+
+Switches and buttons move sectors from afar. A sector with `"tag": N` is
+moved by every wall edge with `"switch": N` or `"button": N` (an edge
+attribute, on a solid wall). A switch works once and stays on; a button
+springs back after a second and works again. Using one shows it switched
+on and moves each sector of its tag: a door
+opens (for good from a switch; from a button it closes again after a while,
+lock or not), a lift lowers and comes back, and two more sector types move
+only this way: `"type": "floor"` moves its floor to `"to"` and back the next
+time, `"type": "ceiling"` its ceiling. A door or lift with `"remote": true`
+can't be opened by using it, only from a switch or button:
+
+```json
+{"type": "door", "remote": true, "tag": 1, "floor": 0, "ceil": 128, "poly": [...]},
+{"type": "floor", "tag": 2, "floor": 0, "to": 64, "ceil": 128, "poly": [...]},
+{"poly": [[0, 512], [128, 512, {"switch": 1}], [192, 512],
+          [320, 512, {"button": 2, "tex": "btconc"}], [384, 512], ...]}
+```
+
+A switch or button is normally a decal on whatever wall it is on (below):
+`lever` for a switch and `button` for a button, or another one named by
+`"decal"`, in the middle of the edge at chest height unless `"x"` and `"z"`
+say otherwise, showing its `_on` picture while it is on. Or the wall
+texture itself can be the switch: when `"tex"` names a texture with an
+`_on` version (`swconc` and `swconc_on`, `btconc`...), that one is shown
+while it is on, and the wall is pegged to the floor so the panel stays at
+chest height. Floors and ceilings move one unit a tic, waiting while
+something is in the way. Saved games keep each switch and button as it was.
+
+Decals are pictures over a wall: cracks, stains, signs, the switches. An
+edge's `"decals"` lists them (or gives one):
+
+```json
+[512, 0, {"decals": [{"pic": "blood1", "x": 60}, {"pic": "vent1", "x": 420, "z": 100}]}]
+```
+
+`pic` is `data/sprites/dc_<pic>.png`; `x` is where its centre is along the
+edge, from the edge's left end as seen facing the wall (default: the
+middle), and `z` the height of its centre above that side's floor (default
+48), so it rides a moving floor. They are drawn as part of the wall, lit
+like it, and cut off where the wall ends: on a two-sided line they show on
+the step or the wall above the opening, never in the opening. A decal past
+the end of its edge is an error. The decals: `crack1`, `crack2`, `smash1`
+(a smashed hole), `stain1`, `stain2` (water running down), `oil1`,
+`blood1`, `blood2`, `bullets1`, `scorch1`, `rust1` (rust running down),
+`graffiti1`, `graffiti2`, `skull1` (a graffiti skull), `poster1`,
+`vent1`, `hazard1` (warning sign), `exitsign1`, `arrow1` (a painted arrow),
+`fusebox1`, and the switches `lever` and `button` with their `_on`
+versions. They cost nothing on walls without any; a wall with decals
+draws each of its columns once more for the decals over it.
+
 Thing types: `player` (exactly one), `exit`, `lamp`, `column`, `barrel`,
 the decorations `skeleton`, `bones` (the only one that doesn't block), `skullpole`,
 `tombstone`, `gravecross`, `candles`, `cage`, `coffin`, `trashcan`, `garbage`,

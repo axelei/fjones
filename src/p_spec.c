@@ -1,4 +1,5 @@
-/* Moving sectors (doors and lifts) and the use key. */
+/* Moving sectors (doors, lifts, floors and ceilings), switches and buttons,
+   and the use key. */
 
 #include "play.h"
 #include "sound.h"
@@ -10,6 +11,8 @@
 #define DOOR_WAIT  150 /* tics */
 #define LIFT_SPEED (4 * FRACUNIT)
 #define LIFT_WAIT  105
+#define FLOOR_SPEED FRACUNIT
+#define BUTTON_TICS 35 /* a button springs back after a second */
 
 typedef enum { MOVE_OPENING, MOVE_WAITING, MOVE_CLOSING } move_state_t;
 typedef enum { MOVE_OK, MOVE_DONE, MOVE_BLOCKED } move_result_t;
@@ -17,12 +20,14 @@ typedef enum { MOVE_OK, MOVE_DONE, MOVE_BLOCKED } move_result_t;
 typedef struct mover_s {
     sector_t *sector;
     move_state_t state;
-    int wait;
-    fixed_t top;          /* lift: floor height to return to */
+    int wait;             /* door opening with -1: it stays open */
+    fixed_t top;          /* lift: floor height to return to; floor and
+                             ceiling: the height they move to */
     struct mover_s *next;
 } mover_t;
 
 static mover_t *movers;
+static int pressed_buttons; /* buttons waiting to spring back */
 
 /* A sound from the middle of a moving sector. */
 static void sector_sound(const sector_t *sec, sfx_id id)
@@ -73,6 +78,10 @@ void p_run_movers(void)
             switch (m->state) {
             case MOVE_OPENING:
                 if (move_plane(sec, false, sec->altheight, DOOR_SPEED) == MOVE_DONE) {
+                    if (m->wait < 0) { /* opened by a switch: stays open */
+                        finished = true;
+                        break;
+                    }
                     m->state = MOVE_WAITING;
                     m->wait = DOOR_WAIT;
                 }
@@ -96,6 +105,15 @@ void p_run_movers(void)
                     break;
                 }
                 break;
+            }
+        } else if (sec->type == SECTOR_FLOOR || sec->type == SECTOR_CEILING) {
+            /* Straight to the height, waiting while something is in the
+               way. */
+            bool floor = sec->type == SECTOR_FLOOR;
+            fixed_t h = floor ? sec->floorheight : sec->ceilingheight;
+            if (move_plane(sec, floor, m->top, m->top > h ? FLOOR_SPEED : -FLOOR_SPEED) == MOVE_DONE) {
+                finished = true;
+                sector_sound(sec, SFX_FLOOR_STOP);
             }
         } else {
             switch (m->state) {
@@ -134,10 +152,24 @@ void p_run_movers(void)
         else
             link = &m->next;
     }
+
+    if (pressed_buttons > 0) {
+        pressed_buttons = 0;
+        for (int i = 0; i < numlines; i++) {
+            line_t *ld = &lines[i];
+            if (ld->switchtics <= 0)
+                continue;
+            if (--ld->switchtics == 0)
+                sides[ld->sidenum[0]].midtexture = ld->offtexture;
+            else
+                pressed_buttons++;
+        }
+    }
 }
 
 void p_free_movers(void)
 {
+    pressed_buttons = 0;
     while (movers) {
         mover_t *next = movers->next;
         movers->sector->mover = NULL;
@@ -183,6 +215,81 @@ bool p_add_mover(int sector, int state, int wait, fixed_t top)
     return true;
 }
 
+static mover_t *new_mover(sector_t *sec, int wait, fixed_t top)
+{
+    mover_t *m = calloc(1, sizeof *m);
+    if (!m)
+        return NULL;
+    m->sector = sec;
+    m->state = MOVE_OPENING;
+    m->wait = wait;
+    m->top = top;
+    m->next = movers;
+    movers = m;
+    sec->mover = m;
+    return m;
+}
+
+/* A switch or button moving a sector of its tag. */
+static void trigger(sector_t *sec, bool stay)
+{
+    mover_t *m = sec->mover;
+    switch (sec->type) {
+    case SECTOR_DOOR:
+        if (m) {
+            if (m->state != MOVE_OPENING)
+                sector_sound(sec, SFX_DOOR_OPEN);
+            m->state = MOVE_OPENING;
+            m->wait = stay ? -1 : 0;
+        } else if (sec->ceilingheight < sec->altheight || !stay) {
+            sector_sound(sec, SFX_DOOR_OPEN);
+            new_mover(sec, stay ? -1 : 0, 0);
+        }
+        break;
+    case SECTOR_LIFT:
+        if (!m) {
+            sector_sound(sec, SFX_LIFT_START);
+            new_mover(sec, 0, sec->floorheight);
+        }
+        break;
+    case SECTOR_FLOOR:
+    case SECTOR_CEILING:
+        if (!m) { /* to the other height: there, or back */
+            fixed_t h = sec->type == SECTOR_FLOOR ? sec->floorheight : sec->ceilingheight;
+            sector_sound(sec, SFX_FLOOR_MOVE);
+            new_mover(sec, 0, h == sec->altheight ? sec->baseheight : sec->altheight);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+/* Flips a switch or presses a button: it shows its "on" texture and moves
+   every sector of its tag. */
+static void use_switch(line_t *ld)
+{
+    if (ld->switchtics != 0)
+        return; /* already on, or a button not yet back */
+    bool button = ld->special == SPECIAL_BUTTON;
+    sides[ld->sidenum[0]].midtexture = ld->ontexture;
+    ld->switchtics = button ? BUTTON_TICS : -1;
+    if (button)
+        pressed_buttons++;
+    sound_start_at(ld, ld->v1->x + ld->dx / 2, ld->v1->y + ld->dy / 2, button ? SFX_BUTTON : SFX_SWITCH);
+    for (int i = 0; i < numsectors; i++)
+        if (sectors[i].tag == ld->tag)
+            trigger(&sectors[i], !button);
+}
+
+void p_set_switch(line_t *ld, int tics)
+{
+    ld->switchtics = tics;
+    sides[ld->sidenum[0]].midtexture = tics ? ld->ontexture : ld->offtexture;
+    if (tics > 0)
+        pressed_buttons++;
+}
+
 static void activate(player_t *pl, sector_t *sec)
 {
     if (sec->lock != LOCK_NONE && !pl->cards[sec->lock - 1]) {
@@ -207,15 +314,13 @@ static void activate(player_t *pl, sector_t *sec)
         return;
     }
     sector_sound(sec, sec->type == SECTOR_DOOR ? SFX_DOOR_OPEN : SFX_LIFT_START);
-    m = calloc(1, sizeof *m);
-    if (!m)
-        return;
-    m->sector = sec;
-    m->state = MOVE_OPENING;
-    m->top = sec->floorheight;
-    m->next = movers;
-    movers = m;
-    sec->mover = m;
+    new_mover(sec, 0, sec->floorheight);
+}
+
+/* Doors and lifts open when used, unless only switches move them. */
+static bool usable(const sector_t *sec)
+{
+    return (sec->type == SECTOR_DOOR || sec->type == SECTOR_LIFT) && !(sec->flags & SF_REMOTE);
 }
 
 /* Is there a solid wall or closed door between the two points? */
@@ -299,8 +404,8 @@ void p_use_lines(player_t *pl)
 
         if (best->backsector) {
             sector_t *front = best->frontsector, *back = best->backsector;
-            bool front_moves = front->type != SECTOR_NORMAL;
-            bool back_moves = back->type != SECTOR_NORMAL;
+            bool front_moves = usable(front);
+            bool back_moves = usable(back);
             if (front_moves || back_moves) {
                 if (front_moves && back_moves)
                     activate(pl, point_on_line_side(mo->x, mo->y, best) == 0 ? back : front);
@@ -313,7 +418,10 @@ void p_use_lines(player_t *pl)
                 return;
             }
         } else {
-            sound_start(mo, SFX_OOF); /* solid wall */
+            if (best->special && point_on_line_side(mo->x, mo->y, best) == 0)
+                use_switch(best);
+            else
+                sound_start(mo, SFX_OOF); /* solid wall */
             return;
         }
         last = best_t;

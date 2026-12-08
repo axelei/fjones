@@ -10,7 +10,8 @@ integer map-unit coordinates:
       "sectors": [
         {"floor": 0, "ceil": 128, "floortex": "floor1", "ceiltex": "ceil1",
          "light": 192, "wall": "tech1", "upper": "...", "lower": "...",
-         "type": "door" | "lift",             # optional
+         "type": "door" | "lift" | "floor" | "ceiling",   # optional
+         "tag": 3, "remote": true, "to": 64,  # optional, see below
          "poly": [[x, y], [x, y, {"tex": "door1"}], ...],
          "holes": [[[x, y], ...], {"poly": [...], "wall": "stone1"}]}
       ],
@@ -31,8 +32,36 @@ Wall textures, for the side facing into sector S:
 Edge attributes (third element of a polygon point, applying to the edge
 starting there) may also give "xoff", "yoff", "unpeg_upper", "unpeg_lower".
 
+Decals: pictures drawn over a wall (cracks, stains, signs, switches), an
+edge attribute "decals": [{"pic": "crack1", "x": 32, "z": 64}, ...] (or one
+such object). "pic" is data/sprites/dc_<pic>.png; "x" is where its centre
+is along the edge, from the edge's left end as seen facing the wall
+(default: the middle); "z" is the height of its centre above that side's
+floor (default 48), so it moves with a moving floor. A decal is cut off
+where the wall it is on ends: on a two-sided line it shows only on the
+upper and lower walls, never in the opening.
+
+Switches and buttons: a solid wall edge with "switch": TAG or "button": TAG
+moves every sector with "tag": TAG when the player uses it. A switch works
+once and stays on; a button springs back after a second and can be used
+again. It is drawn as a decal on the wall: "decal" (default "lever" for a
+switch, "button" for a button) at "x" and "z" as above, and its "_on"
+version (dc_lever_on) while it is on. Or the whole wall texture is the
+switch: when "tex" names a texture with an "_on" version (swtech and
+swtech_on), that one is shown while it is on, and the wall is
+lower-unpegged so the panel sits at the same height above the floor.
+What the tagged sector does:
+  - door: opens; from a switch it stays open, from a button it closes again
+    after a while as a door does. Its lock does not matter;
+  - lift: lowers, waits and rises, as when used;
+  - floor: its floor moves to "to", and back the next time;
+  - ceiling: its ceiling moves to "to", and back the next time.
+A door or lift with "remote": true opens only from a switch or button;
+floors and ceilings only ever move from one.
+
 Sector types: "door" starts closed and opens to its "ceil"; "lift" starts
-at its "floor" and lowers to "low" (default: its lowest neighbour floor).
+at its "floor" and lowers to "low" (default: its lowest neighbour floor);
+"floor" and "ceiling" start at "floor" and "ceil" and move to "to".
 Solid walls of a door sector (its tracks) are lower-unpegged so they stay
 put while the door moves. A door with "lock": "red" or "yellow" only opens
 for a player holding that keycard; unless the sector says otherwise its
@@ -41,18 +70,23 @@ face ("upper") and tracks ("wall") get the matching colored textures
 
 Binary format (little-endian), counts in header order:
 
-    header      "FJMP", u32 version, u32 count[9] (names, vertices, sectors,
-                sides, lines, segs, subsectors, nodes, things), u32 sky name,
+    header      "FJMP", u32 version, u32 count[10] (names, vertices, sectors,
+                sides, lines, segs, subsectors, nodes, things, decals),
+                u32 sky name,
                 char level_name[32] (UTF-8, NUL-padded)
     names       char[32] each: texture, flat and thing type names
     vertices    i32 x, i32 y (16.16 fixed point)
     sectors     i16 floor, i16 ceil, i16 alt, u16 floor flat, u16 ceil flat
                 (0xFFFF = sky), u8 light, u8 type: low 4 bits the kind
-                (0 normal, 1 door, 2 lift), high 4 bits the lock
-                (0 none, 1 red, 2 yellow)
+                (0 normal, 1 door, 2 lift, 3 floor, 4 ceiling), high 4 bits
+                the lock (0 none, 1 red, 2 yellow), u16 tag, u8 flags
+                (1 = remote), u8 0. alt is the door's open ceiling, the
+                lift's low floor, or where a floor or ceiling moves to
     sides       i16 xoff, i16 yoff, u16 upper, u16 lower, u16 mid
                 (0xFFFF = none), u16 sector
-    lines       u16 v1, u16 v2, u16 flags, u16 side[2] (0xFFFF = none)
+    lines       u16 v1, u16 v2, u16 flags, u16 side[2] (0xFFFF = none),
+                u16 special (0 none, 1 switch, 2 button), u16 tag,
+                u16 "on" texture name (0xFFFF = none)
     segs        u16 v1, u16 v2, u16 line, u16 side, u32 angle (BAM),
                 i32 offset along the line (16.16)
     subsectors  u16 seg count, u16 first seg
@@ -60,6 +94,10 @@ Binary format (little-endian), counts in header order:
                 left, right; front child then back), u16 child[2]
                 (bit 15 set = subsector). The root is the last node.
     things      i16 x, i16 y, u16 angle (degrees), u16 type name
+    decals      u16 side, u16 line, u16 picture name, u16 "on" picture name
+                (0xFFFF = none: only a switch's decal has one), i16 x, i16 z
+                (the centre: along the side from its start, and above the
+                side's floor). Sorted by side.
 """
 
 import json
@@ -67,7 +105,7 @@ import math
 import struct
 
 MAGIC = b"FJMP"
-VERSION = 3
+VERSION = 5
 NONE = 0xFFFF
 # Partition lines tried per BSP node; more segs than this are sampled.
 MAX_CANDIDATES = 48
@@ -77,7 +115,10 @@ ML_TWOSIDED = 4
 ML_DONTPEGTOP = 8
 ML_DONTPEGBOTTOM = 16
 
-SECTOR_TYPES = {None: 0, "door": 1, "lift": 2}
+SECTOR_TYPES = {None: 0, "door": 1, "lift": 2, "floor": 3, "ceiling": 4}
+SPECIALS = {"switch": (1, "lever"), "button": (2, "button")}  # kind, default decal
+DECAL_Z = 48
+SECTOR_REMOTE = 1
 LOCKS = {None: 0, "red": 1, "yellow": 2}
 LOCK_TEXTURES = {"red": ("doorred", "trakred"), "yellow": ("dooryel", "trakyel")}
 FRONT, BACK, SPLIT = 0, 1, 2
@@ -195,7 +236,13 @@ class Builder:
                     if 0 < t < length2:
                         inner.append((t, p))
             chain = [a] + [p for _, p in sorted(inner)] + [b]
-            result += [(u, v, si, at) for u, v in zip(chain, chain[1:])]
+            # Each piece knows where it lies on the whole edge, so a decal
+            # or a switch goes on the piece under its position only.
+            whole = math.hypot(dx, dy)
+            for u, v in zip(chain, chain[1:]):
+                off = math.hypot(u[0] - a[0], u[1] - a[1])
+                result.append((u, v, si, {**at, "_off": off, "_len": whole,
+                                          "_piece": math.hypot(v[0] - u[0], v[1] - u[1])}))
         return result
 
     def build_lines(self):
@@ -224,7 +271,7 @@ class Builder:
         s = self.sectors[si]
         upper = lower = mid = NONE
         if neighbour is None:
-            mid = self.name(at.get("tex") or s["wall"], "texture")
+            mid = self.name(self.edge_texture(at, s), "texture")
         else:
             n = self.sectors[neighbour]
             for part in ("upper", "lower"):
@@ -236,6 +283,38 @@ class Builder:
                 else:
                     lower = idx
         return (at.get("xoff", 0), at.get("yoff", 0), upper, lower, mid, si)
+
+    @staticmethod
+    def edge_special(at):
+        found = [k for k in SPECIALS if k in at]
+        if len(found) > 1:
+            raise MapError("an edge cannot be both a switch and a button")
+        return found[0] if found else None
+
+    def edge_texture(self, at, s):
+        return at.get("tex") or s["wall"]
+
+    def texture_switch(self, at):
+        """The edge's texture when it is a switch texture (has an _on)."""
+        tex = at.get("tex")
+        return tex if tex and (self.data_dir / "textures" / f"{tex}_on.png").exists() else None
+
+    @staticmethod
+    def on_piece(at, x):
+        """Where x (along the whole edge, None = its middle) falls on this
+        piece of it, or None if on another piece."""
+        if x is None:
+            x = at["_len"] / 2
+        if not 0 <= x <= at["_len"]:
+            raise MapError(f"x = {x} is past the end of its edge ({at['_len']:g} long)")
+        local = x - at["_off"]
+        last = at["_off"] + at["_piece"] >= at["_len"] - 1e-6
+        return local if 0 <= local < at["_piece"] or (last and abs(local - at["_piece"]) < 1e-6) else None
+
+    def decal_pic(self, name):
+        if not isinstance(name, str) or not (self.data_dir / "sprites" / f"dc_{name}.png").exists():
+            raise MapError(f"unknown decal '{name}' (data/sprites/dc_{name}.png)")
+        return self.name(f"dc_{name}", "decal")
 
     # --- BSP ----------------------------------------------------------------
 
@@ -312,7 +391,7 @@ class Builder:
             return vertex_index[key]
 
         neighbours = [set() for _ in self.sectors]
-        sides, out_lines, segs = [], [], []
+        sides, out_lines, segs, decals = [], [], [], []
         for li, (a, b, fe, be) in enumerate(lines):
             front_sector = edges[fe][2]
             back_sector = edges[be][2] if be is not None else None
@@ -329,12 +408,48 @@ class Builder:
                 neighbours[back_sector].add(front_sector)
             elif self.sectors[front_sector].get("type") == "door":
                 flags |= ML_DONTPEGBOTTOM
+            special, tag, on = 0, 0, NONE
+            kind = self.edge_special(edges[fe][3])
+            if kind and self.on_piece(edges[fe][3], edges[fe][3].get("x")) is None:
+                kind = None  # the switch is on another piece of this edge
+            if kind:
+                if be is not None:
+                    raise MapError(f"{kind} at {a}-{b}: switches and buttons go on solid walls")
+                tag = edges[fe][3][kind]
+                if not isinstance(tag, int) or not 0 < tag < 0x10000:
+                    raise MapError(f"{kind} at {a}-{b}: the tag must be a number from 1 to 65535")
+                if not any(sec.get("tag") == tag for sec in self.sectors):
+                    raise MapError(f"{kind} at {a}-{b}: no sector has tag {tag}")
+                special = SPECIALS[kind][0]
+                at = edges[fe][3]
+                tex = self.texture_switch(at)
+                if tex and "decal" not in at:
+                    on = self.name(tex + "_on", "texture")
+                    flags |= ML_DONTPEGBOTTOM
+                else:
+                    pic = at.get("decal", SPECIALS[kind][1])
+                    decals.append((len(sides) - 1, li, self.decal_pic(pic),
+                                   self.decal_pic(pic + "_on"),
+                                   round(self.on_piece(at, at.get("x"))), at.get("z", DECAL_Z)))
             for at in attrs:
                 if at.get("unpeg_upper"):
                     flags |= ML_DONTPEGTOP
                 if at.get("unpeg_lower"):
                     flags |= ML_DONTPEGBOTTOM
-            out_lines.append((vertex(*a), vertex(*b), flags, side_ids[0], side_ids[1]))
+            out_lines.append((vertex(*a), vertex(*b), flags, side_ids[0], side_ids[1],
+                              special, tag, on))
+            for side_id, (_, _, _, at) in zip(side_ids, [edges[fe]] + ([edges[be]] if be is not None else [])):
+                found = at.get("decals", [])
+                for d in [found] if isinstance(found, dict) else found:
+                    if not isinstance(d, dict) or "pic" not in d:
+                        raise MapError(f"decal at {a}-{b}: needs \"pic\"")
+                    z = d.get("z", DECAL_Z)
+                    if not isinstance(z, int) or not isinstance(d.get("x", 0), (int, float)):
+                        raise MapError(f"decal at {a}-{b}: x and z must be numbers")
+                    x = self.on_piece(at, d.get("x"))
+                    if x is None:
+                        continue
+                    decals.append((side_id, li, self.decal_pic(d["pic"]), NONE, round(x), z))
 
             dx, dy = b[0] - a[0], b[1] - a[1]
             segs.append(Seg(a[0], a[1], b[0], b[1], li, 0, 0.0, front_sector, dx, dy))
@@ -355,13 +470,26 @@ class Builder:
             elif kind == "lift":
                 lows = [self.sectors[n]["floor"] for n in neighbours[si]]
                 alt = s.get("low", min(lows) if lows else floor)
+            elif kind in ("floor", "ceiling"):
+                if "to" not in s:
+                    raise MapError(f"sector {si}: a {kind} sector needs \"to\"")
+                alt = s["to"]
+                if (kind == "floor" and alt > ceil) or (kind == "ceiling" and alt < floor):
+                    raise MapError(f"sector {si}: \"to\" would close the sector inside out")
+            tag = s.get("tag", 0)
+            if not isinstance(tag, int) or not 0 <= tag < 0x10000:
+                raise MapError(f"sector {si}: the tag must be a number from 1 to 65535")
+            remote = bool(s.get("remote")) or kind in ("floor", "ceiling")
+            if s.get("remote") and kind not in ("door", "lift"):
+                raise MapError(f"sector {si}: \"remote\" is for doors and lifts")
             ceiltex = s["ceiltex"]
             out_sectors.append((
                 floor, ceil, alt,
                 self.name(s["floortex"], "flat"),
                 NONE if ceiltex == "sky" else self.name(ceiltex, "flat"),
                 max(0, min(255, s.get("light", 160))),
-                SECTOR_TYPES[kind] | LOCKS[lock] << 4))
+                SECTOR_TYPES[kind] | LOCKS[lock] << 4,
+                tag, SECTOR_REMOTE if remote else 0, 0))
 
         self.segs, self.subsectors, self.nodes = [], [], []
         self.build_bsp(segs)
@@ -394,20 +522,21 @@ class Builder:
 
         out = bytearray()
         out += struct.pack("<4sI", MAGIC, VERSION)
-        out += struct.pack("<9I", len(self.names), len(vertices), len(out_sectors), len(sides),
+        decals.sort(key=lambda d: d[0])
+        out += struct.pack("<10I", len(self.names), len(vertices), len(out_sectors), len(sides),
                            len(out_lines), len(out_segs), len(self.subsectors),
-                           len(out_nodes), len(things))
+                           len(out_nodes), len(things), len(decals))
         out += struct.pack("<I32s", sky, level_name.encode("utf-8"))
         for n in self.names:
             out += struct.pack("32s", n.encode("ascii"))
         for v in vertices:
             out += struct.pack("<ii", *v)
         for s in out_sectors:
-            out += struct.pack("<hhhHHBB", *s)
+            out += struct.pack("<hhhHHBBHBB", *s)
         for s in sides:
             out += struct.pack("<hhHHHH", *s)
         for l in out_lines:
-            out += struct.pack("<HHHHH", *l)
+            out += struct.pack("<HHHHHHHH", *l)
         for s in out_segs:
             out += struct.pack("<HHHHIi", *s)
         for s in self.subsectors:
@@ -416,6 +545,8 @@ class Builder:
             out += struct.pack("<iiii8hHH", *n)
         for t in things:
             out += struct.pack("<hhHH", *t)
+        for d in decals:
+            out += struct.pack("<HHHHhh", *d)
         return bytes(out)
 
 

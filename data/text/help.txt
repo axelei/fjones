@@ -6,7 +6,7 @@ A / D or , / .: step sideways
 ALT + LEFT / RIGHT: step sideways
 SHIFT (held): run, or walk if ALWAYS RUN is on
 CTRL: fire
-SPACE or E: open doors, ride lifts
+SPACE or E: open doors, ride lifts, use switches and buttons
 1 to 6: knife, pistol, shotgun, submachine gun, grenade launcher, plasma blaster
 ESC: menu (the game waits)
 TAB: map (the game waits). ARROWS move it, W / S zoom, HOME finds you, END shows it all

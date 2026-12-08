@@ -18,8 +18,15 @@
 #define ML_DONTPEGBOTTOM 16
 #define ML_MAPPED        256 /* seen by the player: drawn on the map */
 
-/* Sector types */
-enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT };
+/* Sector types. Floors and ceilings move only from a switch or button. */
+enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT, SECTOR_FLOOR, SECTOR_CEILING };
+
+/* Sector flags */
+#define SF_REMOTE 1 /* moved only by switches and buttons, not by using it */
+
+/* Line specials: used, they move the sectors of the line's tag. A switch
+   works once and stays on; a button springs back and works again. */
+enum { SPECIAL_NONE, SPECIAL_SWITCH, SPECIAL_BUTTON };
 
 /* Door locks: the keycard needed. */
 enum { LOCK_NONE, LOCK_RED, LOCK_YELLOW };
@@ -41,11 +48,15 @@ typedef struct {
 
 typedef struct sector_s {
     fixed_t floorheight, ceilingheight;
-    fixed_t altheight;      /* door: open ceiling; lift: low floor */
+    fixed_t altheight;      /* door: open ceiling; lift: low floor; floor
+                               and ceiling: where they move to */
+    fixed_t baseheight;     /* floor and ceiling: where they start */
     int floorpic, ceilingpic;
     int lightlevel;
     int type;
     int lock;               /* LOCK_*: keycard needed to open (doors) */
+    int tag;                /* moved by switches and buttons of this tag */
+    int flags;              /* SF_* */
     int validcount;
     struct mobj_s *thinglist;
     struct mover_s *mover;  /* active door/lift, if any */
@@ -53,10 +64,20 @@ typedef struct sector_s {
     struct line_s **lines;
 } sector_t;
 
+/* A picture drawn over a wall: a sprite (dc_<name>), cut off where the wall
+   ends. A switch's decal shows its "on" picture while the switch is on. */
+typedef struct decal_s {
+    struct line_s *line;    /* the line it is on */
+    int pic, onpic;         /* sprite numbers; onpic -1 if none */
+    fixed_t x, z;           /* centre: along the side, above its floor */
+} decal_t;
+
 typedef struct {
     fixed_t textureoffset, rowoffset;
     int toptexture, bottomtexture, midtexture; /* -1 = none */
     sector_t *sector;
+    decal_t *decals;        /* its decals, numdecals of them in a row */
+    int numdecals;
 } side_t;
 
 typedef enum { ST_HORIZONTAL, ST_VERTICAL, ST_POSITIVE, ST_NEGATIVE } slopetype_t;
@@ -70,6 +91,10 @@ typedef struct line_s {
     slopetype_t slopetype;
     sector_t *frontsector, *backsector;
     int validcount;
+    int special, tag;       /* SPECIAL_*, and the sectors it moves */
+    int offtexture, ontexture; /* a switch's front wall texture, off and on */
+    int switchtics;         /* 0 off, -1 on for good, else tics until a
+                               button springs back */
 } line_t;
 
 typedef struct {
@@ -108,6 +133,8 @@ extern subsector_t *subsectors;
 extern node_t *nodes;
 extern int nummapthings;
 extern mapthing_t *mapthings;
+extern int numdecals;
+extern decal_t *decals;
 extern int skytexture;
 extern char level_name[32];
 
