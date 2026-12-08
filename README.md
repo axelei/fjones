@@ -158,9 +158,9 @@ its own samples, any 1 MB file does for testing.
 ## Sound effects
 
 Guns, the knife, doors, lifts, switches, buttons and moving floors, pickups, the barrels, the player's grunts,
-the zombie's, the cop's, the zombie dog's, the gazer's and the cyborg's voices (sighting, growling or radio chatter
-while hunting, attacking, pain, death), the energy ball's and the plasma bolt's bursts,
-treasure, plus the menu: 61 sounds in
+the zombie's, the cop's, the zombie dog's, the gazer's, the cyborg's and the beast's voices (sighting, growling or radio chatter
+while hunting, attacking, pain, death), the beast's claws and spitting, the energy ball's, the plasma bolt's and the acid's bursts,
+treasure, plus the menu: 68 sounds in
 `data/sounds/`, generated with ElevenLabs' sound-effects model and trimmed
 to game length. Any 8- or 16-bit WAV dropped there is packed, converted to
 22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all of
@@ -394,9 +394,12 @@ Art that needs arranging has its sources in `art/`, and
 - `art/effects/`: bullet puff and knife spark, three frames each, halved
   to 16x16; the script fades the third frame out for a fourth. Blood (four
   frames) is halved too. The barrel explosion (`boom1-5`) is kept at 64x64.
+  The beast's acid glob is `acid1-2.png` (each also mirrored: four frames of
+  wobbling, 12 high) and its splash `asplash1-4.png`.
 - `art/monsters/<name>/<animation>/<direction>/frame_NNN.png`: monster
   animations as PixelLab exports a character (`idle`, `walk`, `attack` in
-  eight directions, `death` facing south only). The script cuts every frame
+  eight directions, and the beast's `spit`; `death` facing south only).
+  The beast is drawn 15% larger than the others, a head taller than a man. The script cuts every frame
   to one box centred on the feet, so the monster doesn't jump about as it
   turns, and drops each death frame to the floor. The sprites are
   `<prefix>_<animation><frame>_<rotation>` (rotation 0 facing the viewer,
@@ -621,7 +624,7 @@ the decorations `skeleton`, `bones` (the only one that doesn't block), `skullpol
 `firebarrel`, `cone`, `hydrant`, `crate`, `tires`, `newsbox`, `flamingo`,
 `micstand`, `guitar`, `drums`, `tv`, `plant`, `cooler` and the trees `deadtree`,
 `deadtree2`, `oak`, `palm` (about 110-120 units tall: for outdoor areas),
-the monsters `zombie`, `cop`, `dog`, `gazer`, `cyborg` and `cyborgred` (their `angle` is the way it first faces), and pickups: `turkey` (a roast turkey, +25 health; `medkit`, its old name, still works), `beer` (a can, +1 health), the treasures `bills` (a wad of bills, 50 points), `coins` (a heap of gold coins, 100), `moneybag` (a sack of money, 250) and `goldbar` (a gold bar, 500), which only add score, `clip` (10 bullets), `shells` (4
+the monsters `zombie`, `cop`, `dog`, `gazer`, `cyborg`, `cyborgred` and `beast` (their `angle` is the way it first faces), and pickups: `turkey` (a roast turkey, +25 health; `medkit`, its old name, still works), `beer` (a can, +1 health), the treasures `bills` (a wad of bills, 50 points), `coins` (a heap of gold coins, 100), `moneybag` (a sack of money, 250) and `goldbar` (a gold bar, 500), which only add score, `clip` (10 bullets), `shells` (4
 shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `smg` (the submachine gun plus 20 bullets, or just the bullets),
 `glauncher` (the grenade launcher plus 5 grenades, or just the
@@ -746,6 +749,18 @@ attacking or dead:
   so stepping aside dodges it. It bursts on the first wall, floor, ceiling
   or solid thing it touches, hurting it if it can be hurt (a barrel, another
   monster, the player); it passes over corpses and pickups.
+- The beast claws when within reach (the blow lands on the fourth of its
+  swipe's six frames), and from mid range, 160 to 448 units away,
+  it may spit acid instead, about every two seconds while it sees the
+  player. The glob is lobbed like a grenade: 17 units a tic across the
+  ground (a grenade's speed), falling under a grenade's gravity, thrown up
+  just enough to come down on the middle of the player where they stood.
+  Unlike a grenade it doesn't bounce: it bursts on the first wall, floor,
+  ceiling or thing it touches, hurting what it hits by 5-12 and splashing
+  everything within 24 units (24 damage at the centre, as a small blast,
+  which pushes too). Stepping aside dodges it; nearer than 160 units or
+  farther than 448 it doesn't spit, it comes for you. Out to 448 units the
+  arc stays under about 120 units, so it clears a 128-unit ceiling.
 - Dead, it plays its death frames (seen from the front only), lies there,
   and no longer blocks or takes shots. Some leave an item.
 
@@ -757,6 +772,7 @@ attacking or dead:
 | Gazer | `gazer` | 100 | energy ball, any range | 5-20 | 150 | `plasmapack` |
 | Cyborg | `cyborg` | 60 | pistol, any range | 3-15 | 200 | `clip` |
 | Red cyborg | `cyborgred` | 60 | shotgun, any range: 3 pellets | 3-15 each | 250 | `shells` |
+| Beast | `beast` | 250 | claws; acid lobbed from 160-448 units | 10-30; acid 5-12 + splash up to 24 | 400 | - |
 
 The red cyborg has no sprites of its own: it is the cyborg drawn with a
 colour swap. The swap is a precomputed 256-byte table: mkpak.py builds
@@ -770,7 +786,10 @@ sprite draws exactly as before.
 
 20 health is a shotgun blast or two to four pistol shots; the gazer's 100
 is about five blasts, ten pistol shots or seven plasma bolts; the cyborgs'
-60 about three blasts or six pistol shots. The zombie, the cop, the cyborgs and the gazer (which floats, but over the same ground) walk 8 units a step, a step every 5 tics; the dog runs 10 units a
+60 about three blasts or six pistol shots; the beast's 250 about twelve
+blasts or twenty-five pistol shots. The beast is bigger, too (radius 24,
+64 tall), walks 9 units a step and claws every 30 tics or so: up close it
+is as deadly as anything in the game. The zombie, the cop, the cyborgs and the gazer (which floats, but over the same ground) walk 8 units a step, a step every 5 tics; the dog runs 10 units a
 step, a step every 3 tics (about twice as fast), and bites a little quicker. On the 486 profile
 the monsters take about 0.1 ms per tic when idle, and 2 ms on average with
 all 30 of the last level's chasing at once (14 ms on the worst tic).

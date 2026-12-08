@@ -18,7 +18,7 @@ PLAYING
 
 Find the exit of each level and use it. Some doors are locked: the red or yellow keycard opens them, and keycards are only good in the level where you found them.
 
-Zombies hit hard up close, and zombie dogs are on you twice as fast. Mutant policemen shoot from far away: keep moving and use the corners. Gazers spit balls of energy that you can see coming: step aside. They leave plasma packs behind. Cyborgs are tougher policemen, half machine: the blue ones carry a pistol, the red ones a shotgun. Your shots aim up and down on their own, so just turn towards your target.
+Zombies hit hard up close, and zombie dogs are on you twice as fast. Mutant policemen shoot from far away: keep moving and use the corners. Gazers spit balls of energy that you can see coming: step aside. They leave plasma packs behind. Cyborgs are tougher policemen, half machine: the blue ones carry a pistol, the red ones a shotgun. The beast, a huge bear on two legs, takes a lot of killing and tears you apart up close; from further off it spits acid in an arc: step aside and don't let it near you. Your shots aim up and down on their own, so just turn towards your target.
 
 Barrels explode when shot. The blast hurts everything near it, you included, and throws things around. One barrel can set off the next.
 

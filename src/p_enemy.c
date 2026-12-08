@@ -31,6 +31,7 @@
 #define FUSE         3   /* tics from a barrel's last hit to its blast */
 #define BLAST        128 /* blast damage at the centre, 0 at this distance */
 #define REACH        (MELEERANGE - 20 * FRACUNIT) /* plus the target's radius */
+#define GRAVITY      ((800 << FRACBITS) / (35 * 35)) /* grenades and lobbed missiles */
 
 monsterinfo_t zombie_info = {
     .health = 20, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
@@ -106,8 +107,27 @@ monsterinfo_t cyborgred_info = {
     .attack_sound = SFX_SHOTGUN, .pain_sound = SFX_CYB_PAIN, .death_sound = SFX_CYB_DEATH,
 };
 
+/* The beast: a bear on two legs, bloodthirsty and very hard to kill. Up
+   close it claws; from mid range it spits a glob of acid that flies like
+   a grenade (falling, aimed to come down on you) and bursts where it
+   lands, splashing. Out of range, or when it doesn't feel like spitting,
+   it comes for you. */
+monsterinfo_t beast_info = {
+    .health = 250, .speed = 9, .attack_frame = 3, .damage_min = 10, .damage_max = 30,
+    .lob = "acid", .lob_min = 160, .lob_max = 448, .spit_frame = 2,
+    .lob_damage_min = 5, .lob_damage_max = 12,
+    .idle   = { "bst_idle",   4, 10, true },
+    .walk   = { "bst_walk",   4, 5,  true },
+    .attack = { "bst_attack", 6, 4,  true },
+    .spit   = { "bst_spit",   4, 6,  true },
+    .death  = { "bst_die",    7, 5,  false },
+    .sight_sound = SFX_BEAST_SIGHT, .active_sound = SFX_BEAST_ACTIVE,
+    .attack_sound = SFX_BEAST_CLAW, .spit_sound = SFX_BEAST_SPIT,
+    .pain_sound = SFX_BEAST_PAIN, .death_sound = SFX_BEAST_DEATH,
+};
+
 static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &dog_info, &gazer_info,
-                                           &cyborg_info, &cyborgred_info };
+                                           &cyborg_info, &cyborgred_info, &beast_info };
 
 static bool resolve(anim_t *a, char *error, size_t size)
 {
@@ -132,7 +152,8 @@ const char *p_init_monsters(void)
     for (size_t i = 0; i < sizeof monsters / sizeof monsters[0]; i++) {
         monsterinfo_t *m = monsters[i];
         if (!resolve(&m->idle, error, sizeof error) || !resolve(&m->walk, error, sizeof error) ||
-            !resolve(&m->attack, error, sizeof error) || !resolve(&m->death, error, sizeof error))
+            !resolve(&m->attack, error, sizeof error) || !resolve(&m->death, error, sizeof error) ||
+            (m->lob && !resolve(&m->spit, error, sizeof error)))
             return error;
     }
     return NULL;
@@ -159,14 +180,15 @@ int p_monster_anim(const mobj_t *mo)
 {
     const monsterinfo_t *m = mo->info->monster;
     const anim_t *a = mo->anim;
-    return a == &m->idle ? 0 : a == &m->walk ? 1 : a == &m->attack ? 2 : a == &m->death ? 3 : -1;
+    return a == &m->idle ? 0 : a == &m->walk ? 1 : a == &m->attack ? 2 : a == &m->death ? 3
+         : a == &m->spit ? 4 : -1;
 }
 
 bool p_set_monster_anim(mobj_t *mo, int which, int frame, int tics)
 {
     monsterinfo_t *m = mo->info->monster;
-    const anim_t *anims[4] = { &m->idle, &m->walk, &m->attack, &m->death };
-    if (which < 0 || which > 3 || frame < 0 || frame >= anims[which]->frames)
+    const anim_t *anims[5] = { &m->idle, &m->walk, &m->attack, &m->death, &m->spit };
+    if (which < 0 || which > (m->lob ? 4 : 3) || frame < 0 || frame >= anims[which]->frames)
         return false;
     mo->anim = anims[which];
     mo->frame = frame;
@@ -339,6 +361,18 @@ static bool in_reach(const mobj_t *mo)
            p_check_sight(mo, t);
 }
 
+/* A lobber decides to spit: at mid range only, seeing the target, and on
+   half its chances (each time it is about to choose a new way to walk, so
+   every two seconds or so). */
+static bool wants_to_lob(const mobj_t *mo)
+{
+    const monsterinfo_t *m = mo->info->monster;
+    const mobj_t *t = mo->target;
+    fixed_t dist = approx_distance(t->x - mo->x, t->y - mo->y);
+    return dist >= m->lob_min * FRACUNIT && dist <= m->lob_max * FRACUNIT &&
+           p_random() < 128 && p_check_sight(mo, t);
+}
+
 void p_spawn_monster(mobj_t *mo)
 {
     mo->health = mo->info->monster->health;
@@ -371,6 +405,12 @@ static void frame_action(mobj_t *mo)
             set_anim(mo, &m->attack);
             break;
         }
+        if (m->lob && mo->movecount <= 0 && wants_to_lob(mo)) {
+            mo->mstate = MS_ATTACK;
+            face(mo, mo->target);
+            set_anim(mo, &m->spit);
+            break;
+        }
         walk_towards(mo, mo->target->x, mo->target->y);
         /* Now and then a growl (its own dice: the game doesn't change). */
         if (sound_chance(3))
@@ -378,6 +418,16 @@ static void frame_action(mobj_t *mo)
         break;
     case MS_ATTACK:
         face(mo, mo->target);
+        if (mo->anim == &m->spit) {
+            if (mo->frame == m->spit_frame && !player.dead) {
+                sound_start(mo, (sfx_id)m->spit_sound);
+                int range = m->lob_damage_max - m->lob_damage_min + 1;
+                p_spawn_lob(mo, mo->target, p_find_mobjinfo(m->lob),
+                            m->lob_damage_min + p_random() % range);
+                mo->movecount = 4 + (p_random() & 7); /* walks a bit before spitting again */
+            }
+            break;
+        }
         if (mo->frame == m->attack_frame && !player.dead) {
             sound_start(mo, (sfx_id)m->attack_sound);
             int range = m->damage_max - m->damage_min + 1;
@@ -581,6 +631,33 @@ void p_spawn_missile(mobj_t *source, const mobj_t *target, const mobjinfo_t *inf
     mo->tics = info->anim_tics;
 }
 
+/* A missile that falls as it flies (MF_LOBBED), at its speed across the
+   ground and thrown up just enough to come down on the target's middle
+   where it is now. */
+void p_spawn_lob(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, int damage)
+{
+    mobj_t *mo = info ? p_spawn_mobj(source->x, source->y, info) : NULL;
+    if (!mo)
+        return;
+    mo->z = source->z + source->height * 3 / 4 - mo->height / 2; /* from the mouth */
+    if (mo->z + mo->height > mo->ceilingz)
+        mo->z = mo->ceilingz - mo->height;
+    mo->angle = vector_to_angle(target->x - source->x, target->y - source->y);
+    fixed_t speed = info->speed * FRACUNIT;
+    mo->momx = fixed_mul(speed, finecosine[mo->angle >> ANGLETOFINESHIFT]);
+    mo->momy = fixed_mul(speed, finesine[mo->angle >> ANGLETOFINESHIFT]);
+    int tics = approx_distance(target->x - source->x, target->y - source->y) / speed;
+    if (tics < 1)
+        tics = 1;
+    /* Falling by GRAVITY more each tic before moving, after t tics it has
+       risen t * momz - GRAVITY * t * (t + 1) / 2. */
+    fixed_t dz = target->z + target->height / 2 - (mo->z + mo->height / 2);
+    mo->momz = dz / tics + GRAVITY * (tics + 1) / 2;
+    mo->target = source;
+    mo->health = damage;
+    mo->tics = info->anim_tics;
+}
+
 static void burst(mobj_t *mo, mobj_t *hit);
 
 void p_spawn_player_missile(mobj_t *source, angle_t angle, fixed_t slope, const mobjinfo_t *info,
@@ -633,9 +710,13 @@ void p_run_missiles(void)
             mo->sprite = r_sprite_num(mo->info->anim[mo->frame]);
             mo->tics = mo->info->anim_tics;
         }
+        if (mo->flags & MF_LOBBED)
+            mo->momz -= GRAVITY;
         /* In steps no longer than its width, so it can't pass through a
            thin thing. */
         fixed_t big = abs(mo->momx) > abs(mo->momy) ? abs(mo->momx) : abs(mo->momy);
+        if (abs(mo->momz) > big)
+            big = abs(mo->momz);
         int steps = 1 + big / (2 * mo->radius);
         bool hit = false;
         for (int i = 0; i < steps && !hit; i++) {
@@ -658,7 +739,7 @@ void p_run_missiles(void)
    up, it stops dead. The fuse burns from the launch. */
 #define GRENADE_SPEED   ((600 << FRACBITS) / 35)
 #define GRENADE_UP      ((200 << FRACBITS) / 35)
-#define GRENADE_GRAVITY ((800 << FRACBITS) / (35 * 35))
+#define GRENADE_GRAVITY GRAVITY
 #define GRENADE_STOP    ((60 << FRACBITS) / 35)
 #define GRENADE_FUSE    (35 * 5 / 2)
 #define GRENADE_Z       (32 * FRACUNIT) /* launched from this high */

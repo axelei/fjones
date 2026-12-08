@@ -24,6 +24,7 @@
 #define MF_MISSILE    0x80 /* flies on until it hits something (energy balls) */
 #define MF_GRENADE    0x100 /* falls, bounces, and blows up on a fuse or on contact */
 #define MF_COUNTITEM  0x200 /* a pickup placed in the map: counts for the items total */
+#define MF_LOBBED     0x400 /* a missile that falls as it flies, like a grenade (acid) */
 
 typedef enum {
     WP_MELEE, WP_PISTOL, WP_SHOTGUN, WP_SMG, WP_LAUNCHER, WP_PLASMA,
@@ -64,7 +65,15 @@ typedef struct monsterinfo_s {
     int pellets;        /* bullets: this many at once, each its own damage (0 = 1) */
     const char *missile; /* ranged: thing type it fires, or NULL for bullets */
     const char *drop;   /* thing type left when it dies, or NULL */
-    anim_t idle, walk, attack, death;
+    /* A second attack from mid range: when the target is lob_min to
+       lob_max units away, it lobs a `lob` (a missile that falls, aimed to
+       come down on the target) with the `spit` animation, on its frame
+       spit_frame, doing lob_damage_min-max where it hits. */
+    const char *lob;
+    int lob_min, lob_max, spit_frame;
+    int lob_damage_min, lob_damage_max;
+    int spit_sound;
+    anim_t idle, walk, attack, death, spit;
     /* Sounds (sfx_id, sound.h): on seeing the player, now and then while
        chasing, on attacking, when hurt, on dying. */
     int sight_sound, active_sound, attack_sound, pain_sound, death_sound;
@@ -247,7 +256,8 @@ void p_fire_weapon(player_t *pl);
 void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage);
 
 /* p_enemy.c */
-extern monsterinfo_t zombie_info, cop_info, dog_info, gazer_info, cyborg_info, cyborgred_info;
+extern monsterinfo_t zombie_info, cop_info, dog_info, gazer_info, cyborg_info, cyborgred_info,
+    beast_info;
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);
 /* Sets up a monster just spawned from the map. */
@@ -261,6 +271,9 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage);
 void p_run_explosives(void);
 /* Fires a missile of type `info` from `source` at the target's middle. */
 void p_spawn_missile(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, int damage);
+/* Lobs a missile that falls as it flies (MF_LOBBED) so that it comes down
+   on the target. */
+void p_spawn_lob(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, int damage);
 /* Flies the missiles, bursting those that hit something. */
 void p_run_missiles(void);
 /* Fires a grenade from `source` along angle, its throw tilted by `slope`

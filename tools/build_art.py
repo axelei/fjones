@@ -435,7 +435,9 @@ MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death", 1.0, 0),
             "dog": ("dog", ("idle", "walk", "attack"), "death", 0.7, 0),
             "gazer": ("gaz", ("idle", "walk", "attack"), "death", 0.8, 14),
             # also drawn red in the game (cyborgred): a colour swap, no sprites
-            "cyborg": ("cyb", ("idle", "walk", "attack"), "death", 1.0, 0)}
+            "cyborg": ("cyb", ("idle", "walk", "attack"), "death", 1.0, 0),
+            # a head taller than a man
+            "beast": ("bst", ("idle", "walk", "attack", "spit"), "death", 1.15, 0)}
 FOOT = 64  # PixelLab canvases are centred on a 64-pixel one, feet on its bottom row
 
 
@@ -708,6 +710,18 @@ def build_effects():
     # breaking up into sparks.
     plas = [scaled(load(f"plas{n}"), 10) for n in (1, 2)]
     pbooms = [scaled(load(f"pboom{n}"), hh) for n, hh in ((1, 16), (2, 26), (3, 32), (4, 32))]
+    # The beast's acid: a glob wobbling as it flies (each of two drawings
+    # also mirrored), and its splash spreading, then steaming away.
+    def mirrored(pic):
+        out = Pic(pic.w, pic.h)
+        for y in range(pic.h):
+            for x in range(pic.w):
+                out.set(pic.w - 1 - x, y, pic.get(x, y))
+        return out
+    globs = [load(f"acid{n}") for n in (1, 2)]
+    globs = [scaled(g.crop(*g.bbox()), 12) for g in globs]
+    acids = [globs[0], globs[1], mirrored(globs[0]), mirrored(globs[1])]
+    asplashes = [scaled(load(f"asplash{n}"), hh) for n, hh in ((1, 12), (2, 22), (3, 24), (4, 20))]
     # A launched grenade tumbling end over end: a quarter turn a frame.
     gren = load("grenade")
     gren = scaled(gren.crop(*gren.bbox()), 6)
@@ -721,10 +735,11 @@ def build_effects():
         grens.append(r)
     for name, frames in (("puff", puffs), ("spark", sparks), ("blood", blood),
                          ("boom", booms), ("ball", balls), ("zap", zaps), ("gren", grens),
-                         ("plas", plas), ("pboom", pbooms)):
+                         ("plas", plas), ("pboom", pbooms), ("acid", acids), ("asplash", asplashes)):
         for i, pic in enumerate(frames):
             pic.save(DATA / "sprites" / f"{name}{i + 1}.png")
-    return len(puffs) + len(sparks) + len(blood) + len(booms) + len(balls) + len(zaps) + len(grens) + len(plas) + len(pbooms)
+    return (len(puffs) + len(sparks) + len(blood) + len(booms) + len(balls) + len(zaps) + len(grens)
+            + len(plas) + len(pbooms) + len(acids) + len(asplashes))
 
 
 # --- menu -------------------------------------------------------------------------

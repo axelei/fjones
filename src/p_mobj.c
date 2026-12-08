@@ -17,6 +17,8 @@ static const char *const blood_anim[] = { "blood1", "blood2", "blood3", "blood4"
 static const char *const boom_anim[] = { "boom1", "boom2", "boom3", "boom4", "boom5" };
 static const char *const ball_anim[] = { "ball1", "ball2", "ball3" };
 static const char *const zap_anim[] = { "zap1", "zap2", "zap3", "zap4" };
+static const char *const acid_anim[] = { "acid1", "acid2", "acid3", "acid4" };
+static const char *const asplash_anim[] = { "asplash1", "asplash2", "asplash3", "asplash4" };
 static const char *const plasma_anim[] = { "plas1", "plas2" };
 static const char *const pboom_anim[] = { "pboom1", "pboom2", "pboom3", "pboom4" };
 static const char *const gren_anim[] = { "gren1", "gren2", "gren3", "gren4" };
@@ -103,6 +105,10 @@ static const mobjinfo_t mobjinfo[] = {
     { .name = "gazer", .sprite = "gaz_idle1_0", .radius = 20, .height = 56,
       .flags = MF_SOLID | MF_SHOOTABLE, .score = 150, .message = TXT_NONE,
       .monster = &gazer_info },
+    /* The beast: a bear on two legs, big and hard to kill. */
+    { .name = "beast", .sprite = "bst_idle1_0", .radius = 24, .height = 64,
+      .flags = MF_SOLID | MF_SHOOTABLE, .score = 400, .message = TXT_NONE,
+      .monster = &beast_info },
     /* Missiles: not placed in maps, fired by monsters. */
     { .name = "grenade", .sprite = "gren1", .radius = 4, .height = 8, .flags = MF_GRENADE,
       .message = TXT_NONE, .anim = gren_anim, .numanim = 4, .anim_tics = 2 },
@@ -114,6 +120,12 @@ static const mobjinfo_t mobjinfo[] = {
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = plasma_anim, .numanim = 2, .anim_tics = 2,
       .speed = 25, .burst = "plasmaboom", .burst_sound = SFX_PLASMA_HIT, .splash = 32, .glow = 2 },
+    /* The beast's acid: lobbed like a grenade, at a grenade's speed, but
+       it bursts on whatever it touches, wall and floor included. */
+    { .name = "acid", .sprite = "acid1", .radius = 6, .height = 10,
+      .flags = MF_MISSILE | MF_LOBBED | MF_FULLBRIGHT, .message = TXT_NONE,
+      .anim = acid_anim, .numanim = 4, .anim_tics = 3,
+      .speed = 17, .burst = "acidsplash", .burst_sound = SFX_ACID_HIT, .splash = 24 },
     /* Effects: not placed in maps, spawned by shots. */
     { .name = "puff", .sprite = "puff1", .message = TXT_NONE,
       .anim = puff_anim, .numanim = 4, .anim_tics = 4, .rise = FRACUNIT / 2 },
@@ -127,6 +139,8 @@ static const mobjinfo_t mobjinfo[] = {
       .anim = pboom_anim, .numanim = 4, .anim_tics = 3, .glow = 3 },
     { .name = "zap", .sprite = "zap1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = zap_anim, .numanim = 4, .anim_tics = 3, .glow = 2 },
+    { .name = "acidsplash", .sprite = "asplash1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
+      .anim = asplash_anim, .numanim = 4, .anim_tics = 4, .rise = -FRACUNIT / 4 },
 };
 
 #define NUMINFO (int)(sizeof mobjinfo / sizeof mobjinfo[0])
