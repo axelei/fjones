@@ -12,7 +12,7 @@
 
 int dc_x, dc_yl, dc_yh;
 fixed_t dc_iscale, dc_texturemid;
-const uint8_t *dc_source, *dc_colormap;
+const uint8_t *dc_source, *dc_colormap, *dc_translation;
 int dc_mask = 127;
 
 int ds_y, ds_x1, ds_x2;
@@ -23,6 +23,7 @@ VIEW_TABLE(uint8_t *, ylookup, R_MAX_H);
 VIEW_TABLE(int, columnofs, R_MAX_W);
 int r_pitch = SCREEN_W;
 void (*colfunc)(void);
+void (*transcolfunc)(void);
 void (*spanfunc)(void);
 
 #define COLUMN_SETUP                                               \
@@ -73,6 +74,43 @@ void (*spanfunc)(void);
 
 COLUMN_DRAWERS(, SCREEN_W)
 COLUMN_DRAWERS(_any, pitch)
+
+/* The same with the colours swapped first (a thing drawn in other
+   colours): one more lookup a pixel, only for those things. */
+static void draw_trans_column_high(void)
+{
+    COLUMN_SETUP;
+    const uint8_t *trans = dc_translation;
+    do {
+        *dest = cmap[trans[src[(frac >> FRACBITS) & mask]]];
+        dest += pitch;
+        frac += fracstep;
+    } while (count--);
+}
+
+static void draw_trans_column_low(void)
+{
+    COLUMN_SETUP;
+    const uint8_t *trans = dc_translation;
+    do {
+        uint8_t c = cmap[trans[src[(frac >> FRACBITS) & mask]]];
+        dest[0] = dest[1] = c;
+        dest += pitch;
+        frac += fracstep;
+    } while (count--);
+}
+
+static void draw_trans_column_potato(void)
+{
+    COLUMN_SETUP;
+    const uint8_t *trans = dc_translation;
+    do {
+        uint8_t c = cmap[trans[src[(frac >> FRACBITS) & mask]]];
+        dest[0] = dest[1] = dest[2] = dest[3] = c;
+        dest += pitch;
+        frac += fracstep;
+    } while (count--);
+}
 
 /* Packs the 64x64 flat coordinates into one register: x in the top 6 bits
    (with 10 bits of fraction), y in the low 16 (6.10). */
@@ -139,5 +177,9 @@ void r_init_draw(void)
         draw_span_high, draw_span_low, draw_span_potato
     };
     colfunc = columns[r_pitch != SCREEN_W][detailshift];
+    static void (*const transcolumns[DETAIL_COUNT])(void) = {
+        draw_trans_column_high, draw_trans_column_low, draw_trans_column_potato
+    };
+    transcolfunc = transcolumns[detailshift];
     spanfunc = spans[detailshift];
 }

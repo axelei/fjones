@@ -61,6 +61,7 @@ typedef struct monsterinfo_s {
     int attack_frame;   /* frame of the attack on which the blow lands or it fires */
     int damage_min, damage_max;
     bool ranged;        /* shoots (from any distance) instead of hitting */
+    int pellets;        /* bullets: this many at once, each its own damage (0 = 1) */
     const char *missile; /* ranged: thing type it fires, or NULL for bullets */
     const char *drop;   /* thing type left when it dies, or NULL */
     anim_t idle, walk, attack, death;
@@ -94,6 +95,7 @@ typedef struct {
     int splash; /* a blast this strong where it bursts (0: none) */
     int glow;   /* lights up its sector and the next ones by this many light
                    levels (an effect fading over its frames) */
+    int translation; /* drawn with its colours swapped (TR_*, render.h); 0: as drawn */
 } mobjinfo_t;
 
 typedef enum { MS_IDLE, MS_WANDER, MS_CHASE, MS_ATTACK, MS_DEAD } monstate_t;
@@ -245,7 +247,7 @@ void p_fire_weapon(player_t *pl);
 void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage);
 
 /* p_enemy.c */
-extern monsterinfo_t zombie_info, cop_info, dog_info, gazer_info;
+extern monsterinfo_t zombie_info, cop_info, dog_info, gazer_info, cyborg_info, cyborgred_info;
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);
 /* Sets up a monster just spawned from the map. */

@@ -19,6 +19,7 @@ typedef struct {
     fixed_t texturemid;
     const sprite_t *sprite;
     const uint8_t *colormap;
+    const uint8_t *translation; /* or NULL */
 } vissprite_t;
 
 VIEW_TABLE(int16_t, screenheightarray, R_MAX_W);
@@ -96,6 +97,7 @@ static void project_sprite(const mobj_t *thing)
     vis->xiscale = fixed_div(FRACUNIT, xscale);
     vis->startfrac = vis->x1 > x1 ? vis->xiscale * (vis->x1 - x1) : 0;
 
+    vis->translation = thing->info->translation ? r_translations[thing->info->translation] : NULL;
     if (thing->flags & MF_FULLBRIGHT) {
         vis->colormap = colormaps;
     } else {
@@ -122,6 +124,8 @@ void r_add_sprites(sector_t *sec)
             project_sprite(thing);
 }
 
+static void (*maskedcolfunc)(void);
+
 static void draw_masked_column(const uint8_t *column)
 {
     fixed_t basetexturemid = dc_texturemid;
@@ -137,7 +141,7 @@ static void draw_masked_column(const uint8_t *column)
         if (dc_yl <= dc_yh) {
             dc_source = column + 2;
             dc_texturemid = basetexturemid - column[0] * FRACUNIT;
-            colfunc();
+            maskedcolfunc();
         }
     }
     dc_texturemid = basetexturemid;
@@ -146,6 +150,8 @@ static void draw_masked_column(const uint8_t *column)
 static void draw_vis_sprite(const vissprite_t *vis)
 {
     dc_colormap = vis->colormap;
+    dc_translation = vis->translation;
+    maskedcolfunc = vis->translation ? transcolfunc : colfunc;
     dc_iscale = abs(vis->xiscale) >> detailshift;
     dc_texturemid = vis->texturemid;
     dc_mask = 255;

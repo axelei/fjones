@@ -81,7 +81,33 @@ monsterinfo_t gazer_info = {
     .death_sound = SFX_GAZER_DEATH,
 };
 
-static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &dog_info, &gazer_info };
+/* The cyborg: a tougher cop, half machine. The red one (cyborgred) shares
+   its sprites and sounds, drawn with the blue swapped for red, and fires a
+   shotgun: three pellets, as Doom's shotgun guy. */
+monsterinfo_t cyborg_info = {
+    .health = 60, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
+    .ranged = true, .drop = "clip",
+    .idle   = { "cyb_idle",   4, 10, true },
+    .walk   = { "cyb_walk",   4, 5,  true },
+    .attack = { "cyb_attack", 4, 6,  true },
+    .death  = { "cyb_die",    7, 5,  false },
+    .sight_sound = SFX_CYB_SIGHT, .active_sound = SFX_CYB_ACTIVE,
+    .attack_sound = SFX_COP_SHOT, .pain_sound = SFX_CYB_PAIN, .death_sound = SFX_CYB_DEATH,
+};
+
+monsterinfo_t cyborgred_info = {
+    .health = 60, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
+    .ranged = true, .pellets = 3, .drop = "shells",
+    .idle   = { "cyb_idle",   4, 10, true },
+    .walk   = { "cyb_walk",   4, 5,  true },
+    .attack = { "cyb_attack", 4, 6,  true },
+    .death  = { "cyb_die",    7, 5,  false },
+    .sight_sound = SFX_CYB_SIGHT, .active_sound = SFX_CYB_ACTIVE,
+    .attack_sound = SFX_SHOTGUN, .pain_sound = SFX_CYB_PAIN, .death_sound = SFX_CYB_DEATH,
+};
+
+static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &dog_info, &gazer_info,
+                                           &cyborg_info, &cyborgred_info };
 
 static bool resolve(anim_t *a, char *error, size_t size)
 {
@@ -361,6 +387,8 @@ static void frame_action(mobj_t *mo)
                 mo->movecount = 2 + (p_random() & 7);
             } else if (m->ranged) {
                 p_monster_shot(mo, mo->target, damage);
+                for (int i = 1; i < m->pellets; i++) /* each pellet its own damage */
+                    p_monster_shot(mo, mo->target, m->damage_min + p_random() % range);
                 mo->movecount = 2 + (p_random() & 7); /* walks a bit before firing again */
             } else if (in_reach(mo)) {
                 p_damage_mobj(mo->target, mo, damage);

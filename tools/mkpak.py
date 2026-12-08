@@ -42,6 +42,10 @@ onto black.
                               "levels = N" lines; N x 256 bytes mapping each
                               color to its nearest match darkened by
                               level / N (level 0 = full brightness)
+    *.trans         -> .lmp   a colour swap: 256 bytes mapping each color
+                              of the "from" hues to the color of the same
+                              brightness among the "strong" (or, for a
+                              greyer one, "weak") hues; the rest kept as is
     maps/*.json     -> .map   see tools/mapbuild.py
     sounds/*.wav    -> .snd   u16 sample rate (22050), u16 0, u32 length,
                               then 8-bit unsigned mono samples. PCM WAV of
@@ -421,6 +425,45 @@ def convert_cmap(path, ctx):
     return bytes(out)
 
 
+def convert_trans(path, ctx):
+    import colorsys
+    settings = {}
+    for line in path.read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            key, _, value = line.partition("=")
+            settings[key.strip()] = value.strip()
+
+    def hues(key):
+        lo, _, hi = settings[key].partition("-")
+        lo, hi = float(lo), float(hi)
+        return (lambda h: lo <= h <= hi) if lo <= hi else (lambda h: h >= lo or h <= hi)
+
+    def hsv(rgb):
+        h, s, v = colorsys.rgb_to_hsv(*(c / 255 for c in rgb))
+        return h * 360, s, v
+
+    def luma(rgb):
+        return 30 * rgb[0] + 59 * rgb[1] + 11 * rgb[2]
+
+    src, strong, weak = hues("from"), hues("strong"), hues("weak")
+    min_s, min_v = float(settings.get("min_saturation", 0)), float(settings.get("min_value", 0))
+    strong_s = float(settings.get("strong_saturation", 0.4))
+    pal = ctx.palette
+    strong_ramp = [i for i in range(1, 256) if hsv(pal[i])[1] >= 0.3 and strong(hsv(pal[i])[0])]
+    weak_ramp = [i for i in range(1, 256) if hsv(pal[i])[1] >= 0.2 and weak(hsv(pal[i])[0])
+                 and i not in strong_ramp]
+    if not strong_ramp or not weak_ramp:
+        fail(f"{path}: the palette has no colours of the \"to\" hues")
+    out = bytearray(range(256))
+    for c in range(1, 256):
+        h, s, v = hsv(pal[c])
+        if src(h) and s >= min_s and v >= min_v:
+            ramp = strong_ramp if s >= strong_s else weak_ramp
+            out[c] = min(ramp, key=lambda i: abs(luma(pal[i]) - luma(pal[c])))
+    return bytes(out)
+
+
 # Tint names in the order of tint_id in src/font.h.
 FONT_TINTS = ["chrome", "red", "gold", "green", "blue", "gray"]
 FONT_HEADER = struct.Struct("<4sBBBbBBH")
@@ -598,6 +641,8 @@ def converter_for(rel):
         }.get(top, (".img", convert_img))
     if ext == ".cmap":
         return (".lmp", convert_cmap)
+    if ext == ".trans":
+        return (".lmp", convert_trans)
     if ext == ".json" and top == "maps":
         return (".map", convert_map)
     if ext == ".wav" and top == "sounds":

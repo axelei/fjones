@@ -63,4 +63,10 @@ void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle);
    Doom's extralight); 0 normally. */
 extern int r_extralight;
 
+/* Colour swaps for things drawn in other colours with the same sprites
+   (mobjinfo_t.translation): one precomputed 256-byte table each (built by
+   mkpak.py, loaded by r_init), read with one more lookup per pixel by a
+   drawer of their own. */
+enum { TR_NONE, TR_RED, NUMTRANSLATIONS };
+
 #endif

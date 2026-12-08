@@ -158,9 +158,9 @@ its own samples, any 1 MB file does for testing.
 ## Sound effects
 
 Guns, the knife, doors, lifts, pickups, the barrels, the player's grunts,
-the zombie's, the cop's, the zombie dog's and the gazer's voices (sighting, growling or radio chatter
+the zombie's, the cop's, the zombie dog's, the gazer's and the cyborg's voices (sighting, growling or radio chatter
 while hunting, attacking, pain, death), the energy ball's and the plasma bolt's bursts,
-treasure, plus the menu: 53 sounds in
+treasure, plus the menu: 57 sounds in
 `data/sounds/`, generated with ElevenLabs' sound-effects model and trimmed
 to game length. Any 8- or 16-bit WAV dropped there is packed, converted to
 22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all of
@@ -338,6 +338,7 @@ data it can use directly. The full formats are documented at the top of
 | `sprites/*.png`      | `.spr`            | sprite as columns of opaque runs; pixels with alpha below 128 are skipped; origin bottom centre |
 | `hud/*.png`          | `.pic`            | status bar graphics |
 | `colormap.cmap`      | `colormap.lmp`    | 32 light tables computed from `palette.pal` |
+| `translations/*.trans` | `translations/*.lmp` | a 256-byte colour swap computed from `palette.pal` |
 | `maps/*.json`        | `.map`            | level, compiled to lines, sides, sectors and a BSP |
 | `sounds/*.wav`       | `.snd`            | sound effect: 22 kHz, 8-bit mono |
 | `fonts/<name>/`      | `fonts/<name>.fnt` | a font: `font.json` plus one `uXXXX.png` per character |
@@ -546,7 +547,7 @@ the decorations `skeleton`, `bones` (the only one that doesn't block), `skullpol
 `firebarrel`, `cone`, `hydrant`, `crate`, `tires`, `newsbox`, `flamingo`,
 `micstand`, `guitar`, `drums`, `tv`, `plant`, `cooler` and the trees `deadtree`,
 `deadtree2`, `oak`, `palm` (about 110-120 units tall: for outdoor areas),
-the monsters `zombie`, `cop`, `dog` and `gazer` (their `angle` is the way it first faces), and pickups: `turkey` (a roast turkey, +25 health; `medkit`, its old name, still works), `beer` (a can, +1 health), the treasures `bills` (a wad of bills, 50 points), `coins` (a heap of gold coins, 100), `moneybag` (a sack of money, 250) and `goldbar` (a gold bar, 500), which only add score, `clip` (10 bullets), `shells` (4
+the monsters `zombie`, `cop`, `dog`, `gazer`, `cyborg` and `cyborgred` (their `angle` is the way it first faces), and pickups: `turkey` (a roast turkey, +25 health; `medkit`, its old name, still works), `beer` (a can, +1 health), the treasures `bills` (a wad of bills, 50 points), `coins` (a heap of gold coins, 100), `moneybag` (a sack of money, 250) and `goldbar` (a gold bar, 500), which only add score, `clip` (10 bullets), `shells` (4
 shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `smg` (the submachine gun plus 20 bullets, or just the bullets),
 `glauncher` (the grenade launcher plus 5 grenades, or just the
@@ -680,10 +681,22 @@ attacking or dead:
 | Mutant policeman | `cop` | 20 | pistol, any range | 3-15 | 150 | `clip` |
 | Zombie dog | `dog` | 20 | melee (bite) | 3-15 | 100 | - |
 | Gazer | `gazer` | 100 | energy ball, any range | 5-20 | 150 | `plasmapack` |
+| Cyborg | `cyborg` | 60 | pistol, any range | 3-15 | 200 | `clip` |
+| Red cyborg | `cyborgred` | 60 | shotgun, any range: 3 pellets | 3-15 each | 250 | `shells` |
+
+The red cyborg has no sprites of its own: it is the cyborg drawn with a
+colour swap. The swap is a precomputed 256-byte table: mkpak.py builds
+`translations/red.lmp` from `data/translations/red.trans` and the palette,
+turning each blue into the red of the same brightness (a pure red for a
+strong blue, a brick red for a greyish one) and keeping every other colour.
+The game loads it at startup; a thing type's `translation` picks the table, and its sprites go through a
+column drawer of their own with one more lookup a pixel. So the second
+cyborg costs 256 bytes instead of about 230 KB of sprites, and every other
+sprite draws exactly as before.
 
 20 health is a shotgun blast or two to four pistol shots; the gazer's 100
-is about five blasts, ten pistol shots or seven plasma bolts. The zombie,
-the cop and the gazer (which floats, but over the same ground) walk 8 units a step, a step every 5 tics; the dog runs 10 units a
+is about five blasts, ten pistol shots or seven plasma bolts; the cyborgs'
+60 about three blasts or six pistol shots. The zombie, the cop, the cyborgs and the gazer (which floats, but over the same ground) walk 8 units a step, a step every 5 tics; the dog runs 10 units a
 step, a step every 3 tics (about twice as fast), and bites a little quicker. On the 486 profile
 the monsters take about 0.1 ms per tic when idle, and 2 ms on average with
 all 30 of the last level's chasing at once (14 ms on the worst tic).

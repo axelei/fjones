@@ -1,5 +1,6 @@
 #include "r_local.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -198,6 +199,34 @@ int r_detail(void)
     return detailshift;
 }
 
+/* Colour swaps, built by mkpak.py from data/translations/NAME.trans. */
+uint8_t r_translations[NUMTRANSLATIONS][256];
+static const char *const translation_names[NUMTRANSLATIONS] = { NULL, "translations/red.lmp" };
+
+static const char *load_translations(void)
+{
+    static char error[96];
+    for (int t = 0; t < NUMTRANSLATIONS; t++) {
+        if (!translation_names[t]) {
+            for (int c = 0; c < 256; c++)
+                r_translations[t][c] = (uint8_t)c;
+            continue;
+        }
+        uint32_t size;
+        uint8_t *data = pak_load(translation_names[t], &size);
+        if (!data)
+            return pak_error();
+        if (size != 256) {
+            free(data);
+            snprintf(error, sizeof error, "%s is not 256 bytes", translation_names[t]);
+            return error;
+        }
+        memcpy(r_translations[t], data, 256);
+        free(data);
+    }
+    return NULL;
+}
+
 const char *r_init(void)
 {
     uint32_t size;
@@ -210,6 +239,13 @@ const char *r_init(void)
         return "colormap.lmp is too small";
     }
     colormaps = colormap_data;
+    const char *err = load_translations();
+    if (err) {
+        free(colormap_data);
+        colormap_data = NULL;
+        colormaps = NULL;
+        return err;
+    }
     init_light_tables();
     if (!r_set_view(R_VIEW_W, R_VIEW_H))
         return "out of memory";
@@ -226,6 +262,8 @@ void r_shutdown(void)
 }
 
 int r_extralight;
+
+
 
 const uint8_t *r_light_colormap(int lightlevel)
 {

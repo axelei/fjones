@@ -92,6 +92,8 @@ const uint8_t *r_flat_pixels(int flat);
 extern int dc_x, dc_yl, dc_yh;
 extern fixed_t dc_iscale, dc_texturemid;
 extern const uint8_t *dc_source, *dc_colormap;
+extern const uint8_t *dc_translation; /* transcolfunc: colours swapped first */
+extern uint8_t r_translations[NUMTRANSLATIONS][256];
 extern int dc_mask;
 extern int ds_y, ds_x1, ds_x2;
 extern fixed_t ds_xfrac, ds_yfrac, ds_xstep, ds_ystep;
@@ -100,6 +102,7 @@ extern VIEW_TABLE(uint8_t *, ylookup, R_MAX_H);
 extern VIEW_TABLE(int, columnofs, R_MAX_W);
 extern int r_pitch;       /* bytes from a pixel to the one below */
 extern void (*colfunc)(void);
+extern void (*transcolfunc)(void);
 extern void (*spanfunc)(void);
 void r_init_draw(void);
 bool r_draw_resize(int w, int h);

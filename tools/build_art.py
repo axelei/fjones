@@ -433,7 +433,9 @@ DIRECTIONS = ("south", "south-west", "west", "north-west",
 MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death", 1.0, 0),
             "cop": ("cop", ("idle", "walk", "attack"), "death", 1.0, 0),
             "dog": ("dog", ("idle", "walk", "attack"), "death", 0.7, 0),
-            "gazer": ("gaz", ("idle", "walk", "attack"), "death", 0.8, 14)}
+            "gazer": ("gaz", ("idle", "walk", "attack"), "death", 0.8, 14),
+            # also drawn red in the game (cyborgred): a colour swap, no sprites
+            "cyborg": ("cyb", ("idle", "walk", "attack"), "death", 1.0, 0)}
 FOOT = 64  # PixelLab canvases are centred on a 64-pixel one, feet on its bottom row
 
 
