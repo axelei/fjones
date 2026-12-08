@@ -46,8 +46,8 @@ static void render_seg_loop(void)
             if (bottom >= floorclip[rw_x])
                 bottom = floorclip[rw_x] - 1;
             if (top <= bottom) {
-                ceilingplane->top[rw_x + 1] = (uint8_t)top;
-                ceilingplane->bottom[rw_x + 1] = (uint8_t)bottom;
+                ceilingplane->top[rw_x + 1] = (uint16_t)top;
+                ceilingplane->bottom[rw_x + 1] = (uint16_t)bottom;
             }
         }
 
@@ -61,18 +61,15 @@ static void render_seg_loop(void)
             if (top <= ceilingclip[rw_x])
                 top = ceilingclip[rw_x] + 1;
             if (top <= bottom) {
-                floorplane->top[rw_x + 1] = (uint8_t)top;
-                floorplane->bottom[rw_x + 1] = (uint8_t)bottom;
+                floorplane->top[rw_x + 1] = (uint16_t)top;
+                floorplane->bottom[rw_x + 1] = (uint16_t)bottom;
             }
         }
 
         if (segtextured) {
             angle_t angle = (rw_centerangle + xtoviewangle[rw_x]) >> ANGLETOFINESHIFT;
             texturecolumn = (rw_offset - fixed_mul(finetangent[angle], rw_distance)) >> FRACBITS;
-            int index = rw_scale >> LIGHTSCALESHIFT;
-            if (index >= MAXLIGHTSCALE)
-                index = MAXLIGHTSCALE - 1;
-            dc_colormap = walllights[index];
+            dc_colormap = walllights[r_scale_light(rw_scale)];
             dc_x = rw_x;
             dc_iscale = (fixed_t)(0xffffffffu / (unsigned)rw_scale);
         }
@@ -315,7 +312,7 @@ void r_store_wall_range(int start, int stop)
     /* Save the clip edges for sprites drawn behind this wall later. */
     int width = rw_stopx - start;
     if ((ds_p->silhouette & SIL_TOP) && !ds_p->sprtopclip) {
-        if (lastopening + width <= openings + MAXOPENINGS) {
+        if (lastopening + width <= openings + maxopenings) {
             memcpy(lastopening, ceilingclip + start, sizeof(int16_t) * (size_t)width);
             ds_p->sprtopclip = lastopening - start;
             lastopening += width;
@@ -324,7 +321,7 @@ void r_store_wall_range(int start, int stop)
         }
     }
     if ((ds_p->silhouette & SIL_BOTTOM) && !ds_p->sprbottomclip) {
-        if (lastopening + width <= openings + MAXOPENINGS) {
+        if (lastopening + width <= openings + maxopenings) {
             memcpy(lastopening, floorclip + start, sizeof(int16_t) * (size_t)width);
             ds_p->sprbottomclip = lastopening - start;
             lastopening += width;

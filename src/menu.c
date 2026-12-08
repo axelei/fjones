@@ -25,8 +25,8 @@
 enum { COL_PANEL = 13 * 16 + 2 };
 
 typedef enum {
-    M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_CONFIRM_NEW, M_CONFIRM_QUIT,
-    M_TEXT
+    M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONFIRM_NEW,
+    M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT
 } menu_state;
 
 typedef enum {
@@ -36,7 +36,7 @@ typedef enum {
 typedef enum {
     OPT_DETAIL, OPT_RUN, OPT_FPS, OPT_FULLSCREEN, OPT_SOUND_SETUP,
     OPT_MUSIC, OPT_MUSIC_VOLUME, OPT_SOUND, OPT_SOUND_VOLUME, OPT_SOUND_CHANNELS, OPT_SOUND_RATE,
-    OPT_SOUND_STEREO, NUM_OPTIONS
+    OPT_SOUND_STEREO, OPT_VIDEO_SETUP, OPT_RESOLUTION, OPT_HUD_SCALE, NUM_OPTIONS
 } option_id;
 
 static menu_state state;
@@ -57,6 +57,8 @@ static text_id page_title;
 static int page_scroll, page_max;
 
 static unsigned tics;
+static int confirm_from, confirm_tics; /* resolution to go back to, time left */
+#define CONFIRM_TICS (10 * 35)
 static int held[KEY_COUNT];
 static const bool *pressed_keys, *down_keys;
 
@@ -270,6 +272,55 @@ static void sound_page(void)
     state = M_SOUND;
 }
 
+/* The video setup page. */
+static void video_page(void)
+{
+    numoptions = 0;
+    options[numoptions++] = OPT_RESOLUTION;
+    options[numoptions++] = OPT_HUD_SCALE;
+    options[numoptions++] = OPT_DETAIL;
+    if (plat_fullscreen() >= 0) {
+        options[numoptions++] = OPT_FULLSCREEN;
+        settings.fullscreen = plat_fullscreen() == 1; /* F11 may have changed it */
+    }
+    options[numoptions++] = OPT_FPS;
+    option = 0;
+    state = M_VIDEO;
+}
+
+/* Switches to the next resolution this system has; on DOS the new one has
+   to be confirmed. */
+static void change_resolution(int dir)
+{
+    int was = settings.resolution, r = was;
+    do
+        r = (r + NUM_RES + dir) % NUM_RES;
+    while (r != was && !plat_res_available(r));
+    if (r == was)
+        return;
+    bool confirm = plat_res_needs_confirm();
+    game_resolution_on_trial(confirm ? was : -1);
+    settings.resolution = r;
+    game_apply_settings();
+    if (confirm && settings.resolution == r) {
+        confirm_from = was;
+        confirm_tics = CONFIRM_TICS;
+        state = M_CONFIRM_RES;
+    } else {
+        game_resolution_on_trial(-1);
+    }
+}
+
+/* The answer to "keep this screen mode?". */
+static void end_confirm(bool keep)
+{
+    if (!keep)
+        settings.resolution = confirm_from;
+    game_resolution_on_trial(-1);
+    game_apply_settings();
+    state = M_VIDEO;
+}
+
 /* The next mixing rate the card can play (with the stereo setting), or
    the same one. */
 static int next_rate(int rate, int dir)
@@ -289,6 +340,16 @@ static void change_option(int dir)
     case OPT_SOUND_SETUP:
         sound_page();
         return;
+    case OPT_VIDEO_SETUP:
+        video_page();
+        return;
+    case OPT_RESOLUTION:
+        change_resolution(dir);
+        sound_start(NULL, SFX_MENU_CHANGE);
+        return;
+    case OPT_HUD_SCALE:
+        settings.hud_scale = (settings.hud_scale + UI_SCALE_COUNT + dir) % UI_SCALE_COUNT;
+        break;
     case OPT_SOUND:
         if (!sound_device_name())
             return;
@@ -355,14 +416,9 @@ static void change_option(int dir)
 static void choose_options(void)
 {
     numoptions = 0;
-    options[numoptions++] = OPT_DETAIL;
-    options[numoptions++] = OPT_RUN;
-    options[numoptions++] = OPT_FPS;
-    if (plat_fullscreen() >= 0) {
-        options[numoptions++] = OPT_FULLSCREEN;
-        settings.fullscreen = plat_fullscreen() == 1; /* F11 may have changed it */
-    }
+    options[numoptions++] = OPT_VIDEO_SETUP;
     options[numoptions++] = OPT_SOUND_SETUP;
+    options[numoptions++] = OPT_RUN;
     option = 0;
     state = M_OPTIONS;
 }
@@ -425,7 +481,8 @@ void menu_update(const bool *pressed, const bool *down)
     if (state != was)
         sound_start(NULL, pressed[KEY_ESCAPE] ? SFX_MENU_BACK : SFX_MENU_SELECT);
     else if (item != was_item || slot != was_slot ||
-               ((state == M_OPTIONS || state == M_SOUND) && option != was_option)) {
+               ((state == M_OPTIONS || state == M_SOUND || state == M_VIDEO) &&
+                option != was_option)) {
         sound_start(NULL, SFX_MENU_MOVE);
     }
 }
@@ -479,10 +536,12 @@ static void update_state(const bool *pressed, const bool *down)
             change_option(1);
         break;
     case M_SOUND:
+    case M_VIDEO:
         if (pressed[KEY_ESCAPE]) {
-            /* Back to the options, on "sound setup". */
+            /* Back to the options, on "sound setup" or "video setup". */
+            bool sound = state == M_SOUND;
             choose_options();
-            option = numoptions - 1;
+            option = sound ? 1 : 0;
             break;
         }
         move_cursor(&option, numoptions);
@@ -490,6 +549,12 @@ static void update_state(const bool *pressed, const bool *down)
             change_option(-1);
         else if (hit(KEY_RIGHT) || accept())
             change_option(1);
+        break;
+    case M_CONFIRM_RES:
+        if (pressed[KEY_ENTER])
+            end_confirm(true);
+        else if (pressed[KEY_ESCAPE] || --confirm_tics <= 0)
+            end_confirm(false);
         break;
     case M_CONFIRM_NEW:
     case M_CONFIRM_QUIT:
@@ -567,49 +632,19 @@ static void map_palette(const gfx_color *pal)
 /* Darkens a box of the screen, so text over it reads well. */
 static void dim_box(int x, int y, int w, int h)
 {
-    if (x < 0) {
-        w += x;
-        x = 0;
-    }
-    if (y < 0) {
-        h += y;
-        y = 0;
-    }
-    if (x + w > SCREEN_W)
-        w = SCREEN_W - x;
-    if (y + h > SCREEN_H)
-        h = SCREEN_H - y;
-    for (int row = y; row < y + h; row++) {
-        uint8_t *p = gfx_framebuffer + row * SCREEN_W + x;
-        for (int i = 0; i < w; i++)
-            p[i] = dim[p[i]];
-    }
+    gfx_remap_rect(x, y, w, h, dim);
 }
 
 static void fill_box(int x, int y, int w, int h, uint8_t color)
 {
-    for (int row = y; row < y + h; row++)
-        if (row >= 0 && row < SCREEN_H)
-            for (int col = x; col < x + w; col++)
-                if (col >= 0 && col < SCREEN_W)
-                    gfx_framebuffer[row * SCREEN_W + col] = color;
+    gfx_fill_rect(x, y, w, h, color);
 }
 
 /* The skull, centred on the row at y (its middle). */
 static void draw_skull(int x, int y)
 {
-    y -= skull.height / 2;
-    for (int row = 0; row < skull.height; row++) {
-        int sy = y + row;
-        if (sy < 0 || sy >= SCREEN_H)
-            continue;
-        for (int col = 0; col < skull.width; col++) {
-            uint8_t c = skull.pixels[row * skull.width + col];
-            int sx = x + col;
-            if (c && sx >= 0 && sx < SCREEN_W)
-                gfx_framebuffer[sy * SCREEN_W + sx] = skull_map[c];
-        }
-    }
+    gfx_draw(x, y - skull.height / 2, skull.width, skull.height, skull.pixels, skull.width,
+             skull_map, 0);
 }
 
 static text_id item_text(item_id id)
@@ -720,6 +755,22 @@ static const char *option_value(option_id id)
     case OPT_FULLSCREEN:
         on = settings.fullscreen;
         break;
+    case OPT_VIDEO_SETUP:
+        return "";
+    case OPT_RESOLUTION: {
+        if (settings.resolution == RES_ADAPTIVE)
+            return T(TXT_OPT_RES_ADAPTIVE);
+        int w, h;
+        plat_res_size(settings.resolution, &w, &h);
+        snprintf(buf, sizeof buf, "%dX%d", w, h);
+        return buf;
+    }
+    case OPT_HUD_SCALE: {
+        static const text_id scales[UI_SCALE_COUNT] = {
+            TXT_OPT_SCALE_NONE, TXT_OPT_SCALE_INTEGER, TXT_OPT_SCALE_EXACT
+        };
+        return T(scales[settings.hud_scale]);
+    }
     case OPT_MUSIC:
         if (settings.music_device == MUS_AUTO) {
             /* Auto: say what it found. */
@@ -773,7 +824,8 @@ static void draw_options(void)
     static const text_id labels[NUM_OPTIONS] = {
         TXT_OPT_DETAIL, TXT_OPT_RUN, TXT_OPT_FPS, TXT_OPT_FULLSCREEN, TXT_OPT_SOUND_SETUP,
         TXT_OPT_MUSIC, TXT_OPT_MUSIC_VOLUME, TXT_OPT_SOUND, TXT_OPT_SOUND_VOLUME,
-        TXT_OPT_SOUND_CHANNELS, TXT_OPT_SOUND_RATE, TXT_OPT_SOUND_STEREO
+        TXT_OPT_SOUND_CHANNELS, TXT_OPT_SOUND_RATE, TXT_OPT_SOUND_STEREO, TXT_OPT_VIDEO_SETUP,
+        TXT_OPT_RESOLUTION, TXT_OPT_HUD_SCALE
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;
@@ -781,7 +833,8 @@ static void draw_options(void)
        the status bar. */
     int step = numoptions > 6 ? 16 : ITEM_STEP;
     int y = numoptions > 6 ? 52 : 64;
-    draw_heading(24, state == M_SOUND ? TXT_MENU_SOUND : TXT_MENU_OPTIONS);
+    draw_heading(24, state == M_SOUND ? TXT_MENU_SOUND
+                     : state == M_VIDEO ? TXT_MENU_VIDEO : TXT_MENU_OPTIONS);
     dim_box(x - 36, y - 8, right - x + 44, numoptions * step + 12);
     for (int i = 0; i < numoptions; i++) {
         int iy = y + i * step;
@@ -803,6 +856,19 @@ static void draw_confirm(void)
     dim_box((SCREEN_W - w) / 2 - 12, 80, w + 24, 40);
     font_draw_centered(FONT_SMALL, 90, question, TINT_CHROME);
     font_draw_centered(FONT_SMALL, 106, answer, TINT_GOLD);
+}
+
+static void draw_confirm_res(void)
+{
+    char keys[64];
+    const char *question = T(TXT_MENU_CONFIRM_RES);
+    snprintf(keys, sizeof keys, T(TXT_MENU_CONFIRM_RES_KEYS), (confirm_tics + 34) / 35);
+    int w = font_width(FONT_SMALL, question);
+    if (font_width(FONT_SMALL, keys) > w)
+        w = font_width(FONT_SMALL, keys);
+    dim_box((SCREEN_W - w) / 2 - 12, 80, w + 24, 40);
+    font_draw_centered(FONT_SMALL, 90, question, TINT_CHROME);
+    font_draw_centered(FONT_SMALL, 106, keys, TINT_GOLD);
 }
 
 static void draw_page(void)
@@ -845,7 +911,11 @@ void menu_draw(const gfx_color *palette)
         break;
     case M_OPTIONS:
     case M_SOUND:
+    case M_VIDEO:
         draw_options();
+        break;
+    case M_CONFIRM_RES:
+        draw_confirm_res();
         break;
     case M_CONFIRM_NEW:
     case M_CONFIRM_QUIT:

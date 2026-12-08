@@ -2,11 +2,21 @@
 #define FJ_GFX_H
 
 /*
- * Software framebuffer modelled on VGA mode 13h: 320x200 pixels, one byte per
- * pixel, each byte an index into a 256-entry palette.
+ * Software framebuffer, one byte per pixel, each byte an index into a
+ * 256-entry palette (as VGA mode 13h). It is gfx_width x gfx_height: 320x200
+ * normally, larger in the other resolutions.
+ *
+ * Everything 2D (menus, status bar, text pages, the weapon) is laid out on
+ * a SCREEN_W x SCREEN_H page, as on the original 320x200 screen. The drawing
+ * functions below take page coordinates and scale them to the real screen
+ * by the HUD scaling (gfx_set_ui_scaling), placing the page where
+ * gfx_ui_anchor says: centred, or against an edge.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
+
+#include "fixed.h"
 
 #define SCREEN_W 320
 #define SCREEN_H 200
@@ -15,16 +25,49 @@ typedef struct {
     uint8_t r, g, b; /* 0-255; the DOS backend drops to the VGA DAC's 6 bits */
 } gfx_color;
 
-extern uint8_t gfx_framebuffer[SCREEN_W * SCREEN_H];
+extern uint8_t *gfx_framebuffer; /* gfx_width x gfx_height, rows gfx_width apart */
+extern int gfx_width, gfx_height;
 extern gfx_color gfx_palette[256];
 
+/* Sets the screen size (at least SCREEN_W x SCREEN_H). False if out of
+   memory; the old size is kept then. */
+bool gfx_set_size(int w, int h);
+
+/* How the 2D page is scaled up on screens larger than it. */
+enum {
+    UI_SCALE_NONE,    /* 1:1, small in the middle of a large screen */
+    UI_SCALE_INTEGER, /* by the largest whole number that fits: crisp */
+    UI_SCALE_EXACT,   /* by as much as fits: bigger, uneven pixels */
+    UI_SCALE_COUNT
+};
+void gfx_set_ui_scaling(int mode);
+/* Page pixel size in screen pixels, 16.16 (FRACUNIT at 320x200). */
+extern fixed_t gfx_ui_scale;
+/* Where the page goes, each 0 (left / top), 1 (centre) or 2 (right /
+   bottom). Centred after gfx_set_size. */
+void gfx_ui_anchor(int ax, int ay);
+/* Screen coordinates of a page position. */
+int gfx_ui_x(int x);
+int gfx_ui_y(int y);
+
+/* Fills the whole screen. */
 void gfx_clear(uint8_t color);
+/* Fills a rectangle given in screen pixels. */
+void gfx_fill_screen(int x, int y, int w, int h, uint8_t color);
+
+/* The rest take page coordinates. */
 void gfx_pixel(int x, int y, uint8_t color);
 void gfx_fill_rect(int x, int y, int w, int h, uint8_t color);
 /* Copies a w x h block of pixels (row-major) to x, y, clipped to the screen. */
 void gfx_blit(int x, int y, int w, int h, const uint8_t *pixels);
 /* Like gfx_blit, but pixels of color 0 are left out (transparent). */
 void gfx_blit_masked(int x, int y, int w, int h, const uint8_t *pixels);
+/* The general case: rows `pitch` apart, each pixel through `map` (if not
+   NULL); pixels equal to `transparent` (if 0-255) are left out. */
+void gfx_draw(int x, int y, int w, int h, const uint8_t *pixels, int pitch,
+              const uint8_t *map, int transparent);
+/* Passes the pixels already in a rectangle through `map` (e.g. to darken). */
+void gfx_remap_rect(int x, int y, int w, int h, const uint8_t *map);
 
 /* Draws ASCII text with the 8x8 font, each pixel scaled by `scale`.
    Only set pixels are drawn; the background shows through. */

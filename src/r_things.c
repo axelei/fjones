@@ -6,6 +6,8 @@
 
 #include "r_local.h"
 
+#include <stdlib.h>
+
 #define MAXVISSPRITES 128
 
 typedef struct {
@@ -19,7 +21,16 @@ typedef struct {
     const uint8_t *colormap;
 } vissprite_t;
 
-int16_t screenheightarray[R_VIEW_W], negonearray[R_VIEW_W];
+VIEW_TABLE(int16_t, screenheightarray, R_MAX_W);
+VIEW_TABLE(int16_t, negonearray, R_MAX_W);
+static VIEW_TABLE(int16_t, clipbot, R_MAX_W);
+static VIEW_TABLE(int16_t, cliptop, R_MAX_W);
+
+bool r_things_resize(int w)
+{
+    return TABLE_SIZE(screenheightarray, w) && TABLE_SIZE(negonearray, w) &&
+           TABLE_SIZE(clipbot, w) && TABLE_SIZE(cliptop, w);
+}
 
 static vissprite_t vissprites[MAXVISSPRITES], *vissprite_p;
 static const uint8_t *const *spritelights;
@@ -88,10 +99,7 @@ static void project_sprite(const mobj_t *thing)
     if (thing->flags & MF_FULLBRIGHT) {
         vis->colormap = colormaps;
     } else {
-        int index = xscale >> (LIGHTSCALESHIFT - detailshift);
-        if (index >= MAXLIGHTSCALE)
-            index = MAXLIGHTSCALE - 1;
-        vis->colormap = spritelights[index];
+        vis->colormap = spritelights[r_scale_light(xscale << detailshift)];
     }
 }
 
@@ -174,7 +182,6 @@ static int point_on_seg_side(fixed_t x, fixed_t y, const seg_t *seg)
 
 static void draw_sprite(const vissprite_t *spr)
 {
-    static int16_t clipbot[R_VIEW_W], cliptop[R_VIEW_W];
     for (int x = spr->x1; x <= spr->x2; x++)
         clipbot[x] = cliptop[x] = -2;
 

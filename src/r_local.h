@@ -7,7 +7,23 @@
 #include "play.h"
 #include "render.h"
 
-#define SCREENWIDTH 320 /* framebuffer pitch */
+/* Lighting by distance is tuned for a view this wide; wider views have
+   larger scales for the same distance. */
+#define BASEWIDTH 320
+
+/* Per-column and per-row tables. DOS goes up to 800x600: there they are
+   fixed arrays, quicker to reach on a 486; elsewhere the view can be any
+   size and they are allocated. VIEW_TABLE declares one; TABLE_SIZE makes
+   it hold n entries (false if it can't). */
+#ifdef FJ_PLATFORM_DOS
+#define R_MAX_W 800
+#define R_MAX_H 600
+#define VIEW_TABLE(type, name, n) type name[n]
+#define TABLE_SIZE(name, n) ((size_t)(n) <= sizeof name / sizeof *name)
+#else
+#define VIEW_TABLE(type, name, n) type *name
+#define TABLE_SIZE(name, n) (free(name), (name = calloc((size_t)(n), sizeof *name)) != NULL)
+#endif
 
 /* Lighting */
 #define LIGHTLEVELS     16
@@ -37,12 +53,21 @@ extern fixed_t centerxfrac, centeryfrac;
 extern fixed_t projection;
 extern angle_t clipangle;
 extern int viewangletox[FINEANGLES / 2];
-extern angle_t xtoviewangle[R_VIEW_W + 1];
+extern VIEW_TABLE(angle_t, xtoviewangle, R_MAX_W + 1);
 extern const uint8_t *colormaps;
 extern const uint8_t *scalelight[LIGHTLEVELS][MAXLIGHTSCALE];
 extern const uint8_t *zlight[LIGHTLEVELS][MAXLIGHTZ];
-extern fixed_t yslope[R_VIEW_H];
-extern fixed_t distscale[R_VIEW_W];
+extern VIEW_TABLE(fixed_t, yslope, R_MAX_H);
+extern VIEW_TABLE(fixed_t, distscale, R_MAX_W);
+/* Light table index of a wall or sprite scale (pixels per unit, as for a
+   full-width view). */
+extern fixed_t r_lightscalemul; /* BASEWIDTH / r_view_w */
+static inline int r_scale_light(fixed_t scale)
+{
+    int index = (r_lightscalemul == FRACUNIT ? scale : fixed_mul(scale, r_lightscalemul)) >>
+                LIGHTSCALESHIFT;
+    return index >= MAXLIGHTSCALE ? MAXLIGHTSCALE - 1 : index;
+}
 
 angle_t r_point_to_angle(fixed_t x, fixed_t y);
 fixed_t r_point_to_dist(fixed_t x, fixed_t y);
@@ -71,11 +96,13 @@ extern int dc_mask;
 extern int ds_y, ds_x1, ds_x2;
 extern fixed_t ds_xfrac, ds_yfrac, ds_xstep, ds_ystep;
 extern const uint8_t *ds_source, *ds_colormap;
-extern uint8_t *ylookup[R_VIEW_H];
-extern int columnofs[R_VIEW_W];
+extern VIEW_TABLE(uint8_t *, ylookup, R_MAX_H);
+extern VIEW_TABLE(int, columnofs, R_MAX_W);
+extern int r_pitch;       /* bytes from a pixel to the one below */
 extern void (*colfunc)(void);
 extern void (*spanfunc)(void);
 void r_init_draw(void);
+bool r_draw_resize(int w, int h);
 
 /* r_bsp.c */
 typedef struct {
@@ -95,6 +122,7 @@ extern sector_t *frontsector, *backsector;
 void r_clear_clip_segs(void);
 void r_clear_draw_segs(void);
 void r_render_bsp_node(unsigned bspnum);
+bool r_bsp_resize(int w);
 
 /* r_segs.c */
 extern angle_t rw_angle1;
@@ -105,21 +133,26 @@ typedef struct {
     fixed_t height;
     int picnum, lightlevel;
     int minx, maxx;
-    /* Indexed x + 1, so x = -1 and x = R_VIEW_W are valid sentinels. */
-    uint8_t top[R_VIEW_W + 2], bottom[R_VIEW_W + 2];
+    /* [r_view_w + 2], indexed x + 1, so x = -1 and x = r_view_w are valid
+       sentinels. */
+    uint16_t *top, *bottom;
 } visplane_t;
-#define PL_UNUSED 0xFF
+#define PL_UNUSED 0xFFFF
 extern visplane_t *floorplane, *ceilingplane;
-extern int16_t floorclip[R_VIEW_W], ceilingclip[R_VIEW_W];
-#define MAXOPENINGS (R_VIEW_W * 64)
-extern int16_t openings[MAXOPENINGS], *lastopening;
+extern VIEW_TABLE(int16_t, floorclip, R_MAX_W);
+extern VIEW_TABLE(int16_t, ceilingclip, R_MAX_W);
+extern int16_t *openings, *lastopening;  /* [maxopenings] */
+extern int maxopenings;
+bool r_plane_resize(int w, int h);
 void r_clear_planes(void);
 visplane_t *r_find_plane(fixed_t height, int picnum, int lightlevel);
 visplane_t *r_check_plane(visplane_t *pl, int start, int stop);
 void r_draw_planes(void);
 
 /* r_things.c */
-extern int16_t screenheightarray[R_VIEW_W], negonearray[R_VIEW_W];
+extern VIEW_TABLE(int16_t, screenheightarray, R_MAX_W);
+extern VIEW_TABLE(int16_t, negonearray, R_MAX_W);
+bool r_things_resize(int w);
 void r_clear_sprites(void);
 void r_add_sprites(sector_t *sec);
 void r_draw_masked(void);

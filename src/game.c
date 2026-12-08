@@ -57,7 +57,15 @@ static const char *title_note;      /* shown on the title for a while */
 static bool keys_down[KEY_COUNT], keys_pressed[KEY_COUNT];
 static int turnheld;
 
-settings_t settings = { DETAIL_HIGH, false, false, false, MUS_AUTO, 12, true, 12, 4, 11025, true };
+settings_t settings = { DETAIL_HIGH, false, false, false, MUS_AUTO, 12, true, 12, 4, 11025, true,
+                        RES_320X200, UI_SCALE_INTEGER };
+static int screen_res = -1; /* the resolution set, once the screen is up */
+static int saved_res = -1;  /* written instead of settings.resolution, if set */
+
+void game_resolution_on_trial(int res)
+{
+    saved_res = res;
+}
 static int fps = -1;
 static unsigned fps_frames;
 static uint32_t fps_start;
@@ -253,16 +261,41 @@ static void load_settings(void)
                 settings.sound_rate = v;
             else if (sscanf(line, "sound_stereo = %d", &v) == 1)
                 settings.sound_stereo = v != 0;
+            else if (sscanf(line, "resolution = %d", &v) == 1 && v >= 0 && v < NUM_RES)
+                settings.resolution = v;
+            else if (sscanf(line, "hud_scale = %d", &v) == 1 && v >= 0 && v < UI_SCALE_COUNT)
+                settings.hud_scale = v;
         }
         fclose(f);
     }
     r_set_detail(settings.detail);
-    /* Full screen is set on the first update: the window isn't open yet. */
+    gfx_set_ui_scaling(settings.hud_scale);
+    /* Full screen and the resolution are set on the first update: the
+       window isn't open yet. */
+}
+
+/* Switches to settings.resolution, or back to the one set if it can't. */
+static void set_resolution(void)
+{
+    if (settings.resolution == screen_res)
+        return;
+    if (plat_res_available(settings.resolution) && plat_set_res(settings.resolution))
+        screen_res = settings.resolution;
+    else if (screen_res >= 0)
+        settings.resolution = screen_res;
+    else {
+        /* At startup: 320x200 always works. */
+        settings.resolution = screen_res = RES_320X200;
+        plat_set_res(RES_320X200);
+    }
 }
 
 void game_apply_settings(void)
 {
     r_set_detail(settings.detail);
+    gfx_set_ui_scaling(settings.hud_scale);
+    if (screen_res >= 0)
+        set_resolution();
     if ((music_device)settings.music_device != music_device_chosen())
         music_set_device((music_device)settings.music_device);
     music_set_volume(settings.music_volume);
@@ -276,11 +309,13 @@ void game_apply_settings(void)
     if (f) {
         fprintf(f, "detail = %d\nalways_run = %d\nshow_fps = %d\nfullscreen = %d\n"
                    "music_device = %d\nmusic_volume = %d\nsound = %d\nsound_volume = %d\n"
-                   "sound_channels = %d\nsound_rate = %d\nsound_stereo = %d\n",
+                   "sound_channels = %d\nsound_rate = %d\nsound_stereo = %d\n"
+                   "resolution = %d\nhud_scale = %d\n",
                 settings.detail, settings.always_run, settings.show_fps, settings.fullscreen,
                 settings.music_device, settings.music_volume, settings.sound_on,
                 settings.sound_volume, settings.sound_channels, settings.sound_rate,
-                settings.sound_stereo);
+                settings.sound_stereo, saved_res >= 0 ? saved_res : settings.resolution,
+                settings.hud_scale);
         fclose(f);
     }
 }
@@ -505,6 +540,7 @@ bool game_update(void)
         screen_set = true;
         if (settings.fullscreen && plat_fullscreen() == 0)
             plat_set_fullscreen(true);
+        set_resolution();
         /* Sound needs the platform up too. */
         music_init((music_device)settings.music_device, settings.music_volume);
         sound_init(settings.sound_on, settings.sound_rate, settings.sound_stereo,
@@ -561,6 +597,52 @@ bool game_update(void)
     return true;
 }
 
+void game_bench(int res, int detail, int frames, const char *path)
+{
+    if (res >= 0 && res < NUM_RES)
+        settings.resolution = res; /* for this run only: not saved */
+    if (detail >= 0 && detail < DETAIL_COUNT)
+        settings.detail = detail;
+    r_set_detail(settings.detail);
+    settings.show_fps = false;
+    game_update(); /* sets up the screen */
+    game_new_game();
+    /* Keys typed meanwhile (the DOSBox window may have the focus) must not
+       open the menu. */
+    for (int i = 0; i < 300 && !(scene == SCENE_PLAY && !leaving && fade == FADE_TICKS); i++) {
+        menu_close();
+        game_update();
+    }
+    menu_close();
+    player.stats.health = 1000000;
+
+    uint32_t draw_ms = 0, present_ms = 0;
+    angle_t step = (angle_t)(0x100000000ULL / (unsigned)frames);
+    for (int i = 0; i < frames; i++) {
+        player.mo->angle += step;
+        uint32_t t0 = plat_ticks_ms();
+        game_draw();
+        uint32_t t1 = plat_ticks_ms();
+        plat_present(gfx_framebuffer, gfx_width, gfx_height);
+        draw_ms += t1 - t0;
+        present_ms += plat_ticks_ms() - t1;
+    }
+    FILE *f = fopen(path, "a");
+    if (f && scene != SCENE_PLAY) {
+        fprintf(f, "(did not get into the level)\n");
+        fclose(f);
+    } else if (f) {
+        uint32_t total = draw_ms + present_ms;
+        fprintf(f, "%dx%d detail %d: draw %lu.%lu ms, show %lu.%lu ms, %lu fps"
+                   " (%d frames)\n",
+                gfx_width, gfx_height, settings.detail,
+                (unsigned long)(draw_ms / frames), (unsigned long)(draw_ms * 10 / frames % 10),
+                (unsigned long)(present_ms / frames), (unsigned long)(present_ms * 10 / frames % 10),
+                (unsigned long)(total ? frames * 1000UL / total : 0), frames);
+        fclose(f);
+    }
+}
+
 const char *game_error(void)
 {
     return fatal_error;
@@ -597,13 +679,14 @@ static void draw_title(void)
         gfx_blit_masked((SCREEN_W - logo.width) / 2, LOGO_Y, logo.width, logo.height, logo.pixels);
     } else {
         /* Half size, leaving room for the menu under it. */
-        int w = logo.width / 2, h = logo.height / 2, x0 = (SCREEN_W - w) / 2;
-        for (int y = 0; y < h && LOGO_Y + 2 + y < SCREEN_H; y++)
-            for (int x = 0; x < w; x++) {
-                uint8_t c = logo.pixels[(y * 2) * logo.width + x * 2];
-                if (c)
-                    gfx_framebuffer[(LOGO_Y + 2 + y) * SCREEN_W + x0 + x] = c;
-            }
+        static uint8_t *half;
+        int w = logo.width / 2, h = logo.height / 2;
+        if (!half && (half = malloc((size_t)w * h)) != NULL)
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    half[y * w + x] = logo.pixels[(y * 2) * logo.width + x * 2];
+        if (half)
+            gfx_blit_masked((SCREEN_W - w) / 2, LOGO_Y + 2, w, h, half);
     }
     if (title_note && !menu_active())
         font_draw_centered(FONT_SMALL, 170, title_note, TINT_RED);
@@ -651,8 +734,38 @@ static void draw_play(void)
     hud_draw(&player, settings.show_fps ? fps : -1);
 }
 
+/* Back to 320x200, which needs no extra memory. */
+static void fall_back(void)
+{
+    settings.resolution = screen_res = RES_320X200;
+    plat_set_res(RES_320X200);
+    gfx_set_size(SCREEN_W, SCREEN_H);
+}
+
+/* Follows the screen size (the resolution, or the window in adaptive
+   mode) and the HUD scaling: the 3D view fills what the status bar
+   leaves. */
+static void layout(void)
+{
+    int w, h;
+    plat_screen_size(&w, &h);
+    const uint8_t *fb = gfx_framebuffer;
+    if ((w != gfx_width || h != gfx_height) && !gfx_set_size(w, h))
+        fall_back();
+    int vh = hud_view_height();
+    /* A new framebuffer, even of the view's size, needs the view set up
+       again: it draws through pointers into it. */
+    if ((r_view_w != gfx_width || r_view_h != vh || gfx_framebuffer != fb) &&
+        !r_set_view(gfx_width, vh)) {
+        fall_back();
+        r_set_view(SCREEN_W, hud_view_height());
+    }
+    gfx_ui_anchor(1, 1);
+}
+
 void game_draw(void)
 {
+    layout();
     const gfx_color *palette = menu_fullscreen()    ? game_palette
                              : scene == SCENE_TITLE ? title.palette
                              : scene == SCENE_WIN   ? win.palette

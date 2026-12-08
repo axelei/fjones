@@ -125,33 +125,69 @@ static int face_frame(const player_t *pl)
     return level * FACES_PER_LEVEL + kind;
 }
 
-/* Copies a w x h block from column sx of a pic strip, through cmap. */
+/* Copies a w x h block from column sx of a pic strip, through cmap, to
+   page position (dx, dy). */
 static void blit(const pic_t *pic, int sx, int w, int h, int dx, int dy, const uint8_t *cmap)
 {
-    for (int y = 0; y < h; y++) {
-        const uint8_t *src = pic->pixels + y * pic->w + sx;
-        uint8_t *dst = gfx_framebuffer + (dy + y) * SCREEN_W + dx;
-        for (int x = 0; x < w; x++)
-            dst[x] = cmap ? cmap[src[x]] : src[x];
-    }
+    gfx_draw(dx, dy, w, h, pic->pixels + sx, pic->w, cmap, -1);
 }
 
-/* Draws a sprite unscaled with its top-left corner at (x, y), through a
-   colormap, clipped to the 3D view. */
-static void draw_sprite_flat(const sprite_t *spr, int x, int y, const uint8_t *cmap)
+/* Draws a sprite, scaled like the rest of the HUD, with its top-left
+   corner at screen pixel (x, y), through a colormap, clipped to the 3D
+   view. */
+static void draw_sprite_scaled(const sprite_t *spr, int x, int y, const uint8_t *cmap)
 {
-    for (int col = 0; col < spr->width; col++) {
-        int sx = x + col;
-        if (sx < 0 || sx >= R_VIEW_W)
-            continue;
+    if (gfx_ui_scale == FRACUNIT) {
+        /* 1:1, as on the 320x200 screen. */
+        for (int col = 0; col < spr->width; col++) {
+            int sx = x + col;
+            if (sx < 0 || sx >= r_view_w)
+                continue;
+            for (const uint8_t *post = spr->columns[col]; *post != 0xFF; post += post[1] + 2) {
+                for (int k = 0; k < post[1]; k++) {
+                    int sy = y + post[0] + k;
+                    if (sy >= 0 && sy < r_view_h)
+                        gfx_framebuffer[sy * gfx_width + sx] = cmap[post[2 + k]];
+                }
+            }
+        }
+        return;
+    }
+    fixed_t s = gfx_ui_scale;
+    fixed_t step = (fixed_t)(((int64_t)FRACUNIT << FRACBITS) / s); /* texels a pixel */
+    int x1 = x + (int)(((int64_t)spr->width * s) >> FRACBITS);
+    int sx0 = x < 0 ? 0 : x, sx1 = x1 > r_view_w ? r_view_w : x1;
+    for (int sx = sx0; sx < sx1; sx++) {
+        int col = (int)(((int64_t)(2 * (sx - x) + 1) * step) >> (FRACBITS + 1));
+        if (col >= spr->width)
+            col = spr->width - 1;
         for (const uint8_t *post = spr->columns[col]; *post != 0xFF; post += post[1] + 2) {
-            for (int k = 0; k < post[1]; k++) {
-                int sy = y + post[0] + k;
-                if (sy >= 0 && sy < R_VIEW_H)
-                    gfx_framebuffer[sy * SCREEN_W + sx] = cmap[post[2 + k]];
+            int top = y + (int)(((int64_t)post[0] * s) >> FRACBITS);
+            int bottom = y + (int)(((int64_t)(post[0] + post[1]) * s) >> FRACBITS);
+            int sy = top < 0 ? 0 : top;
+            if (bottom > r_view_h)
+                bottom = r_view_h;
+            /* Texel position of row sy within the post, stepping down. */
+            fixed_t frac = (fixed_t)(((int64_t)(2 * (sy - top) + 1) * step) >> 1);
+            uint8_t *dst = gfx_framebuffer + sy * gfx_width + sx;
+            for (; sy < bottom; sy++, dst += gfx_width, frac += step) {
+                int k = frac >> FRACBITS;
+                *dst = cmap[post[2 + (k < post[1] ? k : post[1] - 1)]];
             }
         }
     }
+}
+
+/* Screen position of a weapon sprite pixel at (px, py) on the 320x200
+   screen's view: kept centred on the view and on its bottom edge. */
+static int weapon_x(int px)
+{
+    return r_view_w / 2 + (int)(((int64_t)(px - R_VIEW_W / 2) * gfx_ui_scale) >> FRACBITS);
+}
+
+static int weapon_y(int py)
+{
+    return r_view_h + (int)(((int64_t)(py - R_VIEW_H) * gfx_ui_scale) >> FRACBITS);
 }
 
 static void draw_weapon(const player_t *pl)
@@ -170,13 +206,14 @@ static void draw_weapon(const player_t *pl)
     const sprite_t *spr = r_sprite(num);
     int x = R_VIEW_W / 2 - spr->leftoffset + bx;
     int y = R_VIEW_H - spr->topoffset + sy + by;
-    draw_sprite_flat(spr, x, y, r_light_colormap(pl->mo->subsector->sector->lightlevel));
+    draw_sprite_scaled(spr, weapon_x(x), weapon_y(y),
+                       r_light_colormap(pl->mo->subsector->sector->lightlevel));
 
     int flash = p_flash_sprite(pl);
     if (flash >= 0) {
         const sprite_t *f = r_sprite(flash);
-        draw_sprite_flat(f, R_VIEW_W / 2 - f->leftoffset + bx, R_VIEW_H - f->topoffset + sy + by,
-                         r_colormap(0));
+        draw_sprite_scaled(f, weapon_x(R_VIEW_W / 2 - f->leftoffset + bx),
+                           weapon_y(R_VIEW_H - f->topoffset + sy + by), r_colormap(0));
     }
 }
 
@@ -190,6 +227,13 @@ static void draw_status_bar(const player_t *pl)
     const player_stats_t *s = &pl->stats;
     char buf[16];
 
+    /* At the bottom of the screen, in the middle; wider screens get the
+       bar's colour on either side. */
+    gfx_ui_anchor(1, 2);
+    int top = gfx_ui_y(BAR_Y), left = gfx_ui_x(0), right = gfx_ui_x(SCREEN_W);
+    uint8_t side = stbar.pixels[(stbar.h / 2) * stbar.w + 2];
+    gfx_fill_screen(0, top, left, gfx_height - top, side);
+    gfx_fill_screen(right, top, gfx_width - right, gfx_height - top, side);
     blit(&stbar, 0, stbar.w, stbar.h, 0, BAR_Y, NULL);
 
     ammotype_t ammo = weaponinfo[s->readyweapon].ammo;
@@ -230,14 +274,25 @@ void hud_draw(const player_t *pl, int fps)
     char buf[32];
 
     draw_weapon(pl);
+    gfx_ui_anchor(0, 0); /* top left */
     if (pl->message)
         font_draw_wrapped(FONT_SMALL, 2, 4, R_VIEW_W - 60, pl->message, TINT_DEFAULT);
     if (fps >= 0) {
         /* Debug output keeps the plain 8x8 font. */
+        gfx_ui_anchor(2, 0); /* top right */
         snprintf(buf, sizeof buf, "%d FPS", fps);
         int x = R_VIEW_W - 2 - gfx_text_width(buf, 1);
         gfx_text(x + 1, 3, buf, COL_BLACK, 1);
         gfx_text(x, 2, buf, COL_YELLOW, 1);
     }
     draw_status_bar(pl);
+    gfx_ui_anchor(1, 1);
+}
+
+int hud_view_height(void)
+{
+    gfx_ui_anchor(1, 2);
+    int h = gfx_ui_y(BAR_Y);
+    gfx_ui_anchor(1, 1);
+    return h;
 }

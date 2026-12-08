@@ -8,6 +8,8 @@
 
 #include "gfx.h"
 
+#include <stdlib.h>
+
 int dc_x, dc_yl, dc_yh;
 fixed_t dc_iscale, dc_texturemid;
 const uint8_t *dc_source, *dc_colormap;
@@ -17,52 +19,60 @@ int ds_y, ds_x1, ds_x2;
 fixed_t ds_xfrac, ds_yfrac, ds_xstep, ds_ystep;
 const uint8_t *ds_source, *ds_colormap;
 
-uint8_t *ylookup[R_VIEW_H];
-int columnofs[R_VIEW_W];
+VIEW_TABLE(uint8_t *, ylookup, R_MAX_H);
+VIEW_TABLE(int, columnofs, R_MAX_W);
+int r_pitch = SCREEN_W;
 void (*colfunc)(void);
 void (*spanfunc)(void);
 
-#define COLUMN_SETUP                                                   \
-    int count = dc_yh - dc_yl;                                         \
-    if (count < 0)                                                     \
-        return;                                                        \
-    uint8_t *dest = ylookup[dc_yl] + columnofs[dc_x];                  \
-    fixed_t fracstep = dc_iscale;                                      \
-    fixed_t frac = dc_texturemid + (dc_yl - centery) * fracstep;       \
-    const uint8_t *src = dc_source, *cmap = dc_colormap;               \
-    int mask = dc_mask
+#define COLUMN_SETUP                                               \
+    int count = dc_yh - dc_yl;                                     \
+    if (count < 0)                                                 \
+        return;                                                    \
+    uint8_t *dest = ylookup[dc_yl] + columnofs[dc_x];              \
+    fixed_t fracstep = dc_iscale;                                  \
+    fixed_t frac = dc_texturemid + (dc_yl - centery) * fracstep;   \
+    const uint8_t *src = dc_source, *cmap = dc_colormap;           \
+    int mask = dc_mask;                                            \
+    const int pitch = r_pitch;                                     \
+    (void)pitch /* unused with a constant PITCH */
 
-static void draw_column_high(void)
-{
-    COLUMN_SETUP;
-    do {
-        *dest = cmap[src[(frac >> FRACBITS) & mask]];
-        dest += SCREENWIDTH;
-        frac += fracstep;
-    } while (count--);
-}
+/* The column drawers, for rows PITCH bytes apart: one set with the 320x200
+   screen's constant pitch (a register fewer in the inner loop, which the 486
+   needs), one for any other width. */
+#define COLUMN_DRAWERS(suffix, PITCH)                              \
+    static void draw_column_high##suffix(void)                     \
+    {                                                              \
+        COLUMN_SETUP;                                              \
+        do {                                                       \
+            *dest = cmap[src[(frac >> FRACBITS) & mask]];          \
+            dest += (PITCH);                                       \
+            frac += fracstep;                                      \
+        } while (count--);                                         \
+    }                                                              \
+    static void draw_column_low##suffix(void)                      \
+    {                                                              \
+        COLUMN_SETUP;                                              \
+        do {                                                       \
+            uint8_t c = cmap[src[(frac >> FRACBITS) & mask]];      \
+            dest[0] = dest[1] = c;                                 \
+            dest += (PITCH);                                       \
+            frac += fracstep;                                      \
+        } while (count--);                                         \
+    }                                                              \
+    static void draw_column_potato##suffix(void)                   \
+    {                                                              \
+        COLUMN_SETUP;                                              \
+        do {                                                       \
+            uint8_t c = cmap[src[(frac >> FRACBITS) & mask]];      \
+            dest[0] = dest[1] = dest[2] = dest[3] = c;             \
+            dest += (PITCH);                                       \
+            frac += fracstep;                                      \
+        } while (count--);                                         \
+    }
 
-static void draw_column_low(void)
-{
-    COLUMN_SETUP;
-    do {
-        uint8_t c = cmap[src[(frac >> FRACBITS) & mask]];
-        dest[0] = dest[1] = c;
-        dest += SCREENWIDTH;
-        frac += fracstep;
-    } while (count--);
-}
-
-static void draw_column_potato(void)
-{
-    COLUMN_SETUP;
-    do {
-        uint8_t c = cmap[src[(frac >> FRACBITS) & mask]];
-        dest[0] = dest[1] = dest[2] = dest[3] = c;
-        dest += SCREENWIDTH;
-        frac += fracstep;
-    } while (count--);
-}
+COLUMN_DRAWERS(, SCREEN_W)
+COLUMN_DRAWERS(_any, pitch)
 
 /* Packs the 64x64 flat coordinates into one register: x in the top 6 bits
    (with 10 bits of fraction), y in the low 16 (6.10). */
@@ -108,19 +118,26 @@ static void draw_span_potato(void)
     } while (count--);
 }
 
+bool r_draw_resize(int w, int h)
+{
+    return TABLE_SIZE(ylookup, h) && TABLE_SIZE(columnofs, w);
+}
+
 void r_init_draw(void)
 {
-    for (int y = 0; y < R_VIEW_H; y++)
-        ylookup[y] = gfx_framebuffer + y * SCREENWIDTH;
-    for (int x = 0; x < R_VIEW_W; x++)
+    r_pitch = gfx_width;
+    for (int y = 0; y < r_view_h; y++)
+        ylookup[y] = gfx_framebuffer + y * r_pitch;
+    for (int x = 0; x < viewwidth; x++)
         columnofs[x] = x << detailshift;
 
-    static void (*const columns[DETAIL_COUNT])(void) = {
-        draw_column_high, draw_column_low, draw_column_potato
+    static void (*const columns[2][DETAIL_COUNT])(void) = {
+        { draw_column_high, draw_column_low, draw_column_potato },
+        { draw_column_high_any, draw_column_low_any, draw_column_potato_any }
     };
     static void (*const spans[DETAIL_COUNT])(void) = {
         draw_span_high, draw_span_low, draw_span_potato
     };
-    colfunc = columns[detailshift];
+    colfunc = columns[r_pitch != SCREEN_W][detailshift];
     spanfunc = spans[detailshift];
 }

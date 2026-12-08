@@ -50,10 +50,43 @@ choose, Esc goes back.
 - **Level start**: entering a level also saves to a hidden slot. Dying
   loads it, so the level starts again with what the player had on
   entering it.
-- **Options**: detail level, always run, show FPS, full screen (not on
-  DOS), and **Sound setup**: music device and volume, sound effects on or
-  off, their volume, how many play at once, mixing rate and stereo. They
-  are kept in `FJONES.CFG`.
+- **Options**: always run, **Video setup** (below) and **Sound setup**:
+  music device and volume, sound effects on or off, their volume, how many
+  play at once, mixing rate and stereo. They are kept in `FJONES.CFG`.
+- **Video setup**: resolution, HUD scaling, detail level, full screen (not
+  on DOS) and show FPS.
+
+### Resolutions
+
+The game is made for **320x200**: that is the resolution it is designed,
+drawn and tuned for. The others are offered on a **best-effort** basis and
+are not a priority; they may look or run worse, and fixes for them come
+after 320x200's.
+
+| Resolution | DOS | Windows, Linux, macOS |
+|------------|-----|-----------------------|
+| 320x200    | VGA mode 13h, always | always |
+| 320x240    | VGA Mode X (square pixels), always | always |
+| 640x400, 640x480, 800x600 | VESA (VBE 2.0) 8-bit modes the card reports, if it has the memory | if the screen can show them 1:1 |
+| Adaptive   | - | the whole window or screen, at its size |
+
+Only the modes found to work on the machine are listed. The 3D view fills
+the screen at the chosen resolution (always a 90-degree field of view; the
+picture is not corrected for aspect). Menus, the status bar and the weapon
+are drawn for a 320x200 page and scaled up by **HUD scaling**:
+
+- **None**: 1:1, small in the middle of a large screen.
+- **Integer**: by the largest whole number that fits; crisp (the default).
+- **Exact**: by as much as fits; bigger, with uneven pixels.
+
+The status bar sits centred at the bottom, its sides filled in. On Windows,
+Linux and macOS the fixed resolutions are shown at the largest whole
+multiple that fits the window (320x200 and 640x400 stretched to 4:3), and
+choosing one in a window resizes it. On DOS a new mode must be confirmed:
+the game asks to keep it and goes back to the previous one after 10
+seconds, or on Esc, so a mode the monitor can't show is never kept.
+VESA modes use the linear framebuffer when the card offers one, otherwise
+64 KB banks.
 - **Help** and **Story** are pages of text that scroll (Up/Down,
   PgUp/PgDn, Home/End).
 
@@ -213,6 +246,34 @@ Rendering time per frame on DOSBox-X's 486DX2-66 profile
 
 The DOS build waits for vertical retrace before copying a frame, so the
 displayed rate snaps to 70/n (35, 23.3, 17.5, ...).
+
+With `-bench` (below), turning a full circle at the start of the first
+level, the 486 profile gives 48 ms at high detail, 28 ms at low and 19 ms at
+potato for 320x200. On `scripts/dosbox-pentium.conf` (Pentium 133, PCI
+S3 Trio64V+), drawing and copying to the screen:
+
+| Resolution | high | low | potato |
+|------------|------|-----|--------|
+| 320x200    | 20 + 8 ms, ~34 fps | | |
+| 320x240    | 24 + 10 ms, ~29 fps | 15 + 19 ms | |
+| 640x400    | 75 + 12 ms, ~11 fps | | |
+| 640x480    | 88 + 12 ms, ~9 fps | 52 + 8 ms, ~16 fps | 36 + 7 ms, ~23 fps |
+| 800x600    | 132 + 11 ms, ~6 fps | 75 + 11 ms, ~11 fps | 49 + 9 ms, ~17 fps |
+
+So the higher resolutions want a fast Pentium or better, and low or potato
+detail.
+
+### Developer options
+
+| Option | Effect |
+|--------|--------|
+| `-bench [frames]` | loads the first level, turns a full circle over that many frames (default 140), appends the time per frame to `FJBENCH.TXT` (next to the saves) and quits |
+| `-res N` | resolution for the run: 0 320x200, 1 320x240, 2 640x400, 3 640x480, 4 800x600, 5 adaptive |
+| `-detail N` | detail for the run: 0 high, 1 low, 2 potato |
+| `-lang CODE` | language (`en`, `es`) |
+
+For example `FJONES -bench 140 -res 3 -detail 1`. In a DOSBox-X batch file,
+end with `EXIT` so the window closes by itself.
 
 ## Resources: DATA.PAK
 
@@ -659,6 +720,14 @@ RAM and no PCI bus, plus an S3 86C928 VLB card with 1 MB and video memory
 slowed to roughly VLB speed (`vmemdelay`). It replaces your personal
 `dosbox-x.conf` for the run, so settings kept there (language, window
 size, ...) are not applied.
+
+`scripts/dosbox-pentium.conf` approximates a 1996 PCI machine, for the
+higher resolutions: a Pentium 133 (fixed 71240 cycles, DOSBox-X's own
+preset, normal core) with 16 MB RAM and a PCI bus, plus an S3 Trio64V+
+PCI card with 2 MB (VESA BIOS 2.0 with a linear framebuffer, room for two
+800x600 pages) and video memory slowed to roughly PCI speed, SVGA modes
+included. Use it with `--conf scripts/dosbox-pentium.conf` (`conf
+scripts\dosbox-pentium.conf` on Windows).
 
 DOSBox-X is looked up through the `DOSBOX_X` environment variable, then the
 `PATH`, then `C:\DOSBox-X\dosbox-x.exe`.

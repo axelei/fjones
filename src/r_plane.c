@@ -7,20 +7,48 @@
 
 #include "r_local.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #define MAXVISPLANES 128
 
 visplane_t *floorplane, *ceilingplane;
-int16_t floorclip[R_VIEW_W], ceilingclip[R_VIEW_W];
-int16_t openings[MAXOPENINGS], *lastopening;
+VIEW_TABLE(int16_t, floorclip, R_MAX_W);
+VIEW_TABLE(int16_t, ceilingclip, R_MAX_W);
+int16_t *openings, *lastopening;
+int maxopenings;
 
 static visplane_t visplanes[MAXVISPLANES], *lastvisplane;
-static int spanstart[R_VIEW_H];
+static uint16_t *plane_rows; /* the visplanes' top and bottom arrays */
+static VIEW_TABLE(int, spanstart, R_MAX_H);
 
 /* Per-row cache: rows at the same plane height share distance and steps. */
-static fixed_t cachedheight[R_VIEW_H], cacheddistance[R_VIEW_H];
-static fixed_t cachedxstep[R_VIEW_H], cachedystep[R_VIEW_H];
+static VIEW_TABLE(fixed_t, cachedheight, R_MAX_H);
+static VIEW_TABLE(fixed_t, cacheddistance, R_MAX_H);
+static VIEW_TABLE(fixed_t, cachedxstep, R_MAX_H);
+static VIEW_TABLE(fixed_t, cachedystep, R_MAX_H);
+static int planewidth; /* columns + 2 in each visplane array */
+
+bool r_plane_resize(int w, int h)
+{
+    /* The big ones (planes, openings) are allocated everywhere: 800 wide
+       they would take over 500 KB that 320x200 doesn't need. */
+    free(openings);
+    free(plane_rows);
+    planewidth = w + 2;
+    maxopenings = w * 64;
+    openings = calloc((size_t)maxopenings, sizeof *openings);
+    plane_rows = calloc((size_t)2 * planewidth * MAXVISPLANES, sizeof *plane_rows);
+    if (!openings || !plane_rows || !TABLE_SIZE(floorclip, w) || !TABLE_SIZE(ceilingclip, w) ||
+        !TABLE_SIZE(spanstart, h) || !TABLE_SIZE(cachedheight, h) ||
+        !TABLE_SIZE(cacheddistance, h) || !TABLE_SIZE(cachedxstep, h) || !TABLE_SIZE(cachedystep, h))
+        return false;
+    for (int i = 0; i < MAXVISPLANES; i++) {
+        visplanes[i].top = plane_rows + (size_t)2 * i * planewidth;
+        visplanes[i].bottom = visplanes[i].top + planewidth;
+    }
+    return true;
+}
 
 static fixed_t planeheight;
 static const uint8_t *const *planezlight;
@@ -34,7 +62,7 @@ void r_clear_planes(void)
     }
     lastvisplane = visplanes;
     lastopening = openings;
-    memset(cachedheight, 0, sizeof cachedheight);
+    memset(cachedheight, 0, sizeof *cachedheight * (size_t)viewheight);
 
     angle_t angle = (viewangle - ANG90) >> ANGLETOFINESHIFT;
     basexscale = fixed_div(finecosine[angle], centerxfrac);
@@ -49,9 +77,9 @@ static visplane_t *new_plane(fixed_t height, int picnum, int lightlevel)
     pl->height = height;
     pl->picnum = picnum;
     pl->lightlevel = lightlevel;
-    pl->minx = R_VIEW_W;
+    pl->minx = viewwidth;
     pl->maxx = -1;
-    memset(pl->top, PL_UNUSED, sizeof pl->top);
+    memset(pl->top, 0xFF, sizeof *pl->top * (size_t)planewidth); /* all PL_UNUSED */
     return pl;
 }
 
@@ -158,9 +186,10 @@ static void draw_sky(const visplane_t *pl)
 {
     /* The sky is a cylinder: column by view angle, fixed vertical position,
        always full bright. 256 texels cover 90 degrees. */
-    dc_iscale = FRACUNIT;
+    /* As tall on screen as in a 320 wide view: one texel a pixel there. */
+    dc_iscale = r_lightscalemul; /* the same ratio: BASEWIDTH / r_view_w */
     dc_colormap = colormaps;
-    dc_texturemid = 100 * FRACUNIT;
+    dc_texturemid = 100 * FRACUNIT; /* at the horizon */
     dc_mask = textures[skytexture].height - 1;
     for (int x = pl->minx; x <= pl->maxx; x++) {
         dc_yl = pl->top[x + 1];

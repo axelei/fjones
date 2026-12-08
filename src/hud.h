@@ -14,5 +14,7 @@ void hud_tick(const player_t *pl);
 /* Draws the weapon over the 3D view and the status bar below it.
    fps < 0 hides the frame counter. */
 void hud_draw(const player_t *pl, int fps);
+/* Screen rows above the status bar: the 3D view's height. */
+int hud_view_height(void);
 
 #endif

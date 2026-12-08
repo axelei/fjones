@@ -66,9 +66,14 @@ typedef struct {
     int sound_channels; /* sounds at once, 1..SOUND_CHANNELS_MAX */
     int sound_rate;    /* mixing rate: one of sound_rates (sound.h) */
     bool sound_stereo;
+    int resolution;    /* resolution_t (platform.h) */
+    int hud_scale;     /* UI_SCALE_* (gfx.h) */
 } settings_t;
 extern settings_t settings;
 /* Applies the settings and writes them to the file. */
 void game_apply_settings(void);
+/* While a new resolution waits to be confirmed, the file keeps `res`
+   instead (-1: no longer). */
+void game_resolution_on_trial(int res);
 
 #endif

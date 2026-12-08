@@ -1,13 +1,15 @@
 /*
  * SDL3 backend for Windows, Linux and macOS.
  *
- * The 320x200 indexed framebuffer is expanded through the palette into a
- * streaming texture, then shown at 4:3 (as on a CRT, i.e. 320x240) using the
- * largest integer scale that fits, letterboxed. Stretching 200 lines to 240
- * can't be done with whole pixels, so it uses "sharp bilinear": scale up by
- * whole pixels with nearest filtering into an intermediate texture, then
- * linearly resample that down to the final size. Columns stay pixel-exact and
- * only row edges get a one-pixel blend.
+ * The indexed framebuffer is expanded through the palette into a streaming
+ * texture. In the fixed resolutions it is shown at 4:3 using the largest
+ * integer scale that fits, letterboxed: 320x200 and 640x400 have tall
+ * pixels, as on a CRT, so they are shown as 320x240 and 640x480. Stretching
+ * 200 lines to 240 can't be done with whole pixels, so it uses "sharp
+ * bilinear": scale up by whole pixels with nearest filtering into an
+ * intermediate texture, then linearly resample that down to the final size.
+ * Columns stay pixel-exact and only row edges get a one-pixel blend. The
+ * adaptive resolution draws at the window's size in pixels and shows it 1:1.
  */
 
 #include "platform.h"
@@ -18,12 +20,14 @@
 
 static SDL_Window *window;
 static SDL_Renderer *renderer;
-static SDL_Texture *screen_tex;  /* SCREEN_W x SCREEN_H, nearest */
+static SDL_Texture *screen_tex;  /* tex_w x tex_h, nearest */
+static int tex_w, tex_h;
 static SDL_Texture *scaled_tex;  /* integer upscale of screen_tex, linear */
-static int scaled_k;             /* final scale: SCREEN_W*k x ASPECT_H*k */
+static int scaled_w, scaled_h;
+static int resolution = RES_320X200;
 
 static uint32_t lut[256];        /* palette as XRGB8888 */
-static uint32_t pixels[SCREEN_W * SCREEN_H];
+static uint32_t *pixels;         /* tex_w x tex_h */
 
 static uint8_t sdl_to_pc[SDL_SCANCODE_COUNT];
 static bool keys[KEY_COUNT];
@@ -91,24 +95,83 @@ bool plat_init(const char *title)
     }
     SDL_SetWindowMinimumSize(window, SCREEN_W, ASPECT_H);
     SDL_SetRenderVSync(renderer, 1);
-
-    screen_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888,
-                                   SDL_TEXTUREACCESS_STREAMING, SCREEN_W, SCREEN_H);
-    if (!screen_tex) {
-        SDL_Log("Could not create texture: %s", SDL_GetError());
-        plat_shutdown();
-        return false;
-    }
-    SDL_SetTextureScaleMode(screen_tex, SDL_SCALEMODE_NEAREST);
-
     init_keymap();
     return true;
+}
+
+/* Size a resolution is shown at: 4:3 for the ones with tall pixels. */
+static void display_size(int res, int *w, int *h)
+{
+    plat_res_size(res, w, h);
+    if (*w * 5 == *h * 8)
+        *h = *w * 3 / 4;
+}
+
+/* The desktop's usable area, in window coordinates. */
+static bool desktop_area(SDL_Rect *r)
+{
+    SDL_DisplayID d = window ? SDL_GetDisplayForWindow(window) : SDL_GetPrimaryDisplay();
+    return d && SDL_GetDisplayUsableBounds(d, r);
+}
+
+bool plat_res_available(int res)
+{
+    if (res == RES_ADAPTIVE)
+        return true;
+    if (res < 0 || res >= NUM_RES)
+        return false;
+    /* Shown at least 1:1, it has to fit on the desktop. */
+    int w, h;
+    SDL_Rect area;
+    display_size(res, &w, &h);
+    return !desktop_area(&area) || (w <= area.w && h <= area.h);
+}
+
+bool plat_set_res(int res)
+{
+    if (!plat_res_available(res))
+        return false;
+    resolution = res;
+    /* In a window, size it to a whole multiple of the resolution, about as
+       large as the desktop allows. */
+    SDL_Rect area;
+    if (res != RES_ADAPTIVE && window && !plat_fullscreen() && desktop_area(&area)) {
+        int w, h;
+        display_size(res, &w, &h);
+        int k = SDL_min(area.w * 85 / 100 / w, area.h * 85 / 100 / h);
+        if (k < 1)
+            k = 1;
+        SDL_SetWindowSize(window, w * k, h * k);
+    }
+    return true;
+}
+
+bool plat_res_needs_confirm(void)
+{
+    return false; /* the desktop shows any size */
+}
+
+void plat_screen_size(int *w, int *h)
+{
+    if (resolution != RES_ADAPTIVE || !renderer) {
+        plat_res_size(resolution, w, h);
+        return;
+    }
+    SDL_GetRenderOutputSize(renderer, w, h);
+    *w &= ~3;
+    if (*w < SCREEN_W)
+        *w = SCREEN_W;
+    if (*h < SCREEN_H)
+        *h = SCREEN_H;
 }
 
 void plat_shutdown(void)
 {
     if (scaled_tex) SDL_DestroyTexture(scaled_tex);
     if (screen_tex) SDL_DestroyTexture(screen_tex);
+    SDL_free(pixels);
+    pixels = NULL;
+    tex_w = tex_h = scaled_w = scaled_h = 0;
     if (renderer) SDL_DestroyRenderer(renderer);
     if (window) SDL_DestroyWindow(window);
     scaled_tex = screen_tex = NULL;
@@ -214,51 +277,84 @@ void plat_set_palette(const gfx_color palette[256])
                  ((uint32_t)palette[i].g << 8) | palette[i].b;
 }
 
-/* (Re)creates the intermediate texture for final scale k. */
-static bool ensure_scaled_tex(int k)
+/* (Re)creates the framebuffer's texture for a w x h screen. */
+static bool ensure_screen_tex(int w, int h)
 {
-    if (scaled_tex && scaled_k == k)
+    if (screen_tex && tex_w == w && tex_h == h)
         return true;
-    if (scaled_tex)
-        SDL_DestroyTexture(scaled_tex);
-
-    /* Smallest whole vertical factor that reaches the final height. */
-    int sy = (ASPECT_H * k + SCREEN_H - 1) / SCREEN_H;
-    scaled_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888,
-                                   SDL_TEXTUREACCESS_TARGET, SCREEN_W * k, SCREEN_H * sy);
-    if (!scaled_tex)
+    if (screen_tex)
+        SDL_DestroyTexture(screen_tex);
+    SDL_free(pixels);
+    tex_w = tex_h = 0;
+    pixels = SDL_malloc(sizeof *pixels * (size_t)w * (size_t)h);
+    screen_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888,
+                                   SDL_TEXTUREACCESS_STREAMING, w, h);
+    if (!pixels || !screen_tex)
         return false;
-    SDL_SetTextureScaleMode(scaled_tex, SDL_SCALEMODE_LINEAR);
-    scaled_k = k;
+    SDL_SetTextureScaleMode(screen_tex, SDL_SCALEMODE_NEAREST);
+    tex_w = w;
+    tex_h = h;
     return true;
 }
 
-void plat_present(const uint8_t *framebuffer)
+/* (Re)creates the intermediate texture: the screen scaled by whole
+   pixels, k across, and down to at least the final height. */
+static bool ensure_scaled_tex(int w, int h)
 {
-    for (int i = 0; i < SCREEN_W * SCREEN_H; i++)
+    if (scaled_tex && scaled_w == w && scaled_h == h)
+        return true;
+    if (scaled_tex)
+        SDL_DestroyTexture(scaled_tex);
+    scaled_w = scaled_h = 0;
+    scaled_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888,
+                                   SDL_TEXTUREACCESS_TARGET, w, h);
+    if (!scaled_tex)
+        return false;
+    SDL_SetTextureScaleMode(scaled_tex, SDL_SCALEMODE_LINEAR);
+    scaled_w = w;
+    scaled_h = h;
+    return true;
+}
+
+void plat_present(const uint8_t *framebuffer, int w, int h)
+{
+    if (!ensure_screen_tex(w, h))
+        return;
+    for (int i = 0; i < w * h; i++)
         pixels[i] = lut[framebuffer[i]];
-    SDL_UpdateTexture(screen_tex, NULL, pixels, SCREEN_W * (int)sizeof pixels[0]);
+    SDL_UpdateTexture(screen_tex, NULL, pixels, w * (int)sizeof pixels[0]);
 
     int out_w, out_h;
     SDL_GetRenderOutputSize(renderer, &out_w, &out_h);
-    int k = SDL_min(out_w / SCREEN_W, out_h / ASPECT_H);
-    if (k < 1)
-        k = 1;
-
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-
-    if (ensure_scaled_tex(k)) {
-        SDL_SetRenderTarget(renderer, scaled_tex);
-        SDL_RenderTexture(renderer, screen_tex, NULL, NULL);
-        SDL_SetRenderTarget(renderer, NULL);
-    }
-
-    SDL_FRect dst = {
-        (float)((out_w - SCREEN_W * k) / 2), (float)((out_h - ASPECT_H * k) / 2),
-        (float)(SCREEN_W * k), (float)(ASPECT_H * k)
-    };
     SDL_RenderClear(renderer);
-    SDL_RenderTexture(renderer, scaled_tex ? scaled_tex : screen_tex, NULL, &dst);
+
+    /* Shown at w x disp_h: 4:3 for tall pixels, else as it is. */
+    int disp_h = w * 5 == h * 8 ? w * 3 / 4 : h;
+    SDL_Texture *src = screen_tex;
+    SDL_FRect dst;
+    if (resolution == RES_ADAPTIVE) {
+        dst = (SDL_FRect){ 0, 0, (float)w, (float)h };
+    } else if (out_w < w || out_h < disp_h) {
+        /* A window smaller than the screen: shrink to fit. */
+        float k = SDL_min((float)out_w / w, (float)out_h / disp_h);
+        dst = (SDL_FRect){ (out_w - w * k) / 2, (out_h - disp_h * k) / 2, w * k, disp_h * k };
+        SDL_SetTextureScaleMode(screen_tex, SDL_SCALEMODE_LINEAR);
+    } else {
+        int k = SDL_min(out_w / w, out_h / disp_h);
+        /* Smallest whole vertical factor that reaches the final height. */
+        int sy = (disp_h * k + h - 1) / h;
+        SDL_SetTextureScaleMode(screen_tex, SDL_SCALEMODE_NEAREST);
+        if (ensure_scaled_tex(w * k, h * sy)) {
+            SDL_SetRenderTarget(renderer, scaled_tex);
+            SDL_RenderTexture(renderer, screen_tex, NULL, NULL);
+            SDL_SetRenderTarget(renderer, NULL);
+            src = scaled_tex;
+        }
+        dst = (SDL_FRect){ (float)((out_w - w * k) / 2), (float)((out_h - disp_h * k) / 2),
+                           (float)(w * k), (float)(disp_h * k) };
+    }
+    SDL_RenderTexture(renderer, src, NULL, &dst);
     SDL_RenderPresent(renderer);
 }
 

@@ -74,10 +74,36 @@ void plat_poll(void);
 bool plat_quit_requested(void);
 bool plat_key_down(int key);
 
+/* Screen resolutions, in the order the options show them. 320x200 is the
+   one the game is made for; the others are best effort. */
+typedef enum {
+    RES_320X200, RES_320X240, RES_640X400, RES_640X480, RES_800X600,
+    RES_ADAPTIVE, /* whatever the window or the screen is (not on DOS) */
+    NUM_RES
+} resolution_t;
+/* Size of a fixed resolution. */
+static inline void plat_res_size(int res, int *w, int *h)
+{
+    static const short sizes[][2] = { { 320, 200 }, { 320, 240 }, { 640, 400 }, { 640, 480 },
+                                      { 800, 600 } };
+    *w = sizes[res < RES_ADAPTIVE ? res : 0][0];
+    *h = sizes[res < RES_ADAPTIVE ? res : 0][1];
+}
+/* The resolution works on this system (as far as can be found out). */
+bool plat_res_available(int res);
+/* Switches to it. False if it can't; the old one stays. */
+bool plat_set_res(int res);
+/* True if a monitor might not show a new resolution even though the card
+   has it (DOS): the game asks to keep it, and goes back if not answered. */
+bool plat_res_needs_confirm(void);
+/* Size to draw at now: the resolution's, or the window's for
+   RES_ADAPTIVE (width a multiple of 4, at least 320x200). */
+void plat_screen_size(int *w, int *h);
+
 void plat_set_palette(const gfx_color palette[256]);
-/* Shows a SCREEN_W x SCREEN_H indexed framebuffer, waiting for vertical
-   retrace where the backend supports it. */
-void plat_present(const uint8_t *framebuffer);
+/* Shows a w x h indexed framebuffer, waiting for vertical retrace where
+   the backend supports it. */
+void plat_present(const uint8_t *framebuffer, int w, int h);
 
 uint32_t plat_ticks_ms(void);
 

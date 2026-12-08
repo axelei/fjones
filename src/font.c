@@ -42,7 +42,7 @@ static const struct { uint8_t mid[3], top[3]; } tint_ramps[NUM_TINTS] = {
     [TINT_BLUE]   = { { 60, 90, 220 },   { 170, 200, 255 } },
     [TINT_GRAY]   = { { 110, 110, 110 }, { 150, 150, 150 } },
 };
-static uint8_t tint_map[NUM_TINTS][16];
+static uint8_t tint_map[NUM_TINTS][256]; /* by glyph shade 0-15 (top bits unused) */
 static const gfx_color *tint_palette;
 
 static uint32_t read_u32(const uint8_t *p)
@@ -132,6 +132,8 @@ void font_set_palette(const gfx_color *palette)
             }
             tint_map[t][s] = (uint8_t)nearest_color(palette, c[0], c[1], c[2]);
         }
+        for (int i = 16; i < 256; i++)
+            tint_map[t][i] = tint_map[t][i & 15];
     }
 }
 
@@ -177,19 +179,7 @@ static int width_n(const font_t *f, const char *text, size_t len)
 
 static void draw_glyph(const font_t *f, int x, int y, int c, const uint8_t *map)
 {
-    int w = f->widths[c];
-    const uint8_t *src = f->glyph[c];
-    for (int row = 0; row < f->height; row++, src += w) {
-        int sy = y + row;
-        if (sy < 0 || sy >= SCREEN_H)
-            continue;
-        uint8_t *dst = gfx_framebuffer + sy * SCREEN_W;
-        for (int col = 0; col < w; col++) {
-            int sx = x + col;
-            if (src[col] != TRANSPARENT && sx >= 0 && sx < SCREEN_W)
-                dst[sx] = map[src[col] & 15];
-        }
-    }
+    gfx_draw(x, y, f->widths[c], f->height, f->glyph[c], f->widths[c], map, TRANSPARENT);
 }
 
 static int draw_n(const font_t *f, int x, int y, const char *text, size_t len, tint_id tint)

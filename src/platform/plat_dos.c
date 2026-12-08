@@ -2,7 +2,11 @@
  * MS-DOS backend (DJGPP, 32-bit protected mode via DPMI).
  *
  * Video is VGA mode 13h: the framebuffer is copied to 0xA0000 during vertical
- * retrace. The palette goes to the VGA DAC (6 bits per channel). The keyboard
+ * retrace. The other resolutions are best effort: 320x240 is "Mode X"
+ * (unchained VGA, four planes: any VGA has it); 640x400, 640x480 and 800x600
+ * are VESA modes in 256 colours, if the card's VESA BIOS lists them, drawn
+ * through the linear framebuffer (VBE 2.0) or else 64 KB banks. The palette
+ * goes to the VGA DAC (6 bits per channel) in all of them. The keyboard
  * is read by our own INT 9 handler so we see key releases and the BIOS key
  * buffer never fills up.
  */
@@ -39,6 +43,223 @@ static bool video_set;
 
 static gfx_color pending_palette[256];
 static bool palette_dirty;
+
+/* --- video modes --------------------------------------------------------------- */
+
+static void set_video_mode(int mode);
+
+typedef struct {
+    bool found;
+    uint16_t mode;
+    bool lfb;          /* has a linear framebuffer */
+    uint32_t phys;     /* its physical address */
+    int pitch;         /* bytes per row */
+    uint32_t gran;     /* bank step, bytes */
+    uint32_t win_size; /* window size, bytes */
+    uint32_t win_addr; /* window A's real-mode address (0xA0000) */
+} vesa_mode_t;
+
+static vesa_mode_t vesa[NUM_RES];
+static bool vesa_probed;
+static int resolution = RES_320X200;
+static const vesa_mode_t *cur_vesa; /* the VESA mode set, or NULL */
+static int lfb_sel = -1;            /* selector over the mapped framebuffer */
+static __dpmi_meminfo lfb_map;
+static uint32_t cur_bank = 0xFFFFFFFFu;
+
+static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+static uint32_t rd32(const uint8_t *p) { return rd16(p) | (uint32_t)rd16(p + 2) << 16; }
+
+/* Asks the VESA BIOS which modes it has: 256-colour packed-pixel modes of
+   the sizes the game offers, supported by the hardware, that fit in the
+   card's memory. */
+static void probe_vesa(void)
+{
+    if (vesa_probed)
+        return;
+    vesa_probed = true;
+    uint8_t info[512], mi[256];
+    memset(info, 0, sizeof info);
+    memcpy(info, "VBE2", 4); /* ask for the VBE 2.0 fields */
+    dosmemput(info, sizeof info, __tb);
+    __dpmi_regs r;
+    memset(&r, 0, sizeof r);
+    r.x.ax = 0x4F00;
+    r.x.es = __tb >> 4;
+    r.x.di = __tb & 15;
+    __dpmi_int(0x10, &r);
+    if (r.x.ax != 0x004F)
+        return;
+    dosmemget(__tb, sizeof info, info);
+    if (memcmp(info, "VESA", 4) != 0)
+        return;
+    uint32_t memory = (uint32_t)rd16(info + 18) * 65536;
+    uint32_t list = (uint32_t)rd16(info + 16) * 16 + rd16(info + 14);
+
+    uint16_t modes[256];
+    int n = 0;
+    while (n < 256) {
+        uint16_t m;
+        dosmemget(list + 2 * n, 2, &m);
+        if (m == 0xFFFF)
+            break;
+        modes[n++] = m;
+    }
+    for (int i = 0; i < n; i++) {
+        memset(&r, 0, sizeof r);
+        r.x.ax = 0x4F01;
+        r.x.cx = modes[i];
+        r.x.es = (__tb + 512) >> 4;
+        r.x.di = (__tb + 512) & 15;
+        __dpmi_int(0x10, &r);
+        if (r.x.ax != 0x004F)
+            continue;
+        dosmemget(__tb + 512, sizeof mi, mi);
+        uint16_t attr = rd16(mi);
+        int w = rd16(mi + 18), h = rd16(mi + 20), pitch = rd16(mi + 16);
+        /* Supported, colour graphics; 8 bits a pixel, packed (or the
+           older cards' "4", reported as 0 by some). */
+        if ((attr & 0x19) != 0x19 || mi[25] != 8 || (mi[27] != 4 && mi[27] != 0))
+            continue;
+        if ((uint32_t)pitch * h > memory || pitch < w)
+            continue;
+        for (int res = RES_640X400; res <= RES_800X600; res++) {
+            int rw, rh;
+            plat_res_size(res, &rw, &rh);
+            if (w != rw || h != rh || vesa[res].found)
+                continue;
+            vesa_mode_t *v = &vesa[res];
+            v->mode = modes[i];
+            v->pitch = pitch;
+            v->lfb = (attr & 0x80) && rd32(mi + 40) != 0;
+            v->phys = rd32(mi + 40);
+            v->gran = (uint32_t)(rd16(mi + 4) ? rd16(mi + 4) : 64) * 1024;
+            v->win_size = (uint32_t)(rd16(mi + 6) ? rd16(mi + 6) : 64) * 1024;
+            v->win_addr = (uint32_t)(rd16(mi + 8) ? rd16(mi + 8) : 0xA000) * 16;
+            /* Banked drawing needs a writable window A. */
+            v->found = v->lfb || (mi[2] & 0x05) == 0x05;
+        }
+    }
+}
+
+static void unmap_lfb(void)
+{
+    if (lfb_sel >= 0) {
+        __dpmi_free_ldt_descriptor(lfb_sel);
+        lfb_sel = -1;
+    }
+    if (lfb_map.address) {
+        __dpmi_free_physical_address_mapping(&lfb_map);
+        lfb_map.address = 0;
+    }
+}
+
+/* Maps the linear framebuffer of a mode. False if the DPMI host can't. */
+static bool map_lfb(const vesa_mode_t *v, int h)
+{
+    lfb_map.address = v->phys;
+    lfb_map.size = ((uint32_t)v->pitch * h + 4095) & ~4095u;
+    if (__dpmi_physical_address_mapping(&lfb_map) != 0) {
+        lfb_map.address = 0;
+        return false;
+    }
+    lfb_sel = __dpmi_allocate_ldt_descriptors(1);
+    if (lfb_sel < 0 || __dpmi_set_segment_base_address(lfb_sel, lfb_map.address) != 0 ||
+        __dpmi_set_segment_limit(lfb_sel, (lfb_map.size - 1) | 0xFFF) != 0) {
+        unmap_lfb();
+        return false;
+    }
+    return true;
+}
+
+/* 320x240 "Mode X": mode 13h unchained into four planes, with 480 scan
+   lines shown twice (Michael Abrash's register values). */
+static void set_mode_x(void)
+{
+    static const uint16_t crtc[] = {
+        0x0D06, 0x3E07, 0x4109, 0xEA10, 0xAC11, 0xDF12, 0x0014, 0xE715, 0x0616, 0xE317
+    };
+    set_video_mode(0x13);
+    outportw(0x3C4, 0x0604); /* chain-4 off */
+    outportw(0x3C4, 0x0100); /* synchronous reset */
+    outportb(0x3C2, 0xE3);   /* 25 MHz clock, 480 lines */
+    outportw(0x3C4, 0x0300); /* restart the sequencer */
+    outportb(0x3D4, 0x11);
+    outportb(0x3D5, inportb(0x3D5) & 0x7F); /* unprotect CRTC 0-7 */
+    for (size_t i = 0; i < sizeof crtc / sizeof crtc[0]; i++)
+        outportw(0x3D4, crtc[i]);
+    outportw(0x3C4, 0x0F02); /* all planes: clear the screen */
+    static const uint8_t zero[4096];
+    for (int i = 0; i < 16; i++)
+        dosmemput(zero, sizeof zero, VGA_MEMORY + i * sizeof zero);
+}
+
+static bool set_vesa(int res)
+{
+    probe_vesa();
+    const vesa_mode_t *v = &vesa[res];
+    if (!v->found)
+        return false;
+    int w, h;
+    plat_res_size(res, &w, &h);
+    bool lfb = v->lfb && map_lfb(v, h);
+    if (!lfb && !((v->gran) && v->win_size)) /* no banks to fall back on */
+        return false;
+    __dpmi_regs r;
+    memset(&r, 0, sizeof r);
+    r.x.ax = 0x4F02;
+    r.x.bx = (unsigned short)(v->mode | (lfb ? 0x4000 : 0));
+    __dpmi_int(0x10, &r);
+    if (r.x.ax != 0x004F) {
+        unmap_lfb();
+        return false;
+    }
+    cur_vesa = v;
+    cur_bank = 0xFFFFFFFFu;
+    return true;
+}
+
+bool plat_res_available(int res)
+{
+    if (res == RES_320X200 || res == RES_320X240)
+        return true; /* any VGA */
+    if (res < RES_640X400 || res > RES_800X600)
+        return false; /* adaptive: there's no window */
+    probe_vesa();
+    return vesa[res].found;
+}
+
+bool plat_set_res(int res)
+{
+    if (!plat_res_available(res))
+        return false;
+    unmap_lfb();
+    cur_vesa = NULL;
+    bool ok = true;
+    if (res == RES_320X200)
+        set_video_mode(0x13);
+    else if (res == RES_320X240)
+        set_mode_x();
+    else
+        ok = set_vesa(res);
+    if (!ok) {
+        set_video_mode(0x13);
+        res = RES_320X200;
+    }
+    resolution = res;
+    palette_dirty = true; /* a mode change resets the DAC */
+    return ok;
+}
+
+bool plat_res_needs_confirm(void)
+{
+    return true; /* the card may have a mode the monitor can't show */
+}
+
+void plat_screen_size(int *w, int *h)
+{
+    plat_res_size(resolution, w, h);
+}
 
 static void kbd_handler(void)
 {
@@ -78,6 +299,7 @@ bool plat_init(const char *title)
 
 void plat_shutdown(void)
 {
+    unmap_lfb();
     if (video_set) {
         set_video_mode(0x03);
         video_set = false;
@@ -184,7 +406,46 @@ static void wait_vretrace(void)
         ;
 }
 
-void plat_present(const uint8_t *framebuffer)
+/* Copies n bytes to video memory offset `at` through the 64 KB window,
+   switching banks as needed. */
+static void bank_put(const uint8_t *src, uint32_t at, uint32_t n)
+{
+    const vesa_mode_t *v = cur_vesa;
+    while (n > 0) {
+        uint32_t bank = at / v->gran, start = bank * v->gran;
+        if (bank != cur_bank) {
+            __dpmi_regs r;
+            memset(&r, 0, sizeof r);
+            r.x.ax = 0x4F05; /* window A to bank */
+            r.x.dx = (unsigned short)bank;
+            __dpmi_int(0x10, &r);
+            cur_bank = bank;
+        }
+        uint32_t chunk = start + v->win_size - at;
+        if (chunk > n)
+            chunk = n;
+        dosmemput(src, chunk, v->win_addr + (at - start));
+        src += chunk;
+        at += chunk;
+        n -= chunk;
+    }
+}
+
+/* Mode X: each plane holds every fourth pixel. */
+static void present_mode_x(const uint8_t *fb, int w, int h)
+{
+    static uint8_t plane[320 * 240 / 4];
+    int n = w * h / 4;
+    for (int p = 0; p < 4; p++) {
+        const uint8_t *src = fb + p;
+        for (int i = 0; i < n; i++, src += 4)
+            plane[i] = *src;
+        outportw(0x3C4, (uint16_t)(0x0100 << p | 0x02)); /* map mask: plane p */
+        dosmemput(plane, (size_t)n, VGA_MEMORY);
+    }
+}
+
+void plat_present(const uint8_t *framebuffer, int w, int h)
 {
     wait_vretrace();
 
@@ -198,7 +459,28 @@ void plat_present(const uint8_t *framebuffer)
         palette_dirty = false;
     }
 
-    dosmemput(framebuffer, SCREEN_W * SCREEN_H, VGA_MEMORY);
+    int rw, rh;
+    plat_res_size(resolution, &rw, &rh);
+    if (w != rw || h != rh)
+        return; /* drawn for another mode: wait for the next frame */
+    if (resolution == RES_320X200) {
+        dosmemput(framebuffer, SCREEN_W * SCREEN_H, VGA_MEMORY);
+    } else if (resolution == RES_320X240) {
+        present_mode_x(framebuffer, w, h);
+    } else if (cur_vesa && lfb_sel >= 0) {
+        if (cur_vesa->pitch == w)
+            movedata(_my_ds(), (unsigned)framebuffer, lfb_sel, 0, (size_t)w * h);
+        else
+            for (int y = 0; y < h; y++)
+                movedata(_my_ds(), (unsigned)(framebuffer + y * w), lfb_sel,
+                         (unsigned)(y * cur_vesa->pitch), (size_t)w);
+    } else if (cur_vesa) {
+        if (cur_vesa->pitch == w)
+            bank_put(framebuffer, 0, (uint32_t)w * h);
+        else
+            for (int y = 0; y < h; y++)
+                bank_put(framebuffer + y * w, (uint32_t)y * cur_vesa->pitch, (uint32_t)w);
+    }
 }
 
 uint32_t plat_ticks_ms(void)

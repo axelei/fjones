@@ -76,7 +76,17 @@
     X(TXT_OPT_SOUND_VOLUME,   "options.sound_volume",     "") \
     X(TXT_OPT_SOUND_CHANNELS, "options.sound_channels",   "") \
     X(TXT_OPT_SOUND_RATE,     "options.sound_rate",       "") \
-    X(TXT_OPT_SOUND_STEREO,   "options.sound_stereo",     "")
+    X(TXT_OPT_SOUND_STEREO,   "options.sound_stereo",     "") \
+    X(TXT_OPT_VIDEO_SETUP,    "options.video_setup",      "") \
+    X(TXT_MENU_VIDEO,         "menu.video",               "") \
+    X(TXT_OPT_RESOLUTION,     "options.resolution",       "") \
+    X(TXT_OPT_RES_ADAPTIVE,   "options.resolution.adaptive", "") \
+    X(TXT_OPT_HUD_SCALE,      "options.hud_scale",        "") \
+    X(TXT_OPT_SCALE_NONE,     "options.hud_scale.none",   "") \
+    X(TXT_OPT_SCALE_INTEGER,  "options.hud_scale.integer", "") \
+    X(TXT_OPT_SCALE_EXACT,    "options.hud_scale.exact",  "") \
+    X(TXT_MENU_CONFIRM_RES,   "menu.confirm_res",         "")  \
+    X(TXT_MENU_CONFIRM_RES_KEYS, "menu.confirm_res_keys", "d")
 
 typedef enum {
     TXT_NONE = -1,

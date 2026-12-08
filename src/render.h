@@ -4,8 +4,8 @@
 /*
  * Software 3D renderer in the style of Doom: BSP traversal front to back,
  * walls drawn as vertical columns, floors and ceilings as horizontal spans,
- * sprites last, clipped against the walls. Draws into the top R_VIEW_H rows
- * of gfx_framebuffer.
+ * sprites last, clipped against the walls. Draws into the top r_view_h rows
+ * of gfx_framebuffer, r_view_w wide (all of it).
  */
 
 #include <stdbool.h>
@@ -14,10 +14,14 @@
 #include "fixed.h"
 #include "tables.h"
 
+/* The view on the 320x200 screen, above the status bar. */
 #define R_VIEW_W 320
 #define R_VIEW_H 168
 
-/* Detail: columns rendered = R_VIEW_W >> detail, each drawn 1 << detail
+/* The 3D view now: r_set_view's size. */
+extern int r_view_w, r_view_h;
+
+/* Detail: columns rendered = r_view_w >> detail, each drawn 1 << detail
    pixels wide. */
 enum { DETAIL_HIGH, DETAIL_LOW, DETAIL_POTATO, DETAIL_COUNT };
 
@@ -32,6 +36,10 @@ typedef struct {
 const char *r_init(void);
 void r_shutdown(void);
 void r_set_detail(int detail);
+/* Sizes the view: the top h rows of the screen, all w = gfx_width columns
+   (a multiple of 4). False if out of memory (the view is then unusable
+   until a size that fits is set). */
+bool r_set_view(int w, int h);
 int r_detail(void);
 
 /* Resource lookup, loading from DATA.PAK on first use ("textures/<name>.tex"

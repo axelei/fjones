@@ -1,60 +1,217 @@
 #include "gfx.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "font8x8.h"
 
-uint8_t gfx_framebuffer[SCREEN_W * SCREEN_H];
+/* The starting screen, also used if allocating a larger one fails. */
+static uint8_t base_framebuffer[SCREEN_W * SCREEN_H];
+static int base_cols[SCREEN_W];
+
+uint8_t *gfx_framebuffer = base_framebuffer;
+int gfx_width = SCREEN_W, gfx_height = SCREEN_H;
 gfx_color gfx_palette[256];
+
+fixed_t gfx_ui_scale = FRACUNIT;
+static fixed_t ui_inv = FRACUNIT; /* 1 / gfx_ui_scale */
+static int ui_mode = UI_SCALE_INTEGER;
+static int ui_ox, ui_oy; /* screen position of the page's top left corner */
+static int *cols = base_cols; /* gfx_draw's source column per screen column */
+
+static void set_scale(void)
+{
+    fixed_t sx = (fixed_t)(((int64_t)gfx_width << FRACBITS) / SCREEN_W);
+    fixed_t sy = (fixed_t)(((int64_t)gfx_height << FRACBITS) / SCREEN_H);
+    fixed_t s = sx < sy ? sx : sy;
+    if (ui_mode == UI_SCALE_NONE || s < FRACUNIT)
+        s = FRACUNIT;
+    else if (ui_mode == UI_SCALE_INTEGER)
+        s &= ~(FRACUNIT - 1);
+    gfx_ui_scale = s;
+    ui_inv = (fixed_t)(((int64_t)FRACUNIT << FRACBITS) / s);
+    gfx_ui_anchor(1, 1);
+}
+
+bool gfx_set_size(int w, int h)
+{
+    if (w < SCREEN_W)
+        w = SCREEN_W;
+    if (h < SCREEN_H)
+        h = SCREEN_H;
+    if (w != gfx_width || h != gfx_height) {
+        uint8_t *fb = base_framebuffer;
+        int *c = base_cols;
+        if (w != SCREEN_W || h != SCREEN_H) {
+            fb = malloc((size_t)w * h);
+            c = malloc(sizeof *c * (size_t)w);
+            if (!fb || !c) {
+                free(fb);
+                free(c);
+                return false;
+            }
+        }
+        if (gfx_framebuffer != base_framebuffer) {
+            free(gfx_framebuffer);
+            free(cols);
+        }
+        gfx_framebuffer = fb;
+        cols = c;
+        gfx_width = w;
+        gfx_height = h;
+        memset(gfx_framebuffer, 0, (size_t)w * h);
+    }
+    set_scale();
+    return true;
+}
+
+void gfx_set_ui_scaling(int mode)
+{
+    ui_mode = mode >= 0 && mode < UI_SCALE_COUNT ? mode : UI_SCALE_INTEGER;
+    set_scale();
+}
+
+void gfx_ui_anchor(int ax, int ay)
+{
+    int pw = (int)(((int64_t)SCREEN_W * gfx_ui_scale) >> FRACBITS);
+    int ph = (int)(((int64_t)SCREEN_H * gfx_ui_scale) >> FRACBITS);
+    ui_ox = (gfx_width - pw) * ax / 2;
+    ui_oy = (gfx_height - ph) * ay / 2;
+}
+
+int gfx_ui_x(int x)
+{
+    return ui_ox + (int)(((int64_t)x * gfx_ui_scale) >> FRACBITS);
+}
+
+int gfx_ui_y(int y)
+{
+    return ui_oy + (int)(((int64_t)y * gfx_ui_scale) >> FRACBITS);
+}
+
+/* The page position whose pixel covers the middle of screen pixel s
+   (no division: slow on a 486). */
+static int page_x(int s)
+{
+    int64_t d = (int64_t)(2 * (s - ui_ox) + 1) * ui_inv;
+    return (int)(d >> (FRACBITS + 1)); /* rounds down, negatives too */
+}
+
+static int page_y(int s)
+{
+    int64_t d = (int64_t)(2 * (s - ui_oy) + 1) * ui_inv;
+    return (int)(d >> (FRACBITS + 1)); /* rounds down, negatives too */
+}
+
+/* A page rectangle in screen pixels, clipped. False if nothing is left. */
+static bool screen_rect(int x, int y, int w, int h, int *x0, int *y0, int *x1, int *y1)
+{
+    *x0 = gfx_ui_x(x);
+    *y0 = gfx_ui_y(y);
+    *x1 = gfx_ui_x(x + w);
+    *y1 = gfx_ui_y(y + h);
+    if (*x0 < 0) *x0 = 0;
+    if (*y0 < 0) *y0 = 0;
+    if (*x1 > gfx_width) *x1 = gfx_width;
+    if (*y1 > gfx_height) *y1 = gfx_height;
+    return *x0 < *x1 && *y0 < *y1;
+}
 
 void gfx_clear(uint8_t color)
 {
-    memset(gfx_framebuffer, color, sizeof gfx_framebuffer);
+    memset(gfx_framebuffer, color, (size_t)gfx_width * gfx_height);
 }
 
-void gfx_pixel(int x, int y, uint8_t color)
-{
-    if (x < 0 || y < 0 || x >= SCREEN_W || y >= SCREEN_H)
-        return;
-    gfx_framebuffer[y * SCREEN_W + x] = color;
-}
-
-void gfx_fill_rect(int x, int y, int w, int h, uint8_t color)
+void gfx_fill_screen(int x, int y, int w, int h, uint8_t color)
 {
     int x1 = x + w, y1 = y + h;
     if (x < 0) x = 0;
     if (y < 0) y = 0;
-    if (x1 > SCREEN_W) x1 = SCREEN_W;
-    if (y1 > SCREEN_H) y1 = SCREEN_H;
-    if (x >= x1 || y >= y1)
+    if (x1 > gfx_width) x1 = gfx_width;
+    if (y1 > gfx_height) y1 = gfx_height;
+    for (; y < y1 && x < x1; y++)
+        memset(&gfx_framebuffer[y * gfx_width + x], color, (size_t)(x1 - x));
+}
+
+void gfx_pixel(int x, int y, uint8_t color)
+{
+    gfx_fill_rect(x, y, 1, 1, color);
+}
+
+void gfx_fill_rect(int x, int y, int w, int h, uint8_t color)
+{
+    int x0, y0, x1, y1;
+    if (!screen_rect(x, y, w, h, &x0, &y0, &x1, &y1))
         return;
-    for (; y < y1; y++)
-        memset(&gfx_framebuffer[y * SCREEN_W + x], color, (size_t)(x1 - x));
+    for (; y0 < y1; y0++)
+        memset(&gfx_framebuffer[y0 * gfx_width + x0], color, (size_t)(x1 - x0));
+}
+
+void gfx_draw(int x, int y, int w, int h, const uint8_t *pixels, int pitch,
+              const uint8_t *map, int transparent)
+{
+    int x0, y0, x1, y1;
+    if (w <= 0 || h <= 0 || !screen_rect(x, y, w, h, &x0, &y0, &x1, &y1))
+        return;
+    int n = x1 - x0;
+    if (gfx_ui_scale == FRACUNIT) {
+        /* 1:1, as on the 320x200 screen: no lookups. */
+        const uint8_t *src = pixels + (y0 - gfx_ui_y(y)) * pitch + (x0 - gfx_ui_x(x));
+        uint8_t *dst = gfx_framebuffer + y0 * gfx_width + x0;
+        for (; y0 < y1; y0++, src += pitch, dst += gfx_width) {
+            if (!map && transparent < 0) {
+                memcpy(dst, src, (size_t)n);
+            } else {
+                for (int i = 0; i < n; i++) {
+                    uint8_t c = src[i];
+                    if (c != transparent)
+                        dst[i] = map ? map[c] : c;
+                }
+            }
+        }
+        return;
+    }
+    /* Which source column and row each screen pixel shows. */
+    for (int sx = x0; sx < x1; sx++) {
+        int c = page_x(sx) - x;
+        cols[sx - x0] = c < 0 ? 0 : c >= w ? w - 1 : c;
+    }
+    for (int sy = y0; sy < y1; sy++) {
+        int r = page_y(sy) - y;
+        const uint8_t *src = pixels + (r < 0 ? 0 : r >= h ? h - 1 : r) * pitch;
+        uint8_t *dst = gfx_framebuffer + sy * gfx_width + x0;
+        if (!map && transparent < 0) {
+            for (int i = 0; i < n; i++)
+                dst[i] = src[cols[i]];
+        } else {
+            for (int i = 0; i < n; i++) {
+                uint8_t c = src[cols[i]];
+                if (c != transparent)
+                    dst[i] = map ? map[c] : c;
+            }
+        }
+    }
 }
 
 void gfx_blit(int x, int y, int w, int h, const uint8_t *pixels)
 {
-    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
-    int x1 = x + w > SCREEN_W ? SCREEN_W : x + w;
-    int y1 = y + h > SCREEN_H ? SCREEN_H : y + h;
-    if (x0 >= x1 || y0 >= y1)
-        return;
-    for (int row = y0; row < y1; row++)
-        memcpy(&gfx_framebuffer[row * SCREEN_W + x0],
-               &pixels[(row - y) * w + (x0 - x)], (size_t)(x1 - x0));
+    gfx_draw(x, y, w, h, pixels, w, NULL, -1);
 }
 
 void gfx_blit_masked(int x, int y, int w, int h, const uint8_t *pixels)
 {
-    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y;
-    int x1 = x + w > SCREEN_W ? SCREEN_W : x + w;
-    int y1 = y + h > SCREEN_H ? SCREEN_H : y + h;
-    for (int row = y0; row < y1; row++) {
-        const uint8_t *src = &pixels[(row - y) * w];
-        uint8_t *dst = &gfx_framebuffer[row * SCREEN_W];
-        for (int col = x0; col < x1; col++)
-            if (src[col - x])
-                dst[col] = src[col - x];
+    gfx_draw(x, y, w, h, pixels, w, NULL, 0);
+}
+
+void gfx_remap_rect(int x, int y, int w, int h, const uint8_t *map)
+{
+    int x0, y0, x1, y1;
+    if (!screen_rect(x, y, w, h, &x0, &y0, &x1, &y1))
+        return;
+    for (; y0 < y1; y0++) {
+        uint8_t *p = gfx_framebuffer + y0 * gfx_width;
+        for (int i = x0; i < x1; i++)
+            p[i] = map[p[i]];
     }
 }
 

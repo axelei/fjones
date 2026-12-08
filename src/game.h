@@ -21,4 +21,10 @@ void game_draw(void);
 /* After game_update returned false: why, if it was an error (else NULL). */
 const char *game_error(void);
 
+/* Developer benchmark (-bench): starts level 1 in resolution `res` and
+   detail `detail` (-1: as set), turns once on the spot over `frames`
+   frames, and appends the time per frame to the file at `path`. Call
+   instead of the game loop, after plat_init. */
+void game_bench(int res, int detail, int frames, const char *path);
+
 #endif

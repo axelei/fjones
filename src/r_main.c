@@ -13,17 +13,21 @@ fixed_t viewcos, viewsin;
 int detailshift;
 int viewwidth;
 int viewheight = R_VIEW_H;
+int r_view_w = R_VIEW_W, r_view_h = R_VIEW_H;
 int centerx, centery;
 fixed_t centerxfrac, centeryfrac;
 fixed_t projection;
 angle_t clipangle;
 int viewangletox[FINEANGLES / 2];
-angle_t xtoviewangle[R_VIEW_W + 1];
+VIEW_TABLE(angle_t, xtoviewangle, R_MAX_W + 1);
 const uint8_t *colormaps;
 const uint8_t *scalelight[LIGHTLEVELS][MAXLIGHTSCALE];
 const uint8_t *zlight[LIGHTLEVELS][MAXLIGHTZ];
-fixed_t yslope[R_VIEW_H];
-fixed_t distscale[R_VIEW_W];
+VIEW_TABLE(fixed_t, yslope, R_MAX_H);
+VIEW_TABLE(fixed_t, distscale, R_MAX_W);
+fixed_t r_lightscalemul = FRACUNIT;
+static fixed_t maxscale = 64 * FRACUNIT; /* wall scales: up to 64 for 320 columns */
+static bool view_ok;
 
 static uint8_t *colormap_data;
 
@@ -62,14 +66,15 @@ fixed_t r_scale_from_global_angle(angle_t visangle)
 
     if (den > num >> FRACBITS) {
         fixed_t scale = fixed_div(num, den);
-        if (scale > 64 * FRACUNIT)
-            scale = 64 * FRACUNIT;
+        if (scale > maxscale)
+            scale = maxscale;
         else if (scale < 256)
             scale = 256;
         return scale;
     }
-    return 64 * FRACUNIT;
+    return maxscale;
 }
+
 
 static void init_texture_mapping(void)
 {
@@ -115,7 +120,7 @@ static void init_light_tables(void)
     for (int i = 0; i < LIGHTLEVELS; i++) {
         int startmap = ((LIGHTLEVELS - 1 - i) * 2) * NUMCOLORMAPS / LIGHTLEVELS;
         for (int j = 0; j < MAXLIGHTZ; j++) {
-            int scale = fixed_div(SCREENWIDTH / 2 * FRACUNIT, (j + 1) << LIGHTZSHIFT);
+            int scale = fixed_div(BASEWIDTH / 2 * FRACUNIT, (j + 1) << LIGHTZSHIFT);
             scale >>= LIGHTSCALESHIFT;
             int level = startmap - scale / DISTMAP;
             if (level < 0)
@@ -133,7 +138,7 @@ static void init_scale_light(void)
     for (int i = 0; i < LIGHTLEVELS; i++) {
         int startmap = ((LIGHTLEVELS - 1 - i) * 2) * NUMCOLORMAPS / LIGHTLEVELS;
         for (int j = 0; j < MAXLIGHTSCALE; j++) {
-            int level = startmap - j * SCREENWIDTH / (viewwidth << detailshift) / DISTMAP;
+            int level = startmap - j / DISTMAP; /* scales are made relative to BASEWIDTH */
             if (level < 0)
                 level = 0;
             if (level >= NUMCOLORMAPS)
@@ -148,8 +153,12 @@ void r_set_detail(int detail)
     if (detail < 0 || detail >= DETAIL_COUNT)
         detail = DETAIL_HIGH;
     detailshift = detail;
-    viewwidth = R_VIEW_W >> detailshift;
-    viewheight = R_VIEW_H;
+    if (!view_ok)
+        return;
+    viewwidth = r_view_w >> detailshift;
+    viewheight = r_view_h;
+    r_lightscalemul = (fixed_t)(((int64_t)BASEWIDTH << FRACBITS) / r_view_w);
+    maxscale = (fixed_t)(((int64_t)64 * FRACUNIT * r_view_w) / BASEWIDTH);
     centerx = viewwidth / 2;
     centery = viewheight / 2;
     centerxfrac = centerx * FRACUNIT;
@@ -168,10 +177,20 @@ void r_set_detail(int detail)
         fixed_t cosadj = abs(finecosine[xtoviewangle[i] >> ANGLETOFINESHIFT]);
         distscale[i] = fixed_div(FRACUNIT, cosadj);
     }
-    for (int i = 0; i < R_VIEW_W; i++) {
+    for (int i = 0; i < r_view_w; i++) {
         screenheightarray[i] = (int16_t)viewheight;
         negonearray[i] = -1;
     }
+}
+
+bool r_set_view(int w, int h)
+{
+    view_ok = TABLE_SIZE(xtoviewangle, w + 1) && TABLE_SIZE(yslope, h) && TABLE_SIZE(distscale, w) &&
+              r_draw_resize(w, h) && r_plane_resize(w, h) && r_things_resize(w) && r_bsp_resize(w);
+    r_view_w = w;
+    r_view_h = h;
+    r_set_detail(detailshift);
+    return view_ok;
 }
 
 int r_detail(void)
@@ -192,6 +211,8 @@ const char *r_init(void)
     }
     colormaps = colormap_data;
     init_light_tables();
+    if (!r_set_view(R_VIEW_W, R_VIEW_H))
+        return "out of memory";
     r_set_detail(DETAIL_HIGH);
     return NULL;
 }
@@ -225,6 +246,8 @@ const uint8_t *r_colormap(int level)
 
 void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
 {
+    if (!view_ok)
+        return;
     viewx = x;
     viewy = y;
     viewz = z;

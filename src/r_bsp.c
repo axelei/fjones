@@ -6,6 +6,8 @@
 
 #include "r_local.h"
 
+#include <stdlib.h>
+
 drawseg_t drawsegs[MAXDRAWSEGS], *ds_p;
 seg_t *curline;
 sector_t *frontsector, *backsector;
@@ -15,8 +17,14 @@ typedef struct {
     int first, last;
 } cliprange_t;
 
-#define MAXSEGS (R_VIEW_W / 2 + 4)
-static cliprange_t solidsegs[MAXSEGS], *newend;
+/* At most one range per two columns, plus the sentinels. */
+static VIEW_TABLE(cliprange_t, solidsegs, R_MAX_W / 2 + 4);
+static cliprange_t *newend;
+
+bool r_bsp_resize(int w)
+{
+    return TABLE_SIZE(solidsegs, w / 2 + 4);
+}
 
 void r_clear_draw_segs(void)
 {

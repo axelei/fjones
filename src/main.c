@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "game.h"
@@ -18,9 +19,21 @@ int main(int argc, char *argv[])
 {
     /* -lang CODE picks the language; otherwise the system's is used. */
     const char *lang = NULL;
-    for (int i = 1; i + 1 < argc; i++)
-        if (strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0)
-            lang = argv[i + 1];
+    /* Developer options: -bench [frames] times the drawing; -res N and
+       -detail N set the resolution (as in the options, from 0) and detail
+       for it. */
+    int bench = 0, res = -1, detail = -1;
+    for (int i = 1; i < argc; i++) {
+        const char *next = i + 1 < argc ? argv[i + 1] : NULL;
+        if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)
+            lang = next;
+        else if (strcmp(argv[i], "-bench") == 0)
+            bench = next && atoi(next) > 0 ? atoi(next) : 140;
+        else if (strcmp(argv[i], "-res") == 0 && next)
+            res = atoi(next);
+        else if (strcmp(argv[i], "-detail") == 0 && next)
+            detail = atoi(next);
+    }
 
     /* Load everything before opening the screen, so errors can still be
        reported in text mode / a plain message box. */
@@ -44,6 +57,16 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    if (bench) {
+        char path[512];
+        snprintf(path, sizeof path, "%sFJBENCH.TXT", plat_save_dir());
+        game_bench(res, detail, bench, path);
+        plat_shutdown();
+        game_shutdown();
+        pak_close();
+        return 0;
+    }
+
     /* Fixed timestep: `acc` counts elapsed time in 1/(1000*GAME_TICK_HZ) s
        units so ticks stay exact without floating point. */
     uint32_t prev = plat_ticks_ms();
@@ -65,7 +88,7 @@ int main(int argc, char *argv[])
         }
 
         game_draw();
-        plat_present(gfx_framebuffer);
+        plat_present(gfx_framebuffer, gfx_width, gfx_height);
     }
 
     plat_shutdown();
