@@ -25,6 +25,10 @@ uint32_t pak_entry_size(int index);
 /* Reads the whole entry into dst, which must hold pak_entry_size() bytes. */
 bool pak_read(int index, void *dst);
 
+/* The entries, by index (0 .. pak_count() - 1), in name order. */
+int pak_count(void);
+const char *pak_name(int index);
+
 /* Reads the named entry into a malloc'd buffer the caller must free().
    Stores the size in *size if size is not NULL. Returns NULL on failure. */
 void *pak_load(const char *name, uint32_t *size);

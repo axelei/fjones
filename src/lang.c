@@ -30,7 +30,13 @@ static const char *const text_args[NUM_TEXTS] = {
 #undef TEXT_ARGS
 };
 
-static langfile_t english, chosen;
+/* Every language loaded so far: files[0] is English. They are kept, so
+   that texts handed out before a switch stay valid. */
+#define MAX_LANGS 16
+static langfile_t files[MAX_LANGS];
+static char file_codes[MAX_LANGS][8];
+static int numfiles;
+static const langfile_t *active; /* the chosen language's, if not English */
 static const char *texts[NUM_TEXTS];
 static char code[8] = "en";
 static char error_buf[96];
@@ -159,10 +165,23 @@ static void normalize(const char *in, char out[8])
     out[n] = '\0';
 }
 
+/* The loaded file of a language, loading it if needed; NULL if it has
+   none. */
+static langfile_t *get_file(const char *lang)
+{
+    for (int i = 0; i < numfiles; i++)
+        if (strcmp(file_codes[i], lang) == 0)
+            return &files[i];
+    if (numfiles == MAX_LANGS || !load_file(&files[numfiles], lang))
+        return NULL;
+    strcpy(file_codes[numfiles], lang);
+    return &files[numfiles++];
+}
+
 const char *lang_init(const char *requested)
 {
-    lang_shutdown();
-    if (!load_file(&english, "en"))
+    const langfile_t *english = get_file("en"), *chosen = NULL;
+    if (!english)
         return "lang/en.ini is missing from DATA.PAK";
 
     char want[8] = "";
@@ -171,13 +190,13 @@ const char *lang_init(const char *requested)
     else if (plat_language())
         normalize(plat_language(), want);
     strcpy(code, "en");
-    if (*want && strcmp(want, "en") != 0 && load_file(&chosen, want))
+    if (*want && strcmp(want, "en") != 0 && (chosen = get_file(want)) != NULL)
         strcpy(code, want);
 
     for (int i = 0; i < NUM_TEXTS; i++) {
-        const char *v = find(&chosen, text_keys[i]);
+        const char *v = chosen ? find(chosen, text_keys[i]) : NULL;
         if (!valid(v, (text_id)i))
-            v = find(&english, text_keys[i]);
+            v = find(english, text_keys[i]);
         if (!valid(v, (text_id)i)) {
             strcpy(error_buf, "lang/en.ini: missing or bad text ");
             strncat(error_buf, text_keys[i], sizeof error_buf - strlen(error_buf) - 1);
@@ -186,6 +205,7 @@ const char *lang_init(const char *requested)
         }
         texts[i] = v;
     }
+    active = chosen;
 
     char prefix[16];
     strcpy(prefix, "lang/");
@@ -197,9 +217,48 @@ const char *lang_init(const char *requested)
 
 void lang_shutdown(void)
 {
-    free_file(&english);
-    free_file(&chosen);
+    for (int i = 0; i < numfiles; i++)
+        free_file(&files[i]);
+    numfiles = 0;
+    active = NULL;
     pak_set_prefix(NULL);
+}
+
+/* lang/<code>.ini entries, in the pak's (name) order: English comes before
+   the others only by luck, so it is counted apart. */
+static bool lang_entry(int index, char out[8])
+{
+    const char *n = pak_name(index);
+    if (strncmp(n, "lang/", 5) != 0)
+        return false;
+    const char *dot = strchr(n + 5, '.');
+    if (!dot || strcmp(dot, ".ini") != 0 || strchr(n + 5, '/') || dot - (n + 5) >= 8 ||
+        dot == n + 5)
+        return false;
+    memcpy(out, n + 5, (size_t)(dot - (n + 5)));
+    out[dot - (n + 5)] = '\0';
+    return true;
+}
+
+int lang_count(void)
+{
+    int n = 1;
+    char c[8];
+    for (int i = 0; i < pak_count(); i++)
+        if (lang_entry(i, c) && strcmp(c, "en") != 0)
+            n++;
+    return n;
+}
+
+const char *lang_code_at(int index)
+{
+    static char c[8];
+    if (index <= 0)
+        return "en";
+    for (int i = 0; i < pak_count(); i++)
+        if (lang_entry(i, c) && strcmp(c, "en") != 0 && --index == 0)
+            return c;
+    return "en";
 }
 
 const char *lang_code(void)
@@ -214,6 +273,6 @@ const char *T(text_id id)
 
 const char *lang_get(const char *key)
 {
-    const char *v = find(&chosen, key);
-    return v ? v : find(&english, key);
+    const char *v = active ? find(active, key) : NULL;
+    return v ? v : numfiles ? find(&files[0], key) : NULL;
 }

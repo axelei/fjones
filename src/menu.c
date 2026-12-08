@@ -36,7 +36,7 @@ typedef enum {
 typedef enum {
     OPT_DETAIL, OPT_RUN, OPT_FPS, OPT_FULLSCREEN, OPT_SOUND_SETUP,
     OPT_MUSIC, OPT_MUSIC_VOLUME, OPT_SOUND, OPT_SOUND_VOLUME, OPT_SOUND_CHANNELS, OPT_SOUND_RATE,
-    OPT_SOUND_STEREO, OPT_VIDEO_SETUP, OPT_RESOLUTION, OPT_HUD_SCALE, NUM_OPTIONS
+    OPT_SOUND_STEREO, OPT_VIDEO_SETUP, OPT_RESOLUTION, OPT_HUD_SCALE, OPT_LANGUAGE, NUM_OPTIONS
 } option_id;
 
 static menu_state state;
@@ -98,6 +98,20 @@ const char *menu_init(void)
     if (!(story = load_text("text/story.txt")) || !(help = load_text("text/help.txt")))
         return pak_error();
     return NULL;
+}
+
+void menu_reload_texts(void)
+{
+    char *s = load_text("text/story.txt"), *h = load_text("text/help.txt");
+    if (s && h) {
+        free(story);
+        free(help);
+        story = s;
+        help = h;
+    } else {
+        free(s);
+        free(h);
+    }
 }
 
 void menu_shutdown(void)
@@ -399,6 +413,14 @@ static void change_option(int dir)
         settings.music_device = d;
         break;
     }
+    case OPT_LANGUAGE: {
+        /* The next language in DATA.PAK. */
+        int n = lang_count(), i = 0;
+        while (i < n && strcmp(lang_code_at(i), lang_code()) != 0)
+            i++;
+        game_set_language(lang_code_at((i + n + dir) % n));
+        break;
+    }
     case OPT_MUSIC_VOLUME:
         settings.music_volume += dir;
         if (settings.music_volume < 0)
@@ -419,6 +441,8 @@ static void choose_options(void)
     options[numoptions++] = OPT_VIDEO_SETUP;
     options[numoptions++] = OPT_SOUND_SETUP;
     options[numoptions++] = OPT_RUN;
+    if (lang_count() > 1)
+        options[numoptions++] = OPT_LANGUAGE;
     option = 0;
     state = M_OPTIONS;
 }
@@ -813,6 +837,8 @@ static const char *option_value(option_id id)
     case OPT_SOUND_STEREO:
         on = settings.sound_stereo;
         break;
+    case OPT_LANGUAGE:
+        return T(TXT_LANGUAGE_NAME);
     default:
         break;
     }
@@ -825,7 +851,7 @@ static void draw_options(void)
         TXT_OPT_DETAIL, TXT_OPT_RUN, TXT_OPT_FPS, TXT_OPT_FULLSCREEN, TXT_OPT_SOUND_SETUP,
         TXT_OPT_MUSIC, TXT_OPT_MUSIC_VOLUME, TXT_OPT_SOUND, TXT_OPT_SOUND_VOLUME,
         TXT_OPT_SOUND_CHANNELS, TXT_OPT_SOUND_RATE, TXT_OPT_SOUND_STEREO, TXT_OPT_VIDEO_SETUP,
-        TXT_OPT_RESOLUTION, TXT_OPT_HUD_SCALE
+        TXT_OPT_RESOLUTION, TXT_OPT_HUD_SCALE, TXT_OPT_LANGUAGE
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;

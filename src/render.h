@@ -47,6 +47,10 @@ int r_detail(void);
 int r_texture_num(const char *name);
 int r_flat_num(const char *name);
 int r_sprite_num(const char *name);
+/* After a change of language: reloads the sprites loaded so far that
+   have a translated version (lang/<code>/sprites/), from the language now
+   active. Their numbers stay the same. */
+void r_reload_localized(void);
 const sprite_t *r_sprite(int num);
 const char *r_error(void);
 /* Frees textures, flats and sprites (e.g. between levels). */

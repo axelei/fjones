@@ -186,10 +186,12 @@ On a 486, 11 kHz and a few channels leave the most time for drawing.
 
 ## Language
 
-The game is in English and Spanish. It uses the system's language (on DOS:
-`SET LANG=es`, or the country set with `COUNTRY=` in `CONFIG.SYS`) and
-falls back to English. `-lang CODE` overrides it, e.g. `fjones -lang es` or
-`FJONES -lang en`.
+The game is in English and Spanish. Options > Language switches between
+them at once (texts, status bar, pictures, help) and is remembered in
+`FJONES.CFG`. Until one is chosen there, the game uses the system's
+language (on DOS: `SET LANG=es`, or the country set with `COUNTRY=` in
+`CONFIG.SYS`) and falls back to English. `-lang CODE` overrides both for
+that run, e.g. `fjones -lang es` or `FJONES -lang en`.
 
 ## How it fits together
 
@@ -486,7 +488,8 @@ Help and Story pages: plain UTF-8, wrapped to the screen, a blank line
 between paragraphs. Translate them as `data/lang/<code>/text/...`.
 
 **Adding a language:** copy `en.ini` to `<code>.ini` (ISO 639 code, e.g.
-`fr.ini`) and translate it, add translated images under `data/lang/<code>/`
+`fr.ini`) and translate it (`language.name` is what the options show for
+it; every `lang/<code>.ini` in DATA.PAK is offered there), add translated images under `data/lang/<code>/`
 (for the placeholders, add the language to `IMAGE_TEXTS` in
 `tools/gen_placeholder_art.py` and run it with `--text-images`), and
 rebuild. On DOS, detection by country code only knows Spanish-speaking

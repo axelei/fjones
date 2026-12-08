@@ -19,6 +19,11 @@
 #include "render.h"
 #include "tables.h"
 
+/* Set by the build from the CMake project version. */
+#ifndef FJ_VERSION
+#define FJ_VERSION "dev"
+#endif
+
 #define FADE_TICKS     (GAME_TICK_HZ / 2)
 #define BLINK_TICKS    (GAME_TICK_HZ / 2)
 #define SLOW_TURN_TICS 6
@@ -40,6 +45,7 @@ static bool leaving;    /* fading out towards next_scene */
 static bool quitting;   /* ...or towards exiting */
 
 static image title, logo, win;
+static uint8_t *half_logo; /* the logo at half size, made when first needed */
 static gfx_color game_palette[256];
 
 /* The red diskette shown while loading, with its colours in the game
@@ -72,7 +78,7 @@ static bool keys_down[KEY_COUNT], keys_pressed[KEY_COUNT];
 static int turnheld;
 
 settings_t settings = { DETAIL_HIGH, false, false, false, MUS_AUTO, 12, true, 12, 4, 11025, true,
-                        RES_320X200, UI_SCALE_INTEGER };
+                        RES_320X200, UI_SCALE_INTEGER, "" };
 static int screen_res = -1; /* the resolution set, once the screen is up */
 static int saved_res = -1;  /* written instead of settings.resolution, if set */
 
@@ -269,6 +275,17 @@ static void leave_to(scene_id id)
     next_scene = id;
 }
 
+/* The levels' names: level.01.name in the language file, else the name
+   in the map. */
+static void name_levels(void)
+{
+    for (int n = 1; n <= NUM_LEVELS; n++) {
+        char key[24];
+        snprintf(key, sizeof key, "level.%02d.name", n);
+        level_names[n - 1] = lang_get(key) ? lang_get(key) : map_names[n - 1];
+    }
+}
+
 /* Loads every level once so missing or broken maps are reported at startup,
    and remembers their names for the intermission screen. */
 static const char *check_levels(void)
@@ -282,13 +299,10 @@ static const char *check_levels(void)
             snprintf(error, sizeof error, "level %02d: %s", n, err);
             return error;
         }
-        /* level.01.name in the language file, else the name in the map. */
-        char key[24];
-        snprintf(key, sizeof key, "level.%02d.name", n);
         snprintf(map_names[n - 1], sizeof map_names[n - 1], "%s", level_name);
-        level_names[n - 1] = lang_get(key) ? lang_get(key) : map_names[n - 1];
     }
     p_free_level();
+    name_levels();
     return NULL;
 }
 
@@ -297,6 +311,21 @@ static const char *check_levels(void)
 static void settings_path(char *buf, size_t size)
 {
     snprintf(buf, size, "%sFJONES.CFG", plat_save_dir());
+}
+
+/* The language chosen in the options, read before anything else so the
+   startup is already in it. */
+static void load_language_setting(void)
+{
+    char path[512], line[64], code[8];
+    settings_path(path, sizeof path);
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return;
+    while (fgets(line, sizeof line, f))
+        if (sscanf(line, "language = %7[A-Za-z]", code) == 1)
+            snprintf(settings.language, sizeof settings.language, "%s", code);
+    fclose(f);
 }
 
 static void load_settings(void)
@@ -385,6 +414,8 @@ void game_apply_settings(void)
                 settings.sound_volume, settings.sound_channels, settings.sound_rate,
                 settings.sound_stereo, saved_res >= 0 ? saved_res : settings.resolution,
                 settings.hud_scale);
+        if (settings.language[0])
+            fprintf(f, "language = %s\n", settings.language);
         fclose(f);
     }
 }
@@ -450,7 +481,9 @@ const char *game_init(const char *lang)
 {
     const char *err;
     tables_init();
-    if ((err = lang_init(lang)) ||
+    /* -lang wins over the options, for this run. */
+    load_language_setting();
+    if ((err = lang_init(lang ? lang : settings.language)) ||
         (err = load_palette("palette.pal", game_palette)) ||
         (err = loading_screen()) ||
         (err = font_init(game_palette)) ||
@@ -470,8 +503,43 @@ const char *game_init(const char *lang)
     return NULL;
 }
 
+/* Loads a picture again (after a change of language), keeping the old one
+   if that fails. */
+static void reload_image(const char *name, image *img)
+{
+    image fresh;
+    if (image_load(name, &fresh) == NULL) {
+        image_free(img);
+        *img = fresh;
+    }
+}
+
+void game_set_language(const char *code)
+{
+    if (lang_init(code) != NULL)
+        return; /* only if en.ini went missing: keep going as we are */
+    snprintf(settings.language, sizeof settings.language, "%s", lang_code());
+    reload_image("gfx/title.img", &title);
+    reload_image("gfx/logo.img", &logo);
+    reload_image("gfx/win.img", &win);
+    free(half_logo);
+    half_logo = NULL;
+    hud_free();
+    if ((fatal_error = hud_init()) != NULL) {
+        /* Loaded at startup, so the data changed underneath us. */
+        quitting = true;
+        leave_to(scene);
+        return;
+    }
+    menu_reload_texts();
+    r_reload_localized();
+    name_levels();
+}
+
 void game_shutdown(void)
 {
+    free(half_logo);
+    half_logo = NULL;
     music_shutdown();
     p_free_level();
     sound_shutdown();
@@ -822,18 +890,22 @@ static void draw_title(void)
         gfx_blit_masked((SCREEN_W - logo.width) / 2, LOGO_Y, logo.width, logo.height, logo.pixels);
     } else {
         /* Half size, leaving room for the menu under it. */
-        static uint8_t *half;
         int w = logo.width / 2, h = logo.height / 2;
-        if (!half && (half = malloc((size_t)w * h)) != NULL)
+        if (!half_logo && (half_logo = malloc((size_t)w * h)) != NULL)
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
-                    half[y * w + x] = logo.pixels[(y * 2) * logo.width + x * 2];
-        if (half)
-            gfx_blit_masked((SCREEN_W - w) / 2, LOGO_Y + 2, w, h, half);
+                    half_logo[y * w + x] = logo.pixels[(y * 2) * logo.width + x * 2];
+        if (half_logo)
+            gfx_blit_masked((SCREEN_W - w) / 2, LOGO_Y + 2, w, h, half_logo);
     }
     if (title_note && !menu_active())
         font_draw_centered(FONT_SMALL, 170, title_note, TINT_RED);
     draw_prompt(182);
+    if (!menu_active()) {
+        char buf[64];
+        snprintf(buf, sizeof buf, T(TXT_TITLE_VERSION), FJ_VERSION);
+        font_draw_centered(FONT_SMALL, SCREEN_H - font_line_height(FONT_SMALL), buf, TINT_GRAY);
+    }
 }
 
 static void draw_intermission(void)

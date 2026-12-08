@@ -50,6 +50,8 @@ add_executable(fjones
     src/p_enemy.c
     src/platform/plat_${FJ_PLATFORM}.c
 )
+# The version shown on the title screen.
+target_compile_definitions(fjones PRIVATE FJ_VERSION="${PROJECT_VERSION}")
 
 target_include_directories(fjones PRIVATE src)
 

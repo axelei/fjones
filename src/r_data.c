@@ -110,19 +110,13 @@ const uint8_t *r_flat_pixels(int flat)
     return flats[flat].pixels;
 }
 
-int r_sprite_num(const char *name)
+/* Loads and checks sprites/<name>.spr into *e. */
+static bool read_sprite(sprite_entry_t *e, const char *name)
 {
-    for (int i = 0; i < numsprites; i++)
-        if (strcmp(sprites[i].name, name) == 0)
-            return i;
-    if (numsprites == MAX_SPRITES)
-        return fail("too many sprites (%s)", name);
-
     uint32_t size;
     uint8_t *data = load("sprites", name, "spr", &size);
     if (!data)
-        return -1;
-    sprite_entry_t *e = &sprites[numsprites];
+        return false;
     sprite_t *s = &e->sprite;
     s->width = size >= 8 ? (int)u16le(data) : 0;
     s->height = size >= 8 ? (int)u16le(data + 2) : 0;
@@ -131,7 +125,7 @@ int r_sprite_num(const char *name)
     if (s->width < 1 || size < 8 + 4 * (uint32_t)s->width ||
         !(s->columns = malloc((size_t)s->width * sizeof *s->columns))) {
         free(data);
-        return fail("sprite %s is damaged", name);
+        return fail("sprite %s is damaged", name) >= 0;
     }
     for (int x = 0; x < s->width; x++) {
         const uint8_t *p = data + 8 + x * 4;
@@ -155,13 +149,50 @@ int r_sprite_num(const char *name)
         if (!ok) {
             free(s->columns);
             free(data);
-            return fail("sprite %s is damaged", name);
+            return fail("sprite %s is damaged", name) >= 0;
         }
         s->columns[x] = data + off;
     }
     snprintf(e->name, sizeof e->name, "%s", name);
     e->data = data;
+    return true;
+}
+
+int r_sprite_num(const char *name)
+{
+    for (int i = 0; i < numsprites; i++)
+        if (strcmp(sprites[i].name, name) == 0)
+            return i;
+    if (numsprites == MAX_SPRITES)
+        return fail("too many sprites (%s)", name);
+    if (!read_sprite(&sprites[numsprites], name))
+        return -1;
     return numsprites++;
+}
+
+void r_reload_localized(void)
+{
+    /* Sprites with a version in some language: lang/<code>/sprites/<name>.spr. */
+    for (int i = 0; i < pak_count(); i++) {
+        const char *n = pak_name(i), *slash;
+        if (strncmp(n, "lang/", 5) != 0 || !(slash = strchr(n + 5, '/')) ||
+            strncmp(slash, "/sprites/", 9) != 0)
+            continue;
+        char name[32];
+        snprintf(name, sizeof name, "%s", slash + 9);
+        char *dot = strrchr(name, '.');
+        if (!dot || strcmp(dot, ".spr") != 0)
+            continue;
+        *dot = '\0';
+        for (int k = 0; k < numsprites; k++) {
+            sprite_entry_t fresh;
+            if (strcmp(sprites[k].name, name) != 0 || !read_sprite(&fresh, name))
+                continue;
+            free(sprites[k].sprite.columns);
+            free(sprites[k].data);
+            sprites[k] = fresh;
+        }
+    }
 }
 
 const sprite_t *r_sprite(int num)

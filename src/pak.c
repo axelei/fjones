@@ -143,6 +143,16 @@ int pak_find(const char *name)
     return find_exact(name);
 }
 
+int pak_count(void)
+{
+    return (int)entry_count;
+}
+
+const char *pak_name(int index)
+{
+    return entries[index].name;
+}
+
 uint32_t pak_entry_size(int index)
 {
     return entries[index].size;

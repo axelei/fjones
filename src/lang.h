@@ -98,7 +98,10 @@
     X(TXT_MAP_ITEMS,            "map.items", "dd") \
     X(TXT_MAP_TIME,             "map.time", "dd") \
     X(TXT_MAP_SCORE,            "map.score", "ld") \
-    X(TXT_MAP_KEYS,             "map.keys", "")
+    X(TXT_MAP_KEYS,             "map.keys", "") \
+    X(TXT_TITLE_VERSION,        "title.version", "s") \
+    X(TXT_OPT_LANGUAGE,         "options.language", "") \
+    X(TXT_LANGUAGE_NAME,        "language.name", "")
 
 typedef enum {
     TXT_NONE = -1,
@@ -111,8 +114,14 @@ typedef enum {
 /* Picks the language: `requested` (e.g. from -lang; "es", "es_ES" and
    "es-ES" all work) if given, else the system's, else English. A language
    without a file falls back to English. Loads its texts and points
-   resource lookups at its folder. Returns NULL or an error message. */
+   resource lookups at its folder. Returns NULL or an error message.
+   Called again, it switches language: texts already handed out (a message
+   on screen) stay valid, as every language loaded is kept until
+   lang_shutdown. */
 const char *lang_init(const char *requested);
+/* The languages in DATA.PAK (lang/<code>.ini), English first. */
+int lang_count(void);
+const char *lang_code_at(int index);
 void lang_shutdown(void);
 
 /* The active language's code, e.g. "en". */

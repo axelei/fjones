@@ -27,6 +27,8 @@
 
 const char *menu_init(void);
 void menu_shutdown(void);
+/* Reloads the Help and Story texts, after a change of language. */
+void menu_reload_texts(void);
 
 void menu_open(void);
 void menu_close(void);
@@ -70,10 +72,13 @@ typedef struct {
     bool sound_stereo;
     int resolution;    /* resolution_t (platform.h) */
     int hud_scale;     /* UI_SCALE_* (gfx.h) */
+    char language[8];  /* chosen in the options; "" = the system's */
 } settings_t;
 extern settings_t settings;
 /* Applies the settings and writes them to the file. */
 void game_apply_settings(void);
+/* Switches to a language (lang_code_at): texts, pictures, everything. */
+void game_set_language(const char *code);
 /* While a new resolution waits to be confirmed, the file keeps `res`
    instead (-1: no longer). */
 void game_resolution_on_trial(int res);
