@@ -439,7 +439,9 @@ MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death", 1.0, 0),
             # a head taller than a man
             "beast": ("bst", ("idle", "walk", "attack", "spit"), "death", 1.15, 0),
             # the final boss, drawn on a canvas twice as big: twice a man's height
-            "demon": ("dmn", ("idle", "walk", "attack", "spit"), "death", 1.0, 0, 128)}
+            "demon": ("dmn", ("idle", "walk", "attack", "spit"), "death", 1.0, 0, 128),
+            # short; also drawn red in the game (goblinred): a colour swap
+            "goblin": ("gob", ("idle", "walk", "attack"), "death", 0.8, 0)}
 # PixelLab canvases are centred on a 64-pixel one, feet on its bottom row (a
 # sixth entry above gives another size)
 FOOT = 64
@@ -448,7 +450,8 @@ FOOT = 64
 # doesn't look right mirrored goes here, and gets all_sides in the game.
 ALL_SIDES = set()
 # Animations shown with fewer frames than PixelLab drew: the ones kept.
-KEEP_FRAMES = {("demon", "idle"): (0, 2)}  # breathing in and out
+KEEP_FRAMES = {("demon", "idle"): (0, 2),  # breathing in and out
+               ("goblin", "attack"): (0, 1, 2, 3, 5, 6)}  # not the one lying flat
 
 
 def build_monsters():
@@ -467,7 +470,7 @@ def build_monsters():
         anims = {a: [frames(a, d) for d in DIRECTIONS] for a in rotating}
         for a in anims:
             if (name, a) in KEEP_FRAMES:
-                anims[a] = [[pics[i] for i in KEEP_FRAMES[(name, a)]] for pics in anims[a]]
+                anims[a] = [[pics[i] for i in KEEP_FRAMES[(name, a)]] if pics else [] for pics in anims[a]]
         for old in (DATA / "sprites").glob(f"{prefix}_*.png"):  # no leftovers
             old.unlink()
         death = frames(front, "south")

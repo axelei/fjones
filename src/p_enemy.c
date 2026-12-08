@@ -37,6 +37,14 @@
 #define FUSE         3   /* tics from a barrel's last hit to its blast */
 #define BLAST        128 /* blast damage at the centre, 0 at this distance */
 #define BOSS_EXIT_TICS (5 * 35) /* from the boss's death to the end of the level */
+#define THROW_MIN    160 /* grenadiers throw from this far away... */
+#define THROW_MAX    768 /* ...to this far */
+#define THROW_SPEED  14  /* map units a tic across the ground, up to... */
+#define THROW_TICS   24  /* ...this long a flight at least (higher arcs up close) */
+#define CARELESSCHANCE 64 /* in 256: a careless grenadier throws at another monster */
+#define KEEP_NEAR    224 /* a grenadier backs off when nearer than this... */
+#define KEEP_FAR     448 /* ...and comes closer only from further than this */
+#define SIDESTEP_TICS (3 * 35) /* in between, it sidesteps one way this long */
 #define REACH        (MELEERANGE - 20 * FRACUNIT) /* plus the target's radius */
 #define GRAVITY      ((800 << FRACBITS) / (35 * 35)) /* grenades and lobbed missiles */
 #define RIVALRANGE   (160 * FRACUNIT) /* picks a fight only this close */
@@ -170,9 +178,42 @@ monsterinfo_t demon_info = {
     .attack_sound = SFX_DEMON_ATTACK, .pain_sound = SFX_DEMON_PAIN, .death_sound = SFX_DEMON_DEATH,
 };
 
+/* The goblin: a grinning green rocker in sunglasses who throws hand
+   grenades, not very well. They land around you rather than on you, and
+   bounce and roll before they go off: keep moving. It keeps its distance,
+   and leaves its spare grenades when it dies. It doesn't care much who it
+   hits, either: one throw in four goes at some other monster that is up
+   and about, if there is one in range. The red one (goblinred, its green
+   swapped for red, no sprites of its own) is a worse shot still, but
+   only throws at you. */
+monsterinfo_t goblin_info = {
+    .health = 40, .speed = 8, .attack_frame = 3, .ranged = true, .aim_error = 16,
+    .careless = true, .drop = "grenades",
+    .idle   = { "gob_idle",   4, 10, true },
+    .walk   = { "gob_walk",   4, 4,  true },
+    .attack = { "gob_attack", 6, 4,  true },
+    .death  = { "gob_die",    7, 5,  false },
+    .sight_sound = SFX_GOBLIN_SIGHT, .active_sound = SFX_GOBLIN_ACTIVE,
+    .attack_sound = SFX_GOBLIN_THROW, .pain_sound = SFX_GOBLIN_PAIN,
+    .death_sound = SFX_GOBLIN_DEATH,
+};
+
+monsterinfo_t goblinred_info = {
+    .health = 40, .speed = 8, .attack_frame = 3, .ranged = true, .aim_error = 24,
+    .drop = "grenades",
+    .idle   = { "gob_idle",   4, 10, true },
+    .walk   = { "gob_walk",   4, 4,  true },
+    .attack = { "gob_attack", 6, 4,  true },
+    .death  = { "gob_die",    7, 5,  false },
+    .sight_sound = SFX_GOBLIN_SIGHT, .active_sound = SFX_GOBLIN_ACTIVE,
+    .attack_sound = SFX_GOBLIN_THROW, .pain_sound = SFX_GOBLIN_PAIN,
+    .death_sound = SFX_GOBLIN_DEATH,
+};
+
 static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &dog_info, &gazer_info,
                                            &cyborg_info, &cyborgred_info, &beast_info,
-                                           &beastgrey_info, &demon_info };
+                                           &beastgrey_info, &demon_info, &goblin_info,
+                                           &goblinred_info };
 
 static bool resolve(anim_t *a, char *error, size_t size)
 {
@@ -437,6 +478,8 @@ static bool wants_to_shoot(const mobj_t *mo)
         return false;
     if (mo->info->monster->boss)
         return p_random() < 160; /* volleys at any range, most of the time */
+    if (mo->info->monster->aim_error) /* a grenadier: in throwing range, half the time */
+        return dist >= THROW_MIN * FRACUNIT && dist <= THROW_MAX * FRACUNIT && p_random() < 128;
     int d = (dist >> FRACBITS) - 192; /* no melee attack, so it fires more */
     if (d > 200)
         d = 200;
@@ -448,6 +491,45 @@ static bool in_reach(const mobj_t *mo)
     const mobj_t *t = mo->target;
     return approx_distance(t->x - mo->x, t->y - mo->y) < REACH + t->radius &&
            p_check_sight(mo, t);
+}
+
+/* Another monster up and about (chasing or attacking, not idle or
+   wandering) in throwing range and in sight, picked at random; NULL if
+   none. */
+static const mobj_t *active_other(const mobj_t *mo)
+{
+    const mobj_t *pick = NULL;
+    int seen = 0;
+    for (const mobj_t *t = mobjs; t; t = t->next) {
+        if (t == mo || !t->info->monster || !alive(t) ||
+            (t->mstate != MS_CHASE && t->mstate != MS_ATTACK))
+            continue;
+        fixed_t dist = approx_distance(t->x - mo->x, t->y - mo->y);
+        if (dist < THROW_MIN * FRACUNIT || dist > THROW_MAX * FRACUNIT || !p_check_sight(mo, t))
+            continue;
+        if (p_random() % ++seen == 0) /* each of the ones seen equally likely */
+            pick = t;
+    }
+    return pick;
+}
+
+/* A grenadier keeps to a middle distance from its target: it comes
+   closer from far away, backs off when too near, and in between sidesteps
+   one way or the other (each for a few seconds), so it is hard to pin
+   down. */
+static void keep_distance(mobj_t *mo)
+{
+    const mobj_t *t = mo->target;
+    fixed_t dx = t->x - mo->x, dy = t->y - mo->y;
+    fixed_t dist = approx_distance(dx, dy);
+    if (dist > KEEP_FAR * FRACUNIT) {
+        walk_towards(mo, t->x, t->y);
+    } else if (dist < KEEP_NEAR * FRACUNIT) {
+        walk_towards(mo, mo->x - dx, mo->y - dy); /* straight away */
+    } else {
+        bool left = (((unsigned)(mo->spawnx >> FRACBITS) + leveltime / SIDESTEP_TICS) & 1) != 0;
+        walk_towards(mo, mo->x + (left ? -dy : dy), mo->y + (left ? dx : -dx));
+    }
 }
 
 /* A lobber decides to spit: at mid range only, seeing the target, and on
@@ -552,7 +634,10 @@ static void frame_action(mobj_t *mo)
             set_anim(mo, &m->spit);
             break;
         }
-        walk_towards(mo, mo->target->x, mo->target->y);
+        if (m->aim_error)
+            keep_distance(mo);
+        else
+            walk_towards(mo, mo->target->x, mo->target->y);
         /* Now and then a growl (its own dice: the game doesn't change). */
         if (sound_chance(3))
             sound_start(mo, (sfx_id)m->active_sound);
@@ -578,7 +663,21 @@ static void frame_action(mobj_t *mo)
             sound_start(mo, (sfx_id)m->attack_sound);
             int range = m->damage_max - m->damage_min + 1;
             int damage = m->damage_min + p_random() % range;
-            if (m->missile) {
+            if (m->aim_error) {
+                /* A careless one now and then throws at some other monster
+                   that is up and about instead (it keeps its own target;
+                   the other will come for it). */
+                const mobj_t *at = mo->target;
+                if (m->careless && p_random() < CARELESSCHANCE) {
+                    const mobj_t *other = active_other(mo);
+                    if (other) {
+                        at = other;
+                        face(mo, other);
+                    }
+                }
+                p_throw_grenade(mo, at, m->aim_error);
+                mo->movecount = 4 + (p_random() & 7);
+            } else if (m->missile) {
                 p_spawn_missile(mo, mo->target, p_find_mobjinfo(m->missile), damage);
                 mo->movecount = 2 + (p_random() & 7);
             } else if (m->ranged) {
@@ -911,12 +1010,12 @@ void p_run_missiles(void)
 #define GRENADE_FUSE    (35 * 5 / 2)
 #define GRENADE_Z       (32 * FRACUNIT) /* launched from this high */
 
-void p_spawn_grenade(mobj_t *source, angle_t angle, fixed_t slope)
+mobj_t *p_spawn_grenade(mobj_t *source, angle_t angle, fixed_t slope)
 {
     const mobjinfo_t *info = p_find_mobjinfo("grenade");
     mobj_t *mo = info ? p_spawn_mobj(source->x, source->y, info) : NULL;
     if (!mo)
-        return;
+        return NULL;
     mo->z = source->z + GRENADE_Z;
     if (mo->z + mo->height > mo->ceilingz)
         mo->z = mo->ceilingz - mo->height;
@@ -928,6 +1027,32 @@ void p_spawn_grenade(mobj_t *source, angle_t angle, fixed_t slope)
     mo->waittics = GRENADE_FUSE;
     mo->movecount = 0;       /* 1 once it has left the owner, who can then set it off */
     mo->tics = info->anim_tics;
+    return mo;
+}
+
+/* A grenade thrown by hand to land at the target, give or take: the way
+   turned by up to `error` degrees either way, the distance up to twice
+   that in percent short or long. It flies at least THROW_TICS tics, faster
+   the further it goes, then bounces and rolls like any grenade. */
+void p_throw_grenade(mobj_t *source, const mobj_t *target, int error)
+{
+    mobj_t *mo = p_spawn_grenade(source, 0, 0);
+    if (!mo)
+        return;
+    int turn = (p_random() - p_random()) * error / 255; /* degrees */
+    angle_t angle = vector_to_angle(target->x - source->x, target->y - source->y) +
+                    (angle_t)(turn * (int)(ANG45 / 45));
+    fixed_t dist = approx_distance(target->x - source->x, target->y - source->y);
+    dist += (fixed_t)((int64_t)dist * ((p_random() - p_random()) * 2 * error / 255) / 100);
+    int tics = (dist / FRACUNIT) / THROW_SPEED;
+    if (tics < THROW_TICS)
+        tics = THROW_TICS;
+    fixed_t speed = dist / tics;
+    mo->angle = angle;
+    mo->momx = fixed_mul(speed, finecosine[angle >> ANGLETOFINESHIFT]);
+    mo->momy = fixed_mul(speed, finesine[angle >> ANGLETOFINESHIFT]);
+    fixed_t dz = target->z - mo->z;
+    mo->momz = dz / tics + GRENADE_GRAVITY * (tics + 1) / 2;
 }
 
 static void grenade_explode(mobj_t *mo)

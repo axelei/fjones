@@ -80,6 +80,15 @@ typedef struct monsterinfo_s {
        several patterns, blasts don't push it, it groans only now and then
        when hurt, and the level ends a few seconds after it dies. */
     bool boss;
+    /* A grenadier: its ranged attack is a grenade thrown to land at the
+       target, out by up to aim_error degrees either way and up to twice
+       that in percent short or long. It throws from THROW_MIN to THROW_MAX
+       away, and keeps to a middle distance: it comes closer only from
+       beyond KEEP_FAR, backs off when nearer than KEEP_NEAR, and in
+       between sidesteps. */
+    int aim_error;
+    bool careless;      /* a grenadier that now and then throws at another
+                           active monster instead */
     anim_t idle, walk, attack, death, spit;
     /* Sounds (sfx_id, sound.h): on seeing the player, now and then while
        chasing, on attacking, when hurt, on dying. */
@@ -264,7 +273,7 @@ void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage);
 
 /* p_enemy.c */
 extern monsterinfo_t zombie_info, cop_info, dog_info, gazer_info, cyborg_info, cyborgred_info,
-    beast_info, beastgrey_info, demon_info;
+    beast_info, beastgrey_info, demon_info, goblin_info, goblinred_info;
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);
 /* Sets up a monster just spawned from the map. */
@@ -278,6 +287,9 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage);
 void p_run_explosives(void);
 /* Fires a missile of type `info` from `source` at the target's middle. */
 void p_spawn_missile(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, int damage);
+/* A hand grenade thrown to land at the target, off by up to `error`
+   degrees (and twice that in percent of the distance). */
+void p_throw_grenade(mobj_t *source, const mobj_t *target, int error);
 /* The same, turned `turn` from straight at the target. */
 void p_spawn_missile_turned(mobj_t *source, const mobj_t *target, const mobjinfo_t *info,
                             int damage, angle_t turn);
@@ -288,7 +300,7 @@ void p_spawn_lob(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, i
 void p_run_missiles(void);
 /* Fires a grenade from `source` along angle, its throw tilted by `slope`
    (rise per unit, from auto-aim; 0 for the usual arc). */
-void p_spawn_grenade(mobj_t *source, angle_t angle, fixed_t slope);
+mobj_t *p_spawn_grenade(mobj_t *source, angle_t angle, fixed_t slope);
 /* Fires a missile straight ahead from the gun, tilted up or down by `slope`. */
 void p_spawn_player_missile(mobj_t *source, angle_t angle, fixed_t slope, const mobjinfo_t *info,
                             int damage);

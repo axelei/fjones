@@ -633,7 +633,7 @@ the decorations `skeleton`, `bones` (the only one that doesn't block), `skullpol
 `firebarrel`, `cone`, `hydrant`, `crate`, `tires`, `newsbox`, `flamingo`,
 `micstand`, `guitar`, `drums`, `tv`, `plant`, `cooler` and the trees `deadtree`,
 `deadtree2`, `oak`, `palm` (about 110-120 units tall: for outdoor areas),
-the monsters `zombie`, `cop`, `dog`, `gazer`, `cyborg`, `cyborgred`, `beast`, `beastgrey` and the final boss `demon` (their `angle` is the way it first faces), and pickups: `turkey` (a roast turkey, +25 health; `medkit`, its old name, still works), `beer` (a can, +1 health), the treasures `bills` (a wad of bills, 50 points), `coins` (a heap of gold coins, 100), `moneybag` (a sack of money, 250) and `goldbar` (a gold bar, 500), which only add score, `clip` (10 bullets), `shells` (4
+the monsters `zombie`, `cop`, `dog`, `gazer`, `cyborg`, `cyborgred`, `beast`, `beastgrey`, `goblin`, `goblinred` and the final boss `demon` (their `angle` is the way it first faces), and pickups: `turkey` (a roast turkey, +25 health; `medkit`, its old name, still works), `beer` (a can, +1 health), the treasures `bills` (a wad of bills, 50 points), `coins` (a heap of gold coins, 100), `moneybag` (a sack of money, 250) and `goldbar` (a gold bar, 500), which only add score, `clip` (10 bullets), `shells` (4
 shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `smg` (the submachine gun plus 20 bullets, or just the bullets),
 `glauncher` (the grenade launcher plus 5 grenades, or just the
@@ -793,6 +793,8 @@ attacking or dead:
 | Red cyborg | `cyborgred` | 60 | shotgun, any range: 3 pellets | 3-15 each | 250 | `shells` |
 | Beast | `beast` | 250 | claws; acid lobbed from 160-448 units | 10-30; acid 5-12 + splash up to 24 | 400 | - |
 | Grey beast | `beastgrey` | 250 | claws only | 10-30 | 400 | - |
+| Goblin | `goblin` | 40 | hand grenades from 160-768 units, poor aim; now and then at other monsters | blast up to 128 | 150 | `grenades` |
+| Red goblin | `goblinred` | 40 | hand grenades from 160-768 units, poorer aim | blast up to 128 | 150 | `grenades` |
 | Demon (boss) | `demon` | 8000 | plasma volleys, any range; acid lobbed from 160-512 units | 8-20 a ball; acid 8-16 + splash up to 24 | 5000 | - |
 
 The red cyborg has no sprites of its own: it is the cyborg drawn with a
@@ -822,16 +824,7 @@ arrives.
 The demon is the final boss: a red giant with wings and horns, twice a
 man's height (radius 40, 120 tall, drawn on PixelLab's 128-pixel canvas
 instead of the usual 64). Its sprites are big, so it breathes in two
-frames instead of four.
-
-Every monster is drawn from the front, the back and its left side only
-(rotations 0-4): its right side (5-7) is the left one shown mirrored
-(`SPR_FLIP` in the renderer), as in Doom. That saves three sprites in
-eight: 541 monster sprites instead of 860, about 1.1 MB less in memory. A
-monster that doesn't look right mirrored can be drawn all round instead
-(`ALL_SIDES` in `tools/build_art.py`, `all_sides` in its animations); none
-needs it so far (the cop and the cyborgs just hold the pistol in the other
-hand on their right side). It walks 12 units a step, a step every 6 tics,
+frames instead of four. It walks 12 units a step, a step every 6 tics,
 and shoots big, slow (13 units a tic) balls of red plasma in volleys,
 picking one pattern each time: a fan of five spread 11.25 degrees apart,
 three aimed one after the other (each at where you are then), or a ring
@@ -842,6 +835,30 @@ acid instead. Blasts don't push it, and it groans only at one hit in six.
 fire, most of a full load). Five seconds after it dies the level is over
 (`boss` in its monster info; the countdown is kept in saves), and on the
 last level that is the end of the game.
+
+The goblins are grinning rockers in sunglasses who throw hand grenades,
+the same ones as the player's launcher (they bounce, roll and go off alike), not very well:
+each throw is aimed to land at its target, but the way is off by up to
+16 degrees either way and the distance by up to 32% short or long (the
+red goblin, `goblinred`, a colour swap of the green one with no sprites
+of its own: 24 degrees and 48%). They throw from 160 to 768 units away,
+half the time they could, and keep to a middle distance: closer from
+beyond 448 units, backing straight off when nearer than 224, and in
+between sidestepping, a few seconds one way and then the other. The green
+one doesn't care much who it hits: one throw in four goes at some other
+monster that is up and about (chasing or attacking, not idle), if one is
+in range and in sight; the red one only throws at you. Both leave their
+spare grenades when they die. PixelLab's throw has a frame with the
+goblin lying almost flat, which is left out (`KEEP_FRAMES`).
+
+Every monster is drawn from the front, the back and its left side only
+(rotations 0-4): its right side (5-7) is the left one shown mirrored
+(`SPR_FLIP` in the renderer), as in Doom. That saves three sprites in
+eight: 541 monster sprites instead of 860, about 1.1 MB less in memory. A
+monster that doesn't look right mirrored can be drawn all round instead
+(`ALL_SIDES` in `tools/build_art.py`, `all_sides` in its animations); none
+needs it so far (the cop and the cyborgs just hold the pistol in the other
+hand on their right side). The goblins, added since, are another 77.
 
 The zombie, the cop, the cyborgs and the gazer (which floats, but over the same ground) walk 8 units a step, a step every 5 tics; the dog runs 10 units a
 step, a step every 3 tics (about twice as fast), and bites a little quicker. On the 486 profile

@@ -1,0 +1,13 @@
+# Colour swap built by mkpak.py into a 256-byte table: things of a type
+# with translation TR_GOBRED (the red goblin) are drawn through it. Each
+# colour whose hue is in "from" becomes the colour of the same brightness
+# among the "to" hues: "strong" for a colour of at least "strong_saturation",
+# "weak" for a greyer one. All other colours are kept: here its green skin
+# turns red, its jacket, jeans, hair and sunglasses stay as they are.
+palette = palette.pal
+from = 65-170
+min_saturation = 0.15
+min_value = 0.05
+strong = 354-6
+strong_saturation = 0.4
+weak = 6-20
