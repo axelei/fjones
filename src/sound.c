@@ -32,7 +32,10 @@ typedef struct {
 
 static const sfx_def_t defs[NUM_SFX] = {
     [SFX_PISTOL]         = { "pistol",         64,  110 },
+    [SFX_SMG]            = { "smg",            64,  105 },
     [SFX_SHOTGUN]        = { "shotgun",        64,  120 },
+    [SFX_PLASMA]         = { "plasma",         64,  110 },
+    [SFX_PLASMA_HIT]     = { "plasma_hit",     64,  115 },
     [SFX_SHOTGUN_PUMP]   = { "shotgun_pump",   64,  90 },
     [SFX_KNIFE_SWING]    = { "knife_swing",    64,  90 },
     [SFX_KNIFE_HIT]      = { "knife_hit",      64,  110 },
@@ -43,6 +46,7 @@ static const sfx_def_t defs[NUM_SFX] = {
     [SFX_OOF]            = { "oof",            96,  90 },
     [SFX_ITEM_PICKUP]    = { "item_pickup",    78,  90 },
     [SFX_WEAPON_PICKUP]  = { "weapon_pickup",  78,  100 },
+    [SFX_TREASURE_PICKUP] = { "treasure_pickup", 64, 110 },
     [SFX_KEY_PICKUP]     = { "key_pickup",     78,  100 },
     [SFX_LOCKED]         = { "locked",         78,  90 },
     [SFX_DOOR_OPEN]      = { "door_open",      100, 100 },

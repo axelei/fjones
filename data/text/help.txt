@@ -7,7 +7,7 @@ ALT + LEFT / RIGHT: step sideways
 SHIFT (held): run, or walk if ALWAYS RUN is on
 CTRL: fire
 SPACE or E: open doors, ride lifts
-1 2 3 4: knife, pistol, shotgun, grenade launcher
+1 to 6: knife, pistol, shotgun, submachine gun, grenade launcher, plasma blaster
 ESC: menu (the game waits)
 TAB: map (the game waits). ARROWS move it, W / S zoom, HOME finds you, END shows it all
 F5: change the detail level
@@ -18,11 +18,11 @@ PLAYING
 
 Find the exit of each level and use it. Some doors are locked: the red or yellow keycard opens them, and keycards are only good in the level where you found them.
 
-Zombies hit hard up close, and zombie dogs are on you twice as fast. Mutant policemen shoot from far away: keep moving and use the corners. Gazers spit balls of energy that you can see coming: step aside. Your shots aim up and down on their own, so just turn towards your target.
+Zombies hit hard up close, and zombie dogs are on you twice as fast. Mutant policemen shoot from far away: keep moving and use the corners. Gazers spit balls of energy that you can see coming: step aside. They leave plasma packs behind. Your shots aim up and down on their own, so just turn towards your target.
 
 Barrels explode when shot. The blast hurts everything near it, you included, and throws things around. One barrel can set off the next.
 
-Medkits give back 25 health. Clips give bullets, shell boxes give shells. Grenade crates give grenades. The shotgun and the grenade launcher are hidden somewhere in the levels. Grenades bounce, and blow up when they touch someone or after 2.5 seconds; don't stand too close.
+Roast turkeys give back 25 health, cans of beer 1. Bills, gold coins, sacks of money and gold bars only add to your score. Clips give bullets, shell boxes give shells. Grenade crates give grenades, plasma packs plasma. The shotgun, the submachine gun, the grenade launcher and the plasma blaster are hidden somewhere in the levels. The submachine gun fires the pistol's bullets, much faster. The plasma blaster fires fast bolts that burst in a small blast: not too close to walls. Grenades bounce, and blow up when they touch someone or after 2.5 seconds; don't stand too close.
 
 What you carry stays with you from one level to the next. If you die, you start the level again with what you had when you entered it.
 

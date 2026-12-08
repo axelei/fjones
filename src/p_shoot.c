@@ -375,12 +375,13 @@ void p_fire_weapon(player_t *pl)
         sound_start(mo, r > 0 ? SFX_KNIFE_HIT : r == 0 ? SFX_KNIFE_WALL : SFX_KNIFE_SWING);
         break;
     }
-    case WP_PISTOL: {
+    case WP_PISTOL:
+    case WP_SMG: {
         /* Accurate when tapped, wandering when the trigger is held. */
         fixed_t aim = aim_slope(mo, mo->angle, MISSILERANGE);
         shoot(mo, mo->angle + (pl->attacktics > 8 ? spread(17) : 0), aim + spread(3),
               MISSILERANGE, 5 * (p_random() % 3 + 1), "puff");
-        sound_start(mo, SFX_PISTOL);
+        sound_start(mo, pl->stats.readyweapon == WP_SMG ? SFX_SMG : SFX_PISTOL);
         p_noise_alert();
         break;
     }
@@ -391,6 +392,17 @@ void p_fire_weapon(player_t *pl)
             slope = 0;
         p_spawn_grenade(mo, mo->angle, slope);
         sound_start(mo, SFX_GLAUNCHER);
+        p_noise_alert();
+        break;
+    }
+    case WP_PLASMA: {
+        /* Fast bolts that burst in a small blast where they hit. */
+        fixed_t slope;
+        if (!aim(mo, mo->angle, MISSILERANGE, &slope))
+            slope = 0;
+        p_spawn_player_missile(mo, mo->angle, slope, p_find_mobjinfo("plasmabolt"),
+                               5 * (p_random() % 4 + 1));
+        sound_start(mo, SFX_PLASMA);
         p_noise_alert();
         break;
     }

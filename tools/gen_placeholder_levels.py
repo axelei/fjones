@@ -291,9 +291,9 @@ def room_things(room, rng, start_facing, is_goal):
         things.append({"type": "barrel", "x": room.x0 + 16, "y": room.y0 + 16})
     if room.platform and rng.random() < 0.5:
         c = room.feature // 2 + 32
-        things.append({"type": "medkit", "x": room.x0 + c, "y": room.y0 + c})
+        things.append({"type": "turkey", "x": room.x0 + c, "y": room.y0 + c})
     elif rng.random() < 0.2 and not is_start and not is_goal:
-        things.append({"type": "medkit", "x": room.cx + 64, "y": room.cy + 64})
+        things.append({"type": "turkey", "x": room.cx + 64, "y": room.cy + 64})
     if not is_start and rng.random() < 0.3:
         things.append({"type": "clip", "x": room.cx + 80, "y": room.cy - 80})
     if not is_start and rng.random() < 0.2:

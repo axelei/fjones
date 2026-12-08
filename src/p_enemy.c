@@ -70,8 +70,8 @@ monsterinfo_t dog_info = {
 /* The gazer: a floating head with tentacles. It fights like the cop, but
    spits energy balls that fly at their own speed and can be dodged. */
 monsterinfo_t gazer_info = {
-    .health = 20, .speed = 8, .attack_frame = 2, .damage_min = 5, .damage_max = 20,
-    .ranged = true, .missile = "energyball",
+    .health = 100, .speed = 8, .attack_frame = 2, .damage_min = 5, .damage_max = 20,
+    .ranged = true, .missile = "energyball", .drop = "plasmapack",
     .idle   = { "gaz_idle",   4, 10, true },
     .walk   = { "gaz_walk",   4, 5,  true },
     .attack = { "gaz_attack", 4, 6,  true },
@@ -553,10 +553,39 @@ void p_spawn_missile(mobj_t *source, const mobj_t *target, const mobjinfo_t *inf
     mo->tics = info->anim_tics;
 }
 
+static void burst(mobj_t *mo, mobj_t *hit);
+
+void p_spawn_player_missile(mobj_t *source, angle_t angle, fixed_t slope, const mobjinfo_t *info,
+                            int damage)
+{
+    mobj_t *mo = info ? p_spawn_mobj(source->x, source->y, info) : NULL;
+    if (!mo)
+        return;
+    mo->z = source->z + 32 * FRACUNIT - mo->height / 2; /* from the gun */
+    if (mo->z + mo->height > mo->ceilingz)
+        mo->z = mo->ceilingz - mo->height;
+    mo->angle = angle;
+    fixed_t speed = info->speed * FRACUNIT;
+    mo->momx = fixed_mul(speed, finecosine[angle >> ANGLETOFINESHIFT]);
+    mo->momy = fixed_mul(speed, finesine[angle >> ANGLETOFINESHIFT]);
+    mo->momz = fixed_mul(speed, slope);
+    mo->target = source;
+    mo->health = damage;
+    mo->tics = info->anim_tics;
+    /* Half a step out at once (as in Doom), so it is not drawn from inside
+       the shooter's eye; right against a wall it bursts there. */
+    mobj_t *thing;
+    mo->z += mo->momz / 2;
+    if (!p_missile_move(mo, mo->x + mo->momx / 2, mo->y + mo->momy / 2, &thing))
+        burst(mo, thing);
+}
+
 static void burst(mobj_t *mo, mobj_t *hit)
 {
     if (hit && (hit->flags & MF_SHOOTABLE))
         p_damage_mobj(hit, mo->target, mo->health);
+    if (mo->info->splash)
+        radius_attack(mo, mo->target, mo->info->splash);
     if (mo->info->burst)
         p_spawn_effect(mo->x, mo->y, mo->z + mo->height / 2, p_find_mobjinfo(mo->info->burst));
     sound_start(mo, (sfx_id)mo->info->burst_sound);

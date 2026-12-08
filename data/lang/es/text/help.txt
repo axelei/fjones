@@ -7,7 +7,7 @@ ALT + IZQUIERDA / DERECHA: paso lateral
 MAYÚSCULAS (pulsada): correr, o andar si CORRER SIEMPRE está activado
 CTRL: disparar
 ESPACIO o E: abrir puertas, subir a montacargas
-1 2 3 4: cuchillo, pistola, escopeta, lanzagranadas
+1 a 6: cuchillo, pistola, escopeta, subfusil, lanzagranadas, bláster de plasma
 ESC: menú (el juego espera)
 TAB: mapa (el juego espera). FLECHAS para moverlo, W / S para el zoom, INICIO te busca, FIN lo enseña entero
 F5: cambiar el nivel de detalle
@@ -18,11 +18,11 @@ CÓMO SE JUEGA
 
 Encuentra la salida de cada nivel y úsala. Algunas puertas están cerradas: las abre la tarjeta roja o la amarilla, y las tarjetas solo sirven en el nivel donde las encontraste.
 
-Los zombis pegan fuerte de cerca, y los perros zombi te alcanzan el doble de rápido. Los policías mutantes disparan desde lejos: no te quedes quieto y aprovecha las esquinas. Los ojos flotantes escupen bolas de energía que ves venir: apártate. Tus disparos apuntan arriba y abajo solos; basta con girar hacia el objetivo.
+Los zombis pegan fuerte de cerca, y los perros zombi te alcanzan el doble de rápido. Los policías mutantes disparan desde lejos: no te quedes quieto y aprovecha las esquinas. Los ojos flotantes escupen bolas de energía que ves venir: apártate. Dejan paquetes de plasma. Tus disparos apuntan arriba y abajo solos; basta con girar hacia el objetivo.
 
 Los barriles explotan si les disparas. La explosión hace daño a todo lo que esté cerca, a ti también, y lanza las cosas por los aires. Un barril puede hacer estallar el siguiente.
 
-Los botiquines devuelven 25 de salud. Los cargadores dan balas y las cajas de cartuchos, cartuchos. Las cajas de granadas dan granadas. La escopeta y el lanzagranadas están escondidos en algún nivel. Las granadas rebotan y estallan al tocar a alguien o a los 2,5 segundos; no te quedes demasiado cerca.
+Los pavos asados devuelven 25 de salud, y las latas de cerveza 1. Los billetes, las monedas de oro, los sacos de dinero y los lingotes de oro solo suman puntos. Los cargadores dan balas y las cajas de cartuchos, cartuchos. Las cajas de granadas dan granadas, y los paquetes de plasma, plasma. La escopeta, el subfusil, el lanzagranadas y el bláster de plasma están escondidos en algún nivel. El subfusil dispara las balas de la pistola, mucho más rápido. El bláster de plasma dispara rayos rápidos que estallan en una pequeña explosión: no dispares pegado a la pared. Las granadas rebotan y estallan al tocar a alguien o a los 2,5 segundos; no te quedes demasiado cerca.
 
 Lo que llevas te acompaña de un nivel al siguiente. Si mueres, empiezas el nivel otra vez con lo que tenías al entrar.
 

@@ -27,6 +27,17 @@ static const weaponframe_t shotgun_frames[] = {
     { "w_sgun4", 7, false, 0 }, { "w_sgun3", 6, false, 0 }, { "w_sgun", 5, false, 0 },
 };
 
+/* The submachine gun: like the pistol, but a shot every 4 tics (almost
+   9 a second) for as long as the trigger is held. */
+static const weaponframe_t smg_frames[] = {
+    { "w_smg2", 2, true, 0 }, { "w_smg", 2, false, 0 },
+};
+
+/* The plasma blaster: a bolt every 3 tics (almost 12 a second). */
+static const weaponframe_t plasma_frames[] = {
+    { "w_plas2", 2, true, 0 }, { "w_plas", 1, false, 0 },
+};
+
 /* Fires, kicks, breaks open to take the next grenade (0.6 s, as Quake's). */
 static const weaponframe_t launcher_frames[] = {
     { "w_gl", 2, false, 0 }, { "w_gl2", 6, true, 0 }, { "w_gl3", 9, false, SFX_GLAUNCHER_LOAD },
@@ -39,12 +50,12 @@ const weaponinfo_t weaponinfo[NUMWEAPONS] = {
     { "KNIFE",   AM_NONE,    0, "w_knife",  FRAMES(knife_frames),   NULL,       0 },
     { "PISTOL",  AM_BULLETS, 1, "w_pistol", FRAMES(pistol_frames),  "w_pflash", 5 },
     { "SHOTGUN", AM_SHELLS,  2, "w_sgun",   FRAMES(shotgun_frames), "w_sflash", 5 },
+    { "SUBMACHINE GUN", AM_BULLETS, 1, "w_smg", FRAMES(smg_frames), "w_smgflash", 2 },
     { "GRENADE LAUNCHER", AM_GRENADES, 1, "w_gl", FRAMES(launcher_frames), "w_glflash", 4 },
-    { NULL, AM_NONE, 0, NULL, NULL, 0, NULL, 0 },
-    { NULL, AM_NONE, 0, NULL, NULL, 0, NULL, 0 },
+    { "PLASMA BLASTER", AM_PLASMA, 1, "w_plas", FRAMES(plasma_frames), "w_plasflash", 2 },
 };
 
-const int maxammo[NUMAMMO] = { 200, 50, 50 };
+const int maxammo[NUMAMMO] = { 200, 50, 50, 300 };
 
 /* Resolved sprite numbers. */
 static int ready_sprite[NUMWEAPONS], flash_sprite[NUMWEAPONS];
@@ -237,6 +248,26 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         return true;
     case PICKUP_GRENADES:
         return give_ammo(s, AM_GRENADES, info->amount);
+    case PICKUP_TREASURE:
+        return true; /* the score is added by whoever picks it up */
+    case PICKUP_SMG:
+        if (s->weaponowned[WP_SMG])
+            return give_ammo(s, AM_BULLETS, info->amount);
+        s->weaponowned[WP_SMG] = true;
+        give_ammo(s, AM_BULLETS, info->amount);
+        pl->pendingweapon = WP_SMG;
+        pl->bonustics = BONUSTICS;
+        return true;
+    case PICKUP_PLASMA:
+        return give_ammo(s, AM_PLASMA, info->amount);
+    case PICKUP_PLASMAGUN:
+        if (s->weaponowned[WP_PLASMA])
+            return give_ammo(s, AM_PLASMA, info->amount);
+        s->weaponowned[WP_PLASMA] = true;
+        give_ammo(s, AM_PLASMA, info->amount);
+        pl->pendingweapon = WP_PLASMA;
+        pl->bonustics = BONUSTICS;
+        return true;
     case PICKUP_LAUNCHER:
         if (s->weaponowned[WP_LAUNCHER])
             return give_ammo(s, AM_GRENADES, info->amount);

@@ -21,7 +21,9 @@
 #include "render.h"
 
 #define SAVE_MAGIC   "FJSV"
-#define SAVE_VERSION 2 /* 2: grenades, a third ammo type */
+#define SAVE_VERSION 3 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
+                          the plasma blaster in 6, plasma, a fourth ammo type */
+#define SAVE_OLDEST  2 /* still loaded: the launcher moves from slot 4 to 5 */
 #define NAME_LEN     16 /* thing type names, stored padded */
 #define MAP_TAG      "MAP1" /* optional section at the end: the walls seen */
 
@@ -203,15 +205,29 @@ static void rbytes(void *p, size_t n)
     in += n;
 }
 
+static int version; /* of the save being read */
+
+/* A weapon number as saved in `version`. */
+static int weapon_now(int w)
+{
+    return version == 2 && w == 3 ? WP_LAUNCHER : w;
+}
+
 static void read_stats(player_stats_t *s)
 {
     s->health = r32();
     s->armor = r32();
     for (int i = 0; i < NUMAMMO; i++)
-        s->ammo[i] = r32();
+        s->ammo[i] = version >= 3 || i < AM_PLASMA ? r32() : 0;
+    bool owned[NUMWEAPONS];
     for (int i = 0; i < NUMWEAPONS; i++)
-        s->weaponowned[i] = r32() != 0;
-    s->readyweapon = (weapontype_t)r32();
+        owned[i] = r32() != 0;
+    for (int i = 0; i < NUMWEAPONS; i++)
+        s->weaponowned[i] = false;
+    for (int i = 0; i < NUMWEAPONS; i++)
+        if (owned[i])
+            s->weaponowned[weapon_now(i)] = true;
+    s->readyweapon = (weapontype_t)weapon_now(r32());
     if (s->readyweapon < 0 || s->readyweapon >= NUMWEAPONS)
         read_ok = false;
     s->score = r32();
@@ -244,7 +260,10 @@ static bool read_header(char desc[SAVE_DESC_LEN], int *level)
 {
     char magic[4];
     rbytes(magic, 4);
-    if (!read_ok || memcmp(magic, SAVE_MAGIC, 4) != 0 || r32() != SAVE_VERSION)
+    if (!read_ok || memcmp(magic, SAVE_MAGIC, 4) != 0)
+        return false;
+    version = r32();
+    if (version < SAVE_OLDEST || version > SAVE_VERSION)
         return false;
     rbytes(desc, SAVE_DESC_LEN);
     desc[SAVE_DESC_LEN - 1] = '\0';
@@ -399,7 +418,8 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
     read_stats(&player.stats);
     for (int i = 0; i < NUMCARDS; i++)
         player.cards[i] = r32() != 0;
-    player.pendingweapon = (weapontype_t)r32();
+    int pending = r32();
+    player.pendingweapon = pending == WP_NONE ? WP_NONE : (weapontype_t)weapon_now(pending);
     player.psp.phase = (psp_phase_t)r32();
     player.psp.step = r32();
     player.psp.tics = r32();

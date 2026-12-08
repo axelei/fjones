@@ -31,7 +31,7 @@ placeholder art first. See *Requirements* below for the tools they need.
 | Shift | run (walk, with *always run* on) |
 | Space / E | use (open doors, call lifts, press the exit) |
 | Ctrl | fire (hold to keep firing) |
-| 1-6 | select weapon: 1 knife, 2 pistol, 3 double-barrel shotgun, 4 grenade launcher (5-6 not yet) |
+| 1-6 | select weapon: 1 knife, 2 pistol, 3 double-barrel shotgun, 4 submachine gun, 5 grenade launcher, 6 plasma blaster |
 | F5 | detail: high (320 columns), low (160), potato (80); also in Options |
 | F12 | frame counter on/off |
 | Esc | menu (the game waits); Esc again closes it |
@@ -159,7 +159,8 @@ its own samples, any 1 MB file does for testing.
 
 Guns, the knife, doors, lifts, pickups, the barrels, the player's grunts,
 the zombie's, the cop's, the zombie dog's and the gazer's voices (sighting, growling or radio chatter
-while hunting, attacking, pain, death), the energy ball's burst, plus the menu: 45 sounds in
+while hunting, attacking, pain, death), the energy ball's and the plasma bolt's bursts,
+treasure, plus the menu: 53 sounds in
 `data/sounds/`, generated with ElevenLabs' sound-effects model and trimmed
 to game length. Any 8- or 16-bit WAV dropped there is packed, converted to
 22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all of
@@ -378,10 +379,13 @@ Art that needs arranging has its sources in `art/`, and
   same. The script builds the 26 status bar frames: looking left and right
   by moving pupils and head, and grin and rage at each pain level by laying
   that level's injuries over them.
-- `art/weapons/`: first-person knife, pistol, shotgun and grenade launcher
-  (plus the shotgun and the launcher broken open and being loaded).
-  The launcher's pickup is `art/props/p_glaunch.png`, the grenade crate
-  `p_grenades.png`, and the grenade in flight `art/effects/grenade.png`,
+- `art/weapons/`: first-person knife, pistol, shotgun, submachine gun,
+  grenade launcher and plasma blaster (plus the shotgun and the launcher
+  broken open and being loaded). The submachine gun's pickup is
+  `art/props/p_smg.png`, the plasma blaster's `p_plasgun.png` and the plasma
+  pack `p_plasma.png`; the plasma bolt is `art/effects/plas1-2.png` and its
+  blast `pboom1-4.png`. The launcher's pickup is `art/props/p_glaunch.png`, the grenade crate
+  `p_grenades.png`, the roast turkey `turkey.png` and the can of beer `beer.png` (health), the treasures `bills.png`, `coins.png`, `moneybag.png` and `goldbar.png`, and the grenade in flight `art/effects/grenade.png`,
   which the script turns a quarter at a time into `gren1-4`; the status
   bar's slot 4 icon (`data/hud/arms.png`) is drawn from the pickup. The script makes the swing and recoil
   frames by moving them, draws the muzzle flashes, and extends arms that
@@ -541,10 +545,12 @@ the decorations `skeleton`, `bones` (the only one that doesn't block), `skullpol
 `firebarrel`, `cone`, `hydrant`, `crate`, `tires`, `newsbox`, `flamingo`,
 `micstand`, `guitar`, `drums`, `tv`, `plant`, `cooler` and the trees `deadtree`,
 `deadtree2`, `oak`, `palm` (about 110-120 units tall: for outdoor areas),
-the monsters `zombie`, `cop`, `dog` and `gazer` (their `angle` is the way it first faces), and pickups: `medkit` (+25 health), `clip` (10 bullets), `shells` (4
+the monsters `zombie`, `cop`, `dog` and `gazer` (their `angle` is the way it first faces), and pickups: `turkey` (a roast turkey, +25 health; `medkit`, its old name, still works), `beer` (a can, +1 health), the treasures `bills` (a wad of bills, 50 points), `coins` (a heap of gold coins, 100), `moneybag` (a sack of money, 250) and `goldbar` (a gold bar, 500), which only add score, `clip` (10 bullets), `shells` (4
 shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
-owned), `glauncher` (the grenade launcher plus 5 grenades, or just the
-grenades), `grenades` (5), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
+owned), `smg` (the submachine gun plus 20 bullets, or just the bullets),
+`glauncher` (the grenade launcher plus 5 grenades, or just the
+grenades), `grenades` (5), `plasmagun` (the plasma blaster plus 40 plasma,
+or just the plasma), `plasmapack` (20 plasma), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
 docstring of `tools/mapbuild.py` for all options.
 
 `sky` picks the sky shown over sectors whose ceiling is `"sky"`: any
@@ -557,18 +563,21 @@ four times around the player.
 ### Player and weapons
 
 A new game starts with the knife and the pistol and 50 bullets. The
-shotgun and the grenade launcher are found in the levels. Health, weapons,
-ammo (max 200 bullets, 50 shells, 50 grenades) and score carry over from level to level. Switching weapons lowers
+shotgun, the submachine gun, the grenade launcher and the plasma blaster
+are found in the levels. Health, weapons,
+ammo (max 200 bullets, 50 shells, 50 grenades, 300 plasma) and score carry over from level to level. Switching weapons lowers
 the current one out of view and raises the new one; firing with no ammo
 switches to the best weapon that has some (never the grenade launcher,
 which is only taken up on purpose). Weapons, ammo and frame timings are
-defined in `src/p_weapon.c`; slots 5-6 are reserved for later weapons.
+defined in `src/p_weapon.c`.
 Pickups add to the score. Keycards only count for the level they are found
 in: a new level starts without any.
 
 Shots are traced from gun height (`src/p_shoot.c`) to the first wall,
 floor, ceiling or solid thing within range. The pistol fires one bullet,
 accurate when tapped and wandering a little when the trigger is held; the
+submachine gun (inspired by the MP5) is the same with the same bullets, but
+fires one every 4 tics (almost 9 a second) where the pistol manages 2; the
 shotgun fires 10 pellets spread sideways and a little up and down. Each
 bullet or pellet leaves a puff of smoke where it hits (nothing in the sky).
 The knife reaches 64 units and strikes a spark on whatever it hits. Puffs
@@ -589,6 +598,13 @@ units. It also throws them away from it, an eighth of a unit per tic for
 each point of damage: the player, monsters, and other barrels, which may
 blow up in turn. Monsters killed by a barrel the player set off count for
 the player's score.
+
+The plasma blaster fires a bolt of plasma every 3 tics (almost 12 a
+second), one plasma each: a missile flying 25 units a tic (much faster than
+the gazer's ball), tilted up or down by auto-aim. It bursts like the
+gazer's ball, hurting what it hits by 5-20, and the burst (`pboom1-4`) is a
+small blast like a barrel's, 32 points at its centre and gone at 32 units,
+which can hurt the player too. Plasma packs give 20; gazers drop one.
 
 The grenade launcher throws a grenade on an arc, as in Quake (in map
 units: 600 a second forward, 200 up, gravity 800), one every 0.6 s; it lands
@@ -642,9 +658,10 @@ attacking or dead:
 | Zombie | `zombie` | 20 | melee | 3-15 | 100 | - |
 | Mutant policeman | `cop` | 20 | pistol, any range | 3-15 | 150 | `clip` |
 | Zombie dog | `dog` | 20 | melee (bite) | 3-15 | 100 | - |
-| Gazer | `gazer` | 20 | energy ball, any range | 5-20 | 150 | - |
+| Gazer | `gazer` | 100 | energy ball, any range | 5-20 | 150 | `plasmapack` |
 
-20 health is a shotgun blast or two to four pistol shots. The zombie,
+20 health is a shotgun blast or two to four pistol shots; the gazer's 100
+is about five blasts, ten pistol shots or seven plasma bolts. The zombie,
 the cop and the gazer (which floats, but over the same ground) walk 8 units a step, a step every 5 tics; the dog runs 10 units a
 step, a step every 3 tics (about twice as fast), and bites a little quicker. On the 486 profile
 the monsters take about 0.1 ms per tic when idle, and 2 ms on average with

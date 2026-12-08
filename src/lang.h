@@ -26,14 +26,16 @@
     X(TXT_INTER_NEXT,         "intermission.next",        "d")   \
     X(TXT_WIN_CLEARED,        "win.cleared",              "d")   \
     X(TXT_WIN_SCORE,          "win.score",                "ld")  \
-    X(TXT_PICKUP_MEDKIT,      "pickup.medkit",            "")    \
+    X(TXT_PICKUP_TURKEY,      "pickup.turkey",            "")        X(TXT_PICKUP_BEER,        "pickup.beer",              "")        X(TXT_PICKUP_BILLS,       "pickup.bills",             "")        X(TXT_PICKUP_COINS,       "pickup.coins",             "")        X(TXT_PICKUP_MONEYBAG,    "pickup.moneybag",          "")        X(TXT_PICKUP_GOLDBAR,     "pickup.goldbar",           "")    \
     X(TXT_PICKUP_CLIP,        "pickup.clip",              "")    \
     X(TXT_PICKUP_SHELLS,      "pickup.shells",            "")    \
     X(TXT_PICKUP_SHOTGUN,     "pickup.shotgun",           "")    \
     X(TXT_PICKUP_REDCARD,     "pickup.redcard",           "")    \
     X(TXT_PICKUP_YELLOWCARD,  "pickup.yellowcard",        "")    \
     X(TXT_PICKUP_GRENADES,    "pickup.grenades",          "")    \
-    X(TXT_PICKUP_LAUNCHER,    "pickup.launcher",          "")    \
+    X(TXT_PICKUP_LAUNCHER,    "pickup.launcher",          "")        X(TXT_PICKUP_SMG,         "pickup.smg",               "")    \
+    X(TXT_PICKUP_PLASMAGUN,   "pickup.plasmagun",         "")    \
+    X(TXT_PICKUP_PLASMA,      "pickup.plasmapack",        "")    \
     X(TXT_DOOR_NEED_RED,      "door.need_red",            "")    \
     X(TXT_DOOR_NEED_YELLOW,   "door.need_yellow",         "")    \
     X(TXT_DEATH,              "death.restart",            "")  \

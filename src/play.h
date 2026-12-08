@@ -26,19 +26,21 @@
 #define MF_COUNTITEM  0x200 /* a pickup placed in the map: counts for the items total */
 
 typedef enum {
-    WP_MELEE, WP_PISTOL, WP_SHOTGUN, WP_LAUNCHER, WP_SLOT5, WP_SLOT6,
+    WP_MELEE, WP_PISTOL, WP_SHOTGUN, WP_SMG, WP_LAUNCHER, WP_PLASMA,
     NUMWEAPONS,
     WP_NONE = -1
 } weapontype_t;
 
-typedef enum { AM_BULLETS, AM_SHELLS, AM_GRENADES, NUMAMMO, AM_NONE = -1 } ammotype_t;
+typedef enum { AM_BULLETS, AM_SHELLS, AM_GRENADES, AM_PLASMA, NUMAMMO, AM_NONE = -1 } ammotype_t;
 
 /* Keycards; card = lock - 1 (see LOCK_* in level.h). */
 typedef enum { CARD_RED, CARD_YELLOW, NUMCARDS } card_t;
 
 typedef enum {
     PICKUP_NONE, PICKUP_HEALTH, PICKUP_BULLETS, PICKUP_SHELLS, PICKUP_SHOTGUN,
-    PICKUP_REDCARD, PICKUP_YELLOWCARD, PICKUP_GRENADES, PICKUP_LAUNCHER
+    PICKUP_REDCARD, PICKUP_YELLOWCARD, PICKUP_GRENADES, PICKUP_LAUNCHER,
+    PICKUP_TREASURE, /* only adds its score */
+    PICKUP_SMG, PICKUP_PLASMA, PICKUP_PLASMAGUN
 } pickup_t;
 
 /* A monster animation: sprites/<prefix><frame>_<rotation>.spr, frames from
@@ -89,6 +91,7 @@ typedef struct {
     int speed;
     const char *burst;
     int burst_sound;
+    int splash; /* a blast this strong where it bursts (0: none) */
 } mobjinfo_t;
 
 typedef enum { MS_IDLE, MS_WANDER, MS_CHASE, MS_ATTACK, MS_DEAD } monstate_t;
@@ -252,6 +255,9 @@ void p_run_missiles(void);
 /* Fires a grenade from `source` along angle, its throw tilted by `slope`
    (rise per unit, from auto-aim; 0 for the usual arc). */
 void p_spawn_grenade(mobj_t *source, angle_t angle, fixed_t slope);
+/* Fires a missile straight ahead from the gun, tilted up or down by `slope`. */
+void p_spawn_player_missile(mobj_t *source, angle_t angle, fixed_t slope, const mobjinfo_t *info,
+                            int damage);
 /* Moves, bounces and blows up grenades. */
 void p_run_grenades(void);
 /* A gunshot: wakes up monsters within earshot that the sound can reach. */

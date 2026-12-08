@@ -518,16 +518,6 @@ def spr_barrel(rng):
     return img
 
 
-def spr_medkit(rng):
-    img = Image(24, 16, TRANSPARENT)
-    img.rect(0, 2, 24, 16, P(GRAY, 13))
-    img.rect(0, 15, 24, 16, P(GRAY, 8))
-    img.rect(8, 0, 16, 3, P(GRAY, 9))
-    img.rect(10, 5, 14, 14, P(RED, 11))
-    img.rect(7, 8, 17, 11, P(RED, 11))
-    return img
-
-
 def spr_exit(rng, small, label):
     """The level exit: a terminal with a big button, used to finish. The
     sign widens to fit its label."""
@@ -894,8 +884,7 @@ def main():
     }
     for name, make in art.items():
         write_png(DATA / f"{name}.png", make(rng), palette)
-    sprites = {"lamp": spr_lamp, "column": spr_column, "barrel": spr_barrel,
-               "medkit": spr_medkit}
+    sprites = {"lamp": spr_lamp, "column": spr_column, "barrel": spr_barrel}
     for name, make in sprites.items():
         write_png(DATA / "sprites" / f"{name}.png", make(rng), palette, TRANSPARENT)
     text_images(palette)

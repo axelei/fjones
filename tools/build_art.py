@@ -230,12 +230,16 @@ def weapon_frame(src, arms, dx=0, dy=0):
     return out
 
 
-def flash(like, x, y, r):
+FIRE = ((255, 120, 20), (255, 210, 60), (255, 255, 230), (255, 230, 90))
+PLASMA = ((20, 120, 255), (60, 220, 255), (230, 255, 255), (120, 240, 255))
+
+
+def flash(like, x, y, r, colours=FIRE):
     """A muzzle flash centred on (x, y) of the source picture."""
     out = Pic(like.w, like.h)
     cx, cy = PAD + RIGHT + x, y
-    rings = ((r, (255, 120, 20, 255)), (r * 2 // 3, (255, 210, 60, 255)),
-             (r // 3, (255, 255, 230, 255)))
+    rings = ((r, colours[0] + (255,)), (r * 2 // 3, colours[1] + (255,)),
+             (r // 3, colours[2] + (255,)))
     for rad, c in rings:
         for yy in range(-rad, rad + 1):
             for xx in range(-rad, rad + 1):
@@ -244,7 +248,7 @@ def flash(like, x, y, r):
     for ddx, ddy in ((1, 0), (-1, 0), (0, -1), (1, -1), (-1, -1), (1, 1), (-1, 1)):
         n = r + r // 2 if ddy <= 0 else r
         for t in range(r // 2, n):
-            out.set(cx + ddx * t, cy + ddy * t, (255, 230, 90, 255))
+            out.set(cx + ddx * t, cy + ddy * t, colours[3] + (255,))
     return out
 
 
@@ -289,6 +293,13 @@ def build_weapons():
         weapon_frame(load("shotgun_open"), R), weapon_frame(load("shotgun_load"), LR),
         flash(recoil, 38 + 3, 20 - 8, 13))
 
+    # The submachine gun (inspired by the MP5), both arms leaving at the
+    # bottom: a small kick and a flash at the muzzle on every shot.
+    smg = load("smg")
+    recoil = weapon_frame(smg, (), 2, -4)
+    out["w_smg"], out["w_smg2"], out["w_smgflash"] = fit(LOWER,
+        weapon_frame(smg, ()), recoil, flash(recoil, 25 + 2, 43 - 4, 7))
+
     # The grenade launcher, held pointing up and left like the shotgun; it
     # kicks up on firing, then breaks open to take the next grenade.
     launcher = load("launcher")
@@ -297,6 +308,13 @@ def build_weapons():
         weapon_frame(launcher, R), recoil, weapon_frame(load("launcher_load"), R),
         flash(recoil, 22 + 4, 42 - 10, 10))
 
+    # The plasma blaster, held pointing up and right: a small kick and a
+    # blue flash at the glowing muzzle on every bolt.
+    plasma = load("plasma")
+    recoil = weapon_frame(plasma, (), -2, -3)
+    out["w_plas"], out["w_plas2"], out["w_plasflash"] = fit(LOWER,
+        weapon_frame(plasma, ()), recoil, flash(recoil, 134 - 2, 25 - 3, 8, PLASMA))
+
     for name, pic in out.items():
         pic.save(DATA / "sprites" / f"{name}.png")
     build_arms_icon()
@@ -304,16 +322,24 @@ def build_weapons():
 
 
 def build_arms_icon():
-    """Slot 4 of the status bar's weapon icons (data/hud/arms.png, 24x12
-    a slot, its number on the left) becomes the grenade launcher."""
+    """Slots 4 to 6 of the status bar's weapon icons (data/hud/arms.png,
+    24x12 a slot, its number on the left): the submachine gun, the grenade
+    launcher and the plasma blaster, drawn from their pickups."""
     path = DATA / "hud" / "arms.png"
     arms = Pic.load(path)
-    x0, w, h = 3 * 24 + 7, 24 - 7, 12
-    bg = arms.get(3 * 24 + 23, 0)
+    arms_icon(arms, 3, "p_smg")
+    arms_icon(arms, 4, "p_glaunch")
+    arms_icon(arms, 5, "p_plasgun")
+    arms.save(path)
+
+
+def arms_icon(arms, slot, pickup):
+    x0, w, h = slot * 24 + 7, 24 - 7, 12
+    bg = arms.get(0 * 24 + 23, 0)
     for y in range(h):
         for x in range(w):
             arms.set(x0 + x, y, bg)
-    icon = Pic.load(ART / "props" / "p_glaunch.png")
+    icon = Pic.load(ART / "props" / f"{pickup}.png")
     icon = icon.crop(*icon.bbox())
     icon = scaled(icon, 9)
     if icon.w > w:
@@ -332,7 +358,6 @@ def build_arms_icon():
             r, g, b, a = icon.get(x, y)
             if a >= 128:
                 arms.set(ox + x, oy + y, (brown if r > g + 25 else grey) + (255,))
-    arms.save(path)
 
 
 # --- props ---------------------------------------------------------------------------
@@ -349,8 +374,13 @@ PROPS = {"lamp": None, "column": None, "barrel": 36,
          "micstand": 56, "guitar": 44, "drums": 40, "tv": 30, "plant": 44, "cooler": 52,
          # trees
          "deadtree": None, "deadtree2": None, "oak": None, "palm": None,
-         # pickups: the grenade launcher and a crate of grenades
-         "p_glaunch": None, "p_grenades": 20}
+         # pickups: the submachine gun, the grenade launcher, the plasma
+         # blaster, a plasma pack and a crate of grenades; health: a roast
+         # turkey and a can of beer
+         "p_smg": None, "p_glaunch": None, "p_plasgun": None, "p_plasma": 14,
+         "p_grenades": 20, "turkey": 22, "beer": 14,
+         # treasure (score only)
+         "bills": 10, "coins": 12, "moneybag": 22, "goldbar": 10}
 
 
 def scaled(pic, height):
@@ -599,6 +629,10 @@ def build_effects():
     # The gazer's energy ball, flying, and its burst (32x32 drawn).
     balls = [scaled(load(f"ball{n}"), 16) for n in (1, 2, 3)]
     zaps = [scaled(load(f"zap{n}"), 24) for n in (1, 2, 3, 4)]
+    # The plasma blaster's bolt, flickering, and its blast growing then
+    # breaking up into sparks.
+    plas = [scaled(load(f"plas{n}"), 10) for n in (1, 2)]
+    pbooms = [scaled(load(f"pboom{n}"), hh) for n, hh in ((1, 16), (2, 26), (3, 32), (4, 32))]
     # A launched grenade tumbling end over end: a quarter turn a frame.
     gren = load("grenade")
     gren = scaled(gren.crop(*gren.bbox()), 6)
@@ -611,10 +645,11 @@ def build_effects():
                 r.set(g.h - 1 - y, x, g.get(x, y))
         grens.append(r)
     for name, frames in (("puff", puffs), ("spark", sparks), ("blood", blood),
-                         ("boom", booms), ("ball", balls), ("zap", zaps), ("gren", grens)):
+                         ("boom", booms), ("ball", balls), ("zap", zaps), ("gren", grens),
+                         ("plas", plas), ("pboom", pbooms)):
         for i, pic in enumerate(frames):
             pic.save(DATA / "sprites" / f"{name}{i + 1}.png")
-    return len(puffs) + len(sparks) + len(blood) + len(booms) + len(balls) + len(zaps) + len(grens)
+    return len(puffs) + len(sparks) + len(blood) + len(booms) + len(balls) + len(zaps) + len(grens) + len(plas) + len(pbooms)
 
 
 # --- menu -------------------------------------------------------------------------
