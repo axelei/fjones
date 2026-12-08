@@ -52,6 +52,9 @@ int r_sprite_num(const char *name);
    active. Their numbers stay the same. */
 void r_reload_localized(void);
 const sprite_t *r_sprite(int num);
+/* Or'ed into a sprite number in a thing's rotations: drawn mirrored left to
+   right, so one drawing serves for both sides. */
+#define SPR_FLIP 0x8000
 const char *r_error(void);
 /* Frees textures, flats and sprites (e.g. between levels). */
 void r_free_resources(void);

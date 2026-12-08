@@ -633,7 +633,7 @@ the decorations `skeleton`, `bones` (the only one that doesn't block), `skullpol
 `firebarrel`, `cone`, `hydrant`, `crate`, `tires`, `newsbox`, `flamingo`,
 `micstand`, `guitar`, `drums`, `tv`, `plant`, `cooler` and the trees `deadtree`,
 `deadtree2`, `oak`, `palm` (about 110-120 units tall: for outdoor areas),
-the monsters `zombie`, `cop`, `dog`, `gazer`, `cyborg`, `cyborgred`, `beast` and `beastgrey` (their `angle` is the way it first faces), and pickups: `turkey` (a roast turkey, +25 health; `medkit`, its old name, still works), `beer` (a can, +1 health), the treasures `bills` (a wad of bills, 50 points), `coins` (a heap of gold coins, 100), `moneybag` (a sack of money, 250) and `goldbar` (a gold bar, 500), which only add score, `clip` (10 bullets), `shells` (4
+the monsters `zombie`, `cop`, `dog`, `gazer`, `cyborg`, `cyborgred`, `beast`, `beastgrey` and the final boss `demon` (their `angle` is the way it first faces), and pickups: `turkey` (a roast turkey, +25 health; `medkit`, its old name, still works), `beer` (a can, +1 health), the treasures `bills` (a wad of bills, 50 points), `coins` (a heap of gold coins, 100), `moneybag` (a sack of money, 250) and `goldbar` (a gold bar, 500), which only add score, `clip` (10 bullets), `shells` (4
 shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `smg` (the submachine gun plus 20 bullets, or just the bullets),
 `glauncher` (the grenade launcher plus 5 grenades, or just the
@@ -793,6 +793,7 @@ attacking or dead:
 | Red cyborg | `cyborgred` | 60 | shotgun, any range: 3 pellets | 3-15 each | 250 | `shells` |
 | Beast | `beast` | 250 | claws; acid lobbed from 160-448 units | 10-30; acid 5-12 + splash up to 24 | 400 | - |
 | Grey beast | `beastgrey` | 250 | claws only | 10-30 | 400 | - |
+| Demon (boss) | `demon` | 8000 | plasma volleys, any range; acid lobbed from 160-512 units | 8-20 a ball; acid 8-16 + splash up to 24 | 5000 | - |
 
 The red cyborg has no sprites of its own: it is the cyborg drawn with a
 colour swap. The swap is a precomputed 256-byte table: mkpak.py builds
@@ -816,7 +817,33 @@ is as deadly as anything in the game. The grey beast is the same beast
 without the acid, and quick: it runs like the dog (10 units a step, a step
 every 3 tics, more than twice the beast's pace, which also stops to spit)
 and claws faster (every 23 tics or so), so it has to be stopped before it
-arrives. The zombie, the cop, the cyborgs and the gazer (which floats, but over the same ground) walk 8 units a step, a step every 5 tics; the dog runs 10 units a
+arrives.
+
+The demon is the final boss: a red giant with wings and horns, twice a
+man's height (radius 40, 120 tall, drawn on PixelLab's 128-pixel canvas
+instead of the usual 64). Its sprites are big, so it breathes in two
+frames instead of four.
+
+Every monster is drawn from the front, the back and its left side only
+(rotations 0-4): its right side (5-7) is the left one shown mirrored
+(`SPR_FLIP` in the renderer), as in Doom. That saves three sprites in
+eight: 541 monster sprites instead of 860, about 1.1 MB less in memory. A
+monster that doesn't look right mirrored can be drawn all round instead
+(`ALL_SIDES` in `tools/build_art.py`, `all_sides` in its animations); none
+needs it so far (the cop and the cyborgs just hold the pistol in the other
+hand on their right side). It walks 12 units a step, a step every 6 tics,
+and shoots big, slow (13 units a tic) balls of red plasma in volleys,
+picking one pattern each time: a fan of five spread 11.25 degrees apart,
+three aimed one after the other (each at where you are then), or a ring
+of 16 all around it, one of them straight at you. It volleys about every
+three seconds at any range and from mid range sometimes lobs the beast's
+acid instead. Blasts don't push it, and it groans only at one hit in six.
+8000 health is about 230 bolts of the plasma blaster (20 seconds of
+fire, most of a full load). Five seconds after it dies the level is over
+(`boss` in its monster info; the countdown is kept in saves), and on the
+last level that is the end of the game.
+
+The zombie, the cop, the cyborgs and the gazer (which floats, but over the same ground) walk 8 units a step, a step every 5 tics; the dog runs 10 units a
 step, a step every 3 tics (about twice as fast), and bites a little quicker. On the 486 profile
 the monsters take about 0.1 ms per tic when idle, and 2 ms on average with
 all 30 of the last level's chasing at once (14 ms on the worst tic).

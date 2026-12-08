@@ -20,6 +20,7 @@ static const char *const zap_anim[] = { "zap1", "zap2", "zap3", "zap4" };
 static const char *const acid_anim[] = { "acid1", "acid2", "acid3", "acid4" };
 static const char *const asplash_anim[] = { "asplash1", "asplash2", "asplash3", "asplash4" };
 static const char *const plasma_anim[] = { "plas1", "plas2" };
+static const char *const dball_anim[] = { "dball1", "dball2", "dball3", "dball4" };
 static const char *const pboom_anim[] = { "pboom1", "pboom2", "pboom3", "pboom4" };
 static const char *const gren_anim[] = { "gren1", "gren2", "gren3", "gren4" };
 
@@ -113,6 +114,10 @@ static const mobjinfo_t mobjinfo[] = {
     { .name = "beastgrey", .sprite = "bst_idle1_0", .radius = 24, .height = 64,
       .flags = MF_SOLID | MF_SHOOTABLE, .score = 400, .message = TXT_NONE,
       .monster = &beastgrey_info, .translation = TR_GREY },
+    /* The demon, the final boss: a red giant with wings and horns. */
+    { .name = "demon", .sprite = "dmn_idle1_0", .radius = 40, .height = 120,
+      .flags = MF_SOLID | MF_SHOOTABLE, .score = 5000, .message = TXT_NONE,
+      .monster = &demon_info },
     /* Missiles: not placed in maps, fired by monsters. */
     { .name = "grenade", .sprite = "gren1", .radius = 4, .height = 8, .flags = MF_GRENADE,
       .message = TXT_NONE, .anim = gren_anim, .numanim = 4, .anim_tics = 2 },
@@ -124,6 +129,12 @@ static const mobjinfo_t mobjinfo[] = {
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = plasma_anim, .numanim = 2, .anim_tics = 2,
       .speed = 25, .burst = "plasmaboom", .burst_sound = SFX_PLASMA_HIT, .splash = 32, .glow = 2 },
+    /* The demon's plasma: big, red and slow enough to dodge; it bursts in
+       the plasma blaster's blast, drawn red. */
+    { .name = "demonball", .sprite = "dball1", .radius = 10, .height = 16,
+      .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
+      .anim = dball_anim, .numanim = 4, .anim_tics = 2,
+      .speed = 13, .burst = "demonboom", .burst_sound = SFX_PLASMA_HIT, .glow = 3 },
     /* The beast's acid: lobbed like a grenade, at a grenade's speed, but
        it bursts on whatever it touches, wall and floor included. */
     { .name = "acid", .sprite = "acid1", .radius = 6, .height = 10,
@@ -141,6 +152,8 @@ static const mobjinfo_t mobjinfo[] = {
       .anim = boom_anim, .numanim = 5, .anim_tics = 5, .glow = 5 },
     { .name = "plasmaboom", .sprite = "pboom1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = pboom_anim, .numanim = 4, .anim_tics = 3, .glow = 3 },
+    { .name = "demonboom", .sprite = "pboom1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
+      .anim = pboom_anim, .numanim = 4, .anim_tics = 3, .glow = 3, .translation = TR_RED },
     { .name = "zap", .sprite = "zap1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = zap_anim, .numanim = 4, .anim_tics = 3, .glow = 2 },
     { .name = "acidsplash", .sprite = "asplash1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,

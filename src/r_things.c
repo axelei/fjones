@@ -72,8 +72,11 @@ static void project_sprite(const mobj_t *thing)
         angle_t an = r_point_to_angle(thing->x, thing->y) - thing->angle + (ANG45 / 2) * 9;
         num = thing->rotations[an >> 29];
     }
-    const sprite_t *spr = r_sprite(num);
-    tx -= spr->leftoffset * FRACUNIT;
+    bool flip = (num & SPR_FLIP) != 0;
+    const sprite_t *spr = r_sprite(num & ~SPR_FLIP);
+    /* Mirrored, the origin is as far from the right edge as it was from
+       the left. */
+    tx -= (flip ? spr->width - spr->leftoffset : spr->leftoffset) * FRACUNIT;
     int x1 = (centerxfrac + fixed_mul(tx, xscale)) >> FRACBITS;
     if (x1 >= viewwidth)
         return;
@@ -95,7 +98,13 @@ static void project_sprite(const mobj_t *thing)
     vis->x1 = x1 < 0 ? 0 : x1;
     vis->x2 = x2 >= viewwidth ? viewwidth - 1 : x2;
     vis->xiscale = fixed_div(FRACUNIT, xscale);
-    vis->startfrac = vis->x1 > x1 ? vis->xiscale * (vis->x1 - x1) : 0;
+    vis->startfrac = 0;
+    if (flip) { /* columns right to left */
+        vis->startfrac = spr->width * FRACUNIT - 1;
+        vis->xiscale = -vis->xiscale;
+    }
+    if (vis->x1 > x1)
+        vis->startfrac += vis->xiscale * (vis->x1 - x1);
 
     vis->translation = thing->info->translation ? r_translations[thing->info->translation] : NULL;
     if (thing->flags & MF_FULLBRIGHT) {

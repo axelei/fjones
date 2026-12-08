@@ -36,6 +36,7 @@
 #define LOOKPERIOD   8   /* tics between looks, staggered between monsters */
 #define FUSE         3   /* tics from a barrel's last hit to its blast */
 #define BLAST        128 /* blast damage at the centre, 0 at this distance */
+#define BOSS_EXIT_TICS (5 * 35) /* from the boss's death to the end of the level */
 #define REACH        (MELEERANGE - 20 * FRACUNIT) /* plus the target's radius */
 #define GRAVITY      ((800 << FRACBITS) / (35 * 35)) /* grenades and lobbed missiles */
 #define RIVALRANGE   (160 * FRACUNIT) /* picks a fight only this close */
@@ -149,15 +150,39 @@ monsterinfo_t beastgrey_info = {
     .attack_sound = SFX_BEAST_CLAW, .pain_sound = SFX_BEAST_PAIN, .death_sound = SFX_BEAST_DEATH,
 };
 
+/* The demon: the final boss, a winged and horned red giant. It fires
+   balls of plasma in volleys (a fan of five, three aimed one after the
+   other, or a ring all around), lobs acid like the beast from mid range,
+   and takes a whole load of the plasma blaster to bring down. A few
+   seconds after it dies the level is over. */
+monsterinfo_t demon_info = {
+    .health = 8000, .speed = 12, .attack_frame = 4, .damage_min = 8, .damage_max = 20,
+    .ranged = true, .missile = "demonball", .boss = true,
+    .lob = "acid", .lob_min = 160, .lob_max = 512, .spit_frame = 2,
+    .lob_damage_min = 8, .lob_damage_max = 16, .spit_sound = SFX_BEAST_SPIT,
+    /* It breathes in two frames (its sprites are big). */
+    .idle   = { "dmn_idle",   2, 20, true },
+    .walk   = { "dmn_walk",   4, 6,  true },
+    .attack = { "dmn_attack", 6, 5,  true },
+    .spit   = { "dmn_spit",   4, 6,  true },
+    .death  = { "dmn_die",    8, 7,  false },
+    .sight_sound = SFX_DEMON_SIGHT, .active_sound = SFX_DEMON_ACTIVE,
+    .attack_sound = SFX_DEMON_ATTACK, .pain_sound = SFX_DEMON_PAIN, .death_sound = SFX_DEMON_DEATH,
+};
+
 static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &dog_info, &gazer_info,
                                            &cyborg_info, &cyborgred_info, &beast_info,
-                                           &beastgrey_info };
+                                           &beastgrey_info, &demon_info };
 
 static bool resolve(anim_t *a, char *error, size_t size)
 {
     for (int f = 0; f < a->frames && f < MAXANIMFRAMES; f++)
         for (int r = 0; r < (a->rotates ? 8 : 1); r++) {
             char name[32];
+            if (!a->all_sides && r > 4) {
+                a->sprites[f][r] = a->sprites[f][8 - r] | SPR_FLIP;
+                continue;
+            }
             if (a->rotates)
                 snprintf(name, sizeof name, "%s%d_%d", a->prefix, f + 1, r);
             else
@@ -410,6 +435,8 @@ static bool wants_to_shoot(const mobj_t *mo)
     fixed_t dist = approx_distance(t->x - mo->x, t->y - mo->y);
     if (dist > MISSILERANGE)
         return false;
+    if (mo->info->monster->boss)
+        return p_random() < 160; /* volleys at any range, most of the time */
     int d = (dist >> FRACBITS) - 192; /* no melee attack, so it fires more */
     if (d > 200)
         d = 200;
@@ -432,7 +459,7 @@ static bool wants_to_lob(const mobj_t *mo)
     const mobj_t *t = mo->target;
     fixed_t dist = approx_distance(t->x - mo->x, t->y - mo->y);
     return dist >= m->lob_min * FRACUNIT && dist <= m->lob_max * FRACUNIT &&
-           p_random() < 128 && p_check_sight(mo, t);
+           p_random() < (m->boss ? 96 : 128) && p_check_sight(mo, t);
 }
 
 void p_spawn_monster(mobj_t *mo)
@@ -443,6 +470,46 @@ void p_spawn_monster(mobj_t *mo)
     mo->movedir = DI_NODIR;
     go_idle(mo);
     mo->waittics += p_random() & 63; /* not all in step */
+}
+
+/* The boss's volleys: what it fires on each frame of its attack. */
+enum { VOLLEY_FAN, VOLLEY_BURST, VOLLEY_RING, NUM_VOLLEYS };
+#define FAN_BALLS  5
+#define FAN_STEP   (ANG45 / 4)     /* between balls of the fan: 11.25 degrees */
+#define RING_BALLS 16
+
+static void boss_ball(mobj_t *mo, angle_t turn)
+{
+    const monsterinfo_t *m = mo->info->monster;
+    int damage = m->damage_min + p_random() % (m->damage_max - m->damage_min + 1);
+    p_spawn_missile_turned(mo, mo->target, p_find_mobjinfo(m->missile), damage, turn);
+}
+
+static void volley(mobj_t *mo)
+{
+    const monsterinfo_t *m = mo->info->monster;
+    int f = mo->frame;
+    switch (mo->waittics) {
+    case VOLLEY_FAN: /* five at once, spread across the way to the target */
+        if (f != m->attack_frame)
+            return;
+        for (int i = 0; i < FAN_BALLS; i++)
+            boss_ball(mo, (angle_t)((i - FAN_BALLS / 2) * (int)FAN_STEP));
+        break;
+    case VOLLEY_BURST: /* one a frame from the throw on, each aimed anew: keep moving */
+        if (f < m->attack_frame - 1)
+            return;
+        boss_ball(mo, 0);
+        break;
+    default: /* a ring all around, one of them straight at the target */
+        if (f != m->attack_frame)
+            return;
+        for (int i = 0; i < RING_BALLS; i++)
+            boss_ball(mo, (angle_t)(i * (0x100000000ULL / RING_BALLS)));
+        break;
+    }
+    sound_start(mo, (sfx_id)m->attack_sound);
+    mo->movecount = 4 + (p_random() & 7); /* walks a bit before the next volley */
 }
 
 /* Called when an animation frame starts. */
@@ -475,6 +542,8 @@ static void frame_action(mobj_t *mo)
             mo->mstate = MS_ATTACK;
             face(mo, mo->target);
             set_anim(mo, &m->attack);
+            if (m->boss)
+                mo->waittics = p_random() % NUM_VOLLEYS; /* which pattern (idle's counter) */
             break;
         }
         if (m->lob && mo->movecount <= 0 && wants_to_lob(mo)) {
@@ -498,6 +567,11 @@ static void frame_action(mobj_t *mo)
                             m->lob_damage_min + p_random() % range);
                 mo->movecount = 4 + (p_random() & 7); /* walks a bit before spitting again */
             }
+            break;
+        }
+        if (m->boss) {
+            if (alive(mo->target))
+                volley(mo);
             break;
         }
         if (mo->frame == m->attack_frame && alive(mo->target)) {
@@ -565,6 +639,11 @@ void p_run_monsters(void)
                 continue;
             }
         }
+        /* The boss dead: the level is over a few seconds later (unless
+           the player died meanwhile). */
+        if (mo->mstate == MS_DEAD && mo->info->monster->boss && mo->waittics > 0 &&
+            --mo->waittics == 0 && !player.dead)
+            level_exited = true;
         if (mo->tics > 0 && --mo->tics == 0 && next_frame(mo))
             frame_action(mo);
     }
@@ -578,6 +657,8 @@ static void kill(mobj_t *mo, mobj_t *source)
     mo->flags &= ~(MF_SOLID | MF_SHOOTABLE);
     mo->mstate = MS_DEAD;
     mo->target = NULL;
+    if (mo->info->monster->boss)
+        mo->waittics = BOSS_EXIT_TICS; /* counts down to the end of the level */
     set_anim(mo, &mo->info->monster->death);
     sound_start(mo, (sfx_id)mo->info->monster->death_sound);
     player.stats.score += mo->info->score;
@@ -625,7 +706,10 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
         kill(target, source);
         return;
     }
-    sound_start(target, (sfx_id)target->info->monster->pain_sound);
+    /* A boss is hit all the time: it groans only now and then (its own
+       dice: the game doesn't change). */
+    if (!target->info->monster->boss || sound_chance(6))
+        sound_start(target, (sfx_id)target->info->monster->pain_sound);
     /* It turns on whoever hurt it: the player, or another monster (not
        itself, as with its own acid's splash). */
     if (source && source != target && (source == player.mo || alive(source)) &&
@@ -653,8 +737,10 @@ static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
         fixed_t thrust = (damage - d) * (FRACUNIT / 8);
         if (mo->x == bomb->x && mo->y == bomb->y)
             an = (angle_t)p_random() << 24; /* right on top: any way */
-        mo->momx += fixed_mul(thrust, finecosine[an >> ANGLETOFINESHIFT]);
-        mo->momy += fixed_mul(thrust, finesine[an >> ANGLETOFINESHIFT]);
+        if (!mo->info->monster || !mo->info->monster->boss) { /* too heavy to move */
+            mo->momx += fixed_mul(thrust, finecosine[an >> ANGLETOFINESHIFT]);
+            mo->momy += fixed_mul(thrust, finesine[an >> ANGLETOFINESHIFT]);
+        }
         p_damage_mobj(mo, source, damage - d);
     }
 }
@@ -687,6 +773,12 @@ void p_run_explosives(void)
 
 void p_spawn_missile(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, int damage)
 {
+    p_spawn_missile_turned(source, target, info, damage, 0);
+}
+
+void p_spawn_missile_turned(mobj_t *source, const mobj_t *target, const mobjinfo_t *info,
+                            int damage, angle_t turn)
+{
     if (!info)
         return;
     mobj_t *mo = p_spawn_mobj(source->x, source->y, info);
@@ -695,7 +787,7 @@ void p_spawn_missile(mobj_t *source, const mobj_t *target, const mobjinfo_t *inf
     /* From two thirds of the way up the shooter, straight at the middle of
        the target as it is now: moving keeps you out of the way. */
     mo->z = source->z + source->height * 2 / 3 - mo->height / 2;
-    mo->angle = vector_to_angle(target->x - source->x, target->y - source->y);
+    mo->angle = vector_to_angle(target->x - source->x, target->y - source->y) + turn;
     fixed_t speed = info->speed * FRACUNIT;
     mo->momx = fixed_mul(speed, finecosine[mo->angle >> ANGLETOFINESHIFT]);
     mo->momy = fixed_mul(speed, finesine[mo->angle >> ANGLETOFINESHIFT]);

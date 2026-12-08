@@ -47,12 +47,15 @@ typedef enum {
 /* A monster animation: sprites/<prefix><frame>_<rotation>.spr, frames from
    1 and rotations 0-7 (0 = facing the viewer, then clockwise as seen from
    above: 1 = facing front-left of the screen ... 6 = facing right), or
-   <prefix><frame>.spr when it doesn't rotate. */
+   <prefix><frame>.spr when it doesn't rotate. Only rotations 0-4 are
+   drawn: 5-7 are 3-1 shown mirrored (SPR_FLIP), as in Doom, unless
+   all_sides is set (a monster that doesn't look right mirrored). */
 #define MAXANIMFRAMES 8
 typedef struct {
     const char *prefix;
     int frames, tics;
     bool rotates;
+    bool all_sides;
     int sprites[MAXANIMFRAMES][8]; /* resolved by p_init_monsters */
 } anim_t;
 
@@ -73,6 +76,10 @@ typedef struct monsterinfo_s {
     int lob_min, lob_max, spit_frame;
     int lob_damage_min, lob_damage_max;
     int spit_sound;
+    /* The final boss: its ranged attack is a volley of missiles in one of
+       several patterns, blasts don't push it, it groans only now and then
+       when hurt, and the level ends a few seconds after it dies. */
+    bool boss;
     anim_t idle, walk, attack, death, spit;
     /* Sounds (sfx_id, sound.h): on seeing the player, now and then while
        chasing, on attacking, when hurt, on dying. */
@@ -257,7 +264,7 @@ void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage);
 
 /* p_enemy.c */
 extern monsterinfo_t zombie_info, cop_info, dog_info, gazer_info, cyborg_info, cyborgred_info,
-    beast_info, beastgrey_info;
+    beast_info, beastgrey_info, demon_info;
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);
 /* Sets up a monster just spawned from the map. */
@@ -271,6 +278,9 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage);
 void p_run_explosives(void);
 /* Fires a missile of type `info` from `source` at the target's middle. */
 void p_spawn_missile(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, int damage);
+/* The same, turned `turn` from straight at the target. */
+void p_spawn_missile_turned(mobj_t *source, const mobj_t *target, const mobjinfo_t *info,
+                            int damage, angle_t turn);
 /* Lobs a missile that falls as it flies (MF_LOBBED) so that it comes down
    on the target. */
 void p_spawn_lob(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, int damage);

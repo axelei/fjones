@@ -437,8 +437,18 @@ MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death", 1.0, 0),
             # also drawn red in the game (cyborgred): a colour swap, no sprites
             "cyborg": ("cyb", ("idle", "walk", "attack"), "death", 1.0, 0),
             # a head taller than a man
-            "beast": ("bst", ("idle", "walk", "attack", "spit"), "death", 1.15, 0)}
-FOOT = 64  # PixelLab canvases are centred on a 64-pixel one, feet on its bottom row
+            "beast": ("bst", ("idle", "walk", "attack", "spit"), "death", 1.15, 0),
+            # the final boss, drawn on a canvas twice as big: twice a man's height
+            "demon": ("dmn", ("idle", "walk", "attack", "spit"), "death", 1.0, 0, 128)}
+# PixelLab canvases are centred on a 64-pixel one, feet on its bottom row (a
+# sixth entry above gives another size)
+FOOT = 64
+# Monsters are drawn in rotations 0-4 only: the game shows 5-7 as 3-1
+# mirrored, as Doom does, which saves three sprites in eight. One that
+# doesn't look right mirrored goes here, and gets all_sides in the game.
+ALL_SIDES = set()
+# Animations shown with fewer frames than PixelLab drew: the ones kept.
+KEEP_FRAMES = {("demon", "idle"): (0, 2)}  # breathing in and out
 
 
 def build_monsters():
@@ -446,7 +456,8 @@ def build_monsters():
     bottom-centre origin keeps the monster in place as it turns and moves.
     The death frames are dropped to the floor one by one."""
     count = 0
-    for name, (prefix, rotating, front, scale, lift) in MONSTERS.items():
+    for name, (prefix, rotating, front, scale, lift, *canvas) in MONSTERS.items():
+        foot = canvas[0] if canvas else FOOT
         def save(pic, sprite):
             if scale != 1.0:
                 pic = scaled(pic, round(pic.h * scale))
@@ -454,31 +465,38 @@ def build_monsters():
         root = ART / "monsters" / name
         frames = lambda anim, d: [Pic.load(f) for f in sorted((root / anim / d).glob("frame_*.png"))]
         anims = {a: [frames(a, d) for d in DIRECTIONS] for a in rotating}
+        for a in anims:
+            if (name, a) in KEEP_FRAMES:
+                anims[a] = [[pics[i] for i in KEEP_FRAMES[(name, a)]] for pics in anims[a]]
+        for old in (DATA / "sprites").glob(f"{prefix}_*.png"):  # no leftovers
+            old.unlink()
         death = frames(front, "south")
         # The box, in the coordinates of the 64-pixel canvas: as wide on
         # each side of the centre, from the highest pixel to the feet.
-        half, top = 0, FOOT
+        half, top = 0, foot
         for pics in [f for dirs in anims.values() for f in dirs] + [death]:
             for pic in pics:
-                s = (pic.w - FOOT) // 2
+                s = (pic.w - foot) // 2
                 x0, y0, x1, _ = pic.bbox()
-                half = max(half, FOOT // 2 - (x0 - s), x1 - s - (FOOT // 2 - 1))
+                half = max(half, foot // 2 - (x0 - s), x1 - s - (foot // 2 - 1))
                 if pics is not death:
                     top = min(top, y0 - s)
-        height = FOOT - top
+        height = foot - top
         for anim, dirs in anims.items():
             for r, pics in enumerate(dirs):
+                if name not in ALL_SIDES and r > 4:
+                    continue
                 for f, pic in enumerate(pics):
-                    s = (pic.w - FOOT) // 2
-                    out = pic.crop(s + FOOT // 2 - half, s + top, s + FOOT // 2 - 1 + half, s + FOOT - 1)
+                    s = (pic.w - foot) // 2
+                    out = pic.crop(s + foot // 2 - half, s + top, s + foot // 2 - 1 + half, s + foot - 1)
                     if lift:
                         out = out.crop(0, 0, out.w - 1, out.h - 1 + lift)  # blank rows below
                     save(out, f"{prefix}_{anim}{f + 1}_{r}")
                     count += 1
         for f, pic in enumerate(death):
-            s = (pic.w - FOOT) // 2
+            s = (pic.w - foot) // 2
             bottom = pic.bbox()[3]
-            out = pic.crop(s + FOOT // 2 - half, bottom - height + 1, s + FOOT // 2 - 1 + half, bottom)
+            out = pic.crop(s + foot // 2 - half, bottom - height + 1, s + foot // 2 - 1 + half, bottom)
             save(out, f"{prefix}_die{f + 1}")
             count += 1
     return count
@@ -722,6 +740,12 @@ def build_effects():
     globs = [scaled(g.crop(*g.bbox()), 12) for g in globs]
     acids = [globs[0], globs[1], mirrored(globs[0]), mirrored(globs[1])]
     asplashes = [scaled(load(f"asplash{n}"), hh) for n, hh in ((1, 12), (2, 22), (3, 24), (4, 20))]
+    # The demon's plasma ball, crackling: four drawings of it, big enough to
+    # see coming (it bursts in the plasma blaster's blast, drawn red).
+    dballs = []
+    for n in (1, 2, 3, 4):
+        b = load(f"dball{n}")
+        dballs.append(scaled(b.crop(*b.bbox()), 22))
     # A launched grenade tumbling end over end: a quarter turn a frame.
     gren = load("grenade")
     gren = scaled(gren.crop(*gren.bbox()), 6)
@@ -735,11 +759,12 @@ def build_effects():
         grens.append(r)
     for name, frames in (("puff", puffs), ("spark", sparks), ("blood", blood),
                          ("boom", booms), ("ball", balls), ("zap", zaps), ("gren", grens),
-                         ("plas", plas), ("pboom", pbooms), ("acid", acids), ("asplash", asplashes)):
+                         ("plas", plas), ("pboom", pbooms), ("acid", acids), ("asplash", asplashes),
+                         ("dball", dballs)):
         for i, pic in enumerate(frames):
             pic.save(DATA / "sprites" / f"{name}{i + 1}.png")
     return (len(puffs) + len(sparks) + len(blood) + len(booms) + len(balls) + len(zaps) + len(grens)
-            + len(plas) + len(pbooms) + len(acids) + len(asplashes))
+            + len(plas) + len(pbooms) + len(acids) + len(asplashes) + len(dballs))
 
 
 # --- menu -------------------------------------------------------------------------
