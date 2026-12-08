@@ -35,8 +35,10 @@ int main(int argc, char *argv[])
             detail = atoi(next);
     }
 
-    /* Load everything before opening the screen, so errors can still be
-       reported in text mode / a plain message box. */
+    /* The data file is opened before the screen, so a missing one is
+       reported in text mode / a plain message box; the rest loads with the
+       screen up, showing the loading diskette, and on an error the screen
+       is closed again before reporting it. */
     char pak_path[512];
     snprintf(pak_path, sizeof pak_path, "%sDATA.PAK", plat_base_dir());
     if (!pak_open(pak_path)) {
@@ -44,15 +46,15 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    const char *err = game_init(lang);
-    if (err) {
-        plat_error(err);
+    if (!plat_init("Frankie Jones 3D")) {
         pak_close();
         return 1;
     }
 
-    if (!plat_init("Frankie Jones 3D")) {
-        game_shutdown();
+    const char *err = game_init(lang);
+    if (err) {
+        plat_shutdown();
+        plat_error(err);
         pak_close();
         return 1;
     }

@@ -416,6 +416,12 @@ Art that needs arranging has its sources in `art/`, and
   old FJONES logo, another take on the new one).
 - `art/menu/skull.png`: the menu cursor, a skull in sunglasses (PixelLab).
   It keeps its own colors; the game matches them to the palette showing.
+- `art/ui/disk.png`: a red 3.5" diskette (PixelLab), shown in the bottom
+  left corner while the game loads: at startup (the screen comes up first,
+  before the sprites and the 16 levels load behind it) and on entering a
+  level, new or loaded (the screen is black then, between the fades). It
+  is cropped to its 26 pixels and kept with its own colors like the menu
+  cursor, scaled with the HUD on larger screens.
 - `art/skies/`: the four skies (day, afternoon, sunset, night), sky and
   clouds only, drawn 320 wide. The script makes 256x128 textures that wrap
   without a visible seam: the 64 extra columns overlap the first ones, and

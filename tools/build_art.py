@@ -749,7 +749,23 @@ def build_menu():
     """art/menu/skull.png, the menu cursor, becomes an indexed picture with
     its own colors: color 0 is transparent. The game maps the colors onto
     whatever palette is showing (the title's or the game's)."""
-    src = Pic.load(ART / "menu" / "skull.png")
+    write_own_palette(Pic.load(ART / "menu" / "skull.png"), DATA / "gfx" / "skull.png")
+
+
+# The loading diskette is drawn this many pixels high on the 320x200 page.
+DISK_HEIGHT = 26  # its own size: drawn pixel for pixel
+
+
+def build_disk():
+    """art/ui/disk.png, the red diskette shown in the bottom left corner
+    while the game loads, cropped and scaled to DISK_HEIGHT, as an indexed
+    picture with its own colors like the menu cursor."""
+    pic = Pic.load(ART / "ui" / "disk.png")
+    write_own_palette(scaled(pic.crop(*pic.bbox()), DISK_HEIGHT), DATA / "gfx" / "disk.png")
+
+
+def write_own_palette(src, path):
+    """Writes the picture indexed, with its own colors: color 0 transparent."""
     colors = sorted({c[:3] for c in src.px if c[3] >= 128})
     if len(colors) > 255:
         colors = median_cut(colors, 255)
@@ -762,7 +778,7 @@ def build_menu():
                 (palette[i][k] - c[k]) ** 2 for k in range(3)))
         return index[c]
 
-    write_indexed(DATA / "gfx" / "skull.png", src.w, src.h, palette,
+    write_indexed(path, src.w, src.h, palette,
                   [nearest(c[:3]) if c[3] >= 128 else 0 for c in src.px])
 
 
@@ -777,9 +793,10 @@ def main():
     switches = build_switches()
     decals = build_decals()
     build_menu()
+    build_disk()
     print(f"wrote {faces} face strip, {weapons} weapon sprites, {props} props, "
           f"{effects} effect frames, {monsters} monster frames, title and {logos} logo(s), {skies} skies, "
-          f"{switches} switch textures, {decals} decals, menu cursor")
+          f"{switches} switch textures, {decals} decals, menu cursor, loading disk")
 
 
 if __name__ == "__main__":

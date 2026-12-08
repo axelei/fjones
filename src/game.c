@@ -42,6 +42,12 @@ static bool quitting;   /* ...or towards exiting */
 static image title, logo, win;
 static gfx_color game_palette[256];
 
+/* The red diskette shown while loading, with its colours in the game
+   palette, and the palette's darkest colour for the screen around it. */
+static image disk;
+static uint8_t disk_map[256], black;
+#define DISK_MARGIN 6 /* from the bottom left corner, page pixels */
+
 static int level;                         /* 1..NUM_LEVELS, the one played */
 static int next_level;                    /* started on entering SCENE_PLAY */
 static char map_names[NUM_LEVELS][32];
@@ -93,6 +99,50 @@ static const char *load_palette(const char *name, gfx_color palette[256])
     for (int i = 0; i < 256; i++)
         palette[i] = (gfx_color){ rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2] };
     free(rgb);
+    return NULL;
+}
+
+/* Loads are done between fades, on a black screen: this shows the
+   diskette in its bottom left corner meanwhile (in the game palette, at
+   full brightness). The scene after it fades in as usual. */
+static void show_loading(void)
+{
+    if (!disk.pixels)
+        return;
+    gfx_clear(black);
+    gfx_ui_anchor(0, 2);
+    gfx_draw(DISK_MARGIN, SCREEN_H - DISK_MARGIN - disk.height, disk.width, disk.height,
+             disk.pixels, disk.width, disk_map, 0);
+    gfx_ui_anchor(1, 1);
+    memcpy(gfx_palette, game_palette, sizeof gfx_palette);
+    plat_set_palette(gfx_palette);
+    plat_present(gfx_framebuffer, gfx_width, gfx_height);
+}
+
+static int nearest_color(const gfx_color *pal, gfx_color c)
+{
+    int best = 0, best_d = 1 << 30;
+    for (int i = 0; i < 256; i++) {
+        int dr = pal[i].r - c.r, dg = pal[i].g - c.g, db = pal[i].b - c.b;
+        int d = dr * dr * 3 + dg * dg * 4 + db * db * 2;
+        if (d < best_d) {
+            best_d = d;
+            best = i;
+        }
+    }
+    return best;
+}
+
+/* Loads the diskette and shows it: the rest of the startup loads behind it. */
+static const char *loading_screen(void)
+{
+    const char *err = image_load("gfx/disk.img", &disk);
+    if (err)
+        return err;
+    for (int i = 0; i < 256; i++)
+        disk_map[i] = (uint8_t)nearest_color(game_palette, disk.palette[i]);
+    black = (uint8_t)nearest_color(game_palette, (gfx_color){ 0, 0, 0 });
+    show_loading();
     return NULL;
 }
 
@@ -188,6 +238,8 @@ static void play_scene_music(void)
 static void enter_scene(scene_id id)
 {
     am_close();
+    if (id == SCENE_PLAY)
+        show_loading();
     if (id == SCENE_PLAY && pending_load != NO_LOAD) {
         if (!load_level())
             id = SCENE_TITLE;
@@ -400,6 +452,7 @@ const char *game_init(const char *lang)
     tables_init();
     if ((err = lang_init(lang)) ||
         (err = load_palette("palette.pal", game_palette)) ||
+        (err = loading_screen()) ||
         (err = font_init(game_palette)) ||
         (err = image_load("gfx/title.img", &title)) ||
         (err = image_load("gfx/logo.img", &logo)) ||
@@ -428,6 +481,7 @@ void game_shutdown(void)
     image_free(&title);
     image_free(&logo);
     image_free(&win);
+    image_free(&disk);
     font_shutdown();
     lang_shutdown();
 }
