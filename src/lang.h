@@ -23,7 +23,7 @@
     X(TXT_DETAIL_POTATO,      "detail.potato",            "")    \
     X(TXT_INTER_COMPLETE,     "intermission.complete",    "d")   \
     X(TXT_INTER_STATS,        "intermission.stats",       "dld") \
-    X(TXT_INTER_NEXT,         "intermission.next",        "d")   \
+    X(TXT_INTER_NEXT,         "intermission.next",        "d")       X(TXT_INTER_KILLS,        "intermission.kills",       "d")       X(TXT_INTER_TREASURE,     "intermission.treasure",    "d")   \
     X(TXT_WIN_CLEARED,        "win.cleared",              "d")   \
     X(TXT_WIN_SCORE,          "win.score",                "ld")  \
     X(TXT_PICKUP_TURKEY,      "pickup.turkey",            "")        X(TXT_PICKUP_BEER,        "pickup.beer",              "")        X(TXT_PICKUP_BILLS,       "pickup.bills",             "")        X(TXT_PICKUP_COINS,       "pickup.coins",             "")        X(TXT_PICKUP_MONEYBAG,    "pickup.moneybag",          "")        X(TXT_PICKUP_GOLDBAR,     "pickup.goldbar",           "")    \

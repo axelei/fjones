@@ -92,6 +92,8 @@ typedef struct {
     const char *burst;
     int burst_sound;
     int splash; /* a blast this strong where it bursts (0: none) */
+    int glow;   /* lights up its sector and the next ones by this many light
+                   levels (an effect fading over its frames) */
 } mobjinfo_t;
 
 typedef enum { MS_IDLE, MS_WANDER, MS_CHASE, MS_ATTACK, MS_DEAD } monstate_t;
@@ -183,6 +185,8 @@ void p_free_level(void);
 /* Monsters killed and pickups taken (of those placed in the map), and how
    many the level has. */
 void p_level_counts(int *kills, int *total_kills, int *items, int *total_items);
+/* Treasure picked up in this level, of how much it started with. */
+void p_treasure_counts(int *found, int *total);
 void p_ticker(const ticcmd_t *cmd);
 /* Moves a thing by its momentum, sliding along walls, then applies
    friction (unless `pushing`, the player walking). */

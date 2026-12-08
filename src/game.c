@@ -48,6 +48,8 @@ static char map_names[NUM_LEVELS][32];
 static const char *level_names[NUM_LEVELS]; /* translated, or the map's */
 static player_stats_t carried;            /* kept from the previous level */
 static bool new_game;
+/* The level just finished, for the intermission: percentages. */
+static int inter_kills, inter_treasure;
 /* A cheat was used in this game: kept apart from the player's stats so
    that dying (which goes back to the save made on entering the level)
    doesn't undo it. */
@@ -570,6 +572,11 @@ static void update_play(void)
         p_ticker(&cmd);
         hud_tick(&player);
         if (++exit_timer > EXIT_DELAY) {
+            int k, tk, i, ti, f, tf;
+            p_level_counts(&k, &tk, &i, &ti);
+            p_treasure_counts(&f, &tf);
+            inter_kills = tk ? k * 100 / tk : 100; /* nothing to find: all of it */
+            inter_treasure = tf ? f * 100 / tf : 100;
             carried = player.stats;
             /* A weapon being switched to counts as the one in hand. */
             if (player.pendingweapon != WP_NONE)
@@ -783,10 +790,14 @@ static void draw_intermission(void)
     draw_heading(32, buf, TINT_CHROME);
     draw_heading(60, level_names[level - 1], TINT_GOLD);
     snprintf(buf, sizeof buf, T(TXT_INTER_STATS), carried.health, carried.score);
-    font_draw_centered(FONT_SMALL, 92, buf, TINT_CHROME);
+    font_draw_centered(FONT_SMALL, 86, buf, TINT_CHROME);
+    snprintf(buf, sizeof buf, T(TXT_INTER_KILLS), inter_kills);
+    font_draw_centered(FONT_SMALL, 97, buf, TINT_CHROME);
+    snprintf(buf, sizeof buf, T(TXT_INTER_TREASURE), inter_treasure);
+    font_draw_centered(FONT_SMALL, 108, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_INTER_NEXT), level + 1);
-    font_draw_centered(FONT_SMALL, 120, buf, TINT_DEFAULT);
-    draw_heading(134, level_names[level], TINT_CHROME);
+    font_draw_centered(FONT_SMALL, 124, buf, TINT_DEFAULT);
+    draw_heading(136, level_names[level], TINT_CHROME);
     draw_prompt(176);
 }
 
@@ -801,9 +812,59 @@ static void draw_win(void)
     draw_prompt(186);
 }
 
+/* Explosions, flying plasma and lights (lamps, fire, candles) light up
+   their sector and the ones next to it, for the frame being drawn: `on` adds the light (remembering how
+   much), off takes it away again. */
+static void light_glows(bool on)
+{
+    static int *added, size;
+    if (!on) {
+        if (added)
+            for (int i = 0; i < numsectors && i < size; i++)
+                sectors[i].lightlevel -= added[i];
+        return;
+    }
+    if (size < numsectors) {
+        int *a = realloc(added, (size_t)numsectors * sizeof *a);
+        if (!a)
+            return;
+        added = a;
+        size = numsectors;
+    }
+    memset(added, 0, (size_t)numsectors * sizeof *added);
+    for (const mobj_t *t = mobjs; t; t = t->next) {
+        const mobjinfo_t *info = t->info;
+        if (!info->glow || !t->subsector)
+            continue;
+        int glow = info->glow;
+        if (!(t->flags & MF_MISSILE) && info->numanim > 1) /* an effect: fades */
+            glow = (glow * (info->numanim - t->frame) + info->numanim - 1) / info->numanim;
+        int light = glow * 16; /* light levels are 16 apart */
+        sector_t *sec = t->subsector->sector;
+        int s = (int)(sec - sectors);
+        if (added[s] < light)
+            added[s] = light;
+        for (int i = 0; i < sec->linecount; i++) {
+            const line_t *ld = sec->lines[i];
+            const sector_t *other = ld->frontsector == sec ? ld->backsector : ld->frontsector;
+            if (other) {
+                int o = (int)(other - sectors);
+                if (added[o] < light / 2) /* the next room gets half */
+                    added[o] = light / 2;
+            }
+        }
+    }
+    for (int i = 0; i < numsectors; i++)
+        sectors[i].lightlevel += added[i];
+}
+
 static void draw_play(void)
 {
     const mobj_t *mo = player.mo;
+    /* A muzzle flash lights the room up a little: more for the big guns. */
+    static const int flash_light[NUMWEAPONS] = { 0, 1, 2, 1, 2, 2 };
+    r_extralight = player.psp.flashtics > 0 ? flash_light[player.stats.readyweapon] : 0;
+    light_glows(true);
     r_render_view(mo->x, mo->y, player.viewz, mo->angle);
 
     fps_frames++;
@@ -813,7 +874,8 @@ static void draw_play(void)
         fps_frames = 0;
         fps_start = now;
     }
-    hud_draw(&player, settings.show_fps ? fps : -1);
+    hud_draw(&player, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
+    light_glows(false);
 }
 
 /* Back to 320x200, which needs no extra memory. */

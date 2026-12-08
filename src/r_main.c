@@ -225,9 +225,11 @@ void r_shutdown(void)
     colormaps = NULL;
 }
 
+int r_extralight;
+
 const uint8_t *r_light_colormap(int lightlevel)
 {
-    int light = lightlevel >> LIGHTSEGSHIFT;
+    int light = (lightlevel >> LIGHTSEGSHIFT) + r_extralight;
     if (light < 0)
         light = 0;
     if (light >= LIGHTLEVELS)

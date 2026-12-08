@@ -495,8 +495,9 @@ shaded in each font's style). Both keep existing glyphs unless run with
 
 The game has `NUM_LEVELS` levels (16, set in `src/game.h`), played in order:
 `data/maps/level01.json` to `level16.json`. Each level ends when the player
-uses (Space/E) the `exit` thing, a terminal; then a summary screen names the
-next level. After the last one comes the win screen. Health carries over
+uses (Space/E) the `exit` thing, a terminal; then a summary screen shows
+health, score, the share of the level's enemies killed and of its treasure
+found (100% when the level has none), and names the next level. After the last one comes the win screen. Health carries over
 between levels. At startup every level is loaded once, so a missing or
 broken map is reported straight away.
 
@@ -581,6 +582,17 @@ of them sets the score to 0 for the rest of the game: the flag is kept with
 the player's stats, in saves too, and survives dying; only a new game, or
 loading a save made before cheating, clears it. God mode and no-clip last
 until switched off, a new game or a load.
+
+Weapons are drawn sideways at rest and swing to aim straight ahead, in the
+middle of the view, while firing. A muzzle flash lights the room up as
+Doom's does (`r_extralight`): one light level for the pistol and the
+submachine gun, two for the shotgun, the grenade launcher and the plasma
+blaster.
+Light sources light up the sector they are in by some light levels, and
+the sectors next to it by half as much, while they last (`light_glows` in
+`src/game.c`, the `glow` of each thing type): fireballs 5, fading as they
+burn out, plasma blasts 3, flying plasma bolts and the gazer's energy balls
+2, and, all the time, lamps and fire barrels 4 and candles 3.
 
 Shots are traced from gun height (`src/p_shoot.c`) to the first wall,
 floor, ceiling or solid thing within range. The pistol fires one bullet,

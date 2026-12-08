@@ -216,7 +216,7 @@ void r_draw_planes(void)
 
         ds_source = r_flat_pixels(pl->picnum);
         planeheight = abs(pl->height - viewz);
-        int light = pl->lightlevel >> LIGHTSEGSHIFT;
+        int light = (pl->lightlevel >> LIGHTSEGSHIFT) + r_extralight;
         if (light >= LIGHTLEVELS)
             light = LIGHTLEVELS - 1;
         if (light < 0)

@@ -59,5 +59,8 @@ const uint8_t *r_colormap(int level);
 
 /* Renders the current level from the given viewpoint. */
 void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle);
+/* Light levels added everywhere (a muzzle flash lighting up the room, as
+   Doom's extralight); 0 normally. */
+extern int r_extralight;
 
 #endif

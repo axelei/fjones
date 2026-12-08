@@ -28,19 +28,19 @@ static const weaponframe_t shotgun_frames[] = {
 };
 
 /* The submachine gun: like the pistol, but a shot every 4 tics (almost
-   9 a second) for as long as the trigger is held. */
+   9 a second) for as long as the trigger is held, aimed straight ahead. */
 static const weaponframe_t smg_frames[] = {
-    { "w_smg2", 2, true, 0 }, { "w_smg", 2, false, 0 },
+    { "w_smg2", 2, true, 0 }, { "w_smg3", 2, false, 0 },
 };
 
 /* The plasma blaster: a bolt every 3 tics (almost 12 a second). */
 static const weaponframe_t plasma_frames[] = {
-    { "w_plas2", 2, true, 0 }, { "w_plas", 1, false, 0 },
+    { "w_plas2", 2, true, 0 }, { "w_plas3", 1, false, 0 },
 };
 
 /* Fires, kicks, breaks open to take the next grenade (0.6 s, as Quake's). */
 static const weaponframe_t launcher_frames[] = {
-    { "w_gl", 2, false, 0 }, { "w_gl2", 6, true, 0 }, { "w_gl3", 9, false, SFX_GLAUNCHER_LOAD },
+    { "w_gl4", 2, false, 0 }, { "w_gl2", 6, true, 0 }, { "w_gl3", 9, false, SFX_GLAUNCHER_LOAD },
     { "w_gl", 4, false, 0 },
 };
 

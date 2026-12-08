@@ -110,7 +110,7 @@ void r_add_sprites(sector_t *sec)
         return;
     sec->validcount = validcount;
 
-    int lightnum = sec->lightlevel >> LIGHTSEGSHIFT;
+    int lightnum = (sec->lightlevel >> LIGHTSEGSHIFT) + r_extralight;
     if (lightnum < 0)
         lightnum = 0;
     if (lightnum >= LIGHTLEVELS)

@@ -159,6 +159,9 @@ def build_faces():
 VIEW_W = 320       # src/render.h R_VIEW_W
 PAD = 240          # room each side for extended arms (canvas stays centred)
 RIGHT = 48         # pixels the weapons sit right of centre: a right-handed hero
+# A weapon aimed straight ahead is drawn in the middle of the view instead:
+# x = C of its picture, moved by C - x, lands on the centre.
+C = 80 - RIGHT
 BOB = 16           # sideways weapon bob when walking (MAXBOB in src/p_user.c)
 LOWER = 40         # pixels of the weapons below the bottom of the view
 
@@ -294,26 +297,35 @@ def build_weapons():
         flash(recoil, 38 + 3, 20 - 8, 13))
 
     # The submachine gun (inspired by the MP5), both arms leaving at the
-    # bottom: a small kick and a flash at the muzzle on every shot.
-    smg = load("smg")
-    recoil = weapon_frame(smg, (), 2, -4)
-    out["w_smg"], out["w_smg2"], out["w_smgflash"] = fit(LOWER,
-        weapon_frame(smg, ()), recoil, flash(recoil, 25 + 2, 43 - 4, 7))
+    # bottom: held sideways, but aimed straight ahead while firing, with a
+    # small kick and a flash at the front sight on every shot.
+    # Aimed, it is drawn in the middle (C: the sight at the centre).
+    smg, aimed = load("smg"), load("smg_fire")
+    recoil = weapon_frame(aimed, (), C - 80, -4)
+    out["w_smg"], out["w_smg2"], out["w_smg3"], out["w_smgflash"] = fit(LOWER,
+        weapon_frame(smg, ()), recoil, weapon_frame(aimed, (), C - 80),
+        flash(recoil, C, 30 - 4, 8))
 
     # The grenade launcher, held pointing up and left like the shotgun; it
     # kicks up on firing, then breaks open to take the next grenade.
-    launcher = load("launcher")
-    recoil = weapon_frame(launcher, R, 4, -10)
-    out["w_gl"], out["w_gl2"], out["w_gl3"], out["w_glflash"] = fit(LOWER,
+    # Aimed straight ahead to fire (w_gl4, then the kick).
+    # Its pictures are 150 wide: the centre is x 75, so the sight (75) is
+    # placed as an 80 would be on a 160-wide one.
+    LAUNCHER_SIGHT, LAUNCHER_MUZZLE = 80, 17
+    launcher, aimed = load("launcher"), load("launcher_fire")
+    recoil = weapon_frame(aimed, (), C - LAUNCHER_SIGHT, -10)
+    out["w_gl"], out["w_gl2"], out["w_gl3"], out["w_gl4"], out["w_glflash"] = fit(LOWER,
         weapon_frame(launcher, R), recoil, weapon_frame(load("launcher_load"), R),
-        flash(recoil, 22 + 4, 42 - 10, 10))
+        weapon_frame(aimed, (), C - LAUNCHER_SIGHT), flash(recoil, C - 5, LAUNCHER_MUZZLE - 10, 10))
 
-    # The plasma blaster, held pointing up and right: a small kick and a
-    # blue flash at the glowing muzzle on every bolt.
-    plasma = load("plasma")
-    recoil = weapon_frame(plasma, (), -2, -3)
-    out["w_plas"], out["w_plas2"], out["w_plasflash"] = fit(LOWER,
-        weapon_frame(plasma, ()), recoil, flash(recoil, 134 - 2, 25 - 3, 8, PLASMA))
+    # The plasma blaster, held pointing up and left, aimed straight ahead
+    # while firing: a small kick and a blue flash at the glowing muzzle on
+    # every bolt.
+    plasma, aimed = load("plasma"), load("plasma_fire")
+    recoil = weapon_frame(aimed, (), C - 75, -3)
+    out["w_plas"], out["w_plas2"], out["w_plas3"], out["w_plasflash"] = fit(LOWER,
+        weapon_frame(plasma, ()), recoil, weapon_frame(aimed, (), C - 75),
+        flash(recoil, C, 23 - 3, 8, PLASMA))
 
     for name, pic in out.items():
         pic.save(DATA / "sprites" / f"{name}.png")

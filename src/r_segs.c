@@ -261,7 +261,7 @@ void r_store_wall_range(int start, int stop)
         rw_centerangle = ANG90 + viewangle - rw_normalangle;
 
         /* Fake contrast: east-west walls lighter, north-south darker. */
-        int lightnum = frontsector->lightlevel >> LIGHTSEGSHIFT;
+        int lightnum = (frontsector->lightlevel >> LIGHTSEGSHIFT) + r_extralight;
         if (curline->v1->y == curline->v2->y)
             lightnum--;
         else if (curline->v1->x == curline->v2->x)

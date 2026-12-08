@@ -23,18 +23,18 @@ static const char *const gren_anim[] = { "gren1", "gren2", "gren3", "gren4" };
 
 static const mobjinfo_t mobjinfo[] = {
     /* name      sprite      r   h   flags                    pickup          amount score message   anim */
-    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW | MF_SHOOTABLE, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0 },
-    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0 },
-    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0 },
-    { "barrel",  "barrel",   10, 32, MF_SOLID | MF_SHOOTABLE | MF_EXPLODES, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 20, 0, NULL, 0, 0 },
-    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0 },
-    { "turkey",  "turkey",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  TXT_PICKUP_TURKEY, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0 },
-    { "beer",    "beer",     8,  12, MF_SPECIAL,               PICKUP_HEALTH,  1,  1,   TXT_PICKUP_BEER, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0 },
-    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  TXT_PICKUP_CLIP, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0 },
-    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  TXT_PICKUP_SHELLS, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0 },
-    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0 },
-    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0 },
-    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0 },
+    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW | MF_SHOOTABLE, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0 },
+    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 4 },
+    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0 },
+    { "barrel",  "barrel",   10, 32, MF_SOLID | MF_SHOOTABLE | MF_EXPLODES, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 20, 0, NULL, 0, 0, 0 },
+    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0 },
+    { "turkey",  "turkey",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  TXT_PICKUP_TURKEY, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0 },
+    { "beer",    "beer",     8,  12, MF_SPECIAL,               PICKUP_HEALTH,  1,  1,   TXT_PICKUP_BEER, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0 },
+    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  TXT_PICKUP_CLIP, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0 },
+    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  TXT_PICKUP_SHELLS, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0 },
+    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0 },
+    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0 },
+    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0 },
     { .name = "grenades", .sprite = "p_grenades", .radius = 12, .height = 16, .flags = MF_SPECIAL,
       .pickup = PICKUP_GRENADES, .amount = 5, .score = 20, .message = TXT_PICKUP_GRENADES },
     { .name = "smg", .sprite = "p_smg", .radius = 16, .height = 12, .flags = MF_SPECIAL,
@@ -62,8 +62,8 @@ static const mobjinfo_t mobjinfo[] = {
     { .name = "gravecross", .sprite = "gravecross", .radius = 12, .height = 44, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "trashcan", .sprite = "trashcan", .radius = 9, .height = 34, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "garbage", .sprite = "garbage", .radius = 14, .height = 36, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "firebarrel", .sprite = "firebarrel", .radius = 9, .height = 44, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE },
-    { .name = "candles", .sprite = "candles", .radius = 11, .height = 52, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE },
+    { .name = "firebarrel", .sprite = "firebarrel", .radius = 9, .height = 44, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 4 },
+    { .name = "candles", .sprite = "candles", .radius = 11, .height = 52, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 3 },
     { .name = "cage", .sprite = "cage", .radius = 16, .height = 44, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "coffin", .sprite = "coffin", .radius = 14, .height = 60, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "micstand", .sprite = "micstand", .radius = 8, .height = 56, .flags = MF_SOLID, .message = TXT_NONE },
@@ -101,11 +101,11 @@ static const mobjinfo_t mobjinfo[] = {
     { .name = "energyball", .sprite = "ball1", .radius = 6, .height = 12,
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = ball_anim, .numanim = 3, .anim_tics = 3,
-      .speed = 10, .burst = "zap", .burst_sound = SFX_BALL_HIT },
+      .speed = 10, .burst = "zap", .burst_sound = SFX_BALL_HIT, .glow = 2 },
     { .name = "plasmabolt", .sprite = "plas1", .radius = 6, .height = 8,
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = plasma_anim, .numanim = 2, .anim_tics = 2,
-      .speed = 25, .burst = "plasmaboom", .burst_sound = SFX_PLASMA_HIT, .splash = 32 },
+      .speed = 25, .burst = "plasmaboom", .burst_sound = SFX_PLASMA_HIT, .splash = 32, .glow = 2 },
     /* Effects: not placed in maps, spawned by shots. */
     { .name = "puff", .sprite = "puff1", .message = TXT_NONE,
       .anim = puff_anim, .numanim = 4, .anim_tics = 4, .rise = FRACUNIT / 2 },
@@ -114,11 +114,11 @@ static const mobjinfo_t mobjinfo[] = {
     { .name = "blood", .sprite = "blood1", .message = TXT_NONE,
       .anim = blood_anim, .numanim = 4, .anim_tics = 4, .rise = -FRACUNIT / 2 },
     { .name = "explosion", .sprite = "boom1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
-      .anim = boom_anim, .numanim = 5, .anim_tics = 5 },
+      .anim = boom_anim, .numanim = 5, .anim_tics = 5, .glow = 5 },
     { .name = "plasmaboom", .sprite = "pboom1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
-      .anim = pboom_anim, .numanim = 4, .anim_tics = 3 },
+      .anim = pboom_anim, .numanim = 4, .anim_tics = 3, .glow = 3 },
     { .name = "zap", .sprite = "zap1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
-      .anim = zap_anim, .numanim = 4, .anim_tics = 3 },
+      .anim = zap_anim, .numanim = 4, .anim_tics = 3, .glow = 2 },
 };
 
 #define NUMINFO (int)(sizeof mobjinfo / sizeof mobjinfo[0])
@@ -283,7 +283,7 @@ void p_free_level(void)
     level_free();
 }
 
-static int total_kills, total_items;
+static int total_kills, total_items, total_treasure;
 
 void p_level_counts(int *kills, int *total_k, int *items, int *total_i)
 {
@@ -300,6 +300,16 @@ void p_level_counts(int *kills, int *total_k, int *items, int *total_i)
     *total_i = total_items;
 }
 
+void p_treasure_counts(int *found, int *total)
+{
+    int left = 0;
+    for (const mobj_t *mo = mobjs; mo; mo = mo->next)
+        if ((mo->flags & MF_COUNTITEM) && mo->info->pickup == PICKUP_TREASURE)
+            left++;
+    *found = total_treasure - left < 0 ? 0 : total_treasure - left;
+    *total = total_treasure;
+}
+
 const char *p_setup_level(const char *map, const player_stats_t *carry)
 {
     static char error[96];
@@ -311,7 +321,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
 
     for (int i = 0; i < numlines; i++)
         lines[i].flags &= ~ML_MAPPED;
-    total_kills = total_items = 0;
+    total_kills = total_items = total_treasure = 0;
     for (int i = 0; i < nummapthings; i++) {
         const mapthing_t *mt = &mapthings[i];
         const mobjinfo_t *info = p_find_mobjinfo(mt->type);
@@ -336,6 +346,8 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         if (mo->flags & MF_SPECIAL) {
             mo->flags |= MF_COUNTITEM;
             total_items++;
+            if (info->pickup == PICKUP_TREASURE)
+                total_treasure++;
         }
         if (strcmp(info->name, "player") == 0)
             player.mo = mo;
