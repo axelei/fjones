@@ -106,14 +106,23 @@ static void touch_special(mobj_t *special)
 
 bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
 {
-    if (!p_check_position(mo, x, y))
+    /* No-clip: the player goes through walls and things, standing on the
+       floor of wherever they are. */
+    bool noclip = mo == player.mo && (p_cheats & CHEAT_NOCLIP);
+    if (!p_check_position(mo, x, y) && !noclip)
         return false;
-    if (tmceilingz - tmfloorz < mo->height)
-        return false; /* doesn't fit */
-    if (tmceilingz - mo->z < mo->height)
-        return false; /* would hit its head */
-    if (tmfloorz - mo->z > MAXSTEP)
-        return false; /* too high to step up */
+    if (noclip) {
+        sector_t *sec = point_in_subsector(x, y)->sector;
+        tmfloorz = sec->floorheight;
+        tmceilingz = sec->ceilingheight;
+    } else {
+        if (tmceilingz - tmfloorz < mo->height)
+            return false; /* doesn't fit */
+        if (tmceilingz - mo->z < mo->height)
+            return false; /* would hit its head */
+        if (tmfloorz - mo->z > MAXSTEP)
+            return false; /* too high to step up */
+    }
 
     p_unset_thing_position(mo);
     mo->floorz = tmfloorz;

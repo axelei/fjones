@@ -144,6 +144,8 @@ static void death_think(void)
     player.viewz = mo->z + player.viewheight;
 }
 
+int p_cheats;
+
 void p_ticker(const ticcmd_t *cmd)
 {
     mobj_t *mo = player.mo;
@@ -194,5 +196,7 @@ void p_ticker(const ticcmd_t *cmd)
         player.bonustics--;
     if (player.message_tics > 0 && --player.message_tics == 0)
         player.message = NULL;
+    if (player.stats.cheated)
+        player.stats.score = 0;
     sound_update();
 }

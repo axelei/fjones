@@ -175,7 +175,7 @@ static bool accept(void)
 }
 
 /* The character a key types (scan code set 1, US layout), or 0. */
-static char key_char(int key, bool shift)
+char key_char(int key, bool shift)
 {
     static const char *const rows[] = {
         "\0\0" "1234567890-",  /* 0x00.. */

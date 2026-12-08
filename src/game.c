@@ -48,6 +48,11 @@ static char map_names[NUM_LEVELS][32];
 static const char *level_names[NUM_LEVELS]; /* translated, or the map's */
 static player_stats_t carried;            /* kept from the previous level */
 static bool new_game;
+/* A cheat was used in this game: kept apart from the player's stats so
+   that dying (which goes back to the save made on entering the level)
+   doesn't undo it. */
+static bool game_cheated;
+
 static int exit_timer;
 static const char *fatal_error;
 #define NO_LOAD (-2)
@@ -134,6 +139,14 @@ static bool load_level(void)
         return false;
     }
     level = lvl;
+    if (slot == AUTO_SLOT) {
+        /* Back after dying: a cheat used since entering the level still counts. */
+        entered.cheated |= game_cheated;
+        player.stats.cheated |= game_cheated;
+    } else {
+        game_cheated = entered.cheated;
+        p_cheats = 0;
+    }
     carried = entered;
     new_game = false;
     exit_timer = 0;
@@ -349,6 +362,8 @@ void game_new_game(void)
 {
     menu_close();
     new_game = true;
+    game_cheated = false;
+    p_cheats = 0;
     next_level = 1;
     pending_load = NO_LOAD;
     leave_to(SCENE_PLAY);
@@ -471,8 +486,67 @@ static void build_ticcmd(ticcmd_t *cmd)
 
 static bool confirm_pressed(void);
 
+/* Cheats, typed during play as in Doom. Any of them sets the score to 0
+   for the rest of the game. */
+static void check_cheats(void)
+{
+    static char typed[16];
+    static const struct { const char *code; int which; } cheats[] = {
+        { "KRSGOD", 1 }, { "KRSARMS", 2 }, { "KRSGHOST", 3 },
+    };
+    for (int k = 0; k < KEY_COUNT; k++) {
+        char c = keys_pressed[k] ? key_char(k, false) : 0;
+        if (c < 'A' || c > 'Z')
+            continue;
+        size_t n = strlen(typed);
+        if (n == sizeof typed - 1) {
+            memmove(typed, typed + 1, n);
+            n--;
+        }
+        typed[n] = c;
+        typed[n + 1] = '\0';
+        for (size_t i = 0; i < sizeof cheats / sizeof cheats[0]; i++) {
+            size_t len = strlen(cheats[i].code), have = strlen(typed);
+            if (have < len || strcmp(typed + have - len, cheats[i].code) != 0)
+                continue;
+            text_id msg;
+            switch (cheats[i].which) {
+            case 1:
+                p_cheats ^= CHEAT_GOD;
+                if (p_cheats & CHEAT_GOD) {
+                    player.stats.health = 100;
+                    msg = TXT_CHEAT_GOD_ON;
+                } else {
+                    msg = TXT_CHEAT_GOD_OFF;
+                }
+                break;
+            case 2:
+                for (int w = 0; w < NUMWEAPONS; w++)
+                    player.stats.weaponowned[w] = true;
+                for (int a = 0; a < NUMAMMO; a++)
+                    player.stats.ammo[a] = maxammo[a];
+                msg = TXT_CHEAT_ARMS;
+                break;
+            default:
+                p_cheats ^= CHEAT_NOCLIP;
+                msg = p_cheats & CHEAT_NOCLIP ? TXT_CHEAT_NOCLIP_ON : TXT_CHEAT_NOCLIP_OFF;
+                break;
+            }
+            game_cheated = true;
+            player.stats.cheated = carried.cheated = true;
+            player.stats.score = carried.score = 0;
+            player.message = T(msg);
+            player.message_tics = 2 * GAME_TICK_HZ;
+            typed[0] = '\0';
+            break;
+        }
+    }
+}
+
 static void update_play(void)
 {
+    if (!player.dead && !exit_timer)
+        check_cheats();
     if (keys_pressed[KEY_F1 + 4]) { /* F5 */
         static const text_id names[DETAIL_COUNT] = {
             TXT_DETAIL_HIGH, TXT_DETAIL_LOW, TXT_DETAIL_POTATO

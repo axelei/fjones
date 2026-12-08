@@ -37,6 +37,8 @@ bool menu_fullscreen(void);
 void menu_update(const bool *pressed, const bool *down);
 /* Draws the menu over the screen, which shows `palette`. */
 void menu_draw(const gfx_color *palette);
+/* The character a key types (scan code set 1, US layout, capitals), or 0. */
+char key_char(int key, bool shift);
 
 /* --- implemented by the game ---------------------------------------------------- */
 

@@ -573,6 +573,15 @@ defined in `src/p_weapon.c`.
 Pickups add to the score. Keycards only count for the level they are found
 in: a new level starts without any.
 
+Cheats are typed during play, as in Doom (`check_cheats` in `src/game.c`):
+`krsgod` turns god mode on or off (no damage; health back to 100),
+`krsarms` gives every weapon and full ammo, and `krsghost` turns no-clip on
+or off (walking through walls and things). Each shows a message. Using any
+of them sets the score to 0 for the rest of the game: the flag is kept with
+the player's stats, in saves too, and survives dying; only a new game, or
+loading a save made before cheating, clears it. God mode and no-clip last
+until switched off, a new game or a load.
+
 Shots are traced from gun height (`src/p_shoot.c`) to the first wall,
 floor, ceiling or solid thing within range. The pistol fires one bullet,
 accurate when tapped and wandering a little when the trigger is held; the

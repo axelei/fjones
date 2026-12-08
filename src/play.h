@@ -128,7 +128,12 @@ typedef struct {
     bool weaponowned[NUMWEAPONS];
     weapontype_t readyweapon;
     long score;
+    bool cheated; /* a cheat was used: the score stays 0 for the rest of the game */
 } player_stats_t;
+
+/* Cheats on now (they last until switched off, a new game or a load). */
+enum { CHEAT_GOD = 1, CHEAT_NOCLIP = 2 };
+extern int p_cheats;
 
 /* The first-person weapon sprite ("player sprite"). */
 typedef enum { PSP_READY, PSP_LOWER, PSP_RAISE, PSP_FIRE } psp_phase_t;

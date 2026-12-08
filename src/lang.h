@@ -36,6 +36,11 @@
     X(TXT_PICKUP_LAUNCHER,    "pickup.launcher",          "")        X(TXT_PICKUP_SMG,         "pickup.smg",               "")    \
     X(TXT_PICKUP_PLASMAGUN,   "pickup.plasmagun",         "")    \
     X(TXT_PICKUP_PLASMA,      "pickup.plasmapack",        "")    \
+    X(TXT_CHEAT_GOD_ON,       "cheat.god_on",             "")    \
+    X(TXT_CHEAT_GOD_OFF,      "cheat.god_off",            "")    \
+    X(TXT_CHEAT_ARMS,         "cheat.arms",               "")    \
+    X(TXT_CHEAT_NOCLIP_ON,    "cheat.noclip_on",          "")    \
+    X(TXT_CHEAT_NOCLIP_OFF,   "cheat.noclip_off",         "")    \
     X(TXT_DOOR_NEED_RED,      "door.need_red",            "")    \
     X(TXT_DOOR_NEED_YELLOW,   "door.need_yellow",         "")    \
     X(TXT_DEATH,              "death.restart",            "")  \

@@ -21,8 +21,9 @@
 #include "render.h"
 
 #define SAVE_MAGIC   "FJSV"
-#define SAVE_VERSION 3 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
-                          the plasma blaster in 6, plasma, a fourth ammo type */
+#define SAVE_VERSION 4 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
+                          the plasma blaster in 6, plasma, a fourth ammo type;
+                          4: cheated */
 #define SAVE_OLDEST  2 /* still loaded: the launcher moves from slot 4 to 5 */
 #define NAME_LEN     16 /* thing type names, stored padded */
 #define MAP_TAG      "MAP1" /* optional section at the end: the walls seen */
@@ -55,6 +56,7 @@ static void write_stats(const player_stats_t *s)
         w32(s->weaponowned[i]);
     w32(s->readyweapon);
     w32((int32_t)s->score);
+    w32(s->cheated);
 }
 
 /* Index of a thing in the list, or -1. */
@@ -231,6 +233,7 @@ static void read_stats(player_stats_t *s)
     if (s->readyweapon < 0 || s->readyweapon >= NUMWEAPONS)
         read_ok = false;
     s->score = r32();
+    s->cheated = version >= 4 ? r32() != 0 : false;
 }
 
 /* Reads a whole file; NULL if it can't be read. */

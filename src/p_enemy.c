@@ -443,7 +443,7 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
     if (!(target->flags & MF_SHOOTABLE))
         return;
     if (target == player.mo) {
-        if (player.dead)
+        if (player.dead || (p_cheats & CHEAT_GOD))
             return;
         player.stats.health -= damage;
         player.damagecount += damage;
