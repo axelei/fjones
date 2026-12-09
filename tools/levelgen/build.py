@@ -10,6 +10,12 @@ from layout import make_layout, block_tiles
 import themes
 import check
 
+# things that block the way (decoration): never allowed to wall anything off
+SOLID_DECOR = {"lamp", "lamppulse", "column", "barrel", "firebarrel", "firebarrelpulse", "candles", "candlespulse",
+               "cage", "coffin", "skeleton", "skullpole", "tombstone", "gravecross", "trashcan", "garbage", "micstand",
+               "tv", "cone", "hydrant", "plant", "crate", "tires", "guitar", "newsbox", "flamingo", "drums", "cooler",
+               "deadtree", "deadtree2", "oak", "palm"}
+
 MONSTERS = {"zombie", "cop", "dog", "gazer", "cyborg", "cyborgred", "beast", "beastgrey", "goblin",
             "goblinred", "charger", "turret", "turretsmg", "turretgren", "demon"}
 
@@ -101,6 +107,7 @@ class Builder:
         self.make_secrets()
         self.emit_sectors()
         self.place_things()
+        self.clear_blockers()
         self.problems = self.verify()
         return self.to_json()
 
@@ -731,9 +738,61 @@ class Builder:
         self.things.append(th)
         return th
 
+    def reserve_mouths(self):
+        """Nothing solid within two tiles of where a corridor enters a room."""
+        for e in self.lay.edges:
+            for area, piece in ((e.a, e.regions[0]), (e.b, e.regions[-1])):
+                for (x, y) in self.grid.tiles_of(piece.id):
+                    for dx in range(-3, 4):
+                        for dy in range(-3, 4):
+                            t = (x + dx, y + dy)
+                            if t in area.tiles:
+                                self.used.add(t)
+
+    def clear_blockers(self):
+        """Solid things must never cut a room or a doorway off: flood the grid with
+        their tiles blocked, and take away the ones along the border of what
+        cannot be reached, until everything can."""
+        g = self.grid
+        secret = {r.id for r in g.regions.values() if r.kind in ("secret", "secretdoor")}
+        passable = {k for k in g.regions if k not in secret}
+        for _ in range(300):
+            solid = {}
+            for th in self.things:
+                if th["type"] in SOLID_DECOR:
+                    solid[(th["x"] // TILE, th["y"] // TILE)] = th
+            sx, sy = self.start.centroid_tile()
+            seen, stack = {(sx, sy)}, [(sx, sy)]
+            while stack:
+                x, y = stack.pop()
+                for nb in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if nb in seen or nb in solid or g.at(*nb) not in passable:
+                        continue
+                    seen.add(nb)
+                    stack.append(nb)
+            need = [t for t in (th for th in self.things if th["type"] not in SOLID_DECOR and not th.get("_secret"))
+                    if (t["x"] // TILE, t["y"] // TILE) not in seen]
+            lost = {(t["x"] // TILE, t["y"] // TILE) for t in need}
+            for a in self.areas:
+                if a.centroid_tile() not in seen:
+                    lost.add(a.centroid_tile())
+            if not lost:
+                return
+            best = None
+            for (x, y), th in solid.items():
+                ring = [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+                if any(r in seen for r in ring) and any(g.at(*r) in passable and r not in seen for r in ring):
+                    d = min(abs(x - lx) + abs(y - ly) for lx, ly in lost)
+                    if best is None or d < best[0]:
+                        best = (d, th)
+            if best is None:
+                return
+            self.things = [t for t in self.things if t is not best[1]]
+
     def place_things(self):
         rng, P, n, areas = self.rng, self.P, self.n, self.areas
         d_start = bfs(self.start)
+        self.reserve_mouths()
         cx = self.start.centroid_tile()
         self.used.add(cx)
         px, py = self.tile_pos(cx)
