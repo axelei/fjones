@@ -684,7 +684,7 @@ static void check_cheats(void)
     };
     for (int k = 0; k < KEY_COUNT; k++) {
         char c = keys_pressed[k] ? key_char(k, false) : 0;
-        if (c < 'A' || c > 'Z')
+        if ((c < 'A' || c > 'Z') && (c < '0' || c > '9'))
             continue;
         size_t n = strlen(typed);
         if (n == sizeof typed - 1) {
@@ -693,6 +693,23 @@ static void check_cheats(void)
         }
         typed[n] = c;
         typed[n + 1] = '\0';
+        /* KRSMAPnn: go to level nn (01-32), keeping what the player has. */
+        size_t tl = strlen(typed);
+        if (tl >= 8 && strncmp(typed + tl - 8, "KRSMAP", 6) == 0 && typed[tl - 2] >= '0' && typed[tl - 2] <= '9' &&
+            typed[tl - 1] >= '0' && typed[tl - 1] <= '9') {
+            int to = (typed[tl - 2] - '0') * 10 + (typed[tl - 1] - '0');
+            typed[0] = '\0';
+            if (to >= 1 && to <= NUM_LEVELS && !player.dead && !exit_timer) {
+                game_cheated = true;
+                player.stats.cheated = carried.cheated = true;
+                player.stats.score = carried.score = 0;
+                carried = player.stats;
+                next_level = to;
+                leave_to(SCENE_PLAY);
+                return;
+            }
+            continue;
+        }
         for (size_t i = 0; i < sizeof cheats / sizeof cheats[0]; i++) {
             size_t len = strlen(cheats[i].code), have = strlen(typed);
             if (have < len || strcmp(typed + have - len, cheats[i].code) != 0)

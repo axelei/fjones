@@ -740,7 +740,8 @@ in: a new level starts without any.
 
 Cheats are typed during play, as in Doom (`check_cheats` in `src/game.c`):
 `krsgod` turns god mode on or off (no damage; health back to 100),
-`krsarms` gives every weapon and full ammo, and `krsghost` turns no-clip on
+`krsarms` gives every weapon and full ammo, `krsmapNN` (two digits, 01 to 32) goes
+to that level keeping what you carry, and `krsghost` turns no-clip on
 or off (walking through walls and things). Each shows a message. Using any
 of them sets the score to 0 for the rest of the game: the flag is kept with
 the player's stats, in saves too, and survives dying; only a new game, or
