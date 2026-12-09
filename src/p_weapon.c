@@ -283,6 +283,9 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
             return false;
         s->health = LIFEFORCE_HEALTH;
         return true;
+    case PICKUP_BOOTS:
+        pl->bootstics = BOOTS_TICS; /* a second pair starts it over */
+        return true;
     case PICKUP_BERSERK:
         pl->berserktics = BERSERK_TICS; /* taking another starts it over */
         if (s->readyweapon != WP_MELEE)

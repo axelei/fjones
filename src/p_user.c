@@ -19,6 +19,17 @@ static void thrust(mobj_t *mo, angle_t angle, fixed_t move)
     mo->momy += fixed_mul(move, finesine[angle]);
 }
 
+/* A damaging floor (toxic sludge, lava) hurts whoever stands on it, the
+   floor's rate a second, in one hit a second; asbestos boots turn it away. */
+static void check_hazard(mobj_t *mo)
+{
+    const sector_t *sec = mo->subsector->sector;
+    if (sec->damage <= 0 || mo->z > mo->floorz || player.bootstics > 0)
+        return;
+    if (leveltime % 35 == 0)
+        p_damage_mobj(mo, NULL, sec->damage);
+}
+
 void p_xy_movement(mobj_t *mo, bool pushing)
 {
     /* The berserker runs faster than the usual top speed. */
@@ -184,6 +195,7 @@ void p_ticker(const ticcmd_t *cmd)
     calc_height();
 
     p_check_secret(&player);
+    check_hazard(mo);
     if (cmd->use)
         p_use_lines(&player);
     p_tick_weapon(&player, cmd);
@@ -200,6 +212,8 @@ void p_ticker(const ticcmd_t *cmd)
         player.bonustics--;
     if (player.berserktics > 0)
         player.berserktics--;
+    if (player.bootstics > 0)
+        player.bootstics--;
     if (player.message_tics > 0 && --player.message_tics == 0)
         player.message = NULL;
     if (player.stats.cheated)

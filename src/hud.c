@@ -289,11 +289,27 @@ static void draw_cards(const player_t *pl, int x, int y)
             blit(&cards, c * CARD_W, CARD_W, CARD_H, x, y + c * CARD_STEP, NULL);
 }
 
+/* The boots' icon, top right of the view, blinking while they run out. */
+static void draw_boots_icon(const player_t *pl)
+{
+    static int num = -2;
+    if (pl->bootstics <= 0 || (pl->bootstics < 5 * 35 && (pl->bootstics / 6) % 2))
+        return;
+    if (num == -2)
+        num = r_sprite_num("p_boots");
+    if (num < 0)
+        return;
+    const sprite_t *spr = r_sprite(num);
+    int w = (int)(((int64_t)spr->width * gfx_ui_scale) >> FRACBITS);
+    draw_sprite_scaled(spr, r_view_w - w - gfx_ui_x(4), gfx_ui_y(14), r_colormap(0));
+}
+
 void hud_draw(const player_t *pl, int fps)
 {
     char buf[32];
 
     draw_weapon(pl);
+    draw_boots_icon(pl);
     gfx_ui_anchor(0, 0); /* top left */
     if (pl->message)
         font_draw_wrapped(FONT_SMALL, 2, 4, R_VIEW_W - 60, pl->message, TINT_DEFAULT);

@@ -63,6 +63,7 @@ typedef struct sector_s {
     int tag;                /* moved by switches and buttons of this tag */
     int flags;              /* SF_* */
     int health;             /* breakable wall: damage it can still take */
+    int damage;             /* hurts what stands on its floor: health lost a second (0: harmless) */
     int pulse;              /* its light swings this far (light levels, 0-255) up and down, 2 s a cycle; 0: steady */
     int validcount;
     struct mobj_s *thinglist;

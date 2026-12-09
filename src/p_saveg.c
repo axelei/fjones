@@ -31,6 +31,7 @@
 #define SECRET_TAG   "SEC1" /* optional, after it: the secrets found */
 #define WALL_TAG     "WAL1" /* optional, after it: breakable walls still standing */
 #define BERSERK_TAG  "BRK1" /* optional, after it: tics of berserker left */
+#define BOOTS_TAG    "BTS1" /* optional, after it: tics of asbestos boots left */
 
 /* --- writing ----------------------------------------------------------------- */
 
@@ -209,6 +210,8 @@ bool p_save_game(const char *path, const char *description, int level,
 
     wbytes(BERSERK_TAG, 4);
     w32(player.berserktics);
+    wbytes(BOOTS_TAG, 4);
+    w32(player.bootstics);
 
     if (fclose(out) != 0)
         write_ok = false;
@@ -535,6 +538,12 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
         player.berserktics = r32();
         if (player.berserktics < 0 || player.berserktics > BERSERK_TICS)
             player.berserktics = 0;
+    }
+    if (read_ok && in_end - in >= 8 && memcmp(in, BOOTS_TAG, 4) == 0) {
+        in += 4;
+        player.bootstics = r32();
+        if (player.bootstics < 0 || player.bootstics > BOOTS_TICS)
+            player.bootstics = 0;
     }
     player.message = NULL;
     player.message_tics = 0;

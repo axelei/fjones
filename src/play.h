@@ -43,7 +43,8 @@ typedef enum {
     PICKUP_TREASURE, /* only adds its score */
     PICKUP_SMG, PICKUP_PLASMA, PICKUP_PLASMAGUN,
     PICKUP_BERSERK, /* a timed power-up: see BERSERK_TICS */
-    PICKUP_LIFEFORCE /* health to 200 (above the usual 100 cap) */
+    PICKUP_LIFEFORCE, /* health to 200 (above the usual 100 cap) */
+    PICKUP_BOOTS /* asbestos boots: a timed power-up, see BOOTS_TICS */
 } pickup_t;
 
 /* A monster animation: sprites/<prefix><frame>_<rotation>.spr, frames from
@@ -87,6 +88,7 @@ typedef struct monsterinfo_s {
        the player from any side, turns to follow them and keeps shooting
        while it can see them; blasts don't push it. `rapid`: it fires on
        every frame of its attack (a burst), not just on attack_frame. */
+    bool floats; /* hovers: floors that hurt can't reach it */
     bool turret;
     bool rapid;
     /* A charger: it crawls after you and claws what is in reach, but seen
@@ -199,6 +201,9 @@ extern int p_cheats;
    player then runs at 3/2 the speed, the knife swings take a third of
    the time and all damage taken is halved. */
 #define BERSERK_TICS (20 * 35)
+/* The asbestos boots last this long (to the end of the level at most). */
+#define BOOTS_TICS (40 * 35)
+
 /* The life force sets health to this, twice the usual top. */
 #define LIFEFORCE_HEALTH 200
 
@@ -224,6 +229,7 @@ typedef struct {
     const char *message;
     int message_tics;
     int damagecount;  /* > 0 after being hurt: the screen flashes red */
+    int bootstics;    /* > 0 in asbestos boots: damaging floors do no harm */
     int berserktics;  /* > 0 under the berserker: runs faster, swings the knife faster, red tint */
     bool dead;
     int deadtics;     /* how long the player has been dead */

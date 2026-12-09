@@ -92,7 +92,8 @@ Binary format (little-endian), counts in header order:
                 (0 normal, 1 door, 2 lift, 3 floor, 4 ceiling), high 4 bits
                 the lock (0 none, 1 red, 2 yellow), u16 tag, u8 flags
                 (bit 0 remote, 1 secret, 2 breakable, 3 hidden), u8 pulse (the light
-                swings this many levels either way; 0 steady). alt is the door's open ceiling, the
+                swings this many levels either way; 0 steady), u8 damage (health lost
+                a second by whatever stands on the floor; 0 harmless). alt is the door's open ceiling, the
                 lift's low floor, or where a floor or ceiling moves to
     sides       i16 xoff, i16 yoff, u16 upper, u16 lower, u16 mid
                 (0xFFFF = none), u16 sector
@@ -117,7 +118,7 @@ import math
 import struct
 
 MAGIC = b"FJMP"
-VERSION = 5
+VERSION = 6
 NONE = 0xFFFF
 # Partition lines tried per BSP node; more segs than this are sampled.
 MAX_CANDIDATES = 48
@@ -511,7 +512,8 @@ class Builder:
                 SECTOR_TYPES[kind] | LOCKS[lock] << 4,
                 tag, (SECTOR_REMOTE if remote else 0) | (SECTOR_SECRET if s.get("secret") else 0)
                 | (SECTOR_BREAKABLE if breakable else 0) | (SECTOR_HIDDEN if hidden else 0),
-                max(0, min(255, int(s.get("pulse", 0))))))
+                max(0, min(255, int(s.get("pulse", 0)))),
+                max(0, min(255, int(s.get("damage", 0))))))
 
         self.segs, self.subsectors, self.nodes = [], [], []
         self.build_bsp(segs)
@@ -554,7 +556,7 @@ class Builder:
         for v in vertices:
             out += struct.pack("<ii", *v)
         for s in out_sectors:
-            out += struct.pack("<hhhHHBBHBB", *s)
+            out += struct.pack("<hhhHHBBHBBB", *s)
         for s in sides:
             out += struct.pack("<hhHHHH", *s)
         for l in out_lines:

@@ -99,7 +99,7 @@ monsterinfo_t dog_info = {
    spits energy balls that fly at their own speed and can be dodged. */
 monsterinfo_t gazer_info = {
     .health = 100, .speed = 8, .attack_frame = 2, .damage_min = 5, .damage_max = 20,
-    .ranged = true, .missile = "energyball", .drop = "plasmapack",
+    .ranged = true, .missile = "energyball", .drop = "plasmapack", .floats = true,
     .idle   = { "gaz_idle",   4, 10, true },
     .walk   = { "gaz_walk",   4, 5,  true },
     .attack = { "gaz_attack", 4, 6,  true },
@@ -938,6 +938,13 @@ void p_run_monsters(void)
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
         if (!mo->info->monster)
             continue;
+        /* A damaging floor (toxic sludge, lava) hurts what walks on it, as it
+           does the player (p_user.c): a hit a second, each monster on its own
+           beat. Boots are for the player only; hovering monsters are safe. */
+        if (mo->mstate != MS_DEAD && !mo->info->monster->floats && mo->subsector &&
+            mo->subsector->sector->damage > 0 && mo->z <= mo->floorz &&
+            (leveltime + (unsigned)(mo->spawnx >> FRACBITS)) % 35 == 0)
+            p_damage_mobj(mo, NULL, mo->subsector->sector->damage);
         if (mo->mstate == MS_IDLE || mo->mstate == MS_WANDER) {
             /* Looking is the costly part: each monster every LOOKPERIOD tics. */
             if ((leveltime + (unsigned)(mo->spawnx >> FRACBITS)) % LOOKPERIOD == 0 && sees_player(mo)) {

@@ -55,6 +55,8 @@ static const mobjinfo_t mobjinfo[] = {
     { "lamppulse", "lamp", 12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 4, 0, true },
     { .name = "firebarrelpulse", .sprite = "firebarrel", .radius = 9, .height = 44, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 4, .pulse = true },
     { .name = "candlespulse", .sprite = "candles", .radius = 11, .height = 52, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 3, .pulse = true },
+    { .name = "boots", .sprite = "p_boots", .radius = 12, .height = 16, .flags = MF_SPECIAL,
+      .pickup = PICKUP_BOOTS, .score = 50, .message = TXT_PICKUP_BOOTS },
     { .name = "lifeforce", .sprite = "p_lifeforce", .radius = 12, .height = 24,
       .flags = MF_SPECIAL | MF_FULLBRIGHT, .pickup = PICKUP_LIFEFORCE, .score = 250, .glow = 3, .pulse = true,
       .message = TXT_PICKUP_LIFEFORCE },

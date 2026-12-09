@@ -964,6 +964,24 @@ static int pulse_angle(unsigned phase)
     return (int)(((leveltime % 70) * FINEANGLES / 70 + phase) & FINEMASK);
 }
 
+/* Lights a sector by `light` and the ones next to it by half, for this
+   frame (a sector keeps the brightest light that reaches it). */
+static void add_glow(int *added, const sector_t *sec, int light)
+{
+    int s = (int)(sec - sectors);
+    if (added[s] < light)
+        added[s] = light;
+    for (int i = 0; i < sec->linecount; i++) {
+        const line_t *ld = sec->lines[i];
+        const sector_t *other = ld->frontsector == sec ? ld->backsector : ld->frontsector;
+        if (other) {
+            int o = (int)(other - sectors);
+            if (added[o] < light / 2) /* the next room gets half */
+                added[o] = light / 2;
+        }
+    }
+}
+
 /* Explosions, flying plasma and lights (lamps, fire, candles) light up
    their sector and the ones next to it, for the frame being drawn: `on` adds the light (remembering how
    much), off takes it away again. */
@@ -994,20 +1012,15 @@ static void light_glows(bool on)
         int light = glow * 16; /* light levels are 16 apart */
         if (info->pulse) /* throbs between a third and the whole, out of step with its neighbours */
             light = light * (176 + (int)(80 * (int64_t)finesine[pulse_angle((unsigned)(t->x >> 14))] >> 16)) / 256;
-        sector_t *sec = t->subsector->sector;
-        int s = (int)(sec - sectors);
-        if (added[s] < light)
-            added[s] = light;
-        for (int i = 0; i < sec->linecount; i++) {
-            const line_t *ld = sec->lines[i];
-            const sector_t *other = ld->frontsector == sec ? ld->backsector : ld->frontsector;
-            if (other) {
-                int o = (int)(other - sectors);
-                if (added[o] < light / 2) /* the next room gets half */
-                    added[o] = light / 2;
-            }
-        }
+        add_glow(added, t->subsector->sector, light);
     }
+    /* Floors that hurt (lava, sludge) glow: more the worse they are, up to
+       the light of a fire. */
+    for (int i = 0; i < numsectors; i++)
+        if (sectors[i].damage > 0) {
+            int levels = 2 + sectors[i].damage / 5;
+            add_glow(added, &sectors[i], (levels > 4 ? 4 : levels) * 16);
+        }
     /* Sectors whose light swings: lit by a number of levels either way. */
     for (int i = 0; i < numsectors; i++) {
         if (sectors[i].pulse)

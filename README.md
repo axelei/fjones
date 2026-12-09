@@ -402,7 +402,7 @@ Art that needs arranging has its sources in `art/`, and
   `art/props/p_smg.png`, the plasma blaster's `p_plasgun.png` and the plasma
   pack `p_plasma.png`; the plasma bolt is `art/effects/plas1-2.png` and its
   blast `pboom1-4.png`. The launcher's pickup is `art/props/p_glaunch.png`, the grenade crate
-  `p_grenades.png`, the roast turkey `turkey.png` and the can of beer `beer.png` (health), the berserker orb `p_berserk.png` and the life force `p_lifeforce.png` (they float: `HOVER` in `build_art.py` adds air under it), the treasures `bills.png`, `coins.png`, `moneybag.png` and `goldbar.png`, and the grenade in flight `art/effects/grenade.png`,
+  `p_grenades.png`, the roast turkey `turkey.png` and the can of beer `beer.png` (health), the berserker orb `p_berserk.png` and the life force `p_lifeforce.png` and the boots `p_boots.png` (the orbs float: `HOVER` in `build_art.py` adds air under it), the treasures `bills.png`, `coins.png`, `moneybag.png` and `goldbar.png`, and the grenade in flight `art/effects/grenade.png`,
   which the script turns a quarter at a time into `gren1-4`; the status
   bar's slot 4 icon (`data/hud/arms.png`) is drawn from the pickup. The script makes the swing and recoil
   frames by moving them, draws the muzzle flashes, and extends arms that
@@ -464,7 +464,7 @@ Wall textures, flats: `brick1`, `door1`, `lift1`, `metal1`, `stone1`,
 `cave1` (dark rock), `neon1` (black tiles with a blue neon strip),
 `crates1` (stacked crates), `sandstn1` (sandstone blocks) and `leather1`
 (padded leather) are walls; the floors and ceilings are `floor1`, `floor2`,
-`ceil1`, `ceil2`, `dirt1`, `grass1`, `slime1`, `liftflr` and the newer
+`ceil1`, `ceil2`, `dirt1`, `grass1`, `slime1`, `liftflr`, the hazards `lava1`, `sludge1` and `hotrock1` and the newer
 `concflr` (concrete with yellow lines), `grate1` (steel grate), `lino1`
 (green and cream linoleum), `cobble1` (wet cobblestones), `lightpnl`
 (fluorescent light panels) and `rustceil` (rusty riveted plates). The
@@ -609,6 +609,17 @@ can't be opened by using it, only from a switch or button:
           [320, 512, {"button": 2, "tex": "btconc"}], [384, 512], ...]}
 ```
 
+A sector can be a hazard: `"damage": 5` hurts whoever stands on its floor
+(in the air above it is safe), 5 health a second, in a hit a second, at
+any rate up to 255; the damage is halved for the berserker and still
+counts as the player's own wounds (it can kill). A hazard also glows: its sector and the next ones are lit like a fire's
+(2 light steps for a slow burn, up to 4 for 10 a second or more). The floors `lava1` (molten
+lava), `sludge1` (toxic sludge) and `hotrock1` (cracked, glowing rock) were
+drawn for it, but any floor will do. Asbestos boots (`boots`, 40 seconds or
+to the end of the level, kept in saves) turn the damage away, and show an
+icon at the top right of the view, blinking for the last 5 seconds. The
+hazard hurts the monsters too, each a hit a second on its own beat (they don't avoid it, and a kill counts as yours): only the gazer, which hovers, is safe. The boots are the player's only.
+
 Any sector can have a pulsing light: `"pulse": 40` makes its light swing 40
 levels up and down (light levels run 0-255; 16 is one step of the shading),
 a cycle every 2 seconds, each sector out of step with the others. The
@@ -659,7 +670,7 @@ shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `smg` (the submachine gun plus 20 bullets, or just the bullets),
 `glauncher` (the grenade launcher plus 5 grenades, or just the
 grenades), `grenades` (5), `plasmagun` (the plasma blaster plus 40 plasma,
-or just the plasma), `plasmapack` (20 plasma), `lifeforce` (a floating green orb, rare: health to 200%, the only way above 100; 250 points), `berserker` (a floating red orb: for 20 seconds, or to the end of the level, you run half as fast again, swing the knife three times as fast and take half the damage, the picture is tinted red, and the knife is drawn; 50 points), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
+or just the plasma), `plasmapack` (20 plasma), `boots` (asbestos boots, 50 points: floors that hurt do no harm for 40 seconds), `lifeforce` (a floating green orb, rare: health to 200%, the only way above 100; 250 points), `berserker` (a floating red orb: for 20 seconds, or to the end of the level, you run half as fast again, swing the knife three times as fast and take half the damage, the picture is tinted red, and the knife is drawn; 50 points), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
 docstring of `tools/mapbuild.py` for all options.
 
 `sky` picks the sky shown over sectors whose ceiling is `"sky"`: any

@@ -393,6 +393,8 @@ PROPS = {"lamp": None, "column": None, "barrel": 36,
          "p_grenades": 20, "turkey": 22, "beer": 14,
          # a red orb, the berserker power-up, hovering a little off the floor
          "p_berserk": 24, "p_lifeforce": 24,
+         # asbestos boots: negate damaging floors for a while
+         "p_boots": 22,
          # treasure (score only)
          "bills": 10, "coins": 12, "moneybag": 22, "goldbar": 10}
 

@@ -7,7 +7,7 @@
 #include "pak.h"
 #include "render.h"
 
-#define MAP_VERSION 5
+#define MAP_VERSION 6
 #define NONE16      0xFFFF
 
 int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;
@@ -207,6 +207,7 @@ const char *level_load(const char *name)
         s->tag = (int)rd_u16(&r);
         s->flags = (int)rd_u8(&r) & (SF_REMOTE | SF_SECRET | SF_BREAKABLE | SF_HIDDEN);
         s->pulse = (int)rd_u8(&r);
+        s->damage = (int)rd_u8(&r);
         s->health = (s->flags & SF_BREAKABLE) ? WALL_HEALTH : 0;
         if (s->lock > LOCK_YELLOW || s->type > SECTOR_CEILING)
             bad = true;
