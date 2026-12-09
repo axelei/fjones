@@ -392,13 +392,13 @@ PROPS = {"lamp": None, "column": None, "barrel": 36,
          "p_smg": None, "p_glaunch": None, "p_plasgun": None, "p_plasma": 14,
          "p_grenades": 20, "turkey": 22, "beer": 14,
          # a red orb, the berserker power-up, hovering a little off the floor
-         "p_berserk": 24,
+         "p_berserk": 24, "p_lifeforce": 24,
          # treasure (score only)
          "bills": 10, "coins": 12, "moneybag": 22, "goldbar": 10}
 
 
 # props that float: pixels of air under them
-HOVER = {"p_berserk": 10}
+HOVER = {"p_berserk": 10, "p_lifeforce": 10}
 
 
 def scaled(pic, height):

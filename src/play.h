@@ -42,7 +42,8 @@ typedef enum {
     PICKUP_REDCARD, PICKUP_YELLOWCARD, PICKUP_GRENADES, PICKUP_LAUNCHER,
     PICKUP_TREASURE, /* only adds its score */
     PICKUP_SMG, PICKUP_PLASMA, PICKUP_PLASMAGUN,
-    PICKUP_BERSERK /* a timed power-up: see BERSERK_TICS */
+    PICKUP_BERSERK, /* a timed power-up: see BERSERK_TICS */
+    PICKUP_LIFEFORCE /* health to 200 (above the usual 100 cap) */
 } pickup_t;
 
 /* A monster animation: sprites/<prefix><frame>_<rotation>.spr, frames from
@@ -137,6 +138,7 @@ typedef struct {
     int glow;   /* lights up its sector and the next ones by this many light
                    levels (an effect fading over its frames) */
     int translation; /* drawn with its colours swapped (TR_*, render.h); 0: as drawn */
+    bool pulse;      /* its glow throbs (2 s a cycle) instead of staying steady */
 } mobjinfo_t;
 
 /* MS_WINDUP, MS_CHARGE and MS_STUN are the charger's (see monsterinfo_t.charger). */
@@ -197,6 +199,8 @@ extern int p_cheats;
    player then runs at 3/2 the speed, the knife swings take a third of
    the time and all damage taken is halved. */
 #define BERSERK_TICS (20 * 35)
+/* The life force sets health to this, twice the usual top. */
+#define LIFEFORCE_HEALTH 200
 
 /* The first-person weapon sprite ("player sprite"). */
 typedef enum { PSP_READY, PSP_LOWER, PSP_RAISE, PSP_FIRE } psp_phase_t;

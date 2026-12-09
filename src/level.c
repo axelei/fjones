@@ -206,7 +206,7 @@ const char *level_load(const char *name)
         s->lock = (int)(type >> 4);
         s->tag = (int)rd_u16(&r);
         s->flags = (int)rd_u8(&r) & (SF_REMOTE | SF_SECRET | SF_BREAKABLE | SF_HIDDEN);
-        rd_u8(&r);
+        s->pulse = (int)rd_u8(&r);
         s->health = (s->flags & SF_BREAKABLE) ? WALL_HEALTH : 0;
         if (s->lock > LOCK_YELLOW || s->type > SECTOR_CEILING)
             bad = true;

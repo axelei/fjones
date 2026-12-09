@@ -957,6 +957,13 @@ static void draw_win(void)
     draw_prompt(186);
 }
 
+/* Where a throbbing light is in its two-second cycle, as a fine angle;
+   `phase` puts lights out of step. */
+static int pulse_angle(unsigned phase)
+{
+    return (int)(((leveltime % 70) * FINEANGLES / 70 + phase) & FINEMASK);
+}
+
 /* Explosions, flying plasma and lights (lamps, fire, candles) light up
    their sector and the ones next to it, for the frame being drawn: `on` adds the light (remembering how
    much), off takes it away again. */
@@ -985,6 +992,8 @@ static void light_glows(bool on)
         if (!(t->flags & MF_MISSILE) && info->numanim > 1) /* an effect: fades */
             glow = (glow * (info->numanim - t->frame) + info->numanim - 1) / info->numanim;
         int light = glow * 16; /* light levels are 16 apart */
+        if (info->pulse) /* throbs between a third and the whole, out of step with its neighbours */
+            light = light * (176 + (int)(80 * (int64_t)finesine[pulse_angle((unsigned)(t->x >> 14))] >> 16)) / 256;
         sector_t *sec = t->subsector->sector;
         int s = (int)(sec - sectors);
         if (added[s] < light)
@@ -999,8 +1008,12 @@ static void light_glows(bool on)
             }
         }
     }
-    for (int i = 0; i < numsectors; i++)
+    /* Sectors whose light swings: lit by a number of levels either way. */
+    for (int i = 0; i < numsectors; i++) {
+        if (sectors[i].pulse)
+            added[i] += (int)(sectors[i].pulse * (int64_t)finesine[pulse_angle((unsigned)i * 37)] >> 16);
         sectors[i].lightlevel += added[i];
+    }
 }
 
 static void draw_play(void)

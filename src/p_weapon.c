@@ -278,6 +278,11 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         pl->pendingweapon = WP_LAUNCHER;
         pl->bonustics = BONUSTICS;
         return true;
+    case PICKUP_LIFEFORCE:
+        if (s->health >= LIFEFORCE_HEALTH)
+            return false;
+        s->health = LIFEFORCE_HEALTH;
+        return true;
     case PICKUP_BERSERK:
         pl->berserktics = BERSERK_TICS; /* taking another starts it over */
         if (s->readyweapon != WP_MELEE)

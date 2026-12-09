@@ -28,6 +28,7 @@
     X(TXT_WIN_SCORE,          "win.score",                "ld")  \
     X(TXT_PICKUP_TURKEY,      "pickup.turkey",            "")        X(TXT_PICKUP_BEER,        "pickup.beer",              "")        X(TXT_PICKUP_BILLS,       "pickup.bills",             "")        X(TXT_PICKUP_COINS,       "pickup.coins",             "")        X(TXT_PICKUP_MONEYBAG,    "pickup.moneybag",          "")        X(TXT_PICKUP_GOLDBAR,     "pickup.goldbar",           "")    \
     X(TXT_PICKUP_BERSERK,     "pickup.berserk",           "")    \
+    X(TXT_PICKUP_LIFEFORCE,   "pickup.lifeforce",         "")    \
     X(TXT_PICKUP_CLIP,        "pickup.clip",              "")    \
     X(TXT_PICKUP_SHELLS,      "pickup.shells",            "")    \
     X(TXT_PICKUP_SHOTGUN,     "pickup.shotgun",           "")    \
