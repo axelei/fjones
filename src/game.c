@@ -443,9 +443,10 @@ const char *game_level_name(void)
     return level >= 1 ? level_names[level - 1] : "";
 }
 
-void game_new_game(void)
+void game_new_game(int skill)
 {
     menu_close();
+    p_skill = skill >= 0 && skill < NUM_SKILLS ? skill : SKILL_NORMAL;
     new_game = true;
     game_cheated = false;
     p_cheats = 0;
@@ -810,7 +811,7 @@ bool game_update(void)
     return true;
 }
 
-void game_bench(int res, int detail, int frames, const char *path)
+void game_bench(int res, int detail, int skill, int frames, const char *path)
 {
     if (res >= 0 && res < NUM_RES)
         settings.resolution = res; /* for this run only: not saved */
@@ -819,7 +820,7 @@ void game_bench(int res, int detail, int frames, const char *path)
     r_set_detail(settings.detail);
     settings.show_fps = false;
     game_update(); /* sets up the screen */
-    game_new_game();
+    game_new_game(skill);
     /* Keys typed meanwhile (the DOSBox window may have the focus) must not
        open the menu. */
     for (int i = 0; i < 300 && !(scene == SCENE_PLAY && !leaving && fade == FADE_TICKS); i++) {

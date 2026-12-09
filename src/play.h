@@ -167,6 +167,18 @@ typedef struct {
     bool cheated; /* a cheat was used: the score stays 0 for the rest of the game */
 } player_stats_t;
 
+/* Difficulty, chosen when starting a new game and kept in saved games. It
+   changes how many monsters a level has (easy: a third fewer; hard: a third
+   more, standing beside others), their speed (-10%, +15%), the damage they
+   do (-40%, +35%) and the items: easy gives double ammo, hard leaves out
+   a third of the health and ammo pickups. */
+typedef enum { SKILL_EASY, SKILL_NORMAL, SKILL_HARD, NUM_SKILLS } skill_t;
+extern int p_skill;
+/* `value` scaled by the difficulty's percentages: monster speed and the
+   damage monsters do. */
+int p_skill_speed(int speed);
+int p_skill_damage(int damage);
+
 /* Cheats on now (they last until switched off, a new game or a load). */
 enum { CHEAT_GOD = 1, CHEAT_NOCLIP = 2 };
 extern int p_cheats;

@@ -21,9 +21,9 @@
 #include "render.h"
 
 #define SAVE_MAGIC   "FJSV"
-#define SAVE_VERSION 4 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
+#define SAVE_VERSION 5 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
                           the plasma blaster in 6, plasma, a fourth ammo type;
-                          4: cheated */
+                          4: cheated; 5: the difficulty, after the level */
 #define SAVE_OLDEST  2 /* still loaded: the launcher moves from slot 4 to 5 */
 #define NAME_LEN     16 /* thing type names, stored padded */
 #define MAP_TAG      "MAP1" /* optional section at the end: the walls seen */
@@ -86,6 +86,7 @@ bool p_save_game(const char *path, const char *description, int level,
     w32(SAVE_VERSION);
     wbytes(desc, sizeof desc);
     w32(level);
+    w32(p_skill);
     write_stats(entered);
 
     w32((int32_t)leveltime);
@@ -244,6 +245,7 @@ static void rbytes(void *p, size_t n)
 }
 
 static int version; /* of the save being read */
+static int file_skill; /* its difficulty */
 
 /* A weapon number as saved in `version`. */
 static int weapon_now(int w)
@@ -307,6 +309,9 @@ static bool read_header(char desc[SAVE_DESC_LEN], int *level)
     rbytes(desc, SAVE_DESC_LEN);
     desc[SAVE_DESC_LEN - 1] = '\0';
     *level = r32();
+    file_skill = version >= 5 ? r32() : SKILL_NORMAL;
+    if (file_skill < 0 || file_skill >= NUM_SKILLS)
+        return false;
     return read_ok;
 }
 
@@ -345,6 +350,7 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
         return "not a saved game of this version";
     }
     read_stats(entered);
+    p_skill = file_skill;
 
     /* From here on the current level is replaced: the map is loaded as
        new, then everything in it is set as it was saved. */

@@ -26,7 +26,7 @@ enum { COL_PANEL = 13 * 16 + 2 };
 
 typedef enum {
     M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONFIRM_NEW,
-    M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT
+    M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT
 } menu_state;
 
 typedef enum {
@@ -45,6 +45,7 @@ static int numitems, item;
 static option_id options[NUM_OPTIONS];
 static int numoptions, option;
 
+static int skill_sel = SKILL_NORMAL; /* difficulty picked for a new game */
 static int slot;
 static bool slot_used[SAVE_SLOTS];
 static char slot_desc[SAVE_SLOTS][SAVE_DESC_LEN];
@@ -457,7 +458,7 @@ static void choose_item(void)
         if (game_in_level())
             state = M_CONFIRM_NEW;
         else
-            game_new_game();
+            state = M_SKILL;
         break;
     case ITEM_LOAD:
         read_slots();
@@ -500,11 +501,11 @@ void menu_update(const bool *pressed, const bool *down)
     /* Sounds: moving the cursor, going into a screen or choosing, going
        back. (Changing an option sounds in change_option.) */
     menu_state was = state;
-    int was_item = item, was_slot = slot, was_option = option;
+    int was_item = item, was_slot = slot, was_option = option, was_skill = skill_sel;
     update_state(pressed, down);
     if (state != was)
         sound_start(NULL, pressed[KEY_ESCAPE] ? SFX_MENU_BACK : SFX_MENU_SELECT);
-    else if (item != was_item || slot != was_slot ||
+    else if (item != was_item || slot != was_slot || skill_sel != was_skill ||
                ((state == M_OPTIONS || state == M_SOUND || state == M_VIDEO) &&
                 option != was_option)) {
         sound_start(NULL, SFX_MENU_MOVE);
@@ -586,10 +587,19 @@ static void update_state(const bool *pressed, const bool *down)
             state = M_MAIN;
         } else if (pressed[KEY_ENTER]) {
             if (state == M_CONFIRM_NEW)
-                game_new_game();
+                state = M_SKILL;
             else
                 game_quit();
         }
+        break;
+    case M_SKILL:
+        if (pressed[KEY_ESCAPE]) {
+            state = M_MAIN;
+            break;
+        }
+        move_cursor(&skill_sel, NUM_SKILLS);
+        if (accept())
+            game_new_game(skill_sel);
         break;
     case M_TEXT: {
         int line = font_line_height(FONT_SMALL);
@@ -708,6 +718,33 @@ static void draw_main(void)
         if (i == item)
             draw_skull(x - 30, iy + cap / 2);
     }
+}
+
+static void draw_skill(void)
+{
+    static const text_id names[NUM_SKILLS] = { TXT_SKILL_EASY, TXT_SKILL_NORMAL, TXT_SKILL_HARD };
+    static const text_id infos[NUM_SKILLS] = { TXT_SKILL_EASY_INFO, TXT_SKILL_NORMAL_INFO,
+                                               TXT_SKILL_HARD_INFO };
+    int width = 0;
+    for (int i = 0; i < NUM_SKILLS; i++) {
+        int w = font_width(FONT_MEDIUM, T(names[i]));
+        if (w > width)
+            width = w;
+    }
+    int cap = font_cap_height(FONT_MEDIUM);
+    int x = (SCREEN_W - width) / 2 + 12, y = 52;
+    draw_heading(20, TXT_MENU_SKILL);
+    dim_box(x - 36, y - 8, width + 52, NUM_SKILLS * ITEM_STEP + 12);
+    for (int i = 0; i < NUM_SKILLS; i++) {
+        int iy = y + i * ITEM_STEP;
+        font_draw(FONT_MEDIUM, x, iy, T(names[i]), i == skill_sel ? TINT_GOLD : TINT_CHROME);
+        if (i == skill_sel)
+            draw_skull(x - 30, iy + cap / 2);
+    }
+    /* What the highlighted one does. */
+    dim_box(16, 118, SCREEN_W - 32, 62);
+    font_draw_wrapped(FONT_SMALL, 24, 124, SCREEN_W - 48, T(infos[skill_sel]), TINT_CHROME);
+    font_draw_centered(FONT_SMALL, 189, T(TXT_SKILL_HINT), TINT_GRAY);
 }
 
 static void draw_slots(void)
@@ -946,6 +983,9 @@ void menu_draw(const gfx_color *palette)
     case M_CONFIRM_NEW:
     case M_CONFIRM_QUIT:
         draw_confirm();
+        break;
+    case M_SKILL:
+        draw_skill();
         break;
     case M_TEXT:
         draw_page();

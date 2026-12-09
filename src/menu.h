@@ -51,7 +51,8 @@ bool game_can_save(void);
 const char *game_level_name(void);
 /* File of a save slot (0..SAVE_SLOTS-1, or AUTO_SLOT). */
 void game_save_path(int slot, char *buf, size_t size);
-void game_new_game(void);
+/* Starts a new game at this difficulty (skill_t, play.h). */
+void game_new_game(int skill);
 void game_load(int slot);
 /* Saves to the slot; shows "game saved" or the failure. */
 void game_save(int slot, const char *description);

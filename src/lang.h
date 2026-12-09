@@ -46,6 +46,14 @@
     X(TXT_DEATH,              "death.restart",            "")  \
     X(TXT_MENU_RESUME,        "menu.resume",              "")  \
     X(TXT_MENU_NEW,           "menu.new_game",            "")  \
+    X(TXT_MENU_SKILL,         "menu.skill",               "")  \
+    X(TXT_SKILL_EASY,         "skill.easy",               "")  \
+    X(TXT_SKILL_NORMAL,       "skill.normal",             "")  \
+    X(TXT_SKILL_HARD,         "skill.hard",               "")  \
+    X(TXT_SKILL_EASY_INFO,    "skill.easy.info",          "")  \
+    X(TXT_SKILL_NORMAL_INFO,  "skill.normal.info",        "")  \
+    X(TXT_SKILL_HARD_INFO,    "skill.hard.info",          "")  \
+    X(TXT_SKILL_HINT,         "skill.hint",               "")  \
     X(TXT_MENU_LOAD,          "menu.load_game",           "")  \
     X(TXT_MENU_SAVE,          "menu.save_game",           "")  \
     X(TXT_MENU_OPTIONS,       "menu.options",             "")  \

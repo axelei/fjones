@@ -342,6 +342,34 @@ void p_free_level(void)
     level_free();
 }
 
+int p_skill = SKILL_NORMAL;
+
+static const int speed_percent[NUM_SKILLS] = { 90, 100, 115 };
+static const int damage_percent[NUM_SKILLS] = { 60, 100, 135 };
+
+int p_skill_speed(int speed)
+{
+    return (speed * speed_percent[p_skill] + 50) / 100;
+}
+
+int p_skill_damage(int damage)
+{
+    int d = (damage * damage_percent[p_skill] + 50) / 100;
+    return d < 1 && damage > 0 ? 1 : d;
+}
+
+/* Health and ammo lying about: what hard leaves some of out. */
+static bool consumable(const mobjinfo_t *info)
+{
+    switch (info->pickup) {
+    case PICKUP_HEALTH: case PICKUP_BULLETS: case PICKUP_SHELLS: case PICKUP_GRENADES:
+    case PICKUP_PLASMA:
+        return true;
+    default:
+        return false;
+    }
+}
+
 static int total_kills, total_items, total_treasure, total_secrets;
 
 void p_level_counts(int *kills, int *total_k, int *items, int *total_i)
@@ -407,6 +435,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         sectors[i].flags &= ~SF_FOUND;
         total_secrets += (sectors[i].flags & SF_SECRET) != 0;
     }
+    int monster_n = 0, consumable_n = 0; /* of each kind seen so far in the map */
     for (int i = 0; i < nummapthings; i++) {
         const mapthing_t *mt = &mapthings[i];
         const mobjinfo_t *info = p_find_mobjinfo(mt->type);
@@ -414,6 +443,15 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
             snprintf(error, sizeof error, "unknown thing type '%s'", mt->type);
             p_free_level();
             return error;
+        }
+        /* The difficulty: easy has every third monster fewer, hard has
+           every third consumable fewer (the bosses and the rest stay). */
+        if (info->monster && !info->monster->boss) {
+            if (p_skill == SKILL_EASY && monster_n++ % 3 == 1)
+                continue;
+        } else if (consumable(info)) {
+            if (p_skill == SKILL_HARD && consumable_n++ % 3 == 2)
+                continue;
         }
         mobj_t *mo = p_spawn_mobj(mt->x, mt->y, info);
         if (!mo) {
@@ -448,6 +486,45 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         mo->floorz = tmfloorz;
         mo->ceilingz = tmceilingz;
         mo->z = mo->floorz;
+    }
+
+    /* Hard: every third monster has company, a second of its kind beside it
+       (if there is room and it can see it). */
+    if (p_skill == SKILL_HARD) {
+        int n = 0;
+        for (const mobj_t *mo = mobjs; mo; mo = mo->next)
+            n += mo->info->monster != NULL;
+        mobj_t **originals = n ? malloc((size_t)n * sizeof *originals) : NULL;
+        n = 0;
+        int seen = 0;
+        for (mobj_t *mo = mobjs; originals && mo; mo = mo->next)
+            if (mo->info->monster && !mo->info->monster->boss && !mo->info->monster->turret &&
+                seen++ % 3 == 0)
+                originals[n++] = mo;
+        static const int offsets[4][2] = { { 48, 0 }, { -48, 0 }, { 0, 48 }, { 0, -48 } };
+        for (int i = 0; i < n; i++) {
+            mobj_t *mo = originals[i];
+            mobj_t *twin = p_spawn_mobj(mo->x, mo->y, mo->info);
+            if (!twin)
+                break;
+            twin->floorz = mo->floorz;
+            twin->ceilingz = mo->ceilingz;
+            twin->z = mo->z;
+            bool placed = false;
+            for (int k = 0; k < 4 && !placed; k++)
+                placed = p_try_move(twin, mo->x + offsets[k][0] * FRACUNIT,
+                                    mo->y + offsets[k][1] * FRACUNIT) &&
+                         p_check_sight(mo, twin);
+            if (!placed) {
+                p_remove_mobj(twin);
+                continue;
+            }
+            twin->angle = mo->angle;
+            twin->z = twin->floorz;
+            p_spawn_monster(twin);
+            total_kills++;
+        }
+        free(originals);
     }
 
     leveltime = 0;

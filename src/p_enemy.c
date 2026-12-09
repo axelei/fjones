@@ -345,7 +345,7 @@ static bool step(mobj_t *mo)
 {
     if (mo->movedir == DI_NODIR)
         return false;
-    fixed_t speed = mo->info->monster->speed * FRACUNIT;
+    fixed_t speed = p_skill_speed(mo->info->monster->speed) * FRACUNIT;
     fixed_t x = mo->x + fixed_mul(speed, xspeed[mo->movedir]);
     fixed_t y = mo->y + fixed_mul(speed, yspeed[mo->movedir]);
     if (!p_try_move(mo, x, y))
@@ -845,6 +845,8 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
     if (target == player.mo) {
         if (player.dead || (p_cheats & CHEAT_GOD))
             return;
+        if (source && source != player.mo) /* what monsters do (their blasts and shots too) */
+            damage = p_skill_damage(damage);
         player.stats.health -= damage;
         player.damagecount += damage;
         if (player.damagecount > 100)

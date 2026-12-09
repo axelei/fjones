@@ -217,7 +217,7 @@ static bool give_ammo(player_stats_t *s, ammotype_t type, int amount)
 {
     if (s->ammo[type] >= maxammo[type])
         return false;
-    s->ammo[type] += amount;
+    s->ammo[type] += p_skill == SKILL_EASY ? amount * 2 : amount; /* easy: double */
     if (s->ammo[type] > maxammo[type])
         s->ammo[type] = maxammo[type];
     return true;

@@ -65,6 +65,18 @@ Esc (or Enter on the title screen) opens the menu: Resume (in a game), New
 game, Load game, Save game, Options, Help, Story, Quit. Up/Down and Enter
 choose, Esc goes back.
 
+- **New game**: asks for a **difficulty** first, with a few lines on what
+  each does. A saved game remembers it. Against normal (every monster, as
+  the levels are made):
+
+  | | Easy | Hard |
+  |---|---|---|
+  | Monsters | a third fewer | a third more: some have a second of their kind beside them |
+  | Speed | -10% | +15% |
+  | Damage to the player | -40% | +35% |
+  | Items | ammo pickups give double | a third of the health and ammo pickups are missing |
+
+  Weapons, keys, treasure, barrels and the boss are the same on all three.
 - **Save game**: six slots. Pick one, type a name (it starts as the level's
   name) and press Enter. A save holds the whole level as it is: every
   monster mid-stride, barrels mid-fuse, doors on the move, the random seed,
@@ -300,6 +312,7 @@ detail.
 | `-res N` | resolution for the run: 0 320x200, 1 320x240, 2 640x400, 3 640x480, 4 800x600, 5 adaptive |
 | `-detail N` | detail for the run: 0 high, 1 low, 2 potato |
 | `-lang CODE` | language (`en`, `es`) |
+| `-skill N` | difficulty for `-bench`: 0 easy, 1 normal (default), 2 hard |
 
 For example `FJONES -bench 140 -res 3 -detail 1`. In a DOSBox-X batch file,
 end with `EXIT` so the window closes by itself.
