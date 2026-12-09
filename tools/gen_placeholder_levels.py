@@ -21,6 +21,8 @@ add_secrets): small rooms built outside the map's border rooms, behind a
 door that looks like the wall or a wall that only a blast brings down, with
 treasure and sometimes more inside. They come from a random generator of
 their own, so adding them left the rest of each level as it was.
+
+Turrets (room_turrets) likewise: one at most per room, from level 3.
 """
 
 import argparse
@@ -149,6 +151,10 @@ def build_level(n, rng):
             if cell == card_cell:
                 things.append({"type": f"{color}card", "x": room.cx, "y": room.cy + 96})
 
+    trng = random.Random(8000 + n)
+    for cell, room in rooms.items():
+        if cell not in (start, goal):
+            things += room_turrets(room, trng, n)
     srng = random.Random(7500 + n)
     for room, side, kind in secrets:
         things += secret_things(room, side, kind, n, srng)
@@ -421,6 +427,21 @@ def room_zombies(room, rng, n):
                             "angle": rng.choice((0, 90, 180, 270))})
         chance /= 2
     return zombies
+
+
+def room_turrets(room, rng, n):
+    """Maybe one turret in a room other than the start or the exit, on a
+    wall (off the middle of it, where secret doors are), facing into the
+    room: a pistol one from level 3, a submachine-gun one from level 6 and
+    a grenade one from level 10."""
+    kinds = ["turret"] * (n >= 3) + ["turretsmg"] * (n >= 6) + ["turretgren"] * (n >= 10)
+    if not kinds or rng.random() >= min(0.5, 0.15 + 0.03 * n):
+        return []
+    kind = rng.choice(kinds[-2:])  # the newer kinds more often
+    x, y, angle = rng.choice([
+        (room.cx + 80, room.y1 - 24, 270), (room.cx - 80, room.y0 + 24, 90),
+        (room.x0 + 24, room.cy + 80, 0), (room.x1 - 24, room.cy - 80, 180)])
+    return [{"type": kind, "x": x, "y": y, "angle": angle}]
 
 
 def main():

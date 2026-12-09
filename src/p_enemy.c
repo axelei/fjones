@@ -210,10 +210,49 @@ monsterinfo_t goblinred_info = {
     .death_sound = SFX_GOBLIN_DEATH,
 };
 
+/* The turrets (see monsterinfo_t.turret): the same gun on a tripod in three
+   colours, with their own idea of firepower. They have no sprites for
+   walking or attacking (every frame is the one picture, turned to face the
+   target), so only the pauses between shots differ. Ranged; dying, they
+   blow up, leaving the wreck. */
+monsterinfo_t turret_info = {
+    .health = 80, .speed = 0, .attack_frame = 2, .damage_min = 3, .damage_max = 15,
+    .ranged = true, .turret = true,
+    .idle   = { "tur_idle", 1, 10, true, .still = true },
+    .walk   = { "tur_idle", 1, 14, true, .still = true },
+    .attack = { "tur_idle", 4, 7,  true, .still = true },
+    .death  = { "tur_die",  1, 8,  false },
+    .sight_sound = SFX_SWITCH, .active_sound = SFX_NONE,
+    .attack_sound = SFX_PISTOL, .pain_sound = SFX_KNIFE_WALL, .death_sound = SFX_BARREL_EXPLODE,
+};
+
+monsterinfo_t turretsmg_info = {
+    .health = 100, .speed = 0, .attack_frame = 1, .damage_min = 2, .damage_max = 8,
+    .ranged = true, .turret = true, .rapid = true,
+    .idle   = { "tur_idle", 1, 10, true, .still = true },
+    .walk   = { "tur_idle", 1, 18, true, .still = true },
+    .attack = { "tur_idle", 6, 3,  true, .still = true },
+    .death  = { "tur_die",  1, 8,  false },
+    .sight_sound = SFX_SWITCH, .active_sound = SFX_NONE,
+    .attack_sound = SFX_SMG, .pain_sound = SFX_KNIFE_WALL, .death_sound = SFX_BARREL_EXPLODE,
+};
+
+monsterinfo_t turretgren_info = {
+    .health = 120, .speed = 0, .attack_frame = 2, .ranged = true, .turret = true,
+    .aim_error = 10,
+    .idle   = { "tur_idle", 1, 10, true, .still = true },
+    .walk   = { "tur_idle", 1, 20, true, .still = true },
+    .attack = { "tur_idle", 4, 8,  true, .still = true },
+    .death  = { "tur_die",  1, 8,  false },
+    .sight_sound = SFX_SWITCH, .active_sound = SFX_NONE,
+    .attack_sound = SFX_GLAUNCHER, .pain_sound = SFX_KNIFE_WALL, .death_sound = SFX_BARREL_EXPLODE,
+};
+
 static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &dog_info, &gazer_info,
                                            &cyborg_info, &cyborgred_info, &beast_info,
                                            &beastgrey_info, &demon_info, &goblin_info,
-                                           &goblinred_info };
+                                           &goblinred_info, &turret_info, &turretsmg_info,
+                                           &turretgren_info };
 
 static bool resolve(anim_t *a, char *error, size_t size)
 {
@@ -222,6 +261,10 @@ static bool resolve(anim_t *a, char *error, size_t size)
             char name[32];
             if (!a->all_sides && r > 4) {
                 a->sprites[f][r] = a->sprites[f][8 - r] | SPR_FLIP;
+                continue;
+            }
+            if (f > 0 && a->still) { /* the same picture as the first frame */
+                a->sprites[f][r] = a->sprites[0][r];
                 continue;
             }
             if (a->rotates)
@@ -458,7 +501,7 @@ static bool sees_player(const mobj_t *mo)
     fixed_t dist = approx_distance(pmo->x - mo->x, pmo->y - mo->y);
     if (dist > VIEWRANGE)
         return false;
-    if (dist > MELEERANGE) {
+    if (dist > MELEERANGE && !mo->info->monster->turret) { /* a turret turns to look */
         angle_t an = vector_to_angle(pmo->x - mo->x, pmo->y - mo->y) - mo->angle;
         if (an > ANG90 && an < ANG270)
             return false; /* behind it */
@@ -478,6 +521,8 @@ static bool wants_to_shoot(const mobj_t *mo)
         return false;
     if (mo->info->monster->boss)
         return p_random() < 160; /* volleys at any range, most of the time */
+    if (mo->info->monster->turret && !mo->info->monster->aim_error)
+        return true; /* bolted down: it shoots as long as it sees you */
     if (mo->info->monster->aim_error) /* a grenadier: in throwing range, half the time */
         return dist >= THROW_MIN * FRACUNIT && dist <= THROW_MAX * FRACUNIT && p_random() < 128;
     int d = (dist >> FRACBITS) - 192; /* no melee attack, so it fires more */
@@ -605,6 +650,24 @@ static void frame_action(mobj_t *mo)
             go_idle(mo);
         break;
     case MS_CHASE:
+        if (m->turret) {
+            /* Turns to follow its target; fires while it sees it, and goes
+               back to watching a little while after losing sight. */
+            if (!alive(mo->target) || (!p_check_sight(mo, mo->target) && ++mo->movecount > 3)) {
+                mo->target = NULL;
+                go_idle(mo);
+                break;
+            }
+            face(mo, mo->target);
+            if (p_check_sight(mo, mo->target)) {
+                mo->movecount = 0;
+                if (wants_to_shoot(mo)) {
+                    mo->mstate = MS_ATTACK;
+                    set_anim(mo, &m->attack);
+                }
+            }
+            break;
+        }
         if (!alive(mo->target)) {
             /* Its enemy is dead: back to the player, or nobody left. */
             if (mo->target != player.mo && !player.dead) {
@@ -659,7 +722,8 @@ static void frame_action(mobj_t *mo)
                 volley(mo);
             break;
         }
-        if (mo->frame == m->attack_frame && alive(mo->target)) {
+        if ((mo->frame == m->attack_frame || (m->rapid && mo->frame >= m->attack_frame)) &&
+            alive(mo->target)) {
             sound_start(mo, (sfx_id)m->attack_sound);
             int range = m->damage_max - m->damage_min + 1;
             int damage = m->damage_min + p_random() % range;
@@ -731,6 +795,10 @@ void p_run_monsters(void)
                 continue;
             }
             if (--mo->waittics <= 0) {
+                if (mo->info->monster->turret) {
+                    mo->waittics = 70; /* it stays put */
+                    continue;
+                }
                 if (mo->mstate == MS_IDLE)
                     go_wander(mo);
                 else
@@ -759,6 +827,8 @@ static void kill(mobj_t *mo, mobj_t *source)
     if (mo->info->monster->boss)
         mo->waittics = BOSS_EXIT_TICS; /* counts down to the end of the level */
     set_anim(mo, &mo->info->monster->death);
+    if (mo->info->monster->turret) /* it blows up, leaving the wreck */
+        p_spawn_effect(mo->x, mo->y, mo->z + 20 * FRACUNIT, p_find_mobjinfo("explosion"));
     sound_start(mo, (sfx_id)mo->info->monster->death_sound);
     player.stats.score += mo->info->score;
     if (mo->info->monster->drop) {
@@ -837,7 +907,7 @@ static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
         fixed_t thrust = (damage - d) * (FRACUNIT / 8);
         if (mo->x == bomb->x && mo->y == bomb->y)
             an = (angle_t)p_random() << 24; /* right on top: any way */
-        if (!mo->info->monster || !mo->info->monster->boss) { /* too heavy to move */
+        if (!mo->info->monster || !(mo->info->monster->boss || mo->info->monster->turret)) { /* too heavy to move */
             mo->momx += fixed_mul(thrust, finecosine[an >> ANGLETOFINESHIFT]);
             mo->momy += fixed_mul(thrust, finesine[an >> ANGLETOFINESHIFT]);
         }

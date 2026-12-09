@@ -203,7 +203,9 @@ int r_detail(void)
 uint8_t r_translations[NUMTRANSLATIONS][256];
 static const char *const translation_names[NUMTRANSLATIONS] = { NULL, "translations/red.lmp",
                                                                  "translations/grey.lmp",
-                                                                 "translations/gobred.lmp" };
+                                                                 "translations/gobred.lmp",
+                                                                 "translations/turretred.lmp",
+                                                                 "translations/turretgreen.lmp" };
 
 static const char *load_translations(void)
 {

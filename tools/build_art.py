@@ -441,7 +441,11 @@ MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death", 1.0, 0),
             # the final boss, drawn on a canvas twice as big: twice a man's height
             "demon": ("dmn", ("idle", "walk", "attack", "spit"), "death", 1.0, 0, 128),
             # short; also drawn red in the game (goblinred): a colour swap
-            "goblin": ("gob", ("idle", "walk", "attack"), "death", 0.8, 0)}
+            "goblin": ("gob", ("idle", "walk", "attack"), "death", 0.8, 0),
+            # a gun on a tripod, bolted down: one picture per rotation (the
+            # game uses it for every frame), and the wreck it leaves; also
+            # drawn red and green in the game: colour swaps
+            "turret": ("tur", ("idle",), "death", 0.72, 0)}
 # PixelLab canvases are centred on a 64-pixel one, feet on its bottom row (a
 # sixth entry above gives another size)
 FOOT = 64

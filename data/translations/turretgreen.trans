@@ -1,0 +1,12 @@
+# Colour swap built by mkpak.py into a 256-byte table: things of a type
+# with translation TR_TURRETGREEN (the grenade turret) are drawn through
+# it. The turret's blue-grey steel turns to green of the same brightness;
+# its orange panels and red eye are kept. See red.trans for how the table
+# is worked out.
+palette = palette.pal
+from = 185-265
+min_saturation = 0.1
+min_value = 0.05
+strong = 100-140
+strong_saturation = 0.0 # the steel is greyish: all of it goes to the one ramp
+weak = 85-150

@@ -56,6 +56,7 @@ typedef struct {
     int frames, tics;
     bool rotates;
     bool all_sides;
+    bool still;     /* every frame shows the first frame's picture (the frames only time things) */
     int sprites[MAXANIMFRAMES][8]; /* resolved by p_init_monsters */
 } anim_t;
 
@@ -80,6 +81,12 @@ typedef struct monsterinfo_s {
        several patterns, blasts don't push it, it groans only now and then
        when hurt, and the level ends a few seconds after it dies. */
     bool boss;
+    /* A turret: bolted down, it never walks or wanders. It wakes on seeing
+       the player from any side, turns to follow them and keeps shooting
+       while it can see them; blasts don't push it. `rapid`: it fires on
+       every frame of its attack (a burst), not just on attack_frame. */
+    bool turret;
+    bool rapid;
     /* A grenadier: its ranged attack is a grenade thrown to land at the
        target, out by up to aim_error degrees either way and up to twice
        that in percent short or long. It throws from THROW_MIN to THROW_MAX
@@ -277,7 +284,8 @@ void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage);
 
 /* p_enemy.c */
 extern monsterinfo_t zombie_info, cop_info, dog_info, gazer_info, cyborg_info, cyborgred_info,
-    beast_info, beastgrey_info, demon_info, goblin_info, goblinred_info;
+    beast_info, beastgrey_info, demon_info, goblin_info, goblinred_info, turret_info, turretsmg_info,
+    turretgren_info;
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);
 /* Sets up a monster just spawned from the map. */

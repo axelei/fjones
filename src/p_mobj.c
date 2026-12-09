@@ -122,6 +122,18 @@ static const mobjinfo_t mobjinfo[] = {
     { .name = "goblinred", .sprite = "gob_idle1_0", .radius = 16, .height = 48,
       .flags = MF_SOLID | MF_SHOOTABLE, .score = 150, .message = TXT_NONE,
       .monster = &goblinred_info, .translation = TR_GOBRED },
+    /* The turrets: one gun on a tripod that turns to follow you. The base one
+       (orange) fires pistol rounds, the red one bursts like a submachine
+       gun, the green one lobs grenades. */
+    { .name = "turret", .sprite = "tur_idle1_0", .radius = 16, .height = 40,
+      .flags = MF_SOLID | MF_SHOOTABLE, .score = 150, .message = TXT_NONE,
+      .monster = &turret_info },
+    { .name = "turretsmg", .sprite = "tur_idle1_0", .radius = 16, .height = 40,
+      .flags = MF_SOLID | MF_SHOOTABLE, .score = 200, .message = TXT_NONE,
+      .monster = &turretsmg_info, .translation = TR_TURRETRED },
+    { .name = "turretgren", .sprite = "tur_idle1_0", .radius = 16, .height = 40,
+      .flags = MF_SOLID | MF_SHOOTABLE, .score = 250, .message = TXT_NONE,
+      .monster = &turretgren_info, .translation = TR_TURRETGREEN },
     /* The demon, the final boss: a red giant with wings and horns. */
     { .name = "demon", .sprite = "dmn_idle1_0", .radius = 40, .height = 120,
       .flags = MF_SOLID | MF_SHOOTABLE, .score = 5000, .message = TXT_NONE,

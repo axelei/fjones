@@ -1,0 +1,12 @@
+# Colour swap built by mkpak.py into a 256-byte table: things of a type
+# with translation TR_TURRETRED (the submachine-gun turret) are drawn
+# through it. The turret's blue-grey steel turns to red of the same
+# brightness; its orange panels and red eye are kept. See red.trans for how
+# the table is worked out.
+palette = palette.pal
+from = 185-265
+min_saturation = 0.1
+min_value = 0.05
+strong = 354-6
+strong_saturation = 0.3
+weak = 6-20
