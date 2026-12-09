@@ -205,7 +205,7 @@ const char *level_load(const char *name)
         s->type = (int)(type & 15);
         s->lock = (int)(type >> 4);
         s->tag = (int)rd_u16(&r);
-        s->flags = (int)rd_u8(&r) & (SF_REMOTE | SF_SECRET | SF_BREAKABLE | SF_HIDDEN);
+        s->flags = (int)rd_u8(&r) & (SF_REMOTE | SF_SECRET | SF_BREAKABLE | SF_HIDDEN | SF_CYCLE);
         s->pulse = (int)rd_u8(&r);
         s->damage = (int)rd_u8(&r);
         s->health = (s->flags & SF_BREAKABLE) ? WALL_HEALTH : 0;

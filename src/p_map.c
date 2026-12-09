@@ -4,6 +4,7 @@
 #include "sound.h"
 
 #include <stdlib.h>
+#include <string.h>
 
 #define MAXSTEP     (24 * FRACUNIT)
 #define MAX_SPECIAL 8
@@ -220,10 +221,26 @@ gmove_t p_grenade_move(mobj_t *mo, fixed_t x, fixed_t y, fixed_t z, bool ignore_
     return GM_OK;
 }
 
+/* The living things a floor or ceiling that could not move was squeezing
+   (see p_crush). */
+#define MAX_CRUSHED 64
+static mobj_t *crushed[MAX_CRUSHED];
+static int num_crushed;
+
+void p_crush(int damage)
+{
+    for (int i = 0; i < num_crushed; i++)
+        if (damage > 0 && (crushed[i]->flags & MF_SHOOTABLE))
+            p_damage_mobj(crushed[i], NULL, damage);
+    num_crushed = 0;
+}
+
 bool p_change_sector(sector_t *sec)
 {
     (void)sec; /* every thing is rechecked; the maps are small */
     bool fits = true;
+    mobj_t *squeezed[MAX_CRUSHED];
+    int num_squeezed = 0;
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
         bool onfloor = mo->z <= mo->floorz;
         set_bbox(mo, mo->x, mo->y);
@@ -234,8 +251,15 @@ bool p_change_sector(sector_t *sec)
             mo->z = mo->floorz;
         if (mo->z + mo->height > mo->ceilingz)
             mo->z = mo->ceilingz - mo->height;
-        if (mo->ceilingz - mo->floorz < mo->height && !(mo->flags & (MF_MISSILE | MF_GRENADE)))
+        if (mo->ceilingz - mo->floorz < mo->height && !(mo->flags & (MF_MISSILE | MF_GRENADE))) {
             fits = false; /* (a missile in a closing door just bursts) */
+            if ((mo->flags & MF_SHOOTABLE) && num_squeezed < MAX_CRUSHED)
+                squeezed[num_squeezed++] = mo;
+        }
+    }
+    if (!fits) { /* remembered for p_crush; a later call that fits leaves them */
+        memcpy(crushed, squeezed, (size_t)num_squeezed * sizeof *squeezed);
+        num_crushed = num_squeezed;
     }
     return fits;
 }

@@ -301,6 +301,9 @@ gmove_t p_grenade_move(mobj_t *mo, fixed_t x, fixed_t y, fixed_t z, bool ignore_
 /* Recomputes floorz/ceilingz of every thing after a sector moved; returns
    false if something no longer fits. */
 bool p_change_sector(sector_t *sec);
+/* Hurts by `damage` the living things the last floor or ceiling that
+   could not move was squeezing, then forgets them (0: just forgets). */
+void p_crush(int damage);
 extern fixed_t tmfloorz, tmceilingz;
 
 /* p_shoot.c */

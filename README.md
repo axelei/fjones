@@ -600,7 +600,25 @@ opens (for good from a switch; from a button it closes again after a while,
 lock or not), a lift lowers and comes back, and two more sector types move
 only this way: `"type": "floor"` moves its floor to `"to"` and back the next
 time, `"type": "ceiling"` its ceiling. A door or lift with `"remote": true`
-can't be opened by using it, only from a switch or button:
+can't be opened by using it, only from a switch or button.
+
+Things caught between moving planes get hurt, the player, the monsters and
+the barrels alike (anything shootable): a door closing on someone pinches
+them for 5 and opens again; a floor or ceiling of the moving types that
+can't go on because something is in the way presses on and crushes it,
+10 every 8 tics (about 3 seconds for the player), so it gets through
+once the thing is dead. Lifts just
+open again, as in Doom, without hurting.
+
+A floor or ceiling can also move by itself: `"cycle": true` on a
+`"type": "floor"` or `"ceiling"` sector (with `"to"`, the other height)
+makes it go back and forth for ever, resting 2 seconds at each end, the
+first one at the start of the level a little out of step with the next. It
+comes down (a ceiling) or up (a floor) at 3 units a tic, the squeezing way, and
+goes back at 1; with the crushing above, that is a crusher, or a platform
+that carries you (and crushes you against the ceiling). Switches and
+buttons of its tag leave it alone. Saved games keep where it was. A barrel that is crushed goes off.
+A sample:
 
 ```json
 {"type": "door", "remote": true, "tag": 1, "floor": 0, "ceil": 128, "poly": [...]},

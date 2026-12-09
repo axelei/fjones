@@ -91,7 +91,7 @@ Binary format (little-endian), counts in header order:
                 (0xFFFF = sky), u8 light, u8 type: low 4 bits the kind
                 (0 normal, 1 door, 2 lift, 3 floor, 4 ceiling), high 4 bits
                 the lock (0 none, 1 red, 2 yellow), u16 tag, u8 flags
-                (bit 0 remote, 1 secret, 2 breakable, 3 hidden), u8 pulse (the light
+                (bit 0 remote, 1 secret, 2 breakable, 3 hidden, 5 cycle), u8 pulse (the light
                 swings this many levels either way; 0 steady), u8 damage (health lost
                 a second by whatever stands on the floor; 0 harmless). alt is the door's open ceiling, the
                 lift's low floor, or where a floor or ceiling moves to
@@ -135,6 +135,7 @@ SECTOR_REMOTE = 1
 SECTOR_SECRET = 2
 SECTOR_BREAKABLE = 4
 SECTOR_HIDDEN = 8
+SECTOR_CYCLE = 32
 LOCKS = {None: 0, "red": 1, "yellow": 2}
 LOCK_TEXTURES = {"red": ("doorred", "trakred"), "yellow": ("dooryel", "trakyel")}
 FRONT, BACK, SPLIT = 0, 1, 2
@@ -503,6 +504,9 @@ class Builder:
             remote = bool(s.get("remote")) or breakable or kind in ("floor", "ceiling")
             if s.get("remote") and kind not in ("door", "lift"):
                 raise MapError(f"sector {si}: \"remote\" is for doors and lifts")
+            cycle = bool(s.get("cycle"))
+            if cycle and kind not in ("floor", "ceiling"):
+                raise MapError(f"sector {si}: \"cycle\" is for floors and ceilings")
             ceiltex = s["ceiltex"]
             out_sectors.append((
                 floor, ceil, alt,
@@ -511,7 +515,8 @@ class Builder:
                 max(0, min(255, s.get("light", 160))),
                 SECTOR_TYPES[kind] | LOCKS[lock] << 4,
                 tag, (SECTOR_REMOTE if remote else 0) | (SECTOR_SECRET if s.get("secret") else 0)
-                | (SECTOR_BREAKABLE if breakable else 0) | (SECTOR_HIDDEN if hidden else 0),
+                | (SECTOR_BREAKABLE if breakable else 0) | (SECTOR_HIDDEN if hidden else 0)
+                | (SECTOR_CYCLE if cycle else 0),
                 max(0, min(255, int(s.get("pulse", 0)))),
                 max(0, min(255, int(s.get("damage", 0))))))
 

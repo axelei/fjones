@@ -27,6 +27,7 @@ enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT, SECTOR_FLOOR, SECTOR_CEILING };
 #define SF_BREAKABLE 4 /* a closed "door" that is really a wall a blast brings down */
 #define SF_HIDDEN 8 /* a door that looks like a wall, also on the map, until it opens */
 #define WALL_HEALTH 50 /* a breakable wall: about five pistol shots */
+#define SF_CYCLE 32 /* a floor or ceiling that moves back and forth by itself */
 #define SF_FOUND  16 /* runtime: the secret has been found (not in the map file) */
 
 /* Line specials: used, they move the sectors of the line's tag. A switch

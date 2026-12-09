@@ -14,6 +14,12 @@
 #define LIFT_WAIT  105
 #define FLOOR_SPEED FRACUNIT
 #define BUTTON_TICS 35 /* a button springs back after a second */
+#define DOOR_DAMAGE   5 /* a door closing on someone: a pinch, and it opens again */
+#define CRUSH_DAMAGE  10 /* a floor or ceiling moving onto someone: this every... */
+#define CRUSH_TICS    8  /* ...this many tics, for as long as it is held up */
+#define CYCLE_WAIT    70 /* a self-moving floor or ceiling rests this long at each end... */
+#define CYCLE_FAST    (3 * FRACUNIT) /* ...and moves this fast (units a tic) in the way that squeezes: a
+                            ceiling coming down, a floor coming up; the other way is FLOOR_SPEED */
 
 typedef enum { MOVE_OPENING, MOVE_WAITING, MOVE_CLOSING } move_state_t;
 typedef enum { MOVE_OK, MOVE_DONE, MOVE_BLOCKED } move_result_t;
@@ -50,6 +56,7 @@ static move_result_t move_plane(sector_t *sec, bool floor, fixed_t dest, fixed_t
     fixed_t *h = floor ? &sec->floorheight : &sec->ceilingheight;
     fixed_t old = *h;
     fixed_t next = old + speed;
+    p_crush(0); /* (nothing left over from before) */
     bool done = speed > 0 ? next >= dest : next <= dest;
     *h = done ? dest : next;
     if (!p_change_sector(sec)) {
@@ -67,8 +74,29 @@ static void remove_mover(mover_t *m, mover_t **link)
     free(m);
 }
 
+/* The first tic of a level: self-moving floors and ceilings not already
+   moving (a saved game brings back the ones that are) start resting,
+   each a little out of step with the next. */
+static bool cyclers_started;
+static mover_t *new_mover(sector_t *sec, int wait, fixed_t top);
+
+static void start_cyclers(void)
+{
+    cyclers_started = true;
+    for (int i = 0; i < numsectors; i++) {
+        sector_t *sec = &sectors[i];
+        if ((sec->flags & SF_CYCLE) && !sec->mover) {
+            mover_t *m = new_mover(sec, 35 + (i * 23) % CYCLE_WAIT, 0);
+            if (m)
+                m->state = MOVE_WAITING;
+        }
+    }
+}
+
 void p_run_movers(void)
 {
+    if (!cyclers_started)
+        start_cyclers();
     mover_t **link = &movers;
     while (*link) {
         mover_t *m = *link;
@@ -96,6 +124,7 @@ void p_run_movers(void)
             case MOVE_CLOSING:
                 switch (move_plane(sec, false, sec->floorheight, -DOOR_SPEED)) {
                 case MOVE_BLOCKED:
+                    p_crush(DOOR_DAMAGE);
                     m->state = MOVE_OPENING;
                     sector_sound(sec, SFX_DOOR_OPEN);
                     break;
@@ -111,10 +140,28 @@ void p_run_movers(void)
             /* Straight to the height, waiting while something is in the
                way. */
             bool floor = sec->type == SECTOR_FLOOR;
+            bool cycle = (sec->flags & SF_CYCLE) != 0;
             fixed_t h = floor ? sec->floorheight : sec->ceilingheight;
-            if (move_plane(sec, floor, m->top, m->top > h ? FLOOR_SPEED : -FLOOR_SPEED) == MOVE_DONE) {
-                finished = true;
-                sector_sound(sec, SFX_FLOOR_STOP);
+            if (cycle && m->state == MOVE_WAITING) { /* resting: then off to the other end */
+                if (--m->wait <= 0) {
+                    m->top = h == sec->altheight ? sec->baseheight : sec->altheight;
+                    m->state = MOVE_OPENING;
+                    sector_sound(sec, SFX_FLOOR_MOVE);
+                }
+            } else {
+                fixed_t speed = cycle && (floor ? m->top > h : m->top < h) ? CYCLE_FAST : FLOOR_SPEED;
+                move_result_t r = move_plane(sec, floor, m->top, m->top > h ? speed : -speed);
+                if (r == MOVE_DONE) {
+                    sector_sound(sec, SFX_FLOOR_STOP);
+                    if (cycle) {
+                        m->state = MOVE_WAITING;
+                        m->wait = CYCLE_WAIT;
+                    } else {
+                        finished = true;
+                    }
+                } else if (r == MOVE_BLOCKED) { /* it presses on: whatever is in the way is crushed */
+                    p_crush(leveltime % CRUSH_TICS == 0 ? CRUSH_DAMAGE : 0);
+                }
             }
         } else {
             switch (m->state) {
@@ -170,6 +217,7 @@ void p_run_movers(void)
 
 void p_free_movers(void)
 {
+    cyclers_started = false;
     pressed_buttons = 0;
     while (movers) {
         mover_t *next = movers->next;
