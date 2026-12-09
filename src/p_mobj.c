@@ -122,6 +122,10 @@ static const mobjinfo_t mobjinfo[] = {
     { .name = "goblinred", .sprite = "gob_idle1_0", .radius = 16, .height = 48,
       .flags = MF_SOLID | MF_SHOOTABLE, .score = 150, .message = TXT_NONE,
       .monster = &goblinred_info, .translation = TR_GOBRED },
+    /* The charger: a long-limbed crawling zombie that runs at you in a straight line. */
+    { .name = "charger", .sprite = "chg_idle1_0", .radius = 18, .height = 36,
+      .flags = MF_SOLID | MF_SHOOTABLE, .score = 250, .message = TXT_NONE,
+      .monster = &charger_info },
     /* The turrets: one gun on a tripod that turns to follow you. The base one
        (orange) fires pistol rounds, the red one bursts like a submachine
        gun, the green one lobs grenades. */

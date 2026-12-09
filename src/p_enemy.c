@@ -45,6 +45,14 @@
 #define KEEP_NEAR    224 /* a grenadier backs off when nearer than this... */
 #define KEEP_FAR     448 /* ...and comes closer only from further than this */
 #define SIDESTEP_TICS (3 * 35) /* in between, it sidesteps one way this long */
+#define CHARGE_MIN   192 /* a charger sets off from this far away... */
+#define CHARGE_MAX   704 /* ...to this far */
+#define CHARGE_SPEED 10  /* map units a tic */
+#define CHARGE_TICS  60  /* it runs this long at most (600 units) before it tires */
+#define WINDUP_TICS  20  /* rears up this long first, aiming until the last moment */
+#define STUN_TICS    70  /* dazed after hitting something */
+#define TIRED_TICS   35  /* ...or after running out of breath */
+#define SLAM_DAMAGE  25  /* what it does to itself and to what it hits (a wall: breakable ones fall) */
 #define REACH        (MELEERANGE - 20 * FRACUNIT) /* plus the target's radius */
 #define GRAVITY      ((800 << FRACBITS) / (35 * 35)) /* grenades and lobbed missiles */
 #define RIVALRANGE   (160 * FRACUNIT) /* picks a fight only this close */
@@ -210,6 +218,23 @@ monsterinfo_t goblinred_info = {
     .death_sound = SFX_GOBLIN_DEATH,
 };
 
+/* The charger: a crawling zombie with long limbs. Slow to anger but fast
+   once it runs; see monsterinfo_t.charger. Its claws do damage_min to
+   damage_max, and a charge twice that. */
+monsterinfo_t charger_info = {
+    .health = 90, .speed = 9, .attack_frame = 3, .damage_min = 8, .damage_max = 20,
+    .charger = true,
+    .idle   = { "chg_idle",   4, 10, true },
+    .walk   = { "chg_walk",   4, 5,  true },
+    .attack = { "chg_attack", 4, 5,  true },
+    .death  = { "chg_die",    6, 5,  false },
+    .charge = { "chg_walk",   4, 2,  true },
+    .sight_sound = SFX_ZOMBIE_SIGHT, .active_sound = SFX_ZOMBIE_ACTIVE,
+    .attack_sound = SFX_ZOMBIE_ATTACK, .pain_sound = SFX_ZOMBIE_PAIN,
+    .death_sound = SFX_ZOMBIE_DEATH,
+    .spit_sound = SFX_DOG_ATTACK, /* the roar as it sets off */
+};
+
 /* The turrets (see monsterinfo_t.turret): the same gun on a tripod in three
    colours, with their own idea of firepower. They have no sprites for
    walking or attacking (every frame is the one picture, turned to face the
@@ -252,7 +277,7 @@ static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &dog_info, &
                                            &cyborg_info, &cyborgred_info, &beast_info,
                                            &beastgrey_info, &demon_info, &goblin_info,
                                            &goblinred_info, &turret_info, &turretsmg_info,
-                                           &turretgren_info };
+                                           &turretgren_info, &charger_info };
 
 static bool resolve(anim_t *a, char *error, size_t size)
 {
@@ -286,7 +311,8 @@ const char *p_init_monsters(void)
         monsterinfo_t *m = monsters[i];
         if (!resolve(&m->idle, error, sizeof error) || !resolve(&m->walk, error, sizeof error) ||
             !resolve(&m->attack, error, sizeof error) || !resolve(&m->death, error, sizeof error) ||
-            (m->lob && !resolve(&m->spit, error, sizeof error)))
+            (m->lob && !resolve(&m->spit, error, sizeof error)) ||
+            (m->charger && !resolve(&m->charge, error, sizeof error)))
             return error;
     }
     return NULL;
@@ -314,14 +340,15 @@ int p_monster_anim(const mobj_t *mo)
     const monsterinfo_t *m = mo->info->monster;
     const anim_t *a = mo->anim;
     return a == &m->idle ? 0 : a == &m->walk ? 1 : a == &m->attack ? 2 : a == &m->death ? 3
-         : a == &m->spit ? 4 : -1;
+         : a == &m->spit ? 4 : a == &m->charge ? 5 : -1;
 }
 
 bool p_set_monster_anim(mobj_t *mo, int which, int frame, int tics)
 {
     monsterinfo_t *m = mo->info->monster;
-    const anim_t *anims[5] = { &m->idle, &m->walk, &m->attack, &m->death, &m->spit };
-    if (which < 0 || which > (m->lob ? 4 : 3) || frame < 0 || frame >= anims[which]->frames)
+    const anim_t *anims[6] = { &m->idle, &m->walk, &m->attack, &m->death, &m->spit, &m->charge };
+    if (which < 0 || which > 5 || (which == 4 && !m->lob) || (which == 5 && !m->charger) ||
+        frame < 0 || frame >= anims[which]->frames)
         return false;
     mo->anim = anims[which];
     mo->frame = frame;
@@ -589,6 +616,125 @@ static bool wants_to_lob(const mobj_t *mo)
            p_random() < (m->boss ? 96 : 128) && p_check_sight(mo, t);
 }
 
+/* --- the charger -------------------------------------------------------------------- */
+
+/* A charger decides to rush at its target: in the right range band, seeing
+   it, and in the mood (each time it thinks, which is every few tics). */
+static bool wants_to_charge(const mobj_t *mo)
+{
+    const mobj_t *t = mo->target;
+    fixed_t dist = approx_distance(t->x - mo->x, t->y - mo->y);
+    return dist >= CHARGE_MIN * FRACUNIT && dist <= CHARGE_MAX * FRACUNIT &&
+           p_random() < 90 && p_check_sight(mo, t);
+}
+
+static void start_windup(mobj_t *mo)
+{
+    mo->mstate = MS_WINDUP;
+    mo->waittics = WINDUP_TICS;
+    face(mo, mo->target);
+    set_anim(mo, &mo->info->monster->attack); /* rears up and claws the air */
+    sound_start(mo, (sfx_id)mo->info->monster->spit_sound);
+}
+
+static void start_stun(mobj_t *mo, int tics)
+{
+    mo->mstate = MS_STUN;
+    mo->waittics = tics;
+    set_anim(mo, &mo->info->monster->idle);
+}
+
+/* The solid thing standing where `mo` would be at (x, y), if any. */
+static mobj_t *blocker_at(const mobj_t *mo, fixed_t x, fixed_t y)
+{
+    for (mobj_t *t = mobjs; t; t = t->next) {
+        if (t == mo || !(t->flags & MF_SOLID))
+            continue;
+        fixed_t d = t->radius + mo->radius;
+        if (abs(t->x - x) < d && abs(t->y - y) < d)
+            return t;
+    }
+    return NULL;
+}
+
+/* One tic of running: straight on the way it faces. It hits the player
+   (a heavy blow, thrown back) or, in the way, a barrel or monster (hurt,
+   and it hurts itself too) or a wall (it hurts itself; a breakable wall
+   comes down); then it is dazed. Running out of breath, it just stops. */
+static void charge_tick(mobj_t *mo)
+{
+    const monsterinfo_t *m = mo->info->monster;
+    unsigned fine = mo->angle >> ANGLETOFINESHIFT;
+    fixed_t speed = p_skill_speed(CHARGE_SPEED) * FRACUNIT;
+    fixed_t x = mo->x + fixed_mul(speed, finecosine[fine]);
+    fixed_t y = mo->y + fixed_mul(speed, finesine[fine]);
+
+    mobj_t *pmo = player.mo;
+    if (!player.dead && abs(pmo->x - x) < mo->radius + pmo->radius &&
+        abs(pmo->y - y) < mo->radius + pmo->radius &&
+        pmo->z < mo->z + mo->height && mo->z < pmo->z + pmo->height) {
+        int range = m->damage_max - m->damage_min + 1;
+        p_damage_mobj(pmo, mo, 2 * (m->damage_min + p_random() % range));
+        pmo->momx += fixed_mul(12 * FRACUNIT, finecosine[fine]); /* thrown clear */
+        pmo->momy += fixed_mul(12 * FRACUNIT, finesine[fine]);
+        sound_start(mo, (sfx_id)m->attack_sound);
+        start_stun(mo, TIRED_TICS); /* it overshoots, and has to turn round */
+        return;
+    }
+    if (p_try_move(mo, x, y)) {
+        mo->z = mo->floorz;
+        if (--mo->movecount <= 0)
+            start_stun(mo, TIRED_TICS);
+        return;
+    }
+    /* Stopped dead. */
+    mobj_t *hit = blocker_at(mo, x, y);
+    if (hit && (hit->flags & MF_SHOOTABLE))
+        p_damage_mobj(hit, mo, SLAM_DAMAGE);
+    else if (!hit)
+        p_hit_wall(x, y, 24, 2 * SLAM_DAMAGE); /* a breakable wall gives way */
+    sound_start(mo, SFX_FLOOR_STOP);
+    p_spawn_effect(mo->x + fixed_mul(mo->radius, finecosine[fine]),
+                   mo->y + fixed_mul(mo->radius, finesine[fine]), mo->z + 12 * FRACUNIT,
+                   p_find_mobjinfo("puff"));
+    p_damage_mobj(mo, mo, SLAM_DAMAGE);
+    if (mo->mstate != MS_DEAD) /* (it may have died of it) */
+        start_stun(mo, STUN_TICS);
+}
+
+/* The charger's tics outside the animation: aiming, running, being dazed. */
+static void charger_think(mobj_t *mo)
+{
+    const monsterinfo_t *m = mo->info->monster;
+    switch (mo->mstate) {
+    case MS_WINDUP:
+        if (!alive(mo->target)) {
+            mo->target = NULL;
+            go_idle(mo);
+        } else if (--mo->waittics <= 0) {
+            face(mo, mo->target); /* the way it will run: it can't turn after this */
+            mo->mstate = MS_CHARGE;
+            mo->movecount = CHARGE_TICS;
+            set_anim(mo, &m->charge);
+        } else {
+            face(mo, mo->target);
+        }
+        break;
+    case MS_CHARGE:
+        charge_tick(mo);
+        break;
+    case MS_STUN:
+        if (--mo->waittics <= 0) {
+            mo->mstate = MS_CHASE;
+            mo->movecount = 0;
+            set_anim(mo, &m->walk);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
 void p_spawn_monster(mobj_t *mo)
 {
     mo->health = mo->info->monster->health;
@@ -689,6 +835,10 @@ static void frame_action(mobj_t *mo)
             set_anim(mo, &m->attack);
             if (m->boss)
                 mo->waittics = p_random() % NUM_VOLLEYS; /* which pattern (idle's counter) */
+            break;
+        }
+        if (m->charger && mo->target == player.mo && wants_to_charge(mo)) {
+            start_windup(mo);
             break;
         }
         if (m->lob && mo->movecount <= 0 && wants_to_lob(mo)) {
@@ -806,6 +956,8 @@ void p_run_monsters(void)
                 continue;
             }
         }
+        if (mo->mstate >= MS_WINDUP && mo->mstate <= MS_STUN)
+            charger_think(mo);
         /* The boss dead: the level is over a few seconds later (unless
            the player died meanwhile). */
         if (mo->mstate == MS_DEAD && mo->info->monster->boss && mo->waittics > 0 &&

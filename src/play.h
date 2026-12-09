@@ -87,6 +87,14 @@ typedef struct monsterinfo_s {
        every frame of its attack (a burst), not just on attack_frame. */
     bool turret;
     bool rapid;
+    /* A charger: it crawls after you and claws what is in reach, but seen
+       from a way off it rears up for a moment, then bursts forward in a
+       straight line, the way it was facing when it started. It can't turn
+       or stop: it runs over you (a heavy hit, twice the claw), and a wall,
+       a barrel or another monster in the way stops it dead, hurting both,
+       and leaves it dazed. Breakable walls come down under it. The `charge`
+       animation is its run. */
+    bool charger;
     /* A grenadier: its ranged attack is a grenade thrown to land at the
        target, out by up to aim_error degrees either way and up to twice
        that in percent short or long. It throws from THROW_MIN to THROW_MAX
@@ -96,7 +104,7 @@ typedef struct monsterinfo_s {
     int aim_error;
     bool careless;      /* a grenadier that now and then throws at another
                            active monster instead */
-    anim_t idle, walk, attack, death, spit;
+    anim_t idle, walk, attack, death, spit, charge;
     /* Sounds (sfx_id, sound.h): on seeing the player, now and then while
        chasing, on attacking, when hurt, on dying. */
     int sight_sound, active_sound, attack_sound, pain_sound, death_sound;
@@ -130,7 +138,8 @@ typedef struct {
     int translation; /* drawn with its colours swapped (TR_*, render.h); 0: as drawn */
 } mobjinfo_t;
 
-typedef enum { MS_IDLE, MS_WANDER, MS_CHASE, MS_ATTACK, MS_DEAD } monstate_t;
+/* MS_WINDUP, MS_CHARGE and MS_STUN are the charger's (see monsterinfo_t.charger). */
+typedef enum { MS_IDLE, MS_WANDER, MS_CHASE, MS_ATTACK, MS_DEAD, MS_WINDUP, MS_CHARGE, MS_STUN } monstate_t;
 
 typedef struct mobj_s {
     fixed_t x, y, z;
@@ -297,7 +306,7 @@ void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage);
 /* p_enemy.c */
 extern monsterinfo_t zombie_info, cop_info, dog_info, gazer_info, cyborg_info, cyborgred_info,
     beast_info, beastgrey_info, demon_info, goblin_info, goblinred_info, turret_info, turretsmg_info,
-    turretgren_info;
+    turretgren_info, charger_info;
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);
 /* Sets up a monster just spawned from the map. */

@@ -445,7 +445,10 @@ MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death", 1.0, 0),
             # a gun on a tripod, bolted down: one picture per rotation (the
             # game uses it for every frame), and the wreck it leaves; also
             # drawn red and green in the game: colour swaps
-            "turret": ("tur", ("idle",), "death", 0.72, 0)}
+            "turret": ("tur", ("idle",), "death", 0.72, 0),
+            # a crawling zombie with long limbs: the game's charger, which
+            # also runs with its walk frames
+            "charger": ("chg", ("idle", "walk", "attack"), "death", 1.0, 0)}
 # PixelLab canvases are centred on a 64-pixel one, feet on its bottom row (a
 # sixth entry above gives another size)
 FOOT = 64

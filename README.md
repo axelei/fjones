@@ -646,7 +646,7 @@ the decorations `skeleton`, `bones` (the only one that doesn't block), `skullpol
 `firebarrel`, `cone`, `hydrant`, `crate`, `tires`, `newsbox`, `flamingo`,
 `micstand`, `guitar`, `drums`, `tv`, `plant`, `cooler` and the trees `deadtree`,
 `deadtree2`, `oak`, `palm` (about 110-120 units tall: for outdoor areas),
-the monsters `zombie`, `cop`, `dog`, `gazer`, `cyborg`, `cyborgred`, `beast`, `beastgrey`, `goblin`, `goblinred` and the final boss `demon` (their `angle` is the way it first faces), and pickups: `turkey` (a roast turkey, +25 health; `medkit`, its old name, still works), `beer` (a can, +1 health), the treasures `bills` (a wad of bills, 50 points), `coins` (a heap of gold coins, 100), `moneybag` (a sack of money, 250) and `goldbar` (a gold bar, 500), which only add score, `clip` (10 bullets), `shells` (4
+the monsters `zombie`, `cop`, `dog`, `gazer`, `cyborg`, `cyborgred`, `beast`, `beastgrey`, `goblin`, `goblinred`, `charger`, the turrets `turret`, `turretsmg` and `turretgren` and the final boss `demon` (their `angle` is the way it first faces), and pickups: `turkey` (a roast turkey, +25 health; `medkit`, its old name, still works), `beer` (a can, +1 health), the treasures `bills` (a wad of bills, 50 points), `coins` (a heap of gold coins, 100), `moneybag` (a sack of money, 250) and `goldbar` (a gold bar, 500), which only add score, `clip` (10 bullets), `shells` (4
 shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `smg` (the submachine gun plus 20 bullets, or just the bullets),
 `glauncher` (the grenade launcher plus 5 grenades, or just the
@@ -808,6 +808,10 @@ attacking or dead:
 | Grey beast | `beastgrey` | 250 | claws only | 10-30 | 400 | - |
 | Goblin | `goblin` | 40 | hand grenades from 160-768 units, poor aim; now and then at other monsters | blast up to 128 | 150 | `grenades` |
 | Red goblin | `goblinred` | 40 | hand grenades from 160-768 units, poorer aim | blast up to 128 | 150 | `grenades` |
+| Charger | `charger` | 90 | claws; a charge from 192-704 units | 8-20; charge 16-40 | 250 | - |
+| Pistol turret | `turret` | 80 | pistol rounds, any range, never moves | 3-15 | 150 | - |
+| Red turret | `turretsmg` | 100 | bursts of 5 shots, any range | 2-8 each | 200 | - |
+| Green turret | `turretgren` | 120 | grenades from 160-768 units | blast up to 128 | 250 | - |
 | Demon (boss) | `demon` | 8000 | plasma volleys, any range; acid lobbed from 160-512 units | 8-20 a ball; acid 8-16 + splash up to 24 | 5000 | - |
 
 The red cyborg has no sprites of its own: it is the cyborg drawn with a
@@ -863,6 +867,18 @@ monster that is up and about (chasing or attacking, not idle), if one is
 in range and in sight; the red one only throws at you. Both leave their
 spare grenades when they die. PixelLab's throw has a frame with the
 goblin lying almost flat, which is left out (`KEEP_FRAMES`).
+
+The charger is a crawling zombie with long limbs. It crawls after you and
+claws what is in reach, but seen from 192 to 704 units away it may rear
+up for a third of a second, aiming all the while, and then run: straight
+along the way it was facing, 10 units a tic for up to 60 tics, with no
+turning and no stopping. It runs you over for twice its claw damage and
+throws you clear. Anything else in the way stops it dead, hurting both by
+25: a barrel (which goes off), another monster, or a wall; a breakable wall
+comes down. Then it is dazed for 2 seconds (1 after hitting you or running
+out of breath). So step aside and let it run into something. The turrets
+are guns on tripods that never move: they see all round, turn to follow
+you and shoot while they can see you; blasts don't push them.
 
 Every monster is drawn from the front, the back and its left side only
 (rotations 0-4): its right side (5-7) is the left one shown mirrored

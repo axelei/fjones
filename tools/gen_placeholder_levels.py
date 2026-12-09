@@ -22,7 +22,8 @@ door that looks like the wall or a wall that only a blast brings down, with
 treasure and sometimes more inside. They come from a random generator of
 their own, so adding them left the rest of each level as it was.
 
-Turrets (room_turrets) likewise: one at most per room, from level 3.
+Turrets (room_turrets) likewise: one at most per room, from level 3, and
+so do chargers, from level 4.
 """
 
 import argparse
@@ -155,6 +156,11 @@ def build_level(n, rng):
     for cell, room in rooms.items():
         if cell not in (start, goal):
             things += room_turrets(room, trng, n)
+    crng = random.Random(9000 + n)
+    for cell, room in rooms.items():
+        if cell not in (start, goal) and n >= 4 and crng.random() < min(0.4, 0.1 + 0.03 * n):
+            things.append({"type": "charger", "x": room.cx + 96, "y": room.cy + 96,
+                           "angle": crng.choice((0, 90, 180, 270))})
     srng = random.Random(7500 + n)
     for room, side, kind in secrets:
         things += secret_things(room, side, kind, n, srng)
