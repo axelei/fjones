@@ -61,7 +61,7 @@ static const char *level_names[NUM_LEVELS]; /* translated, or the map's */
 static player_stats_t carried;            /* kept from the previous level */
 static bool new_game;
 /* The level just finished, for the intermission: percentages. */
-static int inter_kills, inter_treasure;
+static int inter_kills, inter_treasure, inter_secrets;
 /* A cheat was used in this game: kept apart from the player's stats so
    that dying (which goes back to the save made on entering the level)
    doesn't undo it. */
@@ -694,9 +694,11 @@ static void update_play(void)
         p_ticker(&cmd);
         hud_tick(&player);
         if (++exit_timer > EXIT_DELAY) {
-            int k, tk, i, ti, f, tf;
+            int k, tk, i, ti, f, tf, s, ts;
             p_level_counts(&k, &tk, &i, &ti);
             p_treasure_counts(&f, &tf);
+            p_secret_counts(&s, &ts);
+            inter_secrets = ts ? s * 100 / ts : 100;
             inter_kills = tk ? k * 100 / tk : 100; /* nothing to find: all of it */
             inter_treasure = tf ? f * 100 / tf : 100;
             carried = player.stats;
@@ -916,14 +918,16 @@ static void draw_intermission(void)
     draw_heading(32, buf, TINT_CHROME);
     draw_heading(60, level_names[level - 1], TINT_GOLD);
     snprintf(buf, sizeof buf, T(TXT_INTER_STATS), carried.health, carried.score);
-    font_draw_centered(FONT_SMALL, 86, buf, TINT_CHROME);
+    font_draw_centered(FONT_SMALL, 82, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_INTER_KILLS), inter_kills);
-    font_draw_centered(FONT_SMALL, 97, buf, TINT_CHROME);
+    font_draw_centered(FONT_SMALL, 92, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_INTER_TREASURE), inter_treasure);
-    font_draw_centered(FONT_SMALL, 108, buf, TINT_CHROME);
+    font_draw_centered(FONT_SMALL, 102, buf, TINT_CHROME);
+    snprintf(buf, sizeof buf, T(TXT_INTER_SECRETS), inter_secrets);
+    font_draw_centered(FONT_SMALL, 112, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_INTER_NEXT), level + 1);
-    font_draw_centered(FONT_SMALL, 124, buf, TINT_DEFAULT);
-    draw_heading(136, level_names[level], TINT_CHROME);
+    font_draw_centered(FONT_SMALL, 128, buf, TINT_DEFAULT);
+    draw_heading(140, level_names[level], TINT_CHROME);
     draw_prompt(176);
 }
 

@@ -4,7 +4,7 @@
   "defaults": {"floortex": "floor1", "ceiltex": "ceil2", "wall": "tech1", "light": 160},
   "sectors": [
     {"id": "hall", "floor": 0, "ceil": 128, "ceiltex": "ceil1", "light": 192, "wall": "tech1",
-     "poly": [[0, -256], [0, 224], [640, 224], [640, -256]],
+     "poly": [[0, -256, {"decals": {"pic": "crack1", "z": 40}}], [0, 224], [640, 224], [640, -256]],
      "holes": [[[64, -192], [64, -64], [192, -64], [192, -192]]]},
 
     {"id": "dais", "floor": 24, "ceil": 128, "floortex": "floor2", "ceiltex": "ceil1",
@@ -59,7 +59,23 @@
 
     {"id": "pit", "floor": -40, "ceil": 128, "floortex": "slime1", "wall": "wood1",
      "lower": "metal1", "light": 176,
-     "poly": [[800, -128], [800, 0], [928, 0], [928, -128]]}
+     "poly": [[800, -128], [800, 0], [928, 0], [928, -128]]},
+
+    {"comment": "secret closet behind a door that looks like the wall",
+     "type": "door", "hidden": true, "floor": -16, "ceil": 80, "floortex": "floor2",
+     "ceiltex": "ceil2", "wall": "wood1", "upper": "wood1", "light": 112,
+     "poly": [[1056, -48], [1056, 16], [1088, 16], [1088, -48]]},
+    {"secret": true, "floor": -16, "ceil": 80, "floortex": "dirt1", "ceiltex": "ceil2",
+     "wall": "wood1", "light": 152,
+     "poly": [[1088, -64], [1088, 32], [1200, 32], [1200, -64]]},
+
+    {"comment": "a cracked wall: blow it up with the barrel beside it",
+     "type": "door", "breakable": true, "floor": 0, "ceil": 96, "floortex": "floor2",
+     "ceiltex": "ceil2", "wall": "tech1", "upper": "tech1", "light": 192,
+     "poly": [[0, 16], [0, -48], [-32, -48], [-32, 16]]},
+    {"secret": true, "floor": 0, "ceil": 96, "floortex": "floor1", "ceiltex": "ceil1",
+     "wall": "tech1", "light": 232,
+     "poly": [[-32, 32], [-32, -64], [-144, -64], [-144, 32]]}
   ],
   "things": [
     {"type": "player", "x": 320, "y": -128, "angle": 90},
@@ -95,6 +111,16 @@
     {"type": "zombie", "x": 1000, "y": -120, "angle": 180},
     {"type": "zombie", "x": 160, "y": 960, "angle": 0},
     {"type": "zombie", "x": 560, "y": 760, "angle": 270},
-    {"type": "zombie", "x": 400, "y": 1180, "angle": 90}
+    {"type": "zombie", "x": 400, "y": 1180, "angle": 90},
+
+    {"type": "coins", "x": 1172, "y": -40},
+    {"type": "bills", "x": 1172, "y": -16},
+    {"type": "coins", "x": 1172, "y": 8},
+    {"type": "turkey", "x": 1136, "y": -16},
+    {"type": "bills", "x": -116, "y": 8},
+    {"type": "bills", "x": -116, "y": -16},
+    {"type": "bills", "x": -116, "y": -40},
+    {"type": "shells", "x": -80, "y": -16},
+    {"type": "barrel", "x": 40, "y": -64}
   ]
 }

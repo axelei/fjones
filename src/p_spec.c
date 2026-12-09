@@ -4,6 +4,7 @@
 #include "play.h"
 #include "sound.h"
 
+#include <math.h>
 #include <stdlib.h>
 
 #define USERANGE   64
@@ -341,6 +342,103 @@ static bool sight_blocked(double x1, double y1, double x2, double y2)
             return true;
     }
     return false;
+}
+
+static void damage_wall(sector_t *sec, int damage);
+
+/* A breakable wall is a closed door sector that is not to be opened by hand.
+   A blast brings it down at once if it reaches a point right in front of
+   one of its walls and nothing solid is in between. The reach is half
+   the damage at the centre, in map units (64 for a barrel). */
+void p_blast_walls(fixed_t x, fixed_t y, int damage)
+{
+    double bx = x / 65536.0, by = y / 65536.0, reach = damage / 2.0;
+    for (int i = 0; i < numsectors; i++) {
+        sector_t *sec = &sectors[i];
+        if (!(sec->flags & SF_BREAKABLE) || sec->ceilingheight >= sec->altheight)
+            continue;
+        bool hit = false;
+        double best = reach;
+        for (int k = 0; k < sec->linecount; k++) {
+            const line_t *ld = sec->lines[k];
+            double ax = ld->v1->x / 65536.0, ay = ld->v1->y / 65536.0;
+            double ex = ld->dx / 65536.0, ey = ld->dy / 65536.0;
+            double len2 = ex * ex + ey * ey;
+            double t = len2 > 0 ? ((bx - ax) * ex + (by - ay) * ey) / len2 : 0;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            double cx = ax + t * ex, cy = ay + t * ey; /* nearest point of the wall */
+            double dx = bx - cx, dy = by - cy, dist = sqrt(dx * dx + dy * dy);
+            if (dist >= best)
+                continue;
+            /* Looked at from just in front of the wall, so the wall itself
+               is not what blocks the view. */
+            if (dist > 2) {
+                cx += dx / dist * 2;
+                cy += dy / dist * 2;
+            }
+            if (!sight_blocked(bx, by, cx, cy)) {
+                hit = true;
+                best = dist; /* the nearest part it can reach */
+            }
+        }
+        if (hit)
+            damage_wall(sec, damage - (int)best);
+    }
+}
+
+/* Anything the player shoots, stabs or fires that stops at a wall: a
+   breakable wall within `reach` map units of the point comes down. */
+void p_hit_wall(fixed_t x, fixed_t y, int reach, int damage)
+{
+    double px = x / 65536.0, py = y / 65536.0;
+    for (int i = 0; i < numsectors; i++) {
+        sector_t *sec = &sectors[i];
+        if (!(sec->flags & SF_BREAKABLE) || sec->ceilingheight >= sec->altheight)
+            continue;
+        for (int k = 0; k < sec->linecount; k++) {
+            const line_t *ld = sec->lines[k];
+            double ax = ld->v1->x / 65536.0, ay = ld->v1->y / 65536.0;
+            double ex = ld->dx / 65536.0, ey = ld->dy / 65536.0;
+            double len2 = ex * ex + ey * ey;
+            double t = len2 > 0 ? ((px - ax) * ex + (py - ay) * ey) / len2 : 0;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            double dx = px - (ax + t * ex), dy = py - (ay + t * ey);
+            if (dx * dx + dy * dy <= (double)reach * reach) {
+                damage_wall(sec, damage);
+                break;
+            }
+        }
+    }
+}
+
+static void damage_wall(sector_t *sec, int damage)
+{
+    if (damage <= 0)
+        return;
+    if (damage < sec->health) {
+        sec->health -= damage; /* the shot's own puff shows the hit */
+        return;
+    }
+    sec->health = 0;
+    {
+        sec->ceilingheight = sec->altheight;
+        p_change_sector(sec);
+        if (sec->linecount > 0) {
+            int64_t mx = 0, my = 0;
+            for (int k = 0; k < sec->linecount; k++) {
+                mx += sec->lines[k]->v1->x;
+                my += sec->lines[k]->v1->y;
+            }
+            mx /= sec->linecount;
+            my /= sec->linecount;
+            const mobjinfo_t *puff = p_find_mobjinfo("puff");
+            for (int k = 0; k < 6 && puff; k++)
+                p_spawn_effect((fixed_t)mx + (p_random() - 128) * (FRACUNIT / 8),
+                               (fixed_t)my + (p_random() - 128) * (FRACUNIT / 8),
+                               (fixed_t)(8 + (p_random() & 63)) * FRACUNIT + sec->floorheight, puff);
+            sound_start_at(sec, (fixed_t)mx, (fixed_t)my, SFX_WALL_BREAK);
+        }
+    }
 }
 
 /* Uses the nearest usable thing in front of the player, if any. */

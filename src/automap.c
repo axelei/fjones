@@ -218,8 +218,9 @@ static void draw_text(int level, const char *level_name)
 {
     char buf[96];
     int lh = font_line_height(FONT_SMALL);
-    int kills, total_kills, items, total_items;
+    int kills, total_kills, items, total_items, secrets, total_secrets;
     p_level_counts(&kills, &total_kills, &items, &total_items);
+    p_secret_counts(&secrets, &total_secrets);
 
     /* Top: the level and the keys. */
     gfx_ui_anchor(0, 0);
@@ -237,6 +238,8 @@ static void draw_text(int level, const char *level_name)
     snprintf(buf, sizeof buf, T(TXT_MAP_KILLS), kills, total_kills);
     int x = font_draw(FONT_SMALL, 4, y, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_MAP_ITEMS), items, total_items);
+    x = font_draw(FONT_SMALL, x + 12, y, buf, TINT_CHROME);
+    snprintf(buf, sizeof buf, T(TXT_MAP_SECRETS), secrets, total_secrets);
     font_draw(FONT_SMALL, x + 12, y, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_MAP_TIME), (int)(secs / 60), (int)(secs % 60));
     x = font_draw(FONT_SMALL, 4, y + lh + 2, buf, TINT_CHROME);
@@ -275,8 +278,14 @@ void am_draw(const gfx_color *pal, int level, const char *level_name)
         const sector_t *moving = front && front->type != SECTOR_NORMAL ? front
                                : back && back->type != SECTOR_NORMAL   ? back
                                                                        : NULL;
+        /* A hidden door, or a wall that can be blown up, is a plain wall on the
+           map until it has been opened. */
+        bool disguised = moving && (moving->flags & (SF_HIDDEN | SF_BREAKABLE)) &&
+                         !moving->mover && moving->ceilingheight <= moving->floorheight;
         uint8_t c;
-        if (moving)
+        if (disguised)
+            c = col_wall;
+        else if (moving)
             c = moving->lock == LOCK_RED ? col_red : moving->lock == LOCK_YELLOW ? col_yellow : col_use;
         else if (!back)
             c = col_wall;

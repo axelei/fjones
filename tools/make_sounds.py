@@ -466,6 +466,32 @@ def s_exit_switch(rng):
     return mix(mech(rng, 1400, 1.4), gain(lowpass(tones, 3000), 0.45), length=n_of(0.75))
 
 
+def s_secret(rng):
+    """A secret found: a bright rising chime, as in a treasure room."""
+    out = []
+    for k, f in enumerate((659, 784, 988, 1319)):
+        n = n_of(0.6)
+        out.append(at(0.09 * k, bell(n, [(f, 0.5, 0.4), (f * 2, 0.15, 0.25), (f * 3.01, 0.06, 0.12)]),
+                      total=0.95))
+    return mix(*out)
+
+
+def s_wall_break(rng):
+    """A wall crumbling: a crack, a rumble and falling rubble."""
+    n = n_of(1.2)
+    rumble = mul(lowpass(noise(n, rng), curve([(0, 1200), (1, 200)], n)), expdecay(n, 0.7, 0.003))
+    rubble = [0.0] * n
+    for _ in range(60):
+        i = int(rng.random() ** 1.5 * n * 0.9)
+        amp = rng.uniform(0.2, 0.8) * (1 - i / n)
+        for j in range(60):
+            if i + j < n:
+                rubble[i + j] += amp * rng.uniform(-1, 1) * (1 - j / 60)
+    crack = mul(highpass(noise(n, rng), 1500), expdecay(n, 0.05, 0.0003))
+    return drive(mix(gain(rumble, 1.4), gain(thump(1.2, 90, 40, 0.5), 1.0),
+                     gain(lowpass(rubble, 3500), 0.5), gain(crack, 0.5)), 2.0)
+
+
 # Monsters: big throats (formants scaled down), low pitch, rough.
 
 def s_zombie_sight(rng):

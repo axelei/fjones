@@ -28,6 +28,8 @@
 #define NAME_LEN     16 /* thing type names, stored padded */
 #define MAP_TAG      "MAP1" /* optional section at the end: the walls seen */
 #define SWITCH_TAG   "SWT1" /* optional, after it: switches and buttons */
+#define SECRET_TAG   "SEC1" /* optional, after it: the secrets found */
+#define WALL_TAG     "WAL1" /* optional, after it: breakable walls still standing */
 
 /* --- writing ----------------------------------------------------------------- */
 
@@ -180,6 +182,27 @@ bool p_save_game(const char *path, const char *description, int level,
         if (lines[i].special != SPECIAL_NONE) {
             w32(i);
             w32(lines[i].switchtics);
+        }
+
+    wbytes(SECRET_TAG, 4);
+    w32(numsectors);
+    for (int i = 0; i < numsectors; i += 8) {
+        uint8_t b = 0;
+        for (int k = 0; k < 8 && i + k < numsectors; k++)
+            if (sectors[i + k].flags & SF_FOUND)
+                b |= (uint8_t)(1 << k);
+        wbytes(&b, 1);
+    }
+
+    int walls = 0;
+    for (int i = 0; i < numsectors; i++)
+        walls += (sectors[i].flags & SF_BREAKABLE) && sectors[i].health > 0;
+    wbytes(WALL_TAG, 4);
+    w32(walls);
+    for (int i = 0; i < numsectors; i++)
+        if ((sectors[i].flags & SF_BREAKABLE) && sectors[i].health > 0) {
+            w32(i);
+            w32(sectors[i].health);
         }
 
     if (fclose(out) != 0)
@@ -471,6 +494,30 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
                 read_ok = false;
             else
                 p_set_switch(&lines[i], tics);
+        }
+    }
+    if (read_ok && in_end - in >= 8 && memcmp(in, SECRET_TAG, 4) == 0) {
+        in += 4;
+        if (r32() != numsectors || in_end - in < (numsectors + 7) / 8) {
+            read_ok = false;
+        } else {
+            for (int i = 0; i < numsectors; i++)
+                if (in[i / 8] & (1 << (i % 8)))
+                    sectors[i].flags |= SF_FOUND;
+            in += (numsectors + 7) / 8;
+        }
+    }
+    if (read_ok && in_end - in >= 8 && memcmp(in, WALL_TAG, 4) == 0) {
+        in += 4;
+        int walls = r32();
+        if (walls < 0 || walls > numsectors)
+            read_ok = false;
+        for (int k = 0; k < walls && read_ok; k++) {
+            int i = r32(), health = r32();
+            if (i < 0 || i >= numsectors || !(sectors[i].flags & SF_BREAKABLE) || health < 1)
+                read_ok = false;
+            else
+                sectors[i].health = health;
         }
     }
     player.message = NULL;

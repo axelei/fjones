@@ -15,6 +15,12 @@ reruns identical.
 
 These are scaffolding to play through the level sequence; replace them with
 real maps (same names) at any time.
+
+Secrets: from level 2 each level has a few secret closets (see
+add_secrets): small rooms built outside the map's border rooms, behind a
+door that looks like the wall or a wall that only a blast brings down, with
+treasure and sometimes more inside. They come from a random generator of
+their own, so adding them left the rest of each level as it was.
 """
 
 import argparse
@@ -73,6 +79,7 @@ class Room:
         self.feature = (min(self.w, self.h) // 2 - 80) // 16 * 16  # corner feature size
         self.platform = self.feature >= 48 and rng.random() < 0.35
         self.pit = self.feature >= 48 and rng.random() < 0.3
+        self.crack = None  # side of a breakable secret wall (rect edge index)
 
 
 def build_level(n, rng):
@@ -115,9 +122,12 @@ def build_level(n, rng):
     goal = max(order, key=lambda c: depth[c])
     cards = place_locks(n, rng, order, parent, links, start, goal)
 
+    secrets = plan_secrets(n, rooms, cols, rows, random.Random(7000 + n))
     sectors = []
     for room in rooms.values():
         sectors += room_sectors(room)
+    for room, side, kind in secrets:
+        sectors += secret_sectors(room, side, kind)
     for a, b, kind, lock in links:
         sectors += connector_sectors(rooms[a], rooms[b], kind, lock)
     # The player looks across the start room towards its first exit.
@@ -139,6 +149,10 @@ def build_level(n, rng):
             if cell == card_cell:
                 things.append({"type": f"{color}card", "x": room.cx, "y": room.cy + 96})
 
+    srng = random.Random(7500 + n)
+    for room, side, kind in secrets:
+        things += secret_things(room, side, kind, n, srng)
+
     return {
         "name": NAMES[n - 1] if n <= len(NAMES) else f"Sector {n:02d}",
         # Four skies through the game, a day passing: levels 1-4 day,
@@ -147,6 +161,95 @@ def build_level(n, rng):
         "sectors": sectors,
         "things": things,
     }
+
+
+# Outward directions of a room's sides, with the index of that side's edge in
+# rect() and the grid test for it being on the map's border.
+SIDES = {"W": (-1, 0, 0), "N": (0, 1, 1), "E": (1, 0, 2), "S": (0, -1, 3)}
+CLOSET_DEPTH = 112
+CLOSET_WIDTH = 96
+DOOR_WIDTH = 64
+SLAB = 32
+
+
+def plan_secrets(n, rooms, cols, rows, rng):
+    """Picks (room, side, kind) for this level's secrets. Only sides on the
+    map's border are used: nothing is built there, so a closet fits. One
+    secret from level 2, more later; kind is "hidden" (a door that looks
+    like the wall) or "breakable" (a wall to blow up), both when there are
+    two or more."""
+    count = 1 + (n >= 5) + (n >= 9) + (n >= 13)
+    spots = []
+    for cell, room in rooms.items():
+        for side, (dx, dy, _) in SIDES.items():
+            border = {"W": cell[0] == 0, "E": cell[0] == cols - 1,
+                      "S": cell[1] == 0, "N": cell[1] == rows - 1}[side]
+            if border:
+                spots.append((room, side))
+    rng.shuffle(spots)
+    kinds = ["hidden", "breakable"] * 2
+    rng.shuffle(kinds)
+    if count >= 2:
+        kinds[:2] = ["hidden", "breakable"]
+    picked, used = [], set()
+    for room, side in spots:
+        if len(picked) == min(count, len(spots)):
+            break
+        if room.cell in used:  # one secret to a room
+            continue
+        used.add(room.cell)
+        kind = kinds[len(picked)]
+        if kind == "breakable":
+            room.crack = SIDES[side][2]
+        picked.append((room, side, kind))
+    return picked
+
+
+def local_rect(room, side, u0, u1, v0, v1):
+    """A rectangle given along the side's outward direction (u, from the
+    room's middle) and across it (v, from the middle of that side)."""
+    dx, dy, _ = SIDES[side]
+    pts = [(room.cx + dx * u - dy * v, room.cy + dy * u + dx * v)
+           for u, v in ((u0, v0), (u0, v1), (u1, v1), (u1, v0))]
+    return [[int(x), int(y)] for x, y in pts]
+
+
+def secret_sectors(room, side, kind):
+    dx, dy, _ = SIDES[side]
+    half = (room.w if dx else room.h) // 2
+    theme = room.theme if not room.outdoor else {"wall": "stone1", "floortex": "floor2",
+                                                  "ceiltex": "ceil2"}
+    door = {"floortex": "floor2", "ceiltex": "ceil2", "wall": room.theme["wall"],
+            "light": room.light, "floor": room.floor, "ceil": room.floor + 96,
+            "type": "door", "upper": room.theme["wall"],
+            "poly": local_rect(room, side, half, half + SLAB, -DOOR_WIDTH // 2, DOOR_WIDTH // 2)}
+    door[kind] = True
+    closet = {**theme, "floor": room.floor, "ceil": room.floor + 96,
+              "light": min(255, room.light + 40), "secret": True,
+              "poly": local_rect(room, side, half + SLAB, half + SLAB + CLOSET_DEPTH,
+                                 -CLOSET_WIDTH // 2, CLOSET_WIDTH // 2)}
+    return [door, closet]
+
+
+def secret_things(room, side, kind, n, rng):
+    """Treasure for the closet, now and then something more; a barrel by
+    the wall if it has to be blown up."""
+    dx, dy, _ = SIDES[side]
+    half = (room.w if dx else room.h) // 2
+
+    def at(u, v):
+        return {"x": room.cx + dx * u - dy * v, "y": room.cy + dy * u + dx * v}
+
+    deep = half + SLAB + CLOSET_DEPTH
+    loot = ["coins", "bills", "moneybag", "goldbar"]
+    top = min(len(loot), 2 + n // 5)
+    things = [{"type": rng.choice(loot[:top]), **at(deep - 28, v)} for v in (-24, 0, 24)]
+    extra = rng.choice(["turkey", "clip", "shells", "grenades"] +
+                       (["plasmapack"] if n >= 8 else []))
+    things.append({"type": extra, **at(deep - 64, 0)})
+    if kind == "breakable":
+        things.append({"type": "barrel", **at(half - 40, 48)})
+    return things
 
 
 def place_locks(n, rng, order, parent, links, start, goal):
@@ -217,7 +320,10 @@ def room_sectors(room):
         holes.append(poly)
         extra.append({**base, "floor": room.floor - 24, "floortex": "slime1",
                       "lower": "metal1", "light": min(255, room.light + 32), "poly": poly})
-    main = {**base, "poly": rect(x0, y0, x1, y1)}
+    poly = rect(x0, y0, x1, y1)
+    if room.crack is not None:  # a crack where the wall can be blown up
+        poly[room.crack] = poly[room.crack] + [{"decals": {"pic": "crack1", "z": 40}}]
+    main = {**base, "poly": poly}
     if holes:
         main["holes"] = holes
     return [main] + extra

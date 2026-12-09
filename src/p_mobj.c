@@ -330,7 +330,7 @@ void p_free_level(void)
     level_free();
 }
 
-static int total_kills, total_items, total_treasure;
+static int total_kills, total_items, total_treasure, total_secrets;
 
 void p_level_counts(int *kills, int *total_k, int *items, int *total_i)
 {
@@ -357,6 +357,28 @@ void p_treasure_counts(int *found, int *total)
     *total = total_treasure;
 }
 
+void p_secret_counts(int *found, int *total)
+{
+    int n = 0;
+    for (int i = 0; i < numsectors; i++)
+        n += (sectors[i].flags & SF_SECRET) && (sectors[i].flags & SF_FOUND);
+    *found = n;
+    *total = total_secrets;
+}
+
+void p_check_secret(player_t *pl)
+{
+    if (!pl->mo || !pl->mo->subsector)
+        return;
+    sector_t *sec = pl->mo->subsector->sector;
+    if (!(sec->flags & SF_SECRET) || (sec->flags & SF_FOUND))
+        return;
+    sec->flags |= SF_FOUND;
+    pl->message = T(TXT_SECRET_FOUND);
+    pl->message_tics = 3 * 35;
+    sound_start(NULL, SFX_SECRET);
+}
+
 const char *p_setup_level(const char *map, const player_stats_t *carry)
 {
     static char error[96];
@@ -368,7 +390,11 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
 
     for (int i = 0; i < numlines; i++)
         lines[i].flags &= ~ML_MAPPED;
-    total_kills = total_items = total_treasure = 0;
+    total_kills = total_items = total_treasure = total_secrets = 0;
+    for (int i = 0; i < numsectors; i++) {
+        sectors[i].flags &= ~SF_FOUND;
+        total_secrets += (sectors[i].flags & SF_SECRET) != 0;
+    }
     for (int i = 0; i < nummapthings; i++) {
         const mapthing_t *mt = &mapthings[i];
         const mobjinfo_t *info = p_find_mobjinfo(mt->type);

@@ -180,6 +180,7 @@ void p_ticker(const ticcmd_t *cmd)
     z_movement(mo);
     calc_height();
 
+    p_check_secret(&player);
     if (cmd->use)
         p_use_lines(&player);
     p_tick_weapon(&player, cmd);

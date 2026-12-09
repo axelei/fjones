@@ -23,6 +23,11 @@ enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT, SECTOR_FLOOR, SECTOR_CEILING };
 
 /* Sector flags */
 #define SF_REMOTE 1 /* moved only by switches and buttons, not by using it */
+#define SF_SECRET 2 /* a secret area: found by stepping into it */
+#define SF_BREAKABLE 4 /* a closed "door" that is really a wall a blast brings down */
+#define SF_HIDDEN 8 /* a door that looks like a wall, also on the map, until it opens */
+#define WALL_HEALTH 50 /* a breakable wall: about five pistol shots */
+#define SF_FOUND  16 /* runtime: the secret has been found (not in the map file) */
 
 /* Line specials: used, they move the sectors of the line's tag. A switch
    works once and stays on; a button springs back and works again. */
@@ -57,6 +62,7 @@ typedef struct sector_s {
     int lock;               /* LOCK_*: keycard needed to open (doors) */
     int tag;                /* moved by switches and buttons of this tag */
     int flags;              /* SF_* */
+    int health;             /* breakable wall: damage it can still take */
     int validcount;
     struct mobj_s *thinglist;
     struct mover_s *mover;  /* active door/lift, if any */

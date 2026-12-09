@@ -96,6 +96,9 @@
     X(TXT_MENU_CONFIRM_RES_KEYS, "menu.confirm_res_keys", "d") \
     X(TXT_MAP_KILLS,            "map.kills", "dd") \
     X(TXT_MAP_ITEMS,            "map.items", "dd") \
+    X(TXT_MAP_SECRETS,          "map.secrets", "dd") \
+    X(TXT_SECRET_FOUND,         "message.secret", "") \
+    X(TXT_INTER_SECRETS,        "intermission.secrets", "d") \
     X(TXT_MAP_TIME,             "map.time", "dd") \
     X(TXT_MAP_SCORE,            "map.score", "ld") \
     X(TXT_MAP_KEYS,             "map.keys", "") \

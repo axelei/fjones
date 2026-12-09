@@ -59,6 +59,17 @@ What the tagged sector does:
 A door or lift with "remote": true opens only from a switch or button;
 floors and ceilings only ever move from one.
 
+Secrets: a sector with "secret": true is a secret area. The first time the
+player steps into it the game announces it, and the intermission shows the
+percentage found. Two ways in that don't look like a way in:
+  - a door with "hidden": true: give it the neighbouring wall's texture as
+    its "upper" (and "wall" for its tracks) and it passes for a wall; the
+    map shows it as one too until it has been opened. It opens when used;
+  - a door with "breakable": true: a wall that a blast (barrel, grenade,
+    plasma) brings down, and nothing else opens. Put a decal such as
+    "crack1" on it so that a careful eye can tell. It can't be used, and is
+    drawn as a wall on the map until it is down.
+
 Sector types: "door" starts closed and opens to its "ceil"; "lift" starts
 at its "floor" and lowers to "low" (default: its lowest neighbour floor);
 "floor" and "ceiling" start at "floor" and "ceil" and move to "to".
@@ -80,7 +91,7 @@ Binary format (little-endian), counts in header order:
                 (0xFFFF = sky), u8 light, u8 type: low 4 bits the kind
                 (0 normal, 1 door, 2 lift, 3 floor, 4 ceiling), high 4 bits
                 the lock (0 none, 1 red, 2 yellow), u16 tag, u8 flags
-                (1 = remote), u8 0. alt is the door's open ceiling, the
+                (bit 0 remote, 1 secret, 2 breakable, 3 hidden), u8 0. alt is the door's open ceiling, the
                 lift's low floor, or where a floor or ceiling moves to
     sides       i16 xoff, i16 yoff, u16 upper, u16 lower, u16 mid
                 (0xFFFF = none), u16 sector
@@ -119,6 +130,9 @@ SECTOR_TYPES = {None: 0, "door": 1, "lift": 2, "floor": 3, "ceiling": 4}
 SPECIALS = {"switch": (1, "lever"), "button": (2, "button")}  # kind, default decal
 DECAL_Z = 48
 SECTOR_REMOTE = 1
+SECTOR_SECRET = 2
+SECTOR_BREAKABLE = 4
+SECTOR_HIDDEN = 8
 LOCKS = {None: 0, "red": 1, "yellow": 2}
 LOCK_TEXTURES = {"red": ("doorred", "trakred"), "yellow": ("dooryel", "trakyel")}
 FRONT, BACK, SPLIT = 0, 1, 2
@@ -479,7 +493,12 @@ class Builder:
             tag = s.get("tag", 0)
             if not isinstance(tag, int) or not 0 <= tag < 0x10000:
                 raise MapError(f"sector {si}: the tag must be a number from 1 to 65535")
-            remote = bool(s.get("remote")) or kind in ("floor", "ceiling")
+            breakable, hidden = bool(s.get("breakable")), bool(s.get("hidden"))
+            if (breakable or hidden) and kind != "door":
+                raise MapError(f"sector {si}: \"breakable\" and \"hidden\" are for doors")
+            if breakable and (s.get("lock") or hidden):
+                raise MapError(f"sector {si}: a breakable wall is not hidden or locked")
+            remote = bool(s.get("remote")) or breakable or kind in ("floor", "ceiling")
             if s.get("remote") and kind not in ("door", "lift"):
                 raise MapError(f"sector {si}: \"remote\" is for doors and lifts")
             ceiltex = s["ceiltex"]
@@ -489,7 +508,8 @@ class Builder:
                 NONE if ceiltex == "sky" else self.name(ceiltex, "flat"),
                 max(0, min(255, s.get("light", 160))),
                 SECTOR_TYPES[kind] | LOCKS[lock] << 4,
-                tag, SECTOR_REMOTE if remote else 0, 0))
+                tag, (SECTOR_REMOTE if remote else 0) | (SECTOR_SECRET if s.get("secret") else 0)
+                | (SECTOR_BREAKABLE if breakable else 0) | (SECTOR_HIDDEN if hidden else 0), 0))
 
         self.segs, self.subsectors, self.nodes = [], [], []
         self.build_bsp(segs)

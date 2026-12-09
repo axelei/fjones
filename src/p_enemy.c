@@ -822,6 +822,7 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
    centre and one point less per unit of distance (Doom's P_RadiusAttack). */
 static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
 {
+    p_blast_walls(bomb->x, bomb->y, damage);
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
         if (mo == bomb || !(mo->flags & MF_SHOOTABLE))
             continue;
@@ -953,6 +954,8 @@ void p_spawn_player_missile(mobj_t *source, angle_t angle, fixed_t slope, const 
 
 static void burst(mobj_t *mo, mobj_t *hit)
 {
+    if (!hit && mo->target == player.mo)
+        p_hit_wall(mo->x, mo->y, 32, mo->health); /* the player's missile ended on a wall */
     if (hit && (hit->flags & MF_SHOOTABLE))
         p_damage_mobj(hit, mo->target, mo->health);
     if (mo->info->splash)

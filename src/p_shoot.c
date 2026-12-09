@@ -341,6 +341,8 @@ static int shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
     hit_t hit = p_trace_shot(shooter, angle, slope, range, &x, &y, &z, &thing);
     if (hit == HIT_NONE || hit == HIT_SKY)
         return -1;
+    if (hit == HIT_WALL && shooter == player.mo)
+        p_hit_wall(x, y, 8, damage);
     /* Monsters and the player bleed; a barrel just takes the hit. */
     bool bleeds = hit == HIT_THING && (thing->info->monster || thing == player.mo);
     p_spawn_effect(x, y, z, p_find_mobjinfo(bleeds ? "blood" : effect));

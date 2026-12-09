@@ -214,6 +214,10 @@ void p_free_level(void);
 void p_level_counts(int *kills, int *total_kills, int *items, int *total_items);
 /* Treasure picked up in this level, of how much it started with. */
 void p_treasure_counts(int *found, int *total);
+/* Secret areas (SF_SECRET sectors) stepped into, of how many the level has. */
+void p_secret_counts(int *found, int *total);
+/* The player stepped into a secret sector for the first time: announces it. */
+void p_check_secret(player_t *pl);
 void p_ticker(const ticcmd_t *cmd);
 /* Moves a thing by its momentum, sliding along walls, then applies
    friction (unless `pushing`, the player walking). */
@@ -318,6 +322,12 @@ bool p_set_monster_anim(mobj_t *mo, int which, int frame, int tics);
 /* p_spec.c */
 void p_use_lines(player_t *pl);
 void p_run_movers(void);
+/* A blast of this much damage at the centre goes off at (x, y): breakable
+   walls (SF_BREAKABLE) it reaches come down. */
+void p_blast_walls(fixed_t x, fixed_t y, int damage);
+/* A shot, swing or missile of the player's ended at (x, y) on a wall: a
+   breakable wall within `reach` units of it takes `damage`, whatever the weapon. */
+void p_hit_wall(fixed_t x, fixed_t y, int reach, int damage);
 void p_free_movers(void);
 /* Sets a switch or button as saved (line_t.switchtics). */
 void p_set_switch(line_t *ld, int tics);
