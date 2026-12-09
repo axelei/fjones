@@ -27,6 +27,7 @@
     X(TXT_WIN_CLEARED,        "win.cleared",              "d")   \
     X(TXT_WIN_SCORE,          "win.score",                "ld")  \
     X(TXT_PICKUP_TURKEY,      "pickup.turkey",            "")        X(TXT_PICKUP_BEER,        "pickup.beer",              "")        X(TXT_PICKUP_BILLS,       "pickup.bills",             "")        X(TXT_PICKUP_COINS,       "pickup.coins",             "")        X(TXT_PICKUP_MONEYBAG,    "pickup.moneybag",          "")        X(TXT_PICKUP_GOLDBAR,     "pickup.goldbar",           "")    \
+    X(TXT_PICKUP_BERSERK,     "pickup.berserk",           "")    \
     X(TXT_PICKUP_CLIP,        "pickup.clip",              "")    \
     X(TXT_PICKUP_SHELLS,      "pickup.shells",            "")    \
     X(TXT_PICKUP_SHOTGUN,     "pickup.shotgun",           "")    \
@@ -65,6 +66,10 @@
     X(TXT_MENU_SAVE_HINT,     "menu.save_hint",           "")  \
     X(TXT_MENU_CONFIRM_NEW,   "menu.confirm_new",         "")  \
     X(TXT_MENU_CONFIRM_QUIT,  "menu.confirm_quit",        "")  \
+    X(TXT_MENU_CONFIRM_QSAVE, "menu.confirm_qsave",       "")  \
+    X(TXT_MENU_CONFIRM_QLOAD, "menu.confirm_qload",       "")  \
+    X(TXT_QUICK_NO_SAVE,      "game.quick_no_save",       "")  \
+    X(TXT_QUICK_NO_SLOT,      "game.quick_no_slot",       "")  \
     X(TXT_MENU_YES_NO,        "menu.yes_no",              "")  \
     X(TXT_MENU_TEXT_HINT,     "menu.text_hint",           "")  \
     X(TXT_OPT_DETAIL,         "options.detail",         "")  \

@@ -26,7 +26,7 @@ enum { COL_PANEL = 13 * 16 + 2 };
 
 typedef enum {
     M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONFIRM_NEW,
-    M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT
+    M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD
 } menu_state;
 
 typedef enum {
@@ -47,6 +47,7 @@ static int numoptions, option;
 
 static int skill_sel = SKILL_NORMAL; /* difficulty picked for a new game */
 static int slot;
+static int quick_slot = -1; /* F6 and F9: the slot last saved or loaded, if any */
 static bool slot_used[SAVE_SLOTS];
 static char slot_desc[SAVE_SLOTS][SAVE_DESC_LEN];
 static int slot_level[SAVE_SLOTS];
@@ -167,6 +168,34 @@ static void read_slots(void)
     }
 }
 
+/* F6: saves over the quick slot after asking; with none yet, shows the
+   slots to pick one. */
+void menu_quick_save(void)
+{
+    read_slots();
+    if (quick_slot < 0 || !slot_used[quick_slot]) {
+        menu_open();
+        slot = quick_slot >= 0 ? quick_slot : 0;
+        state = M_SAVE;
+        return;
+    }
+    sound_start(NULL, SFX_MENU_OPEN);
+    memset(held, 0, sizeof held);
+    state = M_CONFIRM_QSAVE;
+}
+
+/* F9: false if there is no quick slot to load. */
+bool menu_quick_load(void)
+{
+    read_slots();
+    if (quick_slot < 0 || !slot_used[quick_slot])
+        return false;
+    sound_start(NULL, SFX_MENU_OPEN);
+    memset(held, 0, sizeof held);
+    state = M_CONFIRM_QLOAD;
+    return true;
+}
+
 static void open_page(text_id title, const char *text)
 {
     state = M_TEXT;
@@ -225,6 +254,7 @@ static void update_edit(void)
     if (pressed_keys[KEY_ENTER]) {
         if (len > 0) {
             menu_close();
+            quick_slot = slot;
             game_save(slot, edit);
         }
         return;
@@ -542,8 +572,10 @@ static void update_state(const bool *pressed, const bool *down)
         if (accept()) {
             if (state == M_SAVE)
                 start_edit();
-            else if (slot_used[slot])
+            else if (slot_used[slot]) {
+                quick_slot = slot;
                 game_load(slot);
+            }
         }
         break;
     case M_EDIT:
@@ -590,6 +622,19 @@ static void update_state(const bool *pressed, const bool *down)
                 state = M_SKILL;
             else
                 game_quit();
+        }
+        break;
+    case M_CONFIRM_QSAVE:
+    case M_CONFIRM_QLOAD:
+        if (pressed[KEY_ESCAPE]) {
+            menu_close();
+        } else if (pressed[KEY_ENTER]) {
+            bool save = state == M_CONFIRM_QSAVE;
+            menu_close();
+            if (save)
+                game_save(quick_slot, slot_desc[quick_slot]);
+            else
+                game_load(quick_slot);
         }
         break;
     case M_SKILL:
@@ -911,14 +956,25 @@ static void draw_options(void)
 
 static void draw_confirm(void)
 {
-    const char *question = T(state == M_CONFIRM_NEW ? TXT_MENU_CONFIRM_NEW : TXT_MENU_CONFIRM_QUIT);
+    const char *question = T(state == M_CONFIRM_NEW ? TXT_MENU_CONFIRM_NEW
+                           : state == M_CONFIRM_QSAVE ? TXT_MENU_CONFIRM_QSAVE
+                           : state == M_CONFIRM_QLOAD ? TXT_MENU_CONFIRM_QLOAD
+                           : TXT_MENU_CONFIRM_QUIT);
+    /* A quick save or load names the game it is about. */
+    const char *name = state == M_CONFIRM_QSAVE || state == M_CONFIRM_QLOAD
+                           ? slot_desc[quick_slot] : NULL;
     const char *answer = T(TXT_MENU_YES_NO);
     int w = font_width(FONT_SMALL, question);
     if (font_width(FONT_SMALL, answer) > w)
         w = font_width(FONT_SMALL, answer);
-    dim_box((SCREEN_W - w) / 2 - 12, 80, w + 24, 40);
+    if (name && font_width(FONT_SMALL, name) > w)
+        w = font_width(FONT_SMALL, name);
+    int extra = name ? 16 : 0;
+    dim_box((SCREEN_W - w) / 2 - 12, 80, w + 24, 40 + extra);
     font_draw_centered(FONT_SMALL, 90, question, TINT_CHROME);
-    font_draw_centered(FONT_SMALL, 106, answer, TINT_GOLD);
+    if (name)
+        font_draw_centered(FONT_SMALL, 106, name, TINT_RED);
+    font_draw_centered(FONT_SMALL, 106 + extra, answer, TINT_GOLD);
 }
 
 static void draw_confirm_res(void)
@@ -982,6 +1038,8 @@ void menu_draw(const gfx_color *palette)
         break;
     case M_CONFIRM_NEW:
     case M_CONFIRM_QUIT:
+    case M_CONFIRM_QSAVE:
+    case M_CONFIRM_QLOAD:
         draw_confirm();
         break;
     case M_SKILL:

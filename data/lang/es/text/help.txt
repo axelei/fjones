@@ -11,6 +11,8 @@ ESPACIO o E: abrir puertas, subir a montacargas, usar interruptores y botones
 ESC: menú (el juego espera)
 TAB: mapa (el juego espera). FLECHAS para moverlo, W / S para el zoom, INICIO te busca, FIN lo enseña entero
 F5: cambiar el nivel de detalle
+F6: guardado rápido (la primera vez, elige una ranura)
+F9: carga rápida
 F12: mostrar u ocultar las imágenes por segundo
 F11 o ALT + ENTER: pantalla completa o ventana (no en DOS)
 

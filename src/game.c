@@ -670,6 +670,20 @@ static void check_cheats(void)
 
 static void update_play(void)
 {
+    if (keys_pressed[KEY_F1 + 5]) { /* F6: quick save */
+        if (game_can_save()) {
+            menu_quick_save();
+            return;
+        }
+        player.message = T(TXT_QUICK_NO_SAVE);
+        player.message_tics = 2 * GAME_TICK_HZ;
+    }
+    if (keys_pressed[KEY_F1 + 8]) { /* F9: quick load */
+        if (menu_quick_load())
+            return;
+        player.message = T(TXT_QUICK_NO_SLOT);
+        player.message_tics = 2 * GAME_TICK_HZ;
+    }
     if (!player.dead && !exit_timer)
         check_cheats();
     if (keys_pressed[KEY_F1 + 4]) { /* F5 */
@@ -1074,6 +1088,13 @@ set_palette:;
     int red = 0;
     if (scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && player.damagecount > 0)
         red = player.damagecount * 8 > 200 ? 200 : player.damagecount * 8;
+    /* Berserk: the whole picture a little red, fading in the last seconds. */
+    if (scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && !player.dead &&
+        player.berserktics > 0) {
+        int tint = 44 * (player.berserktics < 70 ? player.berserktics : 70) / 70;
+        if (tint > red)
+            red = tint;
+    }
     for (int i = 0; i < 256; i++) {
         int r = palette[i].r + (255 - palette[i].r) * red / 256;
         int g = palette[i].g * (256 - red) / 256;

@@ -41,7 +41,8 @@ typedef enum {
     PICKUP_NONE, PICKUP_HEALTH, PICKUP_BULLETS, PICKUP_SHELLS, PICKUP_SHOTGUN,
     PICKUP_REDCARD, PICKUP_YELLOWCARD, PICKUP_GRENADES, PICKUP_LAUNCHER,
     PICKUP_TREASURE, /* only adds its score */
-    PICKUP_SMG, PICKUP_PLASMA, PICKUP_PLASMAGUN
+    PICKUP_SMG, PICKUP_PLASMA, PICKUP_PLASMAGUN,
+    PICKUP_BERSERK /* a timed power-up: see BERSERK_TICS */
 } pickup_t;
 
 /* A monster animation: sprites/<prefix><frame>_<rotation>.spr, frames from
@@ -192,6 +193,11 @@ int p_skill_damage(int damage);
 enum { CHEAT_GOD = 1, CHEAT_NOCLIP = 2 };
 extern int p_cheats;
 
+/* The berserker lasts this long (to the end of the level at most); the
+   player then runs at 3/2 the speed, the knife swings take a third of
+   the time and all damage taken is halved. */
+#define BERSERK_TICS (20 * 35)
+
 /* The first-person weapon sprite ("player sprite"). */
 typedef enum { PSP_READY, PSP_LOWER, PSP_RAISE, PSP_FIRE } psp_phase_t;
 typedef struct {
@@ -214,6 +220,7 @@ typedef struct {
     const char *message;
     int message_tics;
     int damagecount;  /* > 0 after being hurt: the screen flashes red */
+    int berserktics;  /* > 0 under the berserker: runs faster, swings the knife faster, red tint */
     bool dead;
     int deadtics;     /* how long the player has been dead */
 } player_t;

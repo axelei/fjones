@@ -32,6 +32,11 @@ void menu_reload_texts(void);
 
 void menu_open(void);
 void menu_close(void);
+/* F6 and F9, like Doom: the quick save slot is the one last saved to or
+   loaded from; saving or loading it asks first. With no slot yet, F6 shows
+   the slots to pick one and F9 returns false. */
+void menu_quick_save(void);
+bool menu_quick_load(void);
 bool menu_active(void);
 /* A page of text is up: it covers the whole screen, in the game palette. */
 bool menu_fullscreen(void);

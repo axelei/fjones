@@ -999,6 +999,8 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
             return;
         if (source && source != player.mo) /* what monsters do (their blasts and shots too) */
             damage = p_skill_damage(damage);
+        if (player.berserktics > 0) /* the berserker feels half of it */
+            damage = damage > 1 ? damage / 2 : damage;
         player.stats.health -= damage;
         player.damagecount += damage;
         if (player.damagecount > 100)

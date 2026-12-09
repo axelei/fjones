@@ -48,6 +48,9 @@ static const mobjinfo_t mobjinfo[] = {
       .pickup = PICKUP_PLASMA, .amount = 20, .score = 20, .message = TXT_PICKUP_PLASMA },
     { .name = "glauncher", .sprite = "p_glaunch", .radius = 16, .height = 12, .flags = MF_SPECIAL,
       .pickup = PICKUP_LAUNCHER, .amount = 5, .score = 100, .message = TXT_PICKUP_LAUNCHER },
+    { .name = "berserker", .sprite = "p_berserk", .radius = 12, .height = 24,
+      .flags = MF_SPECIAL | MF_FULLBRIGHT, .pickup = PICKUP_BERSERK, .score = 50,
+      .message = TXT_PICKUP_BERSERK },
     /* Treasure: only score. */
     { .name = "bills", .sprite = "bills", .radius = 10, .height = 8, .flags = MF_SPECIAL,
       .pickup = PICKUP_TREASURE, .score = 50, .message = TXT_PICKUP_BILLS },

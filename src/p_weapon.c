@@ -122,6 +122,8 @@ static void enter_frame(player_t *pl, int step)
     const weaponinfo_t *wi = &weaponinfo[pl->stats.readyweapon];
     pl->psp.step = step;
     pl->psp.tics = wi->frames[step].tics;
+    if (pl->berserktics > 0 && pl->stats.readyweapon == WP_MELEE)
+        pl->psp.tics = (pl->psp.tics + 1) / 3; /* berserk: a swing in 4 tics, not 13 */
     if (wi->frames[step].sound)
         sound_start(pl->mo, (sfx_id)wi->frames[step].sound);
     if (wi->frames[step].fire) {
@@ -275,6 +277,11 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         give_ammo(s, AM_GRENADES, info->amount);
         pl->pendingweapon = WP_LAUNCHER;
         pl->bonustics = BONUSTICS;
+        return true;
+    case PICKUP_BERSERK:
+        pl->berserktics = BERSERK_TICS; /* taking another starts it over */
+        if (s->readyweapon != WP_MELEE)
+            pl->pendingweapon = WP_MELEE; /* and the knife is drawn */
         return true;
     case PICKUP_REDCARD:
     case PICKUP_YELLOWCARD: {

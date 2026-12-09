@@ -30,6 +30,7 @@
 #define SWITCH_TAG   "SWT1" /* optional, after it: switches and buttons */
 #define SECRET_TAG   "SEC1" /* optional, after it: the secrets found */
 #define WALL_TAG     "WAL1" /* optional, after it: breakable walls still standing */
+#define BERSERK_TAG  "BRK1" /* optional, after it: tics of berserker left */
 
 /* --- writing ----------------------------------------------------------------- */
 
@@ -205,6 +206,9 @@ bool p_save_game(const char *path, const char *description, int level,
             w32(i);
             w32(sectors[i].health);
         }
+
+    wbytes(BERSERK_TAG, 4);
+    w32(player.berserktics);
 
     if (fclose(out) != 0)
         write_ok = false;
@@ -525,6 +529,12 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
             else
                 sectors[i].health = health;
         }
+    }
+    if (read_ok && in_end - in >= 8 && memcmp(in, BERSERK_TAG, 4) == 0) {
+        in += 4;
+        player.berserktics = r32();
+        if (player.berserktics < 0 || player.berserktics > BERSERK_TICS)
+            player.berserktics = 0;
     }
     player.message = NULL;
     player.message_tics = 0;

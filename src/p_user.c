@@ -21,14 +21,16 @@ static void thrust(mobj_t *mo, angle_t angle, fixed_t move)
 
 void p_xy_movement(mobj_t *mo, bool pushing)
 {
-    if (mo->momx > MAXMOVE)
-        mo->momx = MAXMOVE;
-    else if (mo->momx < -MAXMOVE)
-        mo->momx = -MAXMOVE;
-    if (mo->momy > MAXMOVE)
-        mo->momy = MAXMOVE;
-    else if (mo->momy < -MAXMOVE)
-        mo->momy = -MAXMOVE;
+    /* The berserker runs faster than the usual top speed. */
+    fixed_t max = mo == player.mo && player.berserktics > 0 ? MAXMOVE * 3 / 2 : MAXMOVE;
+    if (mo->momx > max)
+        mo->momx = max;
+    else if (mo->momx < -max)
+        mo->momx = -max;
+    if (mo->momy > max)
+        mo->momy = max;
+    else if (mo->momy < -max)
+        mo->momy = -max;
 
     /* Big moves go in halves so thin walls can't be skipped. */
     fixed_t xmove = mo->momx, ymove = mo->momy;
@@ -171,10 +173,11 @@ void p_ticker(const ticcmd_t *cmd)
 
     mo->angle += (angle_t)cmd->turn << 16;
     if (mo->z <= mo->floorz) {
+        fixed_t unit = player.berserktics > 0 ? 3072 : 2048; /* berserk: 3/2 */
         if (cmd->forward)
-            thrust(mo, mo->angle, cmd->forward * 2048);
+            thrust(mo, mo->angle, cmd->forward * unit);
         if (cmd->side)
-            thrust(mo, mo->angle - ANG90, cmd->side * 2048);
+            thrust(mo, mo->angle - ANG90, cmd->side * unit);
     }
     p_xy_movement(mo, cmd->forward || cmd->side);
     z_movement(mo);
@@ -195,6 +198,8 @@ void p_ticker(const ticcmd_t *cmd)
 
     if (player.bonustics > 0)
         player.bonustics--;
+    if (player.berserktics > 0)
+        player.berserktics--;
     if (player.message_tics > 0 && --player.message_tics == 0)
         player.message = NULL;
     if (player.stats.cheated)

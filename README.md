@@ -33,6 +33,7 @@ placeholder art first. See *Requirements* below for the tools they need.
 | Ctrl | fire (hold to keep firing) |
 | 1-6 | select weapon: 1 knife, 2 pistol, 3 double-barrel shotgun, 4 submachine gun, 5 grenade launcher, 6 plasma blaster |
 | F5 | detail: high (320 columns), low (160), potato (80); also in Options |
+| F6 / F9 | quick save / quick load, as in Doom: the slot is the one you last saved to or loaded from (F6 with none yet lets you pick one); both ask for Enter first |
 | F12 | frame counter on/off |
 | Esc | menu (the game waits); Esc again closes it |
 | Tab | map (the game waits): see below |
@@ -401,7 +402,7 @@ Art that needs arranging has its sources in `art/`, and
   `art/props/p_smg.png`, the plasma blaster's `p_plasgun.png` and the plasma
   pack `p_plasma.png`; the plasma bolt is `art/effects/plas1-2.png` and its
   blast `pboom1-4.png`. The launcher's pickup is `art/props/p_glaunch.png`, the grenade crate
-  `p_grenades.png`, the roast turkey `turkey.png` and the can of beer `beer.png` (health), the treasures `bills.png`, `coins.png`, `moneybag.png` and `goldbar.png`, and the grenade in flight `art/effects/grenade.png`,
+  `p_grenades.png`, the roast turkey `turkey.png` and the can of beer `beer.png` (health), the berserker orb `p_berserk.png` (it floats: `HOVER` in `build_art.py` adds air under it), the treasures `bills.png`, `coins.png`, `moneybag.png` and `goldbar.png`, and the grenade in flight `art/effects/grenade.png`,
   which the script turns a quarter at a time into `gren1-4`; the status
   bar's slot 4 icon (`data/hud/arms.png`) is drawn from the pickup. The script makes the swing and recoil
   frames by moving them, draws the muzzle flashes, and extends arms that
@@ -651,7 +652,7 @@ shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `smg` (the submachine gun plus 20 bullets, or just the bullets),
 `glauncher` (the grenade launcher plus 5 grenades, or just the
 grenades), `grenades` (5), `plasmagun` (the plasma blaster plus 40 plasma,
-or just the plasma), `plasmapack` (20 plasma), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
+or just the plasma), `plasmapack` (20 plasma), `berserker` (a floating red orb: for 20 seconds, or to the end of the level, you run half as fast again, swing the knife three times as fast and take half the damage, the picture is tinted red, and the knife is drawn; 50 points), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
 docstring of `tools/mapbuild.py` for all options.
 
 `sky` picks the sky shown over sectors whose ceiling is `"sky"`: any

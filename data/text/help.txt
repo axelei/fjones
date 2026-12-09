@@ -11,6 +11,8 @@ SPACE or E: open doors, ride lifts, use switches and buttons
 ESC: menu (the game waits)
 TAB: map (the game waits). ARROWS move it, W / S zoom, HOME finds you, END shows it all
 F5: change the detail level
+F6: quick save (the first time, pick a slot)
+F9: quick load
 F12: show or hide the frame rate
 F11 or ALT + ENTER: full screen or window (not on DOS)
 
