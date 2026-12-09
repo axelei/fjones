@@ -8,7 +8,7 @@
 
 #include <stdlib.h>
 
-#define MAXVISSPRITES 128
+#define MAXVISSPRITES 256
 
 typedef struct {
     int x1, x2;
@@ -84,8 +84,10 @@ static void project_sprite(const mobj_t *thing)
     int x2 = ((centerxfrac + fixed_mul(tx, xscale)) >> FRACBITS) - 1;
     if (x2 < 0)
         return;
-    if (vissprite_p == vissprites + MAXVISSPRITES)
+    if (vissprite_p == vissprites + MAXVISSPRITES) {
+        r_overflow_sprites++;
         return;
+    }
 
     vissprite_t *vis = vissprite_p++;
     vis->sprite = spr;

@@ -168,8 +168,18 @@ typedef struct mobj_s {
     fixed_t goalx, goaly;       /* where it is wandering to */
     subsector_t *subsector;
     struct mobj_s *snext, **sprev; /* sector thing list */
+    struct mobj_s *bnext, **bprev; /* blockmap thing list */
     struct mobj_s *next, *prev;    /* all things */
 } mobj_t;
+
+/* The things near a box (those in the blockmap squares it touches, grown by
+   the widest thing's radius), each once: the caller tests the exact fit. */
+typedef struct {
+    int x0, x1, y1, cx, cy;
+    mobj_t *t;
+} thingiter_t;
+void thingiter_box(thingiter_t *it, fixed_t left, fixed_t bottom, fixed_t right, fixed_t top);
+mobj_t *thingiter_next(thingiter_t *it);
 
 /* What the player carries from one level to the next. */
 typedef struct {
@@ -361,6 +371,8 @@ void p_spawn_player_missile(mobj_t *source, angle_t angle, fixed_t slope, const 
 void p_run_grenades(void);
 /* A gunshot: wakes up monsters within earshot that the sound can reach. */
 void p_noise_alert(void);
+/* Wakes every monster in the level, all after the player (the benchmark's worst case). */
+void p_wake_all(void);
 /* True if nothing solid blocks the line between the eyes of a and b. */
 bool p_check_sight(const mobj_t *a, const mobj_t *b);
 /* Saved games: which animation a monster shows (0 idle, 1 walk, 2 attack,

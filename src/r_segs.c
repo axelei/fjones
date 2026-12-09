@@ -173,8 +173,10 @@ static void render_seg_loop(void)
 
 void r_store_wall_range(int start, int stop)
 {
-    if (ds_p == &drawsegs[MAXDRAWSEGS])
+    if (ds_p == &drawsegs[MAXDRAWSEGS]) {
+        r_overflow_segs++;
         return;
+    }
 
     const side_t *sidedef = curline->sidedef;
     const line_t *linedef = curline->linedef;

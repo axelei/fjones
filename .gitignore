@@ -12,3 +12,6 @@ CMakeUserPresets.json
 
 # Python
 __pycache__/
+
+# Level previews (tools/levelpreview.py): made at will, not kept
+/previews/

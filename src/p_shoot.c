@@ -142,13 +142,17 @@ static int gather(const mobj_t *shooter, angle_t angle, fixed_t range)
     int32_t len = range >> 8;
     int n = 0;
 
-    for (int i = 0; i < numlines; i++) {
+    lineiter_t li;
+    lineiter_box(&li, s.left, s.bottom, s.right, s.top);
+    for (line_t *ld; (ld = lineiter_next(&li));) {
         fixed_t frac;
-        if (crosses(&s, &lines[i], &frac) && !add_intercept(frac, &lines[i], NULL, &n))
+        if (crosses(&s, ld, &frac) && !add_intercept(frac, ld, NULL, &n))
             return -1;
     }
 
-    for (mobj_t *mo = mobjs; mo; mo = mo->next) {
+    thingiter_t ti;
+    thingiter_box(&ti, s.left, s.bottom, s.right, s.top);
+    for (mobj_t *mo; (mo = thingiter_next(&ti));) {
         if (mo == shooter || !(mo->flags & MF_SOLID) ||
             mo->x + mo->radius < s.left || mo->x - mo->radius > s.right ||
             mo->y + mo->radius < s.bottom || mo->y - mo->radius > s.top)
@@ -309,8 +313,9 @@ bool p_check_sight(const mobj_t *a, const mobj_t *b)
     fixed_t zb = b->z + b->height - (b->height >> 2);
     segment_t s;
     segment(&s, a->x, a->y, b->x, b->y);
-    for (int i = 0; i < numlines; i++) {
-        const line_t *ld = &lines[i];
+    lineiter_t li;
+    lineiter_box(&li, s.left, s.bottom, s.right, s.top);
+    for (const line_t *ld; (ld = lineiter_next(&li));) {
         fixed_t frac;
         if (!crosses(&s, ld, &frac))
             continue;

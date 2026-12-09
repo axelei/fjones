@@ -153,7 +153,36 @@ extern int validcount;
 /* Loads a map (e.g. "maps/e1m1.map") and its textures. Returns NULL on
    success, or an error message. */
 const char *level_load(const char *name);
+
+/* The blockmap: the level cut into squares of BLOCKSIZE, each with the lines
+   that touch it, so that collision, sight and shots look at the lines
+   near them instead of all of them. A line iterator gives every line whose
+   squares overlap a box once, in no particular order (do not run two at a
+   time). Things are kept in squares too (see p_set_thing_position). */
+#define BLOCKBITS 7
+#define BLOCKSIZE (1 << BLOCKBITS) /* map units */
+#define MAX_RADIUS 40             /* the widest thing, in map units */
+
+typedef struct {
+    int x0, x1, y1, cx, cy;
+    const uint16_t *p, *end;
+} lineiter_t;
+
+void lineiter_box(lineiter_t *it, fixed_t left, fixed_t bottom, fixed_t right, fixed_t top);
+/* The lines a segment may cross: those near its bounding box. */
+void lineiter_segment(lineiter_t *it, fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2);
+struct line_s *lineiter_next(lineiter_t *it);
+
+/* Things: the square a point is in, and the squares of a box. */
+extern int blockwidth, blockheight;
+extern struct mobj_s **blockthings; /* heads of the lists, blockwidth * blockheight */
+int block_index(fixed_t x, fixed_t y);
+/* Box of squares (inclusive) covering a box of map coordinates grown by `grow`. */
+void block_range(fixed_t left, fixed_t bottom, fixed_t right, fixed_t top, fixed_t grow,
+                 int *x0, int *y0, int *x1, int *y1);
 void level_free(void);
+/* Reads only a map's header: its name into name[32]. NULL on success, or an error. */
+const char *level_peek_name(const char *map, char name[32]);
 
 unsigned level_root_node(void);
 subsector_t *point_in_subsector(fixed_t x, fixed_t y);

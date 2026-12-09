@@ -118,7 +118,7 @@ typedef struct {
 } drawseg_t;
 #define SIL_BOTTOM 1
 #define SIL_TOP    2
-#define MAXDRAWSEGS 256
+#define MAXDRAWSEGS 512
 extern drawseg_t drawsegs[MAXDRAWSEGS], *ds_p;
 extern seg_t *curline;
 extern sector_t *frontsector, *backsector;

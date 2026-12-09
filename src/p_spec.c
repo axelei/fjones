@@ -376,8 +376,10 @@ static bool usable(const sector_t *sec)
 static bool sight_blocked(double x1, double y1, double x2, double y2)
 {
     double dx = x2 - x1, dy = y2 - y1;
-    for (int i = 0; i < numlines; i++) {
-        const line_t *ld = &lines[i];
+    lineiter_t li;
+    lineiter_segment(&li, (fixed_t)(x1 * 65536.0), (fixed_t)(y1 * 65536.0),
+                     (fixed_t)(x2 * 65536.0), (fixed_t)(y2 * 65536.0));
+    for (const line_t *ld; (ld = lineiter_next(&li));) {
         double ex = ld->dx / 65536.0, ey = ld->dy / 65536.0;
         double den = dx * ey - dy * ex;
         if (den == 0)
@@ -494,7 +496,10 @@ static bool use_things(double px, double py, double cosa, double sina)
 {
     const mobj_t *best = NULL;
     double best_along = 0;
-    for (const mobj_t *t = mobjs; t; t = t->next) {
+    thingiter_t ti;
+    thingiter_box(&ti, (fixed_t)((px - USERANGE) * 65536.0), (fixed_t)((py - USERANGE) * 65536.0),
+                  (fixed_t)((px + USERANGE) * 65536.0), (fixed_t)((py + USERANGE) * 65536.0));
+    for (const mobj_t *t; (t = thingiter_next(&ti));) {
         if (!(t->flags & MF_EXIT))
             continue;
         double dx = t->x / 65536.0 - px, dy = t->y / 65536.0 - py;
@@ -531,8 +536,10 @@ void p_use_lines(player_t *pl)
     for (;;) {
         line_t *best = NULL;
         double best_t = 2;
-        for (int i = 0; i < numlines; i++) {
-            const line_t *ld = &lines[i];
+        lineiter_t li;
+        lineiter_segment(&li, (fixed_t)(px * 65536.0), (fixed_t)(py * 65536.0),
+                         (fixed_t)((px + dx) * 65536.0), (fixed_t)((py + dy) * 65536.0));
+        for (line_t *ld; (ld = lineiter_next(&li));) {
             double ex = ld->dx / 65536.0, ey = ld->dy / 65536.0;
             double den = dx * ey - dy * ex;
             if (den == 0)
@@ -542,7 +549,7 @@ void p_use_lines(player_t *pl)
             double u = (qx * dy - qy * dx) / den;
             if (t > last && t <= 1 && u >= 0 && u <= 1 && t < best_t) {
                 best_t = t;
-                best = &lines[i];
+                best = ld;
             }
         }
         if (!best)

@@ -7,7 +7,7 @@
 #define GAME_TICK_HZ 35
 
 /* Levels are maps/level01.map .. levelNN.map, played in order. */
-#define NUM_LEVELS 16
+#define NUM_LEVELS 32
 
 /* Loads resources from the open DATA.PAK. Returns NULL on success, or an
    error message. */
@@ -26,5 +26,7 @@ const char *game_error(void);
    frames, and appends the time per frame to the file at `path`. Call
    instead of the game loop, after plat_init. */
 void game_bench(int res, int detail, int skill, int frames, const char *path);
+/* Loads every level, to see that they are all sound: NULL, or what is wrong. */
+const char *game_check_maps(void);
 
 #endif

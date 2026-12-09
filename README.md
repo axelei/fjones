@@ -134,7 +134,8 @@ DOS. Saves are the same on every system and can be copied between them.
 
 Each level has its own song, plus the title, the intermission between
 levels and the ending: 90's rock, from the title's Duke-style blast to
-slow doom riffs, about an hour in all. They are General MIDI files in
+slow doom riffs, about two hours in all (a song for each of the 32 levels:
+the first 15 and the last written by hand, 16-31 built from a style per wing). They are General MIDI files in
 `data/music/`, written by `tools/compose_music.py` (a small riff and drum
 notation in Python; run it to regenerate them).
 
@@ -255,7 +256,8 @@ res/              program icon: fjones.ico and fjones.rc (Windows, linked
 tools/
   mkpak.py        the packer and converters
   mapbuild.py     level compiler: sector polygons to lines and BSP
-  gen_placeholder_levels.py   generates placeholder levels 02-16
+  levelpreview.py             draws a level as a PNG plan with coordinates (not kept in git)
+  levelgen/          the level generator (generate.py, build.py, themes.py, check.py...)
   gen_placeholder_art.py   generates the palette and placeholder art
   build_art.py             builds faces, weapon frames and props from art/
   build_icon.py            builds res/fjones.ico and res/fjones.icns
@@ -309,7 +311,8 @@ detail.
 
 | Option | Effect |
 |--------|--------|
-| `-bench [frames]` | loads the first level, turns a full circle over that many frames (default 140), appends the time per frame to `FJBENCH.TXT` (next to the saves) and quits |
+| `-bench [frames]` | loads the first level, turns a full circle over that many frames (default 140), then times 350 tics of the simulation, and appends both (and, on DOS, the heap size) to `FJBENCH.TXT` (next to the saves) and quits |
+| `-checkmaps` | loads every level to see that they are sound (startup only reads their names), writes the result to `FJBENCH.TXT` and quits |
 | `-res N` | resolution for the run: 0 320x200, 1 320x240, 2 640x400, 3 640x480, 4 800x600, 5 adaptive |
 | `-detail N` | detail for the run: 0 high, 1 low, 2 potato |
 | `-lang CODE` | language (`en`, `es`) |
@@ -434,7 +437,7 @@ Art that needs arranging has its sources in `art/`, and
   It keeps its own colors; the game matches them to the palette showing.
 - `art/ui/disk.png`: a red 3.5" diskette (PixelLab), shown in the bottom
   left corner while the game loads: at startup (the screen comes up first,
-  before the sprites and the 16 levels load behind it) and on entering a
+  before the sprites and the level names load behind it) and on entering a
   level, new or loaded (the screen is black then, between the fades). It
   is cropped to its 26 pixels and kept with its own colors like the menu
   cursor, scaled with the HUD on larger screens.
@@ -544,7 +547,7 @@ shaded in each font's style). Both keep existing glyphs unless run with
 ### Levels
 
 The game has `NUM_LEVELS` levels (16, set in `src/game.h`), played in order:
-`data/maps/level01.json` to `level16.json`. Each level ends when the player
+`data/maps/level01.json` to `level32.json`. Each level ends when the player
 uses (Space/E) the `exit` thing, a terminal; then a summary screen shows
 health, score, the share of the level's enemies killed and of its treasure
 found (100% when the level has none), and names the next level. After the last one comes the ending: a picture (`art/ending/ending.png`,
@@ -553,20 +556,39 @@ hands with the President, a caricature of a certain real politician, under
 which the ending text (`text/ending.txt`, one file a language) scrolls up,
 12 pixels a second, with the number of levels and the final score at the
 end; Enter skips it. Health carries over
-between levels. At startup every level is loaded once, so a missing or
-broken map is reported straight away.
+between levels. At startup only each level's name is read (from the
+map's header); `-checkmaps` loads every level to report a missing or broken
+map.
 
-`level01` is hand-made. `level02`-`level16` are placeholders made by
-`tools/gen_placeholder_levels.py`: grids of rooms (2x2 growing to 5x4)
-joined by doors, corridors, stairs and lifts, with the exit in the room
-farthest from the start. From level 3 a door on the way to the exit needs
-the red keycard, and from level 7 a second one needs the yellow card; each
-card lies where it can be reached before its door, usually in a side room.
-Zombies wait in the rooms other than the start one, more of them in later
-levels; they come from a random generator of their own, so changing how
-many there are leaves the rest of each level as it is.
-Rerunning it overwrites them; replace them with real maps of the same names
-whenever you like.
+There are 32 levels, a steady climb in size from level 1 (medium) to level 31
+(the largest), with level 32 the finale: it has the boss, the demon, and
+killing it ends the game. They come in eight themed wings of four (a strip
+mall, an arcade, a shopping mall, a TV studio, a dot-com office, a rave
+warehouse, a drive-in and waterpark, the Core bunker).
+
+All 32 are made by `tools/levelgen/` (`python tools/levelgen/generate.py`
+writes `data/maps/level01.json` .. `level32.json`; give level numbers to
+make only those, `--preview` to draw their plans too). Each level comes from
+its number alone (a fixed seed), so a rerun gives the same maps; edit the
+curve in `tools/levelgen/themes.py` (size, monsters, secrets, gates, the look of
+each wing) and the rules in `build.py`. How a level is made: the map is cut
+by BSP into cells, each holding a room (rectangle, L, cross, octagon, or a
+Perlin-noise cave from level 8), joined by routed corridors into a spanning
+tree plus loops; then pillars, raised platforms, cave terraces and
+lava or sludge pools (from level 10, with boots lying upstream), floors of
+different heights (stairs or lifts between them), plain doors, keycard doors
+(red from 3, yellow from 7) and switch-opened doors (from 10) on bridges of the
+path to the exit, with every key or switch on the near side (the generator floods
+the map to check), crusher corridors (from 14), 3 secrets growing to 12 (hidden
+and breakable doors to closets holding treasure and power-ups), monsters by
+tier, and pickups. A level grows from about 3000x3000 units at level 1 to
+9000x9000 at 31; level 32 puts the demon in the biggest far room, with its ammo
+around it, and no exit: killing it ends the game. `tools/levelgen/check.py`
+verifies, for each level, that the ammo lying in the open (secrets and drops
+not counted) is worth more than the health of all its monsters, at pessimistic
+yields (bullet 6, shell 20, plasma 9, grenade 60 damage), that every thing is inside a
+room, and that no key or switch lies behind its own gate. `tools/levelpreview.py`
+draws any level to a PNG for review.
 
 A level is a JSON file of sectors, each a polygon with floor/ceiling
 heights, textures and light, plus things. The builder finds which edges are
@@ -698,9 +720,9 @@ docstring of `tools/mapbuild.py` for all options.
 
 `sky` picks the sky shown over sectors whose ceiling is `"sky"`: any
 texture, normally one of the four skies, a day passing through the game.
-Levels 1-4 use `sky1` (day), 5-8 `sky2` (late afternoon), 9-12 `sky3`
-(sunset) and 13-16 `sky4` (night); `gen_placeholder_levels.py` follows the
-same rule. A sky is 256 texels for a quarter turn, so a 256-wide one shows
+Levels 1-8 use `sky1` (day), 9-16 `sky2` (late afternoon), 17-24 `sky3`
+(sunset) and 25-32 `sky4` (night); `levelgen` follows the
+same rule (each wing is to get a sky of its own). A sky is 256 texels for a quarter turn, so a 256-wide one shows
 four times around the player.
 
 ### Player and weapons

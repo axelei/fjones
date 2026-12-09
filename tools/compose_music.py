@@ -9,9 +9,12 @@ drum patterns and melodies, in a small notation (see `riff`, `rhythm` and
 walk, so the output is the same on every run. The songs loop: each ends
 exactly at a bar line, where the game starts it again.
 
-Songs: title, level01..level16 (a day passing: bright rock in the
+Songs: title, level01..level32 (a day passing: bright rock in the
 morning, groovier in the afternoon, darker at sunset, menacing at night,
-an epic finale), inter (between levels) and ending.
+an epic finale), inter (between levels) and ending. Levels 1-15 and 32
+are written by hand; 16-31 are built by `song_wing` from a style per wing
+(TV studio, dot-com office, rave, drive-in, bunker), the level number
+seeding the progression, the tempo and the melody.
 
 The instruments are limited to a small set (INSTRUMENTS) so that the
 AWE32 bank (tools/build_awe_bank.py) only needs those samples.
@@ -682,7 +685,7 @@ def song_night3():
 
 def song_night4():
     """The Core: the finale. Epic E minor turning to G major."""
-    s = Song("level16", 168, seed=36)
+    s = Song("level32", 168, seed=36)
     t = band(s, extra="strings")
     intro_hit(s, t, "E2")
     main = "riff:E2m:1 E2m:1 E2m:1 E2m:1 G2p:2 A2p:2 E2m:1 E2m:1 E2m:1 E2m:1 Bb2p:2 A2p:2"
@@ -763,13 +766,96 @@ def lengthen(song, minutes):
     song.form = form
 
 
+# --- the generated songs: one style per wing, one song per level ----------------------------
+
+NOTE_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+
+
+def note_name(midi):
+    return f"{NOTE_NAMES[midi % 12]}{midi // 12 - 1}"
+
+
+def random_melody(rng, root, scale, bars, low=0, high=14, rests=0.12):
+    """A riff text of `bars` bars: a random walk on the scale, in eighths and
+    quarters, ending on a long root so that the phrase rounds off."""
+    base = pitch(root)
+    degs = []
+    for octave in (0, 1, 2):
+        degs += [base + 12 * octave + d for d in scale]
+    pos = len(scale) + rng.randint(0, len(scale) - 1)
+    toks, left = [], bars * BAR - 8
+    while left > 0:
+        ln = min(left, rng.choice((2, 2, 4, 4, 2, 6, 8)))
+        if rng.random() < rests:
+            toks.append(f"-:{ln}")
+        else:
+            pos = max(low, min(min(high, len(degs) - 1), pos + rng.choice((-2, -1, -1, 0, 1, 1, 2, 3))))
+            toks.append(f"{note_name(degs[pos])}{rng.choice(('', '', 'v', '>'))}:{ln}")
+        left -= ln
+    toks.append(f"{note_name(degs[len(scale)])}v:8")
+    return " ".join(toks)
+
+
+# name, tempo range, instruments, rhythm patterns, drum styles, scales, progressions (degrees as semitones)
+WING_STYLES = {
+    # TV studio: a big-band rock theme tune with stabbing brass
+    4: dict(bpm=(118, 134), lead="overdrive", rg="clean", bass="slapbass", extra="brass", scale=MAJOR_PENT,
+            gtr="P-P-P-P-P-P-P-P-", bass_pat="x-xox-x-x-xox-x-", drums=ROCK, extra_pat="P---P---P-P-----",
+            roots=["C2", "D2", "E2", "F2", "G2", "A2"], prog=[(0, 5, 7, 5), (0, 3, 5, 7), (0, 7, 5, 3)]),
+    # dot-com office: funk with an organ, slap bass
+    5: dict(bpm=(104, 122), lead="clean", rg="clean", bass="slapbass", extra="organ", scale=MINOR_PENT,
+            gtr="m-m-P-m-m-m-P-m-", bass_pat="x-x-xo-xx-x-xo-5", drums=FUNK, extra_pat="P-------P-------",
+            roots=["D2", "E2", "G2", "A2"], prog=[(0, 0, 5, 7), (0, 3, 5, 3), (0, 10, 8, 7)]),
+    # rave warehouse: fast, four on the floor, saw lead
+    6: dict(bpm=(148, 172), lead="lead", rg="distortion", bass="pickbass", extra="strings", scale=PHRYGIAN,
+            gtr="mmmmmmmmmmmmmmmm", bass_pat="xoxoxoxoxoxoxoxo", drums=PUNK, extra_pat="P---------------",
+            roots=["E2", "F#2", "A2", "B2"], prog=[(0, 0, 8, 7), (0, 1, 0, 10), (0, 3, 1, 0)]),
+    # drive-in: surf and spook, twangy and echoing
+    7: dict(bpm=(126, 150), lead="overdrive", rg="clean", bass="pickbass", extra="organ", scale=BLUES,
+            gtr="P--P--P-P--P-P--", bass_pat="x-x-x-x-x-x-x-o-", drums=SHUFFLE, extra_pat="P---------------",
+            roots=["A2", "D2", "E2", "G2"], prog=[(0, 0, 5, 7), (0, 5, 0, 7), (0, 3, 5, 7)]),
+    # the bunker: heavy, mechanical, strings over a gallop
+    8: dict(bpm=(152, 176), lead="distortion", rg="distortion", bass="pickbass", extra="strings", scale=MINOR,
+            gtr="P-mmP-mmP-mmP-mm", bass_pat="x-xox-xox-xox-xo", drums=GALLOP, extra_pat="P-------P-------",
+            roots=["E2", "D2", "C2", "F#2"], prog=[(0, 0, 8, 7), (0, 8, 7, 5), (0, 1, 0, 10)]),
+}
+
+
+def song_wing(n):
+    wing = (n - 1) // 4 + 1
+    st = WING_STYLES[wing]
+    rng = random.Random(n * 977)
+    k = (n - 1) % 4
+    lo, hi = st["bpm"]
+    bpm = lo + (hi - lo) * k // 3
+    root = st["roots"][(n + k) % len(st["roots"])]
+    prog = [note_name(pitch(root) + d) for d in rng.choice(st["prog"])]
+    s = Song("level%02d" % n, bpm, swing=wing == 7 and k % 2 == 0, seed=n * 31)
+    t = band(s, lead=st["lead"], rhythm_prog=st["rg"], bass=st["bass"], extra=st["extra"])
+    s.key = root
+    mel = lambda bars: random_melody(rng, note_name(pitch(root) + 12 * 2), st["scale"], bars)
+    section(s, t, 4, prog, st["gtr"], st["bass_pat"], st["drums"], extra_pat=st["extra_pat"])
+    section(s, t, 8, prog, st["gtr"], st["bass_pat"], st["drums"], melody=mel(2), extra_pat=st["extra_pat"])
+    section(s, t, 8, prog[::-1], st["gtr"], st["bass_pat"], st["drums"], melody=mel(4), extra_pat=st["extra_pat"])
+    section(s, t, 8, prog, st["gtr"], st["bass_pat"], st["drums"],
+            solo_args=dict(scale_root=note_name(pitch(root) + 12), scale=st["scale"]), extra_pat=st["extra_pat"])
+    return s
+
+
+def song_wing_maker(n):
+    def make():
+        return song_wing(n)
+    make.__name__ = "song_level%02d" % n
+    return make
+
+
 # Minimum length of each song, minutes: 3, but the intermission stays short.
 LENGTHS = {"inter": 0}
 
 
 SONGS = [song_title, song_day1, song_day2, song_day3, song_day4, song_aft1, song_aft2, song_aft3,
          song_aft4, song_sun1, song_sun2, song_sun3, song_sun4, song_night1, song_night2,
-         song_night3, song_night4, song_inter, song_ending]
+         song_night3] + [song_wing_maker(n) for n in range(16, 32)] + [song_night4, song_inter, song_ending]
 
 
 def main():

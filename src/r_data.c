@@ -10,7 +10,7 @@
 
 #define MAX_TEXTURES 128
 #define MAX_FLATS    64
-#define MAX_SPRITES  1024
+#define MAX_SPRITES  1536
 #define FLAT_SIZE    (64 * 64)
 
 typedef struct {
@@ -22,7 +22,12 @@ typedef struct {
     char name[32];
     sprite_t sprite;
     void *data;
+    bool loaded;   /* data is in memory (the name and number stay for good) */
+    bool pinned;   /* kept between levels */
 } sprite_entry_t;
+
+/* How sprites registered now are treated (see r_sprite_mode). */
+static int sprite_mode = R_SPRITES_KEEP;
 
 static texture_t texture_store[MAX_TEXTURES];
 texture_t *textures = texture_store;
@@ -158,16 +163,49 @@ static bool read_sprite(sprite_entry_t *e, const char *name)
     return true;
 }
 
+static void unload_sprite(sprite_entry_t *e)
+{
+    free(e->sprite.columns);
+    free(e->data);
+    e->sprite.columns = NULL;
+    e->data = NULL;
+    e->loaded = false;
+}
+
+/* A sprite that could not be read when needed: nothing to draw. */
+static const uint8_t no_column[1] = { 0xFF };
+static const uint8_t *no_columns[1] = { no_column };
+static const sprite_t missing_sprite = { .width = 1, .height = 1, .columns = (const uint8_t **)no_columns };
+
 int r_sprite_num(const char *name)
 {
     for (int i = 0; i < numsprites; i++)
-        if (strcmp(sprites[i].name, name) == 0)
+        if (strcmp(sprites[i].name, name) == 0) {
+            if (!sprites[i].loaded) {
+                sprite_entry_t fresh;
+                if (!read_sprite(&fresh, name))
+                    return -1;
+                fresh.pinned = sprites[i].pinned;
+                fresh.loaded = true;
+                sprites[i] = fresh;
+            }
             return i;
+        }
     if (numsprites == MAX_SPRITES)
         return fail("too many sprites (%s)", name);
-    if (!read_sprite(&sprites[numsprites], name))
+    sprite_entry_t *e = &sprites[numsprites];
+    if (!read_sprite(e, name))
         return -1;
+    e->loaded = true;
+    e->pinned = sprite_mode == R_SPRITES_KEEP;
+    if (sprite_mode == R_SPRITES_CHECK)
+        unload_sprite(e); /* only checked to exist: read again when needed */
     return numsprites++;
+}
+
+void r_sprite_mode(int mode)
+{
+    sprite_mode = mode;
 }
 
 void r_reload_localized(void)
@@ -186,10 +224,12 @@ void r_reload_localized(void)
         *dot = '\0';
         for (int k = 0; k < numsprites; k++) {
             sprite_entry_t fresh;
-            if (strcmp(sprites[k].name, name) != 0 || !read_sprite(&fresh, name))
+            if (strcmp(sprites[k].name, name) != 0 || !sprites[k].loaded ||
+                !read_sprite(&fresh, name))
                 continue;
-            free(sprites[k].sprite.columns);
-            free(sprites[k].data);
+            fresh.pinned = sprites[k].pinned;
+            fresh.loaded = true;
+            unload_sprite(&sprites[k]);
             sprites[k] = fresh;
         }
     }
@@ -197,7 +237,28 @@ void r_reload_localized(void)
 
 const sprite_t *r_sprite(int num)
 {
-    return &sprites[num].sprite;
+    sprite_entry_t *e = &sprites[num];
+    if (!e->loaded) { /* freed at the start of the level: read it again */
+        sprite_entry_t fresh;
+        if (!read_sprite(&fresh, e->name))
+            return &missing_sprite;
+        fresh.pinned = e->pinned;
+        fresh.loaded = true;
+        *e = fresh;
+    }
+    return &e->sprite;
+}
+
+void r_purge_level(void)
+{
+    for (int i = 0; i < numtextures; i++)
+        free(textures[i].data);
+    for (int i = 0; i < numflats; i++)
+        free(flats[i].pixels);
+    numtextures = numflats = 0;
+    for (int i = 0; i < numsprites; i++)
+        if (sprites[i].loaded && !sprites[i].pinned)
+            unload_sprite(&sprites[i]);
 }
 
 void r_free_resources(void)
@@ -206,9 +267,8 @@ void r_free_resources(void)
         free(textures[i].data);
     for (int i = 0; i < numflats; i++)
         free(flats[i].pixels);
-    for (int i = 0; i < numsprites; i++) {
-        free(sprites[i].sprite.columns);
-        free(sprites[i].data);
-    }
+    for (int i = 0; i < numsprites; i++)
+        if (sprites[i].loaded)
+            unload_sprite(&sprites[i]);
     numtextures = numflats = numsprites = 0;
 }

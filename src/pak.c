@@ -167,6 +167,15 @@ bool pak_read(int index, void *dst)
     return true;
 }
 
+bool pak_read_part(int index, uint32_t offset, uint32_t n, void *dst)
+{
+    const pak_entry *e = &entries[index];
+    if (offset > e->size || n > e->size - offset || fseek(file, (long)(e->offset + offset), SEEK_SET) != 0 ||
+        (n > 0 && fread(dst, n, 1, file) != 1))
+        return fail("cannot read %s", e->name);
+    return true;
+}
+
 void *pak_load(const char *name, uint32_t *size)
 {
     int index = pak_find(name);

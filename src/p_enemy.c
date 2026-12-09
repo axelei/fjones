@@ -497,6 +497,13 @@ static void wake(mobj_t *mo)
         go_for(mo, player.mo);
 }
 
+void p_wake_all(void)
+{
+    for (mobj_t *mo = mobjs; mo; mo = mo->next)
+        if (mo->info->monster)
+            wake(mo);
+}
+
 /* Whether a target is still worth going for. */
 static bool alive(const mobj_t *t)
 {
@@ -511,7 +518,10 @@ static bool alive(const mobj_t *t)
    to pick a fight with. */
 static mobj_t *rival(const mobj_t *mo)
 {
-    for (mobj_t *t = mobjs; t; t = t->next)
+    thingiter_t ti;
+    thingiter_box(&ti, mo->x - RIVALRANGE, mo->y - RIVALRANGE, mo->x + RIVALRANGE,
+                  mo->y + RIVALRANGE);
+    for (mobj_t *t; (t = thingiter_next(&ti));)
         if (t != mo && t->info->monster && (t->mstate == MS_CHASE || t->mstate == MS_ATTACK) &&
             t->target == player.mo && approx_distance(t->x - mo->x, t->y - mo->y) < RIVALRANGE &&
             p_check_sight(mo, t))
@@ -572,7 +582,10 @@ static const mobj_t *active_other(const mobj_t *mo)
 {
     const mobj_t *pick = NULL;
     int seen = 0;
-    for (const mobj_t *t = mobjs; t; t = t->next) {
+    thingiter_t ti;
+    thingiter_box(&ti, mo->x - THROW_MAX * FRACUNIT, mo->y - THROW_MAX * FRACUNIT,
+                  mo->x + THROW_MAX * FRACUNIT, mo->y + THROW_MAX * FRACUNIT);
+    for (const mobj_t *t; (t = thingiter_next(&ti));) {
         if (t == mo || !t->info->monster || !alive(t) ||
             (t->mstate != MS_CHASE && t->mstate != MS_ATTACK))
             continue;
@@ -647,7 +660,9 @@ static void start_stun(mobj_t *mo, int tics)
 /* The solid thing standing where `mo` would be at (x, y), if any. */
 static mobj_t *blocker_at(const mobj_t *mo, fixed_t x, fixed_t y)
 {
-    for (mobj_t *t = mobjs; t; t = t->next) {
+    thingiter_t ti;
+    thingiter_box(&ti, x - mo->radius, y - mo->radius, x + mo->radius, y + mo->radius);
+    for (mobj_t *t; (t = thingiter_next(&ti));) {
         if (t == mo || !(t->flags & MF_SOLID))
             continue;
         fixed_t d = t->radius + mo->radius;
@@ -735,8 +750,26 @@ static void charger_think(mobj_t *mo)
     }
 }
 
+/* Reads a monster type's pictures into memory (they are freed when a level
+   starts), so that none is read in the middle of a fight. */
+static void load_anim(const anim_t *a)
+{
+    for (int f = 0; f < a->frames && f < MAXANIMFRAMES; f++)
+        for (int r = 0; r < (a->rotates ? 8 : 1); r++)
+            r_sprite(a->sprites[f][r] & ~SPR_FLIP);
+}
+
 void p_spawn_monster(mobj_t *mo)
 {
+    const monsterinfo_t *m = mo->info->monster;
+    load_anim(&m->idle);
+    load_anim(&m->walk);
+    load_anim(&m->attack);
+    load_anim(&m->death);
+    if (m->lob)
+        load_anim(&m->spit);
+    if (m->charger)
+        load_anim(&m->charge);
     mo->health = mo->info->monster->health;
     mo->spawnx = mo->x;
     mo->spawny = mo->y;

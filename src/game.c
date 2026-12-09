@@ -3,6 +3,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef __DJGPP__
+#include <dpmi.h>
+#include <unistd.h>
+#include <go32.h>
+#endif
 
 #include "font.h"
 #include "gfx.h"
@@ -316,7 +321,26 @@ static void name_levels(void)
 
 /* Loads every level once so missing or broken maps are reported at startup,
    and remembers their names for the intermission screen. */
+/* At startup only the levels' headers are read, for their names: loading
+   32 big maps would take a while, and the memory. `-checkmaps` loads them
+   all (game_check_maps). */
 static const char *check_levels(void)
+{
+    static char error[96];
+    for (int n = 1; n <= NUM_LEVELS; n++) {
+        char path[32];
+        map_path(n, path, sizeof path);
+        const char *err = level_peek_name(path, map_names[n - 1]);
+        if (err) {
+            snprintf(error, sizeof error, "level %02d: %s", n, err);
+            return error;
+        }
+    }
+    name_levels();
+    return NULL;
+}
+
+const char *game_check_maps(void)
 {
     static char error[96];
     for (int n = 1; n <= NUM_LEVELS; n++) {
@@ -327,10 +351,9 @@ static const char *check_levels(void)
             snprintf(error, sizeof error, "level %02d: %s", n, err);
             return error;
         }
-        snprintf(map_names[n - 1], sizeof map_names[n - 1], "%s", level_name);
     }
     p_free_level();
-    name_levels();
+    r_purge_level();
     return NULL;
 }
 
@@ -524,7 +547,11 @@ const char *game_init(const char *lang)
         (err = hud_init()) ||
         (err = p_init_weapons()) ||
         (err = p_init_effects()) ||
+        /* The monsters' pictures are only checked here: a level reads the
+           ones it has when it starts (r_purge_level). */
+        (r_sprite_mode(R_SPRITES_CHECK), 0) ||
         (err = p_init_monsters()) ||
+        (r_sprite_mode(R_SPRITES_LEVEL), 0) ||
         (err = menu_init()) ||
         (err = check_levels()))
         return err;
@@ -861,6 +888,32 @@ bool game_update(void)
     return true;
 }
 
+/* Logs the memory still free, in KB (DOS only): the benchmark's way to see
+   whether a level fits in the machine. */
+static void bench_memory(const char *path, const char *when)
+{
+#ifdef __DJGPP__
+    FILE *f = fopen(path, "a");
+    if (f) {
+        fprintf(f, "  memory %s: heap top %lu KB, %lu KB physical free\n", when,
+                (unsigned long)((unsigned long)sbrk(0) / 1024),
+                (unsigned long)(_go32_dpmi_remaining_physical_memory() / 1024));
+        fclose(f);
+    }
+#else
+    (void)path;
+    (void)when;
+#endif
+}
+
+static int count_things(void)
+{
+    int n = 0;
+    for (const mobj_t *mo = mobjs; mo; mo = mo->next)
+        n++;
+    return n;
+}
+
 void game_bench(int res, int detail, int skill, int frames, const char *path)
 {
     if (res >= 0 && res < NUM_RES)
@@ -880,6 +933,7 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
     menu_close();
     player.stats.health = 1000000;
 
+    bench_memory(path, "in the level");
     uint32_t draw_ms = 0, present_ms = 0;
     angle_t step = (angle_t)(0x100000000ULL / (unsigned)frames);
     for (int i = 0; i < frames; i++) {
@@ -891,6 +945,43 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
         draw_ms += t1 - t0;
         present_ms += plat_ticks_ms() - t1;
     }
+    /* The cost of the simulation: 350 tics (ten seconds) of the level as it
+       stands, the monsters still asleep or waking. */
+    uint32_t sim_ms = 0;
+    bench_memory(path, "after drawing");
+    if (scene == SCENE_PLAY) {
+        ticcmd_t idle;
+        memset(&idle, 0, sizeof idle);
+        uint32_t t0 = plat_ticks_ms();
+        for (int i = 0; i < 350; i++) {
+            player.stats.health = 1000000;
+            p_ticker(&idle);
+        }
+        sim_ms = plat_ticks_ms() - t0;
+    }
+    bench_memory(path, "after the simulation");
+    /* And the worst case: every monster awake and after the player. */
+    uint32_t awake_ms = 0;
+    if (scene == SCENE_PLAY) {
+        ticcmd_t idle2;
+        memset(&idle2, 0, sizeof idle2);
+        p_wake_all();
+        uint32_t t0 = plat_ticks_ms();
+        for (int i = 0; i < 350; i++) {
+            player.stats.health = 1000000;
+            p_ticker(&idle2);
+            if (i % 35 == 34) {
+                FILE *pf = fopen(path, "a");
+                if (pf) {
+                    fprintf(pf, "  awake: %d tics, %lu ms so far, %d things\n", i + 1,
+                            (unsigned long)(plat_ticks_ms() - t0), count_things());
+                    fclose(pf);
+                }
+            }
+        }
+        awake_ms = plat_ticks_ms() - t0;
+    }
+    bench_memory(path, "after the awake simulation");
     FILE *f = fopen(path, "a");
     if (f && scene != SCENE_PLAY) {
         fprintf(f, "(did not get into the level)\n");
@@ -903,6 +994,11 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
                 (unsigned long)(draw_ms / frames), (unsigned long)(draw_ms * 10 / frames % 10),
                 (unsigned long)(present_ms / frames), (unsigned long)(present_ms * 10 / frames % 10),
                 (unsigned long)(total ? frames * 1000UL / total : 0), frames);
+        fprintf(f, "  overflows (planes/segs/sprites): %d/%d/%d\n", r_overflow_planes,
+                r_overflow_segs, r_overflow_sprites);
+        fprintf(f, "  simulation: %lu.%lu ms per tic, with every monster awake %lu.%lu\n",
+                (unsigned long)(sim_ms / 350), (unsigned long)(sim_ms * 10 / 350 % 10),
+                (unsigned long)(awake_ms / 350), (unsigned long)(awake_ms * 10 / 350 % 10));
         fclose(f);
     }
 }

@@ -223,6 +223,40 @@ void p_set_thing_position(mobj_t *mo)
     if (sec->thinglist)
         sec->thinglist->sprev = &mo->snext;
     sec->thinglist = mo;
+    struct mobj_s **head = &blockthings[block_index(mo->x, mo->y)];
+    mo->bprev = head;
+    mo->bnext = *head;
+    if (*head)
+        (*head)->bprev = &mo->bnext;
+    *head = mo;
+}
+
+void thingiter_box(thingiter_t *it, fixed_t left, fixed_t bottom, fixed_t right, fixed_t top)
+{
+    int x0, y0, x1, y1;
+    block_range(left, bottom, right, top, MAX_RADIUS * FRACUNIT, &x0, &y0, &x1, &y1);
+    it->x0 = x0;
+    it->x1 = x1;
+    it->y1 = y1;
+    it->cx = x0;
+    it->cy = y0;
+    it->t = NULL;
+}
+
+mobj_t *thingiter_next(thingiter_t *it)
+{
+    while (!it->t) {
+        if (it->cy > it->y1)
+            return NULL;
+        it->t = blockthings[it->cy * blockwidth + it->cx];
+        if (++it->cx > it->x1) {
+            it->cx = it->x0;
+            it->cy++;
+        }
+    }
+    mobj_t *t = it->t;
+    it->t = t->bnext;
+    return t;
 }
 
 void p_unset_thing_position(mobj_t *mo)
@@ -234,6 +268,11 @@ void p_unset_thing_position(mobj_t *mo)
         mo->snext->sprev = mo->sprev;
     mo->sprev = NULL;
     mo->snext = NULL;
+    *mo->bprev = mo->bnext;
+    if (mo->bnext)
+        mo->bnext->bprev = mo->bprev;
+    mo->bprev = NULL;
+    mo->bnext = NULL;
 }
 
 mobj_t *p_spawn_mobj(fixed_t x, fixed_t y, const mobjinfo_t *info)
@@ -440,6 +479,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     static char error[96];
 
     p_free_level();
+    r_purge_level();
     const char *err = level_load(map);
     if (err)
         return err;

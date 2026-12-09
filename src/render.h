@@ -47,6 +47,15 @@ int r_detail(void);
 int r_texture_num(const char *name);
 int r_flat_num(const char *name);
 int r_sprite_num(const char *name);
+/* What happens to sprites registered from now on: R_SPRITES_KEEP keeps them
+   for good (the weapons, the HUD, the effects), R_SPRITES_CHECK only checks
+   that they exist and frees them (the monsters: a level reads the ones it
+   has when it starts), R_SPRITES_LEVEL keeps them until the next level starts. */
+enum { R_SPRITES_KEEP, R_SPRITES_CHECK, R_SPRITES_LEVEL };
+void r_sprite_mode(int mode);
+/* At the start of a level, before its map is loaded: frees its textures and
+   flats (their numbers are given out again) and the sprites not kept for good. */
+void r_purge_level(void);
 /* After a change of language: reloads the sprites loaded so far that
    have a translated version (lang/<code>/sprites/), from the language now
    active. Their numbers stay the same. */
@@ -56,6 +65,10 @@ const sprite_t *r_sprite(int num);
    right, so one drawing serves for both sides. */
 #define SPR_FLIP 0x8000
 const char *r_error(void);
+/* How many times a frame ran out of visplanes, wall segments or sprites
+   (the picture then glitches a little instead of failing): the benchmark
+   reports them, and a level should keep them at 0. */
+extern int r_overflow_planes, r_overflow_segs, r_overflow_sprites;
 /* Frees textures, flats and sprites (e.g. between levels). */
 void r_free_resources(void);
 

@@ -27,6 +27,13 @@ char level_name[32];
 int validcount = 1;
 
 static line_t **sector_line_buf;
+
+/* The blockmap. */
+int blockwidth, blockheight;
+struct mobj_s **blockthings;
+static fixed_t block_x0, block_y0;     /* its corner, map coordinates */
+static uint16_t *block_lines;          /* line numbers, cell after cell */
+static uint32_t *block_start;          /* where each cell's lines start (+1 for the end) */
 static char error[96];
 
 typedef struct {
@@ -134,6 +141,142 @@ static bool link_sector_lines(void)
             b->lines[b->linecount++] = &lines[i];
     }
     return true;
+}
+
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+/* The cell range of a box, clamped to the map. */
+void block_range(fixed_t left, fixed_t bottom, fixed_t right, fixed_t top, fixed_t grow,
+                 int *x0, int *y0, int *x1, int *y1)
+{
+    *x0 = clampi(((left - grow - block_x0) >> FRACBITS) >> BLOCKBITS, 0, blockwidth - 1);
+    *x1 = clampi(((right + grow - block_x0) >> FRACBITS) >> BLOCKBITS, 0, blockwidth - 1);
+    *y0 = clampi(((bottom - grow - block_y0) >> FRACBITS) >> BLOCKBITS, 0, blockheight - 1);
+    *y1 = clampi(((top + grow - block_y0) >> FRACBITS) >> BLOCKBITS, 0, blockheight - 1);
+}
+
+int block_index(fixed_t x, fixed_t y)
+{
+    int cx = clampi(((x - block_x0) >> FRACBITS) >> BLOCKBITS, 0, blockwidth - 1);
+    int cy = clampi(((y - block_y0) >> FRACBITS) >> BLOCKBITS, 0, blockheight - 1);
+    return cy * blockwidth + cx;
+}
+
+/* Every line goes into each cell its bounding box touches. Walls are mostly
+   straight along an axis, so little is wasted. */
+static bool build_blockmap(void)
+{
+    if (numvertices == 0) {
+        block_x0 = block_y0 = 0;
+        blockwidth = blockheight = 1;
+    } else {
+        fixed_t minx = vertices[0].x, maxx = minx, miny = vertices[0].y, maxy = miny;
+        for (int i = 1; i < numvertices; i++) {
+            if (vertices[i].x < minx) minx = vertices[i].x;
+            if (vertices[i].x > maxx) maxx = vertices[i].x;
+            if (vertices[i].y < miny) miny = vertices[i].y;
+            if (vertices[i].y > maxy) maxy = vertices[i].y;
+        }
+        block_x0 = minx;
+        block_y0 = miny;
+        blockwidth = (((maxx - minx) >> FRACBITS) >> BLOCKBITS) + 1;
+        blockheight = (((maxy - miny) >> FRACBITS) >> BLOCKBITS) + 1;
+    }
+    size_t cells = (size_t)blockwidth * blockheight;
+    block_start = calloc(cells + 1, sizeof *block_start);
+    blockthings = calloc(cells, sizeof *blockthings);
+    if (!block_start || !blockthings)
+        return false;
+    for (int pass = 0; pass < 2; pass++) {
+        if (pass == 1) {
+            uint32_t total = 0;
+            for (size_t c = 0; c <= cells; c++) {
+                uint32_t n = block_start[c];
+                block_start[c] = total;
+                total += n;
+            }
+            block_lines = malloc((total ? total : 1) * sizeof *block_lines);
+            if (!block_lines)
+                return false;
+            /* Fill with a running position per cell, then restore the starts. */
+            uint32_t *fill = malloc((cells + 1) * sizeof *fill);
+            if (!fill)
+                return false;
+            memcpy(fill, block_start, (cells + 1) * sizeof *fill);
+            for (int i = 0; i < numlines; i++) {
+                int x0, y0, x1, y1;
+                block_range(lines[i].bbox[BOXLEFT], lines[i].bbox[BOXBOTTOM],
+                            lines[i].bbox[BOXRIGHT], lines[i].bbox[BOXTOP], 0, &x0, &y0, &x1, &y1);
+                for (int y = y0; y <= y1; y++)
+                    for (int x = x0; x <= x1; x++)
+                        block_lines[fill[y * blockwidth + x]++] = (uint16_t)i;
+            }
+            free(fill);
+            break;
+        }
+        for (int i = 0; i < numlines; i++) {
+            int x0, y0, x1, y1;
+            block_range(lines[i].bbox[BOXLEFT], lines[i].bbox[BOXBOTTOM],
+                        lines[i].bbox[BOXRIGHT], lines[i].bbox[BOXTOP], 0, &x0, &y0, &x1, &y1);
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                    block_start[y * blockwidth + x]++;
+        }
+    }
+    return true;
+}
+
+void lineiter_box(lineiter_t *it, fixed_t left, fixed_t bottom, fixed_t right, fixed_t top)
+{
+    int x0, y0, x1, y1;
+    block_range(left, bottom, right, top, 0, &x0, &y0, &x1, &y1);
+    it->x0 = x0;
+    it->x1 = x1;
+    it->y1 = y1;
+    it->cx = x0;
+    it->cy = y0;
+    it->p = it->end = NULL;
+    validcount++;
+}
+
+void lineiter_segment(lineiter_t *it, fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
+{
+    lineiter_box(it, x1 < x2 ? x1 : x2, y1 < y2 ? y1 : y2, x1 < x2 ? x2 : x1, y1 < y2 ? y2 : y1);
+}
+
+line_t *lineiter_next(lineiter_t *it)
+{
+    for (;;) {
+        while (it->p == it->end) {
+            if (it->cy > it->y1)
+                return NULL;
+            int cell = it->cy * blockwidth + it->cx;
+            it->p = block_lines + block_start[cell];
+            it->end = block_lines + block_start[cell + 1];
+            if (++it->cx > it->x1) {
+                it->cx = it->x0;
+                it->cy++;
+            }
+        }
+        line_t *ld = &lines[*it->p++];
+        if (ld->validcount != validcount) {
+            ld->validcount = validcount;
+            return ld;
+        }
+    }
+}
+
+const char *level_peek_name(const char *map, char name[32])
+{
+    uint8_t head[52 + 32]; /* magic, version, ten counts, sky, name */
+    int index = pak_find(map);
+    if (index < 0 || pak_entry_size(index) < sizeof head || !pak_read_part(index, 0, sizeof head, head))
+        return fail("%s is not a supported map", map);
+    if (memcmp(head, "FJMP", 4) != 0 || (head[4] | head[5] << 8) != MAP_VERSION)
+        return fail("%s is not a supported map", map);
+    memcpy(name, head + 52, 31);
+    name[31] = '\0';
+    return NULL;
 }
 
 const char *level_load(const char *name)
@@ -356,7 +499,7 @@ const char *level_load(const char *name)
     free(data);
     if (bad || r.bad)
         return fail("%s is damaged", name);
-    if (!link_sector_lines())
+    if (!link_sector_lines() || !build_blockmap())
         return fail("out of memory loading %s", name);
     return NULL;
 }
@@ -373,6 +516,13 @@ void level_free(void)
     free(mapthings);
     free(decals);
     free(sector_line_buf);
+    free(block_lines);
+    free(block_start);
+    free(blockthings);
+    block_lines = NULL;
+    block_start = NULL;
+    blockthings = NULL;
+    blockwidth = blockheight = 0;
     vertices = NULL;
     sectors = NULL;
     sides = NULL;

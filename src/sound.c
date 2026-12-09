@@ -240,6 +240,64 @@ bool sound_rate_ok(int rate, bool stereo)
     return rate <= max + max / 50;
 }
 
+#ifdef __DJGPP__
+/* On a 486 the sounds are the largest thing in memory (2.6 MB at their
+   18.8 kHz): they are kept at 11 kHz, the rate the card is run at there, made
+   by linear interpolation. Each is read into one scratch buffer and the small
+   copy allocated right after the last one, so memory does not fragment. */
+#define SMALL_RATE 11025
+
+static void load_samples(void)
+{
+    uint32_t biggest = 0;
+    int index[NUM_SFX];
+    for (int i = 1; i < NUM_SFX; i++) {
+        char name[48];
+        snprintf(name, sizeof name, "sounds/%s.snd", defs[i].name);
+        index[i] = pak_find(name);
+        if (index[i] >= 0 && pak_entry_size(index[i]) > biggest)
+            biggest = pak_entry_size(index[i]);
+    }
+    uint8_t *tmp = malloc(biggest ? biggest : 1);
+    if (!tmp)
+        return;
+    for (int i = 1; i < NUM_SFX; i++) {
+        if (index[i] < 0)
+            continue;
+        uint32_t size = pak_entry_size(index[i]);
+        if (size < 8 || !pak_read(index[i], tmp))
+            continue;
+        uint32_t len = (uint32_t)(tmp[4] | tmp[5] << 8 | tmp[6] << 16 | (uint32_t)tmp[7] << 24);
+        uint32_t rate = (uint32_t)(tmp[0] | tmp[1] << 8);
+        if (len > size - 8)
+            len = size - 8;
+        uint32_t n = rate > SMALL_RATE && len > 1 ? (uint32_t)((uint64_t)len * SMALL_RATE / rate) : len;
+        uint8_t *d = malloc(8 + (size_t)n);
+        if (!d)
+            continue;
+        memcpy(d, tmp, 8);
+        if (n == len) {
+            memcpy(d + 8, tmp + 8, len);
+        } else {
+            d[0] = (uint8_t)(SMALL_RATE & 255);
+            d[1] = (uint8_t)(SMALL_RATE >> 8);
+            d[4] = (uint8_t)n;
+            d[5] = (uint8_t)(n >> 8);
+            d[6] = (uint8_t)(n >> 16);
+            d[7] = (uint8_t)(n >> 24);
+            for (uint32_t k = 0; k < n; k++) {
+                uint32_t pos = (uint32_t)(((uint64_t)k * rate << 8) / SMALL_RATE); /* 24.8 */
+                uint32_t j = pos >> 8, f = pos & 255;
+                int a = tmp[8 + j], b = j + 1 < len ? tmp[8 + j + 1] : a;
+                d[8 + k] = (uint8_t)((a * (256 - (int)f) + b * (int)f) >> 8);
+            }
+        }
+        samples[i] = (sample_t){ d, n, (int)(n == len ? rate : SMALL_RATE) };
+        plat_sound_lock_memory(d, 8 + n);
+    }
+    free(tmp);
+}
+#else
 static void load_samples(void)
 {
     for (int i = 1; i < NUM_SFX; i++) {
@@ -258,6 +316,7 @@ static void load_samples(void)
         plat_sound_lock_memory(d, size);
     }
 }
+#endif
 
 void sound_configure(bool on, int rate, bool stereo, int channels_wanted, int volume)
 {

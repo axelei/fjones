@@ -23,10 +23,13 @@ int main(int argc, char *argv[])
        -detail N set the resolution (as in the options, from 0) and detail
        for it; -skill N the difficulty (0 easy, 1 normal, 2 hard). */
     int bench = 0, res = -1, detail = -1, skill = 1;
+    bool checkmaps = false;
     for (int i = 1; i < argc; i++) {
         const char *next = i + 1 < argc ? argv[i + 1] : NULL;
         if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)
             lang = next;
+        else if (strcmp(argv[i], "-checkmaps") == 0)
+            checkmaps = true;
         else if (strcmp(argv[i], "-bench") == 0)
             bench = next && atoi(next) > 0 ? atoi(next) : 140;
         else if (strcmp(argv[i], "-res") == 0 && next)
@@ -59,6 +62,21 @@ int main(int argc, char *argv[])
         plat_error(err);
         pak_close();
         return 1;
+    }
+
+    if (checkmaps) {
+        char path[512];
+        snprintf(path, sizeof path, "%sFJBENCH.TXT", plat_save_dir());
+        const char *bad = game_check_maps();
+        FILE *f = fopen(path, "a");
+        if (f) {
+            fprintf(f, "checkmaps: %s\n", bad ? bad : "every level loads");
+            fclose(f);
+        }
+        plat_shutdown();
+        game_shutdown();
+        pak_close();
+        return bad ? 1 : 0;
     }
 
     if (bench) {

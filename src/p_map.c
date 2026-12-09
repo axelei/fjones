@@ -54,8 +54,10 @@ static bool check_lines(void)
     tmfloorz = sec->floorheight;
     tmceilingz = sec->ceilingheight;
     bool ok = true;
-    for (int i = 0; i < numlines; i++)
-        if (!check_line(&lines[i]))
+    lineiter_t it;
+    lineiter_box(&it, tmbbox[BOXLEFT], tmbbox[BOXBOTTOM], tmbbox[BOXRIGHT], tmbbox[BOXTOP]);
+    for (line_t *ld; (ld = lineiter_next(&it));)
+        if (!check_line(ld))
             ok = false;
     return ok;
 }
@@ -81,7 +83,9 @@ bool p_check_position(mobj_t *mo, fixed_t x, fixed_t y)
     numspecials = 0;
     if (!check_lines())
         return false;
-    for (mobj_t *thing = mobjs; thing; thing = thing->next)
+    thingiter_t ti;
+    thingiter_box(&ti, tmbbox[BOXLEFT], tmbbox[BOXBOTTOM], tmbbox[BOXRIGHT], tmbbox[BOXTOP]);
+    for (mobj_t *thing; (thing = thingiter_next(&ti));)
         if (!check_thing(thing))
             return false;
     return true;
@@ -147,7 +151,9 @@ bool p_missile_move(mobj_t *mo, fixed_t x, fixed_t y, mobj_t **thing)
     set_bbox(mo, x, y);
     if (!check_lines() || mo->z < tmfloorz || mo->z + mo->height > tmceilingz)
         return false;
-    for (mobj_t *t = mobjs; t; t = t->next) {
+    thingiter_t ti;
+    thingiter_box(&ti, tmbbox[BOXLEFT], tmbbox[BOXBOTTOM], tmbbox[BOXRIGHT], tmbbox[BOXTOP]);
+    for (mobj_t *t; (t = thingiter_next(&ti));) {
         if (t == mo || t == mo->target || !(t->flags & (MF_SOLID | MF_SHOOTABLE)))
             continue;
         fixed_t blockdist = t->radius + mo->radius;
@@ -177,8 +183,9 @@ gmove_t p_grenade_move(mobj_t *mo, fixed_t x, fixed_t y, fixed_t z, bool ignore_
     fixed_t floor = sec->floorheight, ceiling = sec->ceilingheight;
     /* A one-sided line, or a two-sided one whose opening it doesn't fit
        through at this height (a step, a lintel), is a wall to bounce off. */
-    for (int i = 0; i < numlines; i++) {
-        const line_t *ld = &lines[i];
+    lineiter_t li;
+    lineiter_box(&li, tmbbox[BOXLEFT], tmbbox[BOXBOTTOM], tmbbox[BOXRIGHT], tmbbox[BOXTOP]);
+    for (const line_t *ld; (ld = lineiter_next(&li));) {
         if (tmbbox[BOXRIGHT] <= ld->bbox[BOXLEFT] || tmbbox[BOXLEFT] >= ld->bbox[BOXRIGHT] ||
             tmbbox[BOXTOP] <= ld->bbox[BOXBOTTOM] || tmbbox[BOXBOTTOM] >= ld->bbox[BOXTOP] ||
             box_on_line_side(tmbbox, ld) != -1)
@@ -201,7 +208,9 @@ gmove_t p_grenade_move(mobj_t *mo, fixed_t x, fixed_t y, fixed_t z, bool ignore_
         return GM_FLOOR;
     if (z + mo->height > ceiling)
         return GM_CEILING;
-    for (mobj_t *t = mobjs; t; t = t->next) {
+    thingiter_t ti;
+    thingiter_box(&ti, tmbbox[BOXLEFT], tmbbox[BOXBOTTOM], tmbbox[BOXRIGHT], tmbbox[BOXTOP]);
+    for (mobj_t *t; (t = thingiter_next(&ti));) {
         if (t == mo || (ignore_owner && t == mo->target) || !(t->flags & (MF_SOLID | MF_SHOOTABLE)))
             continue;
         fixed_t blockdist = t->radius + mo->radius;
@@ -237,11 +246,21 @@ void p_crush(int damage)
 
 bool p_change_sector(sector_t *sec)
 {
-    (void)sec; /* every thing is rechecked; the maps are small */
+    /* Only the things near the sector can be touched by it. */
+    fixed_t left = FIXED_MAX, bottom = FIXED_MAX, right = -FIXED_MAX, top = -FIXED_MAX;
+    for (int i = 0; i < sec->linecount; i++) {
+        const line_t *ld = sec->lines[i];
+        if (ld->bbox[BOXLEFT] < left) left = ld->bbox[BOXLEFT];
+        if (ld->bbox[BOXBOTTOM] < bottom) bottom = ld->bbox[BOXBOTTOM];
+        if (ld->bbox[BOXRIGHT] > right) right = ld->bbox[BOXRIGHT];
+        if (ld->bbox[BOXTOP] > top) top = ld->bbox[BOXTOP];
+    }
     bool fits = true;
     mobj_t *squeezed[MAX_CRUSHED];
     int num_squeezed = 0;
-    for (mobj_t *mo = mobjs; mo; mo = mo->next) {
+    thingiter_t ti;
+    thingiter_box(&ti, left, bottom, right, top);
+    for (mobj_t *mo; (mo = thingiter_next(&ti));) {
         bool onfloor = mo->z <= mo->floorz;
         set_bbox(mo, mo->x, mo->y);
         check_lines();

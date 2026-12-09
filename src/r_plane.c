@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAXVISPLANES 128
+#define MAXVISPLANES 192
 
 visplane_t *floorplane, *ceilingplane;
 VIEW_TABLE(int16_t, floorclip, R_MAX_W);
@@ -18,6 +18,7 @@ VIEW_TABLE(int16_t, ceilingclip, R_MAX_W);
 int16_t *openings, *lastopening;
 int maxopenings;
 
+int r_overflow_planes, r_overflow_segs, r_overflow_sprites;
 static visplane_t visplanes[MAXVISPLANES], *lastvisplane;
 static uint16_t *plane_rows; /* the visplanes' top and bottom arrays */
 static VIEW_TABLE(int, spanstart, R_MAX_H);
@@ -71,8 +72,10 @@ void r_clear_planes(void)
 
 static visplane_t *new_plane(fixed_t height, int picnum, int lightlevel)
 {
-    if (lastvisplane == visplanes + MAXVISPLANES)
+    if (lastvisplane == visplanes + MAXVISPLANES) {
+        r_overflow_planes++;
         return lastvisplane - 1; /* out of planes: reuse the last (glitches, no crash) */
+    }
     visplane_t *pl = lastvisplane++;
     pl->height = height;
     pl->picnum = picnum;

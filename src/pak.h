@@ -25,6 +25,9 @@ uint32_t pak_entry_size(int index);
 /* Reads the whole entry into dst, which must hold pak_entry_size() bytes. */
 bool pak_read(int index, void *dst);
 
+/* Reads n bytes from `offset` into the entry into dst. */
+bool pak_read_part(int index, uint32_t offset, uint32_t n, void *dst);
+
 /* The entries, by index (0 .. pak_count() - 1), in name order. */
 int pak_count(void);
 const char *pak_name(int index);
