@@ -376,7 +376,7 @@ those PNGs with real art: the script only writes indexed PNGs, and leaves
 any existing PNG that is not indexed (truecolor, as most tools save) alone,
 so rerunning it keeps real art. `--force` puts the placeholders back.
 `gen_placeholder_art.py --text-images` redraws only the images with words in
-them (status bar labels, exit sign, win screen) in every language, leaving
+them (status bar labels, exit sign) in every language, leaving
 the rest alone.
 
 ### Generated art
@@ -494,7 +494,7 @@ level.01.name = Puerta del Puesto
 version: put it under `data/lang/<code>/` with the same path. While Spanish
 is active, `data/lang/es/hud/stbar.png` replaces `data/hud/stbar.png`, and
 so on for images, sprites, textures, anything. Spanish has its own status
-bar labels, exit sign and win screen this way. The packer rejects a
+bar labels and exit sign this way (and its own ending text, `text/ending.txt`). The packer rejects a
 translation whose original does not exist.
 
 **Longer texts.** `data/text/help.txt` and `data/text/story.txt` are the
@@ -547,7 +547,12 @@ The game has `NUM_LEVELS` levels (16, set in `src/game.h`), played in order:
 `data/maps/level01.json` to `level16.json`. Each level ends when the player
 uses (Space/E) the `exit` thing, a terminal; then a summary screen shows
 health, score, the share of the level's enemies killed and of its treasure
-found (100% when the level has none), and names the next level. After the last one comes the win screen. Health carries over
+found (100% when the level has none), and names the next level. After the last one comes the ending: a picture (`art/ending/ending.png`,
+from PixelLab, made into `gfx/win.png` by `build_art.py`) of Frankie shaking
+hands with the President, a caricature of a certain real politician, under
+which the ending text (`text/ending.txt`, one file a language) scrolls up,
+12 pixels a second, with the number of levels and the final score at the
+end; Enter skips it. Health carries over
 between levels. At startup every level is loaded once, so a missing or
 broken map is reported straight away.
 

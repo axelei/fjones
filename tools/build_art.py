@@ -591,6 +591,29 @@ def build_title():
     return len(logos)
 
 
+def build_ending():
+    """art/ending/ending.png (320x192: the hero shaking the President's hand,
+    from PixelLab, with a dark band under it) becomes the 320x200 win screen,
+    gfx/win.png, with a palette of its own: the top 10 rows of sky are cut
+    to widen the band, and black fills the bottom. The game scrolls the
+    ending text over the band."""
+    pic = Pic.load(ART / "ending" / "ending.png")
+    pic = pic.crop(0, 10, pic.w - 1, pic.h - 1)
+    colors = [c[:3] for c in pic.px]
+    palette = [(0, 0, 0)] + median_cut(colors, 255)
+    cache = {}
+
+    def nearest(c):
+        if c not in cache:
+            cache[c] = min(range(len(palette)), key=lambda i: (
+                2 * (palette[i][0] - c[0]) ** 2 + 4 * (palette[i][1] - c[1]) ** 2
+                + 3 * (palette[i][2] - c[2]) ** 2))
+        return cache[c]
+
+    indices = [nearest(c[:3]) for c in pic.px] + [0] * (pic.w * (200 - pic.h))
+    write_indexed(DATA / "gfx" / "win.png", pic.w, 200, palette, indices)
+
+
 # --- skies ------------------------------------------------------------------------
 
 SKY_W, SKY_H = 256, 128  # 256 texels are a quarter turn: it repeats 4 times
@@ -842,13 +865,14 @@ def main():
     effects = build_effects()
     monsters = build_monsters()
     logos = build_title()
+    build_ending()
     skies = build_skies()
     switches = build_switches()
     decals = build_decals()
     build_menu()
     build_disk()
     print(f"wrote {faces} face strip, {weapons} weapon sprites, {props} props, "
-          f"{effects} effect frames, {monsters} monster frames, title and {logos} logo(s), {skies} skies, "
+          f"{effects} effect frames, {monsters} monster frames, title, ending and {logos} logo(s), {skies} skies, "
           f"{switches} switch textures, {decals} decals, menu cursor, loading disk")
 
 

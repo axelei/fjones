@@ -45,6 +45,7 @@ static bool leaving;    /* fading out towards next_scene */
 static bool quitting;   /* ...or towards exiting */
 
 static image title, logo, win;
+static char *ending_text; /* text/ending.txt: scrolls over the ending picture */
 static uint8_t *half_logo; /* the logo at half size, made when first needed */
 static gfx_color game_palette[256];
 
@@ -239,6 +240,33 @@ static void play_scene_music(void)
         music_play("ending");
         break;
     }
+}
+
+/* A text file of the data pack (text/..., translatable), without the CRs. */
+static char *load_text(const char *name)
+{
+    uint32_t size;
+    uint8_t *data = pak_load(name, &size);
+    if (!data)
+        return NULL;
+    char *text = malloc(size + 1);
+    if (text) {
+        size_t n = 0;
+        for (uint32_t i = 0; i < size; i++)
+            if (data[i] != '\r')
+                text[n++] = (char)data[i];
+        text[n] = '\0';
+    }
+    free(data);
+    return text;
+}
+
+/* Loads the ending text; NULL, or an error message. */
+static const char *load_ending(void)
+{
+    free(ending_text);
+    ending_text = load_text("text/ending.txt");
+    return ending_text ? NULL : pak_error();
 }
 
 static void enter_scene(scene_id id)
@@ -491,6 +519,7 @@ const char *game_init(const char *lang)
         (err = image_load("gfx/title.img", &title)) ||
         (err = image_load("gfx/logo.img", &logo)) ||
         (err = image_load("gfx/win.img", &win)) ||
+        (err = load_ending()) ||
         (err = r_init()) ||
         (err = hud_init()) ||
         (err = p_init_weapons()) ||
@@ -523,6 +552,11 @@ void game_set_language(const char *code)
     reload_image("gfx/title.img", &title);
     reload_image("gfx/logo.img", &logo);
     reload_image("gfx/win.img", &win);
+    char *ending = load_text("text/ending.txt");
+    if (ending) {
+        free(ending_text);
+        ending_text = ending;
+    }
     free(half_logo);
     half_logo = NULL;
     hud_free();
@@ -550,6 +584,8 @@ void game_shutdown(void)
     image_free(&title);
     image_free(&logo);
     image_free(&win);
+    free(ending_text);
+    ending_text = NULL;
     image_free(&disk);
     font_shutdown();
     lang_shutdown();
@@ -946,15 +982,34 @@ static void draw_intermission(void)
     draw_prompt(176);
 }
 
+/* The ending: the picture (the hero shaking hands with the President) and
+   in the dark band under it the ending text scrolling up, 12 pixels a second, from below the
+   window to where it all shows at once; then the result and the prompt. */
+#define WIN_TOP    142
+#define WIN_BOTTOM 184
+#define WIN_SPEED  12
+
 static void draw_win(void)
 {
-    char buf[48];
+    char text[4096], buf[64];
     draw_image(&win);
     snprintf(buf, sizeof buf, T(TXT_WIN_CLEARED), NUM_LEVELS);
-    font_draw_centered(FONT_SMALL, 152, buf, TINT_CHROME);
+    size_t n = (size_t)snprintf(text, sizeof text, "%s\n%s\n", ending_text ? ending_text : "", buf);
     snprintf(buf, sizeof buf, T(TXT_WIN_SCORE), carried.score);
-    draw_heading(164, buf, TINT_GOLD);
-    draw_prompt(186);
+    if (n < sizeof text)
+        snprintf(text + n, sizeof text - n, "%s", buf);
+
+    const int x = 16, width = SCREEN_W - 32;
+    int line = font_line_height(FONT_SMALL);
+    /* (Nothing is drawn for the first measurement: the window is empty.) */
+    int total = font_draw_wrapped_clipped(FONT_SMALL, x, WIN_BOTTOM, width, text, TINT_CHROME,
+                                          WIN_BOTTOM, WIN_BOTTOM) * line;
+    int scrolled = (int)(scene_tick * WIN_SPEED / GAME_TICK_HZ);
+    if (scrolled > total)
+        scrolled = total;
+    font_draw_wrapped_clipped(FONT_SMALL, x, WIN_BOTTOM - scrolled, width, text, TINT_CHROME,
+                              WIN_TOP, WIN_BOTTOM);
+    draw_prompt(190);
 }
 
 /* Where a throbbing light is in its two-second cycle, as a fine angle;

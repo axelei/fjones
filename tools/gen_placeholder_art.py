@@ -10,7 +10,7 @@ as PixelLab and most editors save) is left alone. --force overwrites it
 anyway, putting the placeholder back.
 
 The --text-images form only redraws the images with words in them (status bar,
-exit sign, win screen) for every language in IMAGE_TEXTS, leaving all
+exit sign) for every language in IMAGE_TEXTS, leaving all
 other art alone.
 
 Writes data/palette.pal and indexed PNGs (using that palette) under
@@ -851,8 +851,6 @@ def text_images(palette):
                   hud_stbar(random.Random("stbar"), small, texts["stbar"]), palette)
         write_png(base / "sprites" / "exit.png",
                   spr_exit(random.Random("exit"), small, texts["exit"]), palette, TRANSPARENT)
-        write_png(base / "gfx" / "win.png",
-                  gfx_win(random.Random("win"), medium, texts["win"]), palette)
 
 
 def main():
@@ -864,7 +862,7 @@ def main():
         raise SystemExit("usage: gen_placeholder_art.py [--text-images] [--force]")
     if args == ["--text-images"]:
         text_images(build_palette())
-        print(f"wrote the status bar, exit sign and win screen for: {', '.join(IMAGE_TEXTS)}")
+        print(f"wrote the status bar and exit sign for: {', '.join(IMAGE_TEXTS)}")
         return
     palette = build_palette()
     (DATA / "palette.pal").write_bytes(bytes(c for rgb in palette for c in rgb))
@@ -921,8 +919,7 @@ def main():
     cards.blit(yellow, 10, 0)
     write_png(DATA / "hud" / "cards.png", cards, palette)
     print(f"wrote palette, {len(art) + len(locked)} textures/flats, "
-          f"{len(sprites) + len(more) + 3} sprites, status bar, faces, weapon and card icons, "
-          "win screen")
+          f"{len(sprites) + len(more) + 3} sprites, status bar, faces, weapon and card icons")
     if kept:
         print(f"kept {len(kept)} files of real art (--force overwrites them)")
 
