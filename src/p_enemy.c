@@ -222,7 +222,7 @@ monsterinfo_t goblinred_info = {
    once it runs; see monsterinfo_t.charger. Its claws do damage_min to
    damage_max, and a charge twice that. */
 monsterinfo_t charger_info = {
-    .health = 90, .speed = 9, .attack_frame = 3, .damage_min = 8, .damage_max = 20,
+    .health = 90, .speed = 9, .attack_frame = 2, .damage_min = 8, .damage_max = 20,
     .charger = true,
     .idle   = { "chg_idle",   4, 10, true },
     .walk   = { "chg_walk",   4, 5,  true },

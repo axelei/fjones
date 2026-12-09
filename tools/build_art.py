@@ -454,9 +454,9 @@ MONSTERS = {"zombie": ("zom", ("idle", "walk", "attack"), "death", 1.0, 0),
             # game uses it for every frame), and the wreck it leaves; also
             # drawn red and green in the game: colour swaps
             "turret": ("tur", ("idle",), "death", 0.72, 0),
-            # a crawling zombie with long limbs: the game's charger, which
-            # also runs with its walk frames
-            "charger": ("chg", ("idle", "walk", "attack"), "death", 1.0, 0)}
+            # a clawed, horned beast that crawls and rears up: the game's
+            # charger, which also runs with its walk frames
+            "charger": ("chg", ("idle", "walk", "attack"), "death", 0.8, 0)}
 # PixelLab canvases are centred on a 64-pixel one, feet on its bottom row (a
 # sixth entry above gives another size)
 FOOT = 64
@@ -466,7 +466,11 @@ FOOT = 64
 ALL_SIDES = set()
 # Animations shown with fewer frames than PixelLab drew: the ones kept.
 KEEP_FRAMES = {("demon", "idle"): (0, 2),  # breathing in and out
-               ("goblin", "attack"): (0, 1, 2, 3, 5, 6)}  # not the one lying flat
+               ("goblin", "attack"): (0, 1, 2, 3, 5, 6),
+               # the beast: 9 frames each, of which 4 are shown (the attack
+               # crouches and swipes with a claw)
+               ("charger", "idle"): (0, 2, 5, 7),
+               ("charger", "attack"): (0, 2, 3, 6)}  # not the one lying flat
 
 
 def build_monsters():

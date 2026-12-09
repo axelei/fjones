@@ -887,8 +887,9 @@ in range and in sight; the red one only throws at you. Both leave their
 spare grenades when they die. PixelLab's throw has a frame with the
 goblin lying almost flat, which is left out (`KEEP_FRAMES`).
 
-The charger is a crawling zombie with long limbs. It crawls after you and
-claws what is in reach, but seen from 192 to 704 units away it may rear
+The charger is a horned, scaly beast that crawls on all fours, its forelegs
+ending in huge claws (PixelLab's quadruped, 80-pixel canvas, drawn at 0.8). It
+crawls after you and claws what is in reach, but seen from 192 to 704 units away it may rear
 up for a third of a second, aiming all the while, and then run: straight
 along the way it was facing, 10 units a tic for up to 60 tics, with no
 turning and no stopping. It runs you over for twice its claw damage and
