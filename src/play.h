@@ -383,6 +383,9 @@ bool p_set_monster_anim(mobj_t *mo, int which, int frame, int tics);
 /* p_spec.c */
 void p_use_lines(player_t *pl);
 void p_run_movers(void);
+/* Teleporter lines (SPECIAL_TELEPORT): if the move from (oldx, oldy) crossed
+   one, sends mo to the teleportdest in the sector with the line's tag. */
+bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy);
 /* A blast of this much damage at the centre goes off at (x, y): breakable
    walls (SF_BREAKABLE) it reaches come down. */
 void p_blast_walls(fixed_t x, fixed_t y, int damage);

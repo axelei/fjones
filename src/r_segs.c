@@ -222,7 +222,7 @@ void r_store_wall_range(int start, int stop)
         } else {
             rw_midtexturemid = worldtop;
         }
-        rw_midtexturemid += sidedef->rowoffset;
+        rw_midtexturemid += sidedef->rowoffset + r_scroll_offset(sidedef->scrolly);
 
         ds_p->silhouette = SIL_TOP | SIL_BOTTOM;
         ds_p->sprtopclip = screenheightarray;
@@ -290,8 +290,8 @@ void r_store_wall_range(int start, int stop)
             bottomtexture = sidedef->bottomtexture;
             rw_bottomtexturemid = (linedef->flags & ML_DONTPEGBOTTOM) ? worldtop : worldlow;
         }
-        rw_toptexturemid += sidedef->rowoffset;
-        rw_bottomtexturemid += sidedef->rowoffset;
+        rw_toptexturemid += sidedef->rowoffset + r_scroll_offset(sidedef->scrolly);
+        rw_bottomtexturemid += sidedef->rowoffset + r_scroll_offset(sidedef->scrolly);
     }
 
     segtextured = midtexture >= 0 || toptexture >= 0 || bottomtexture >= 0;
@@ -308,7 +308,7 @@ void r_store_wall_range(int start, int stop)
         rw_offset = fixed_mul(hyp, finesine[offsetangle >> ANGLETOFINESHIFT]);
         if (rw_normalangle - rw_angle1 < ANG180)
             rw_offset = -rw_offset;
-        rw_offset += sidedef->textureoffset + curline->offset;
+        rw_offset += sidedef->textureoffset + curline->offset + r_scroll_offset(sidedef->scrollx);
         rw_centerangle = ANG90 + viewangle - rw_normalangle;
 
         /* Fake contrast: east-west walls lighter, north-south darker. */

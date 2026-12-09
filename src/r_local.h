@@ -135,6 +135,7 @@ void r_store_wall_range(int start, int stop);
 typedef struct {
     fixed_t height;
     int picnum, lightlevel;
+    fixed_t scrollx, scrolly; /* a sliding floor: where its texture is now */
     int minx, maxx;
     /* [r_view_w + 2], indexed x + 1, so x = -1 and x = r_view_w are valid
        sentinels. */
@@ -148,7 +149,9 @@ extern int16_t *openings, *lastopening;  /* [maxopenings] */
 extern int maxopenings;
 bool r_plane_resize(int w, int h);
 void r_clear_planes(void);
-visplane_t *r_find_plane(fixed_t height, int picnum, int lightlevel);
+visplane_t *r_find_plane(fixed_t height, int picnum, int lightlevel, fixed_t scrollx, fixed_t scrolly);
+/* Where a texture that slides `speed` eighths of a unit a tic has got to (wraps seamlessly). */
+fixed_t r_scroll_offset(int speed);
 visplane_t *r_check_plane(visplane_t *pl, int start, int stop);
 void r_draw_planes(void);
 

@@ -7,6 +7,8 @@
 
 #include "r_local.h"
 
+extern unsigned leveltime;
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -52,6 +54,7 @@ bool r_plane_resize(int w, int h)
 }
 
 static fixed_t planeheight;
+static fixed_t planescrollx, planescrolly;
 static const uint8_t *const *planezlight;
 static fixed_t basexscale, baseyscale;
 
@@ -70,7 +73,7 @@ void r_clear_planes(void)
     baseyscale = -fixed_div(finesine[angle], centerxfrac);
 }
 
-static visplane_t *new_plane(fixed_t height, int picnum, int lightlevel)
+static visplane_t *new_plane(fixed_t height, int picnum, int lightlevel, fixed_t sx, fixed_t sy)
 {
     if (lastvisplane == visplanes + MAXVISPLANES) {
         r_overflow_planes++;
@@ -80,22 +83,35 @@ static visplane_t *new_plane(fixed_t height, int picnum, int lightlevel)
     pl->height = height;
     pl->picnum = picnum;
     pl->lightlevel = lightlevel;
+    pl->scrollx = sx;
+    pl->scrolly = sy;
     pl->minx = viewwidth;
     pl->maxx = -1;
     memset(pl->top, 0xFF, sizeof *pl->top * (size_t)planewidth); /* all PL_UNUSED */
     return pl;
 }
 
-visplane_t *r_find_plane(fixed_t height, int picnum, int lightlevel)
+fixed_t r_scroll_offset(int speed)
+{
+    if (!speed)
+        return 0;
+    /* a multiple of 4096 units comes back to the same picture whatever the texture's size */
+    int64_t v = (int64_t)speed * (int64_t)(leveltime % 32768u) * FRACUNIT / 8;
+    return (fixed_t)(v % ((int64_t)4096 * FRACUNIT));
+}
+
+visplane_t *r_find_plane(fixed_t height, int picnum, int lightlevel, fixed_t scrollx, fixed_t scrolly)
 {
     if (picnum == FLAT_SKY) {
         height = 0; /* all skies merge */
         lightlevel = 0;
+        scrollx = scrolly = 0;
     }
     for (visplane_t *pl = visplanes; pl < lastvisplane; pl++)
-        if (pl->height == height && pl->picnum == picnum && pl->lightlevel == lightlevel)
+        if (pl->height == height && pl->picnum == picnum && pl->lightlevel == lightlevel &&
+            pl->scrollx == scrollx && pl->scrolly == scrolly)
             return pl;
-    return new_plane(height, picnum, lightlevel);
+    return new_plane(height, picnum, lightlevel, scrollx, scrolly);
 }
 
 /* Returns a plane that can take columns start..stop: pl itself if those
@@ -128,7 +144,7 @@ visplane_t *r_check_plane(visplane_t *pl, int start, int stop)
         return pl;
     }
 
-    visplane_t *copy = new_plane(pl->height, pl->picnum, pl->lightlevel);
+    visplane_t *copy = new_plane(pl->height, pl->picnum, pl->lightlevel, pl->scrollx, pl->scrolly);
     copy->minx = start;
     copy->maxx = stop;
     return copy;
@@ -150,8 +166,8 @@ static void map_plane(int y, int x1, int x2)
 
     fixed_t length = fixed_mul(distance, distscale[x1]);
     angle_t angle = (viewangle + xtoviewangle[x1]) >> ANGLETOFINESHIFT;
-    ds_xfrac = viewx + fixed_mul(finecosine[angle], length);
-    ds_yfrac = -viewy - fixed_mul(finesine[angle], length);
+    ds_xfrac = viewx + fixed_mul(finecosine[angle], length) - planescrollx;
+    ds_yfrac = -viewy - fixed_mul(finesine[angle], length) + planescrolly;
 
     int index = distance >> LIGHTZSHIFT;
     if (index >= MAXLIGHTZ)
@@ -219,6 +235,8 @@ void r_draw_planes(void)
 
         ds_source = r_flat_pixels(pl->picnum);
         planeheight = abs(pl->height - viewz);
+        planescrollx = pl->scrollx;
+        planescrolly = pl->scrolly;
         int light = (pl->lightlevel >> LIGHTSEGSHIFT) + r_extralight;
         if (light >= LIGHTLEVELS)
             light = LIGHTLEVELS - 1;

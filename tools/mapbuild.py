@@ -59,6 +59,13 @@ What the tagged sector does:
 A door or lift with "remote": true opens only from a switch or button;
 floors and ceilings only ever move from one.
 
+Scrolling and teleporters: an edge attribute "scroll": [x, y] makes the wall's
+texture slide, in eighths of a unit a tic (the texture moves along the wall for x, up
+or down for y); a sector's "scroll": [x, y] slides its floor texture and carries
+whatever stands on it along (a conveyor), the same units. "teleport": TAG on an edge
+(solid or two-sided) sends whoever crosses it to the "teleportdest" thing in the
+sector with that tag, facing the way the thing does.
+
 Secrets: a sector with "secret": true is a secret area. The first time the
 player steps into it the game announces it, and the intermission shows the
 percentage found. Two ways in that don't look like a way in:
@@ -87,7 +94,9 @@ Binary format (little-endian), counts in header order:
                 char level_name[32] (UTF-8, NUL-padded)
     names       char[32] each: texture, flat and thing type names
     vertices    i32 x, i32 y (16.16 fixed point)
-    sectors     i16 floor, i16 ceil, i16 alt, u16 floor flat, u16 ceil flat
+    sectors     (version 7 adds i8 scroll x, y at the end of each sector and side: the
+                floor, or the wall's texture, moves that many eighths of a unit a tic)
+                i16 floor, i16 ceil, i16 alt, u16 floor flat, u16 ceil flat
                 (0xFFFF = sky), u8 light, u8 type: low 4 bits the kind
                 (0 normal, 1 door, 2 lift, 3 floor, 4 ceiling), high 4 bits
                 the lock (0 none, 1 red, 2 yellow), u16 tag, u8 flags
@@ -118,7 +127,7 @@ import math
 import struct
 
 MAGIC = b"FJMP"
-VERSION = 6
+VERSION = 7
 NONE = 0xFFFF
 # Partition lines tried per BSP node; more segs than this are sampled.
 MAX_CANDIDATES = 48
@@ -299,7 +308,18 @@ class Builder:
                     upper = idx
                 else:
                     lower = idx
-        return (at.get("xoff", 0), at.get("yoff", 0), upper, lower, mid, si)
+        scroll = self.scroll_of(at.get("scroll"), "wall")
+        return (at.get("xoff", 0), at.get("yoff", 0), upper, lower, mid, si) + scroll
+
+    @staticmethod
+    def scroll_of(value, what):
+        """[x, y] in eighths of a unit a tic -> two signed bytes."""
+        if value is None:
+            return (0, 0)
+        if not (isinstance(value, (list, tuple)) and len(value) == 2
+                and all(isinstance(v, int) and -127 <= v <= 127 for v in value)):
+            raise MapError(f"{what} \"scroll\" is [x, y], whole numbers from -127 to 127 (eighths of a unit a tic)")
+        return tuple(value)
 
     @staticmethod
     def edge_special(at):
@@ -448,6 +468,14 @@ class Builder:
                     decals.append((len(sides) - 1, li, self.decal_pic(pic),
                                    self.decal_pic(pic + "_on"),
                                    round(self.on_piece(at, at.get("x"))), at.get("z", DECAL_Z)))
+            tp = edges[fe][3].get("teleport")
+            if tp is not None:
+                if kind:
+                    raise MapError(f"{a}-{b}: a teleporter line is not also a switch")
+                if not isinstance(tp, int) or not 0 < tp < 0x10000 or not any(
+                        sec.get("tag") == tp for sec in self.sectors):
+                    raise MapError(f"teleport at {a}-{b}: needs the tag of a sector with a teleportdest in it")
+                special, tag = 3, tp
             for at in attrs:
                 if at.get("unpeg_upper"):
                     flags |= ML_DONTPEGTOP
@@ -518,7 +546,8 @@ class Builder:
                 | (SECTOR_BREAKABLE if breakable else 0) | (SECTOR_HIDDEN if hidden else 0)
                 | (SECTOR_CYCLE if cycle else 0),
                 max(0, min(255, int(s.get("pulse", 0)))),
-                max(0, min(255, int(s.get("damage", 0))))))
+                max(0, min(255, int(s.get("damage", 0)))))
+                + self.scroll_of(s.get("scroll"), f"sector {si}"))
 
         self.segs, self.subsectors, self.nodes = [], [], []
         self.build_bsp(segs)
@@ -561,9 +590,9 @@ class Builder:
         for v in vertices:
             out += struct.pack("<ii", *v)
         for s in out_sectors:
-            out += struct.pack("<hhhHHBBHBBB", *s)
+            out += struct.pack("<hhhHHBBHBBBbb", *s)
         for s in sides:
-            out += struct.pack("<hhHHHH", *s)
+            out += struct.pack("<hhHHHHbb", *s)
         for l in out_lines:
             out += struct.pack("<HHHHHHHH", *l)
         for s in out_segs:

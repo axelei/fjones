@@ -180,6 +180,8 @@ static const mobjinfo_t mobjinfo[] = {
     /* Effects: not placed in maps, spawned by shots. */
     { .name = "puff", .sprite = "puff1", .message = TXT_NONE,
       .anim = puff_anim, .numanim = 4, .anim_tics = 4, .rise = FRACUNIT / 2 },
+    /* Where a teleporter sends you: not drawn. */
+    { .name = "teleportdest", .sprite = "p_clip", .flags = MF_NODRAW, .message = TXT_NONE },
     { .name = "spark", .sprite = "spark1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = spark_anim, .numanim = 4, .anim_tics = 3 },
     { .name = "blood", .sprite = "blood1", .message = TXT_NONE,

@@ -238,11 +238,12 @@ static void render_subsector(int num)
 
     floorplane = frontsector->floorheight < viewz
                ? r_find_plane(frontsector->floorheight, frontsector->floorpic,
-                              frontsector->lightlevel)
+                              frontsector->lightlevel, r_scroll_offset(frontsector->scrollx),
+                              r_scroll_offset(frontsector->scrolly))
                : NULL;
     ceilingplane = (frontsector->ceilingheight > viewz || frontsector->ceilingpic == FLAT_SKY)
                  ? r_find_plane(frontsector->ceilingheight, frontsector->ceilingpic,
-                                frontsector->lightlevel)
+                                frontsector->lightlevel, 0, 0)
                  : NULL;
 
     r_add_sprites(frontsector);

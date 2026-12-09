@@ -178,11 +178,11 @@ bool p_save_game(const char *path, const char *description, int level,
     /* Then each switch's and button's state (line_t.switchtics). */
     int switches = 0;
     for (int i = 0; i < numlines; i++)
-        switches += lines[i].special != SPECIAL_NONE;
+        switches += LINE_IS_SWITCH(&lines[i]);
     wbytes(SWITCH_TAG, 4);
     w32(switches);
     for (int i = 0; i < numlines; i++)
-        if (lines[i].special != SPECIAL_NONE) {
+        if (LINE_IS_SWITCH(&lines[i])) {
             w32(i);
             w32(lines[i].switchtics);
         }
@@ -503,7 +503,7 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
             read_ok = false;
         for (int k = 0; k < switches && read_ok; k++) {
             int i = r32(), tics = r32();
-            if (i < 0 || i >= numlines || lines[i].special == SPECIAL_NONE || tics < -1)
+            if (i < 0 || i >= numlines || !LINE_IS_SWITCH(&lines[i]) || tics < -1)
                 read_ok = false;
             else
                 p_set_switch(&lines[i], tics);

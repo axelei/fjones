@@ -6,6 +6,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define USERANGE   64
 #define DOOR_SPEED (2 * FRACUNIT)
@@ -93,8 +94,78 @@ static void start_cyclers(void)
     }
 }
 
+static void p_effect_at(fixed_t x, fixed_t y, fixed_t z)
+{
+    p_spawn_effect(x, y, z + 28 * FRACUNIT, p_find_mobjinfo("zap"));
+}
+
+static void conveyors(void)
+{
+    for (mobj_t *mo = mobjs; mo; mo = mo->next) {
+        if (!mo->subsector || mo->z > mo->floorz)
+            continue;
+        if (!(mo == player.mo || (mo->info->monster && mo->mstate != MS_DEAD) || (mo->flags & MF_SHOOTABLE)))
+            continue;
+        const sector_t *sec = mo->subsector->sector;
+        if (!sec->scrollx && !sec->scrolly)
+            continue;
+        if (mo->info->monster && mo->info->monster->floats)
+            continue;
+        /* the floor's picture moves as the texture does: east is +x, north +y */
+        p_try_move(mo, mo->x + sec->scrollx * FRACUNIT / 8, mo->y + sec->scrolly * FRACUNIT / 8);
+    }
+}
+
+bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
+{
+    lineiter_t it;
+    lineiter_segment(&it, oldx, oldy, mo->x, mo->y);
+    for (line_t *ld; (ld = lineiter_next(&it));) {
+        if (ld->special != SPECIAL_TELEPORT)
+            continue;
+        if (point_on_line_side(oldx, oldy, ld) == point_on_line_side(mo->x, mo->y, ld))
+            continue;
+        /* the segment crosses the line's own extent, not just its infinite line */
+        int64_t dx = (int64_t)mo->x - oldx, dy = (int64_t)mo->y - oldy;
+        int64_t ex = ld->dx, ey = ld->dy;
+        int64_t den = dx * ey - dy * ex;
+        if (!den)
+            continue;
+        int64_t qx = (int64_t)ld->v1->x - oldx, qy = (int64_t)ld->v1->y - oldy;
+        double u = (double)(qx * dy - qy * dx) / (double)den;
+        if (u < 0 || u > 1)
+            continue;
+        const mobj_t *dest = NULL;
+        for (const mobj_t *t = mobjs; t; t = t->next)
+            if (strcmp(t->info->name, "teleportdest") == 0 && t->subsector &&
+                t->subsector->sector->tag == ld->tag) {
+                dest = t;
+                break;
+            }
+        if (!dest)
+            continue;
+        p_effect_at(mo->x, mo->y, mo->z);
+        p_unset_thing_position(mo);
+        mo->x = dest->x;
+        mo->y = dest->y;
+        mo->angle = dest->angle;
+        mo->momx = mo->momy = 0;
+        p_set_thing_position(mo);
+        mo->z = mo->floorz;
+        if (mo == player.mo) {
+            player.viewz = mo->z + player.viewheight;
+            player.deltaviewheight = 0;
+        }
+        p_effect_at(mo->x, mo->y, mo->z);
+        sound_start(mo, SFX_SECRET);
+        return true;
+    }
+    return false;
+}
+
 void p_run_movers(void)
 {
+    conveyors();
     if (!cyclers_started)
         start_cyclers();
     mover_t **link = &movers;
@@ -571,7 +642,7 @@ void p_use_lines(player_t *pl)
                 return;
             }
         } else {
-            if (best->special && point_on_line_side(mo->x, mo->y, best) == 0)
+            if (LINE_IS_SWITCH(best) && point_on_line_side(mo->x, mo->y, best) == 0)
                 use_switch(best);
             else
                 sound_start(mo, SFX_OOF); /* solid wall */

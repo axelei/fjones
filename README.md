@@ -654,6 +654,16 @@ A sample:
           [320, 512, {"button": 2, "tex": "btconc"}], [384, 512], ...]}
 ```
 
+Scrolling and teleporters (map format version 7). An edge attribute
+`"scroll": [x, y]` makes that wall's texture slide, in eighths of a unit a tic:
+positive x moves it to the left as seen from the room (as Doom's scrolling
+walls do), positive y moves it up. A sector's `"scroll": [x, y]` slides its
+floor and carries whatever stands on it (the player, monsters, barrels: a
+conveyor); east is +x and north +y, 8 is one unit a tic. `"teleport": TAG` on an edge
+(solid or two-sided) sends whoever walks across it, the player or a monster, to the
+`teleportdest` thing (not drawn; its angle is the way you face) standing in the sector
+whose `"tag"` is TAG, with a flash at both ends.
+
 A sector can be a hazard: `"damage": 5` hurts whoever stands on its floor
 (in the air above it is safe), 5 health a second, in a hit a second, at
 any rate up to 255; the damage is halved for the berserker and still
@@ -704,7 +714,7 @@ the end of its edge is an error. The decals: `crack1`, `crack2`, `smash1`
 versions. They cost nothing on walls without any; a wall with decals
 draws each of its columns once more for the decals over it.
 
-Thing types: `player` (exactly one), `exit`, `lamp`, `column`, `barrel`,
+Thing types: `player` (exactly one), `exit`, `teleportdest`, `lamp`, `column`, `barrel`,
 the decorations `skeleton`, `bones` (the only one that doesn't block), `skullpole`,
 `tombstone`, `gravecross`, `candles`, `cage`, `coffin`, `trashcan`, `garbage`,
 `firebarrel`, `cone`, `hydrant`, `crate`, `tires`, `newsbox`, `flamingo`,

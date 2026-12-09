@@ -129,12 +129,16 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
             return false; /* too high to step up */
     }
 
+    fixed_t oldx = mo->x, oldy = mo->y;
     p_unset_thing_position(mo);
     mo->floorz = tmfloorz;
     mo->ceilingz = tmceilingz;
     mo->x = x;
     mo->y = y;
     p_set_thing_position(mo);
+
+    if ((mo == player.mo || mo->info->monster) && p_cross_teleporter(mo, oldx, oldy))
+        return true;
 
     mobj_t *touched[MAX_SPECIAL];
     int n = numspecials;

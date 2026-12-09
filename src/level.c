@@ -7,7 +7,7 @@
 #include "pak.h"
 #include "render.h"
 
-#define MAP_VERSION 6
+#define MAP_VERSION 7
 #define NONE16      0xFFFF
 
 int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;
@@ -351,6 +351,8 @@ const char *level_load(const char *name)
         s->flags = (int)rd_u8(&r) & (SF_REMOTE | SF_SECRET | SF_BREAKABLE | SF_HIDDEN | SF_CYCLE);
         s->pulse = (int)rd_u8(&r);
         s->damage = (int)rd_u8(&r);
+        s->scrollx = (int8_t)rd_u8(&r);
+        s->scrolly = (int8_t)rd_u8(&r);
         s->health = (s->flags & SF_BREAKABLE) ? WALL_HEALTH : 0;
         if (s->lock > LOCK_YELLOW || s->type > SECTOR_CEILING)
             bad = true;
@@ -367,6 +369,8 @@ const char *level_load(const char *name)
         sd->rowoffset = rd_i16(&r) * FRACUNIT;
         unsigned top = rd_u16(&r), bottom = rd_u16(&r), mid = rd_u16(&r);
         unsigned sec = rd_u16(&r);
+        sd->scrollx = (int8_t)rd_u8(&r);
+        sd->scrolly = (int8_t)rd_u8(&r);
         if (sec >= (unsigned)numsectors) {
             bad = true;
             break;
@@ -389,8 +393,8 @@ const char *level_load(const char *name)
         unsigned on = rd_u16(&r);
         if (v1 >= (unsigned)numvertices || v2 >= (unsigned)numvertices ||
             s0 >= (unsigned)numsides || (s1 != NONE16 && s1 >= (unsigned)numsides) ||
-            (s1 == NONE16 && sides[s0].midtexture < 0) || ld->special > SPECIAL_BUTTON ||
-            (ld->special && s1 != NONE16)) {
+            (s1 == NONE16 && sides[s0].midtexture < 0) || ld->special > SPECIAL_TELEPORT ||
+            (ld->special && ld->special != SPECIAL_TELEPORT && s1 != NONE16)) {
             bad = true;
             break;
         }

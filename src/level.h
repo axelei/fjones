@@ -32,7 +32,9 @@ enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT, SECTOR_FLOOR, SECTOR_CEILING };
 
 /* Line specials: used, they move the sectors of the line's tag. A switch
    works once and stays on; a button springs back and works again. */
-enum { SPECIAL_NONE, SPECIAL_SWITCH, SPECIAL_BUTTON };
+enum { SPECIAL_NONE, SPECIAL_SWITCH, SPECIAL_BUTTON, SPECIAL_TELEPORT };
+
+#define LINE_IS_SWITCH(l) ((l)->special == SPECIAL_SWITCH || (l)->special == SPECIAL_BUTTON)
 
 /* Door locks: the keycard needed. */
 enum { LOCK_NONE, LOCK_RED, LOCK_YELLOW };
@@ -54,6 +56,7 @@ typedef struct {
 
 typedef struct sector_s {
     fixed_t floorheight, ceilingheight;
+    int scrollx, scrolly;   /* the floor slides and carries things: eighths of a unit a tic */
     fixed_t altheight;      /* door: open ceiling; lift: low floor; floor
                                and ceiling: where they move to */
     fixed_t baseheight;     /* floor and ceiling: where they start */
@@ -83,6 +86,7 @@ typedef struct decal_s {
 
 typedef struct {
     fixed_t textureoffset, rowoffset;
+    int scrollx, scrolly;   /* the texture slides: eighths of a unit a tic */
     int toptexture, bottomtexture, midtexture; /* -1 = none */
     sector_t *sector;
     decal_t *decals;        /* its decals, numdecals of them in a row */
