@@ -63,6 +63,10 @@ static int page_scroll, page_max;
 static unsigned tics;
 static int confirm_from, confirm_tics; /* resolution to go back to, time left */
 #define CONFIRM_TICS (10 * 35)
+/* Quitting is asked with a taunt, as in Doom: quit.01 .. in the language
+   files. */
+#define QUIT_MESSAGES 16
+static int quit_message;
 static int held[KEY_COUNT];
 static const bool *pressed_keys, *down_keys;
 
@@ -548,6 +552,8 @@ static void choose_item(void)
         open_page(TXT_MENU_STORY, story);
         break;
     case ITEM_QUIT:
+        /* Any of the others, by the clock: never the same twice running. */
+        quit_message = (quit_message + 1 + (int)(plat_ticks_ms() % (QUIT_MESSAGES - 1))) % QUIT_MESSAGES;
         state = M_CONFIRM_QUIT;
         break;
     }
@@ -1012,27 +1018,76 @@ static void draw_options(void)
     }
 }
 
+#define QUESTION_LINES 4
+#define LINE_BYTES     96
+
+/* Breaks text at spaces into lines no wider than `width`; how many. */
+static int wrap(const char *text, int width, char lines[][LINE_BYTES])
+{
+    int n = 0;
+    while (*text && n < QUESTION_LINES) {
+        size_t fit = 0, end = 0;
+        while (text[end]) {
+            /* One word more. */
+            while (text[end] == ' ')
+                end++;
+            while (text[end] && text[end] != ' ')
+                end++;
+            if (end >= LINE_BYTES)
+                break;
+            memcpy(lines[n], text, end);
+            lines[n][end] = '\0';
+            if (fit && font_width(FONT_SMALL, lines[n]) > width)
+                break;
+            fit = end;
+        }
+        if (!fit) /* one endless word */
+            fit = strlen(text) < LINE_BYTES ? strlen(text) : LINE_BYTES - 1;
+        memcpy(lines[n], text, fit);
+        lines[n++][fit] = '\0';
+        text += fit;
+        while (*text == ' ')
+            text++;
+    }
+    return n;
+}
+
+static const char *quit_text(void)
+{
+    char key[24];
+    snprintf(key, sizeof key, "quit.%02d", quit_message + 1);
+    const char *text = lang_get(key);
+    return text ? text : T(TXT_MENU_CONFIRM_QUIT);
+}
+
 static void draw_confirm(void)
 {
-    const char *question = T(state == M_CONFIRM_NEW ? TXT_MENU_CONFIRM_NEW
-                           : state == M_CONFIRM_QSAVE ? TXT_MENU_CONFIRM_QSAVE
-                           : state == M_CONFIRM_QLOAD ? TXT_MENU_CONFIRM_QLOAD
-                           : TXT_MENU_CONFIRM_QUIT);
+    const char *question = state == M_CONFIRM_NEW ? T(TXT_MENU_CONFIRM_NEW)
+                         : state == M_CONFIRM_QSAVE ? T(TXT_MENU_CONFIRM_QSAVE)
+                         : state == M_CONFIRM_QLOAD ? T(TXT_MENU_CONFIRM_QLOAD)
+                         : quit_text();
     /* A quick save or load names the game it is about. */
     const char *name = state == M_CONFIRM_QSAVE || state == M_CONFIRM_QLOAD
                            ? slot_desc[quick_slot] : NULL;
     const char *answer = T(TXT_MENU_YES_NO);
-    int w = font_width(FONT_SMALL, question);
-    if (font_width(FONT_SMALL, answer) > w)
-        w = font_width(FONT_SMALL, answer);
+    char lines[QUESTION_LINES][LINE_BYTES];
+    int n = wrap(question, SCREEN_W - 40, lines);
+    int w = font_width(FONT_SMALL, answer);
+    for (int i = 0; i < n; i++)
+        if (font_width(FONT_SMALL, lines[i]) > w)
+            w = font_width(FONT_SMALL, lines[i]);
     if (name && font_width(FONT_SMALL, name) > w)
         w = font_width(FONT_SMALL, name);
     int extra = name ? 16 : 0;
-    dim_box((SCREEN_W - w) / 2 - 12, 80, w + 24, 40 + extra);
-    font_draw_centered(FONT_SMALL, 90, question, TINT_CHROME);
+    int step = font_line_height(FONT_SMALL) + 2;
+    int more = (n - 1) * step; /* the question's lines after the first */
+    int y = 90 - more / 2;
+    dim_box((SCREEN_W - w) / 2 - 12, y - 10, w + 24, 40 + extra + more);
+    for (int i = 0; i < n; i++)
+        font_draw_centered(FONT_SMALL, y + i * step, lines[i], TINT_CHROME);
     if (name)
-        font_draw_centered(FONT_SMALL, 106, name, TINT_RED);
-    font_draw_centered(FONT_SMALL, 106 + extra, answer, TINT_GOLD);
+        font_draw_centered(FONT_SMALL, y + more + 16, name, TINT_RED);
+    font_draw_centered(FONT_SMALL, y + more + 16 + extra, answer, TINT_GOLD);
 }
 
 static void draw_confirm_res(void)

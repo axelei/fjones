@@ -101,6 +101,8 @@ choose, Esc goes back.
   setup**: music device and volume, sound effects on or off, their volume,
   how many play at once, mixing rate and stereo. They are kept in
   `FJONES.CFG`.
+- **Quit** asks with one of 16 taunts, as Doom did (`quit.01`-`quit.16`
+  in the language files); Enter quits, Esc stays.
 - **Controls**: always run, mouse on or off, mouse look, sensitivity (1-10),
   inverted mouse and a crosshair (off to begin with).
 - **Video setup**: resolution, HUD scaling, detail level, full screen (not
