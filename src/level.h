@@ -13,9 +13,12 @@
 #include "tables.h"
 
 /* Line flags */
+#define ML_BLOCKING      1   /* neither the player nor monsters cross it (shots do) */
+#define ML_BLOCKMONSTERS 2   /* monsters don't cross it */
 #define ML_TWOSIDED      4
 #define ML_DONTPEGTOP    8
 #define ML_DONTPEGBOTTOM 16
+#define ML_DONTDRAW      32  /* an unseen line inside a room: not on the map */
 #define ML_MAPPED        256 /* seen by the player: drawn on the map */
 
 /* Sector types. Floors and ceilings move only from a switch or button. */
@@ -27,17 +30,27 @@ enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT, SECTOR_FLOOR, SECTOR_CEILING };
 #define SF_BREAKABLE 4 /* a closed "door" that is really a wall a blast brings down */
 #define SF_HIDDEN 8 /* a door that looks like a wall, also on the map, until it opens */
 #define WALL_HEALTH 50 /* a breakable wall: about five pistol shots */
-#define SF_CYCLE 32 /* a floor or ceiling that moves back and forth by itself */
+#define SF_CYCLE 32 /* a floor or ceiling that moves back and forth by itself (with
+                       SF_REMOTE: only once a switch or trigger has set it off) */
 #define SF_FOUND  16 /* runtime: the secret has been found (not in the map file) */
 
 /* Line specials: used, they move the sectors of the line's tag. A switch
    works once and stays on; a button springs back and works again. */
-enum { SPECIAL_NONE, SPECIAL_SWITCH, SPECIAL_BUTTON, SPECIAL_TELEPORT };
+/* SPECIAL_ILLUSORY: a two-sided line, passable as any, that looks like a solid wall
+   (drawn, shot at and mapped as one) but anyone can walk through. */
+/* Triggers move their tag's sectors without being used: SPECIAL_WALK the
+   first time the player crosses the line, SPECIAL_REWALK every time,
+   SPECIAL_SHOOT the first time the player shoots it. A floor or ceiling a
+   trigger moves goes to its target and stays (a switch moves it there and back). */
+enum { SPECIAL_NONE, SPECIAL_SWITCH, SPECIAL_BUTTON, SPECIAL_TELEPORT, SPECIAL_ILLUSORY,
+       SPECIAL_WALK, SPECIAL_REWALK, SPECIAL_SHOOT };
 
 #define LINE_IS_SWITCH(l) ((l)->special == SPECIAL_SWITCH || (l)->special == SPECIAL_BUTTON)
+/* Lines that remember having been used (switchtics), so saved games keep it. */
+#define LINE_HAS_STATE(l) (LINE_IS_SWITCH(l) || (l)->special == SPECIAL_WALK || (l)->special == SPECIAL_SHOOT)
 
 /* Door locks: the keycard needed. */
-enum { LOCK_NONE, LOCK_RED, LOCK_YELLOW };
+enum { LOCK_NONE, LOCK_RED, LOCK_YELLOW, LOCK_BLUE };
 
 /* Flat number used for sky ceilings. */
 #define FLAT_SKY (-1)
@@ -88,6 +101,7 @@ typedef struct {
     fixed_t textureoffset, rowoffset;
     int scrollx, scrolly;   /* the texture slides: eighths of a unit a tic */
     int toptexture, bottomtexture, midtexture; /* -1 = none */
+    int maskedpic;          /* a see-through grate across the opening: sprite number, or -1 */
     sector_t *sector;
     decal_t *decals;        /* its decals, numdecals of them in a row */
     int numdecals;
@@ -134,6 +148,7 @@ typedef struct {
     fixed_t x, y;
     angle_t angle;
     char type[32];
+    int tag;                /* when every monster with this tag is dead, its sectors move */
 } mapthing_t;
 
 extern int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;

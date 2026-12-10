@@ -20,11 +20,14 @@ static void thrust(mobj_t *mo, angle_t angle, fixed_t move)
 }
 
 /* A damaging floor (toxic sludge, lava) hurts whoever stands on it, the
-   floor's rate a second, in one hit a second; asbestos boots turn it away. */
+   floor's rate a second, in one hit a second; asbestos boots turn it away.
+   Standing on it means resting on that sector's own floor: someone whose centre
+   is over the pool but who rests on a higher ledge at its rim (the feet's
+   floor is the highest under them) is not hurt. */
 static void check_hazard(mobj_t *mo)
 {
     const sector_t *sec = mo->subsector->sector;
-    if (sec->damage <= 0 || mo->z > mo->floorz || player.bootstics > 0)
+    if (sec->damage <= 0 || mo->z > sec->floorheight || player.bootstics > 0)
         return;
     if (leveltime % 35 == 0)
         p_damage_mobj(mo, NULL, sec->damage);

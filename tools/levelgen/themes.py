@@ -55,9 +55,9 @@ WINGS = [
          props=[("palm", 2), ("cone", 2), ("hydrant", 1), ("tires", 1), ("flamingo", 2), ("garbage", 2)],
          decals=["poster1", "stain2", "graffiti1", "rust1", "exitsign1"]),
     dict(name="core", sky="sky4",
-         walls=["metal1", "pipes1", "tech1", "bttech"], accent=["pipes1", "computer1"],
+         walls=["metal1", "pipes1", "tech1"], accent=["pipes1", "computer1"],
          corridor="metal1", floors=["grate1", "floor2", "concflr"],
-         ceils=["rustceil", "ceil2"], light=(60, 150),
+         ceils=["rustceil", "ceil2"], light=(160, 225),
          props=[("column", 2), ("crate", 2), ("skeleton", 1), ("trashcan", 1)],
          decals=["hazard1", "fusebox1", "vent1", "scorch1", "blood1", "skull1"]),
 ]

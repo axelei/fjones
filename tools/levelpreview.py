@@ -58,7 +58,7 @@ AMMO = {"clip", "shells", "grenades", "plasmapack"}
 WEAPONS = {"shotgun", "smg", "plasmagun", "glauncher"}
 TREASURE = {"bills", "coins", "moneybag", "goldbar"}
 POWERUPS = {"berserker", "lifeforce", "boots"}
-KEYS = {"redcard": (230, 40, 40), "yellowcard": (240, 220, 40)}
+KEYS = {"redcard": (230, 40, 40), "yellowcard": (240, 220, 40), "bluecard": (70, 110, 245)}
 PUZZLE = {"barrel": (240, 140, 30)}
 LIGHTS = {"lamp", "lamppulse", "firebarrelpulse", "candlespulse"}
 
@@ -113,7 +113,7 @@ def sector_color(s, lo, hi):
     if s.get("damage"):
         return (190, 50, 40)
     if kind == "door":
-        return {"red": (200, 60, 50), "yellow": (210, 190, 50)}.get(lock, (225, 150, 50))
+        return {"red": (200, 60, 50), "yellow": (210, 190, 50), "blue": (60, 90, 210)}.get(lock, (225, 150, 50))
     if kind == "lift":
         return (60, 190, 210)
     if kind in ("floor", "ceiling"):
@@ -219,7 +219,7 @@ def render(path, out, scale=None, max_px=2600, heights=False):
         elif s.get("hidden") or s.get("breakable"):
             color, width = (60, 240, 90), 2
         elif kind == "door":
-            color, width = {"red": (255, 70, 60), "yellow": (255, 235, 60)}.get(s.get("lock"),
+            color, width = {"red": (255, 70, 60), "yellow": (255, 235, 60), "blue": (80, 120, 255)}.get(s.get("lock"),
                                                                               (255, 170, 60)), 2
         else:
             color, width = (12, 12, 14), 1

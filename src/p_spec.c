@@ -86,7 +86,7 @@ static void start_cyclers(void)
     cyclers_started = true;
     for (int i = 0; i < numsectors; i++) {
         sector_t *sec = &sectors[i];
-        if ((sec->flags & SF_CYCLE) && !sec->mover) {
+        if ((sec->flags & SF_CYCLE) && !(sec->flags & SF_REMOTE) && !sec->mover) {
             mover_t *m = new_mover(sec, 35 + (i * 23) % CYCLE_WAIT, 0);
             if (m)
                 m->state = MOVE_WAITING;
@@ -116,24 +116,27 @@ static void conveyors(void)
     }
 }
 
+/* Did a move from (x1, y1) to (x2, y2) cross the line itself (not just
+   the infinite line through it)? */
+static bool crosses_line(const line_t *ld, fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
+{
+    if (point_on_line_side(x1, y1, ld) == point_on_line_side(x2, y2, ld))
+        return false;
+    int64_t dx = (int64_t)x2 - x1, dy = (int64_t)y2 - y1;
+    int64_t den = dx * ld->dy - dy * ld->dx;
+    if (!den)
+        return false;
+    int64_t qx = (int64_t)ld->v1->x - x1, qy = (int64_t)ld->v1->y - y1;
+    double u = (double)(qx * dy - qy * dx) / (double)den;
+    return u >= 0 && u <= 1;
+}
+
 bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
 {
     lineiter_t it;
     lineiter_segment(&it, oldx, oldy, mo->x, mo->y);
     for (line_t *ld; (ld = lineiter_next(&it));) {
-        if (ld->special != SPECIAL_TELEPORT)
-            continue;
-        if (point_on_line_side(oldx, oldy, ld) == point_on_line_side(mo->x, mo->y, ld))
-            continue;
-        /* the segment crosses the line's own extent, not just its infinite line */
-        int64_t dx = (int64_t)mo->x - oldx, dy = (int64_t)mo->y - oldy;
-        int64_t ex = ld->dx, ey = ld->dy;
-        int64_t den = dx * ey - dy * ex;
-        if (!den)
-            continue;
-        int64_t qx = (int64_t)ld->v1->x - oldx, qy = (int64_t)ld->v1->y - oldy;
-        double u = (double)(qx * dy - qy * dx) / (double)den;
-        if (u < 0 || u > 1)
+        if (ld->special != SPECIAL_TELEPORT || !crosses_line(ld, oldx, oldy, mo->x, mo->y))
             continue;
         const mobj_t *dest = NULL;
         for (const mobj_t *t = mobjs; t; t = t->next)
@@ -157,7 +160,7 @@ bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
             player.deltaviewheight = 0;
         }
         p_effect_at(mo->x, mo->y, mo->z);
-        sound_start(mo, SFX_SECRET);
+        sound_start(mo, SFX_TELEPORT);
         return true;
     }
     return false;
@@ -350,10 +353,16 @@ static mover_t *new_mover(sector_t *sec, int wait, fixed_t top)
     return m;
 }
 
-/* A switch or button moving a sector of its tag. */
-static void trigger(sector_t *sec, bool stay)
+/* A switch, button or trigger moving a sector of its tag. stay: a door
+   stays open. one_way: a floor or ceiling goes to its target, never back. */
+static void trigger(sector_t *sec, bool stay, bool one_way)
 {
     mover_t *m = sec->mover;
+    if (sec->flags & SF_CYCLE) { /* a crusher set off: from now on it runs by itself */
+        if (!m && (m = new_mover(sec, 1, 0)) != NULL)
+            m->state = MOVE_WAITING;
+        return;
+    }
     switch (sec->type) {
     case SECTOR_DOOR:
         if (m) {
@@ -376,6 +385,8 @@ static void trigger(sector_t *sec, bool stay)
     case SECTOR_CEILING:
         if (!m) { /* to the other height: there, or back */
             fixed_t h = sec->type == SECTOR_FLOOR ? sec->floorheight : sec->ceilingheight;
+            if (one_way && h == sec->altheight)
+                break; /* there already */
             sector_sound(sec, SFX_FLOOR_MOVE);
             new_mover(sec, 0, h == sec->altheight ? sec->baseheight : sec->altheight);
         }
@@ -383,6 +394,71 @@ static void trigger(sector_t *sec, bool stay)
     default:
         break;
     }
+}
+
+static void fire_tag(int tag, bool stay, bool one_way)
+{
+    for (int i = 0; i < numsectors; i++)
+        if (sectors[i].tag == tag)
+            trigger(&sectors[i], stay, one_way);
+}
+
+/* The death tag of the monster that started the level at (x, y), or 0. */
+static int death_tag(fixed_t x, fixed_t y)
+{
+    for (int i = 0; i < nummapthings; i++)
+        if (mapthings[i].tag && mapthings[i].x == x && mapthings[i].y == y)
+            return mapthings[i].tag;
+    return 0;
+}
+
+void p_monster_died(const mobj_t *dead)
+{
+    int tag = death_tag(dead->spawnx, dead->spawny);
+    if (!tag)
+        return;
+    for (const mobj_t *mo = mobjs; mo; mo = mo->next)
+        if (mo != dead && mo->info->monster && mo->health > 0 && death_tag(mo->spawnx, mo->spawny) == tag)
+            return; /* one of them still stands */
+    fire_tag(tag, true, true);
+}
+
+#define MAX_CROSSED 8 /* trigger lines one step can cross */
+
+/* Fires the walk-over (or, with `shot`, the shootable) lines between two points. */
+static void fire_lines(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2, bool shot)
+{
+    line_t *crossed[MAX_CROSSED];
+    int n = 0;
+    lineiter_t it;
+    lineiter_segment(&it, x1, y1, x2, y2);
+    for (line_t *ld; (ld = lineiter_next(&it)) && n < MAX_CROSSED;) {
+        bool kind = shot ? ld->special == SPECIAL_SHOOT
+                         : ld->special == SPECIAL_WALK || ld->special == SPECIAL_REWALK;
+        if (kind && crosses_line(ld, x1, y1, x2, y2))
+            crossed[n++] = ld;
+    }
+    /* after the iteration: moving sectors uses iterators of its own */
+    for (int i = 0; i < n; i++) {
+        line_t *ld = crossed[i];
+        bool once = ld->special != SPECIAL_REWALK;
+        if (once) {
+            if (ld->switchtics != 0)
+                continue;
+            ld->switchtics = -1;
+        }
+        fire_tag(ld->tag, once, true);
+    }
+}
+
+void p_cross_triggers(const mobj_t *mo, fixed_t oldx, fixed_t oldy)
+{
+    fire_lines(oldx, oldy, mo->x, mo->y, false);
+}
+
+void p_shoot_triggers(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
+{
+    fire_lines(x1, y1, x2, y2, true);
 }
 
 /* Flips a switch or presses a button: it shows its "on" texture and moves
@@ -397,15 +473,14 @@ static void use_switch(line_t *ld)
     if (button)
         pressed_buttons++;
     sound_start_at(ld, ld->v1->x + ld->dx / 2, ld->v1->y + ld->dy / 2, button ? SFX_BUTTON : SFX_SWITCH);
-    for (int i = 0; i < numsectors; i++)
-        if (sectors[i].tag == ld->tag)
-            trigger(&sectors[i], !button);
+    fire_tag(ld->tag, !button, false);
 }
 
 void p_set_switch(line_t *ld, int tics)
 {
     ld->switchtics = tics;
-    sides[ld->sidenum[0]].midtexture = tics ? ld->ontexture : ld->offtexture;
+    if (LINE_IS_SWITCH(ld))
+        sides[ld->sidenum[0]].midtexture = tics ? ld->ontexture : ld->offtexture;
     if (tics > 0)
         pressed_buttons++;
 }
@@ -414,7 +489,8 @@ static void activate(player_t *pl, sector_t *sec)
 {
     if (sec->lock != LOCK_NONE && !pl->cards[sec->lock - 1]) {
         pl->message = sec->lock == LOCK_RED ? T(TXT_DOOR_NEED_RED)
-                                            : T(TXT_DOOR_NEED_YELLOW);
+                    : sec->lock == LOCK_YELLOW ? T(TXT_DOOR_NEED_YELLOW)
+                                               : T(TXT_DOOR_NEED_BLUE);
         pl->message_tics = 2 * 35;
         sound_start(pl->mo, SFX_LOCKED);
         return;
@@ -459,7 +535,7 @@ static bool sight_blocked(double x1, double y1, double x2, double y2)
         double t = (qx * ey - qy * ex) / den;
         double u = (qx * dy - qy * dx) / den;
         if (t > 0 && t < 1 && u >= 0 && u <= 1 &&
-            (!ld->backsector || line_opening(ld).range <= 0))
+            (!ld->backsector || ld->special == SPECIAL_ILLUSORY || line_opening(ld).range <= 0))
             return true;
     }
     return false;

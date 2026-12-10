@@ -102,6 +102,7 @@ static const sfx_def_t defs[NUM_SFX] = {
     [SFX_BALL_HIT]       = { "ball_hit",       70,  110 },
     [SFX_SECRET]         = { "secret",         110, 110 },
     [SFX_WALL_BREAK]     = { "wall_break",     100, 120 },
+    [SFX_TELEPORT]       = { "teleport",       100, 110 },
     [SFX_GLAUNCHER]      = { "glauncher",      64,  115 },
     [SFX_GLAUNCHER_LOAD] = { "glauncher_load", 64,  90 },
     [SFX_GRENADE_BOUNCE] = { "grenade_bounce", 60,  95 },

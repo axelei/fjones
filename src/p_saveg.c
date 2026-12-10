@@ -21,9 +21,10 @@
 #include "render.h"
 
 #define SAVE_MAGIC   "FJSV"
-#define SAVE_VERSION 5 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
+#define SAVE_VERSION 6 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
                           the plasma blaster in 6, plasma, a fourth ammo type;
-                          4: cheated; 5: the difficulty, after the level */
+                          4: cheated; 5: the difficulty, after the level;
+                          6: a third keycard, the blue one */
 #define SAVE_OLDEST  2 /* still loaded: the launcher moves from slot 4 to 5 */
 #define NAME_LEN     16 /* thing type names, stored padded */
 #define MAP_TAG      "MAP1" /* optional section at the end: the walls seen */
@@ -178,11 +179,11 @@ bool p_save_game(const char *path, const char *description, int level,
     /* Then each switch's and button's state (line_t.switchtics). */
     int switches = 0;
     for (int i = 0; i < numlines; i++)
-        switches += LINE_IS_SWITCH(&lines[i]);
+        switches += LINE_HAS_STATE(&lines[i]);
     wbytes(SWITCH_TAG, 4);
     w32(switches);
     for (int i = 0; i < numlines; i++)
-        if (LINE_IS_SWITCH(&lines[i])) {
+        if (LINE_HAS_STATE(&lines[i])) {
             w32(i);
             w32(lines[i].switchtics);
         }
@@ -469,7 +470,7 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
     player.bob = r32();
     read_stats(&player.stats);
     for (int i = 0; i < NUMCARDS; i++)
-        player.cards[i] = r32() != 0;
+        player.cards[i] = (version >= 6 || i < 2) && r32() != 0;
     int pending = r32();
     player.pendingweapon = pending == WP_NONE ? WP_NONE : (weapontype_t)weapon_now(pending);
     player.psp.phase = (psp_phase_t)r32();
@@ -503,7 +504,7 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
             read_ok = false;
         for (int k = 0; k < switches && read_ok; k++) {
             int i = r32(), tics = r32();
-            if (i < 0 || i >= numlines || !LINE_IS_SWITCH(&lines[i]) || tics < -1)
+            if (i < 0 || i >= numlines || !LINE_HAS_STATE(&lines[i]) || tics < -1)
                 read_ok = false;
             else
                 p_set_switch(&lines[i], tics);

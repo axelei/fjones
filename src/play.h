@@ -35,11 +35,11 @@ typedef enum {
 typedef enum { AM_BULLETS, AM_SHELLS, AM_GRENADES, AM_PLASMA, NUMAMMO, AM_NONE = -1 } ammotype_t;
 
 /* Keycards; card = lock - 1 (see LOCK_* in level.h). */
-typedef enum { CARD_RED, CARD_YELLOW, NUMCARDS } card_t;
+typedef enum { CARD_RED, CARD_YELLOW, CARD_BLUE, NUMCARDS } card_t;
 
 typedef enum {
     PICKUP_NONE, PICKUP_HEALTH, PICKUP_BULLETS, PICKUP_SHELLS, PICKUP_SHOTGUN,
-    PICKUP_REDCARD, PICKUP_YELLOWCARD, PICKUP_GRENADES, PICKUP_LAUNCHER,
+    PICKUP_REDCARD, PICKUP_YELLOWCARD, PICKUP_BLUECARD, PICKUP_GRENADES, PICKUP_LAUNCHER,
     PICKUP_TREASURE, /* only adds its score */
     PICKUP_SMG, PICKUP_PLASMA, PICKUP_PLASMAGUN,
     PICKUP_BERSERK, /* a timed power-up: see BERSERK_TICS */
@@ -141,6 +141,7 @@ typedef struct {
                    levels (an effect fading over its frames) */
     int translation; /* drawn with its colours swapped (TR_*, render.h); 0: as drawn */
     bool pulse;      /* its glow throbs (2 s a cycle) instead of staying steady */
+    bool hover;      /* shows its anim over and over, bobbing above the floor (teleporters) */
 } mobjinfo_t;
 
 /* MS_WINDUP, MS_CHARGE and MS_STUN are the charger's (see monsterinfo_t.charger). */
@@ -385,6 +386,12 @@ void p_use_lines(player_t *pl);
 void p_run_movers(void);
 /* Teleporter lines (SPECIAL_TELEPORT): if the move from (oldx, oldy) crossed
    one, sends mo to the teleportdest in the sector with the line's tag. */
+/* Walk-over lines crossed by the player's move from (oldx, oldy), and
+   shootable lines between two points of a shot. */
+void p_cross_triggers(const mobj_t *mo, fixed_t oldx, fixed_t oldy);
+void p_shoot_triggers(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2);
+/* If it was the last monster with its death tag, moves that tag's sectors. */
+void p_monster_died(const mobj_t *mo);
 bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy);
 /* A blast of this much damage at the centre goes off at (x, y): breakable
    walls (SF_BREAKABLE) it reaches come down. */

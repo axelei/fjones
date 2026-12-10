@@ -18,7 +18,7 @@ F11 or ALT + ENTER: full screen or window (not on DOS)
 
 PLAYING
 
-Find the exit of each level and use it. Some doors are locked: the red or yellow keycard opens them, and keycards are only good in the level where you found them.
+Find the exit of each level and use it. Some doors are locked: the red, yellow or blue keycard opens them, and keycards are only good in the level where you found them.
 
 Zombies hit hard up close, and zombie dogs are on you twice as fast. Mutant policemen shoot from far away: keep moving and use the corners. Gazers spit balls of energy that you can see coming: step aside. They leave plasma packs behind. Cyborgs are tougher policemen, half machine: the blue ones carry a pistol, the red ones a shotgun. The beast, a huge bear on two legs, takes a lot of killing and tears you apart up close; from further off it spits acid in an arc: step aside and don't let it near you. The grey beast can't spit, but it runs you down twice as fast: shoot it before it gets to you. Goblins throw hand grenades from a distance and back off if you come close; they aim badly, so keep moving and the grenades go off around you. The green ones throw at other monsters too. And at the very end, the demon: a giant that fills the room with balls of plasma, in fans, bursts and rings, and spits acid too. Keep moving, look for the gaps, and bring all the plasma you can carry. Your shots aim up and down on their own, so just turn towards your target.
 

@@ -292,8 +292,10 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
             pl->pendingweapon = WP_MELEE; /* and the knife is drawn */
         return true;
     case PICKUP_REDCARD:
-    case PICKUP_YELLOWCARD: {
-        card_t card = info->pickup == PICKUP_REDCARD ? CARD_RED : CARD_YELLOW;
+    case PICKUP_YELLOWCARD:
+    case PICKUP_BLUECARD: {
+        card_t card = info->pickup == PICKUP_REDCARD ? CARD_RED
+                    : info->pickup == PICKUP_YELLOWCARD ? CARD_YELLOW : CARD_BLUE;
         if (pl->cards[card])
             return false;
         pl->cards[card] = true;

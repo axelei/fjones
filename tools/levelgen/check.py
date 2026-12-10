@@ -50,6 +50,36 @@ def point_in_poly(x, y, poly):
     return inside
 
 
+# The asbestos boots only make sense beside something to wade through.
+BOOTS_RANGE = 512
+
+
+def hazard_distance(sectors, x, y):
+    """How far (x, y) is from the nearest damaging floor among `sectors`; 0 on one."""
+    best = float("inf")
+    for s in sectors:
+        if not s.get("damage"):
+            continue
+        rings = [s["poly"]] + [h if isinstance(h, list) else h["poly"] for h in s.get("holes", [])]
+        if point_in_poly(x, y, rings[0]) and not any(point_in_poly(x, y, h) for h in rings[1:]):
+            return 0
+        for ring in rings:
+            for i, p in enumerate(ring):
+                q = ring[(i + 1) % len(ring)]
+                dx, dy = q[0] - p[0], q[1] - p[1]
+                l2 = dx * dx + dy * dy
+                t = 0 if not l2 else max(0, min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / l2))
+                d = ((x - p[0] - t * dx) ** 2 + (y - p[1] - t * dy) ** 2) ** 0.5
+                best = min(best, d)
+    return best
+
+
+def boots_check(level):
+    """Every pair of asbestos boots lies near a damaging floor."""
+    return ["boots at %d,%d with no hazard floor nearby" % (t["x"], t["y"]) for t in level["things"]
+            if t["type"] == "boots" and hazard_distance(level["sectors"], t["x"], t["y"]) > BOOTS_RANGE]
+
+
 def geometry_check(level):
     """Problems found: things outside every sector, coordinates out of range."""
     problems = []
@@ -72,3 +102,44 @@ def geometry_check(level):
         if not found:
             problems.append("thing outside the map: %s" % t)
     return problems
+
+
+def playability_check(level):
+    """Plays the finished level out: the exit can be reached, nothing the player can walk
+    into is a dead end, every switch can be reached before what it moves, and every
+    switch-operated thing has a switch. Returns a list of problems."""
+    import reach
+    M = reach.Map(level)
+    S = level["sectors"]
+    out = []
+    start = M.sector_at(*[(t["x"], t["y"]) for t in level["things"] if t["type"] == "player"][0:1][0])
+    keys = {}
+    for t in level["things"]:
+        if t["type"] in ("redcard", "yellowcard", "bluecard"):
+            keys.setdefault(t["type"][:-4], []).append(M.sector_at(t["x"], t["y"]))
+    seen, held, tags = M.solve(start, keys)
+    if not any(M.sector_at(t["x"], t["y"]) in seen for t in level["things"] if t["type"] == "exit"):
+        out.append("the exit can't be reached")
+    for c in {s["lock"] for s in S if s.get("lock")} - held:
+        out.append("no reachable %s card for its door" % c)
+    trapped, _ = M.trapped(start, held, tags)
+    if trapped:
+        out.append("%d sectors the player can't get out of" % len(trapped))
+    # what only a switch or trigger can move (crushers aside: they need not be set off)
+    targets = {s.get("tag") for s in S if s.get("tag") and not s.get("cycle")
+               and (s.get("remote") or s.get("type") in ("floor", "ceiling"))}
+    for tag, ss in M.switch_sectors.items():
+        if tag not in targets:
+            continue
+        th = set()
+        while True:
+            r = M.reach(start, held, th)
+            more = {x for x, q in M.switch_sectors.items() if x != tag and any(i in r for i in q)}
+            if more <= th:
+                break
+            th |= more
+        if not any(i in r for i in ss):
+            out.append("switch %s is out of reach before what it moves" % tag)
+    for tag in sorted(targets - set(M.switch_sectors)):
+        out.append("tag %s has no switch" % tag)
+    return out + boots_check(level)

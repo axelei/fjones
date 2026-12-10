@@ -153,6 +153,8 @@ static void add_line(seg_t *line)
         return;
 
     backsector = line->backsector;
+    if (backsector && line->linedef->special == SPECIAL_ILLUSORY)
+        backsector = NULL; /* looks like a wall, from both sides */
     if (!backsector) {
         clip_solid_wall_segment(x1, x2 - 1);
         return;
@@ -173,7 +175,7 @@ static void add_line(seg_t *line)
     if (backsector->ceilingpic == frontsector->ceilingpic &&
         backsector->floorpic == frontsector->floorpic &&
         backsector->lightlevel == frontsector->lightlevel &&
-        line->sidedef->midtexture < 0)
+        line->sidedef->midtexture < 0 && line->sidedef->maskedpic < 0)
         return;
     clip_pass_wall_segment(x1, x2 - 1);
 }

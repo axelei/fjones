@@ -7,7 +7,7 @@
 #include "pak.h"
 #include "render.h"
 
-#define MAP_VERSION 7
+#define MAP_VERSION 8
 #define NONE16      0xFFFF
 
 int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;
@@ -354,7 +354,7 @@ const char *level_load(const char *name)
         s->scrollx = (int8_t)rd_u8(&r);
         s->scrolly = (int8_t)rd_u8(&r);
         s->health = (s->flags & SF_BREAKABLE) ? WALL_HEALTH : 0;
-        if (s->lock > LOCK_YELLOW || s->type > SECTOR_CEILING)
+        if (s->lock > LOCK_BLUE || s->type > SECTOR_CEILING)
             bad = true;
         s->baseheight = s->type == SECTOR_CEILING ? s->ceilingheight : s->floorheight;
         if (!resolve(names, numnames, fpic, true, &s->floorpic) ||
@@ -376,6 +376,16 @@ const char *level_load(const char *name)
             break;
         }
         sd->sector = &sectors[sec];
+        sd->maskedpic = -1;
+        /* a "mid_" picture is a grate: sprite columns, with holes */
+        if (mid != NONE16 && mid < numnames && strncmp(names[mid], "mid_", 4) == 0) {
+            sd->maskedpic = r_sprite_num(names[mid]);
+            if (sd->maskedpic < 0) {
+                free(data);
+                return fail("%s", r_error());
+            }
+            mid = NONE16;
+        }
         if (!resolve(names, numnames, top, false, &sd->toptexture) ||
             !resolve(names, numnames, bottom, false, &sd->bottomtexture) ||
             !resolve(names, numnames, mid, false, &sd->midtexture)) {
@@ -393,8 +403,11 @@ const char *level_load(const char *name)
         unsigned on = rd_u16(&r);
         if (v1 >= (unsigned)numvertices || v2 >= (unsigned)numvertices ||
             s0 >= (unsigned)numsides || (s1 != NONE16 && s1 >= (unsigned)numsides) ||
-            (s1 == NONE16 && sides[s0].midtexture < 0) || ld->special > SPECIAL_TELEPORT ||
-            (ld->special && ld->special != SPECIAL_TELEPORT && s1 != NONE16)) {
+            (s1 == NONE16 && sides[s0].midtexture < 0) || ld->special > SPECIAL_SHOOT ||
+            (LINE_IS_SWITCH(ld) && s1 != NONE16) ||
+            ((ld->special == SPECIAL_WALK || ld->special == SPECIAL_REWALK) && s1 == NONE16) ||
+            (ld->special == SPECIAL_ILLUSORY &&
+             (s1 == NONE16 || sides[s0].midtexture < 0 || sides[s1].midtexture < 0))) {
             bad = true;
             break;
         }
@@ -467,6 +480,7 @@ const char *level_load(const char *name)
         }
         memcpy(t->type, names[type], 31);
         t->type[31] = '\0';
+        t->tag = (int)rd_u16(&r);
     }
     /* Decals come sorted by side: each side gets a run of them. */
     unsigned prev_side = 0;

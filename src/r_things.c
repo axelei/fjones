@@ -197,6 +197,43 @@ static int point_on_seg_side(fixed_t x, fixed_t y, const seg_t *seg)
     return right >= left;
 }
 
+/* The grate of a seg over screen columns x1..x2: hung from the lower of the
+   two ceilings (a railing, a short picture, stands on the higher floor). */
+static void draw_grate(const drawseg_t *ds, int x1, int x2)
+{
+    const seg_t *seg = ds->curline;
+    const sector_t *front = seg->frontsector, *back = seg->backsector;
+    const sprite_t *pic = r_sprite(seg->sidedef->maskedpic);
+    fixed_t top = front->ceilingheight < back->ceilingheight ? front->ceilingheight : back->ceilingheight;
+    fixed_t bottom = front->floorheight > back->floorheight ? front->floorheight : back->floorheight;
+    fixed_t texturemid = (pic->height <= 32 ? bottom + pic->height * FRACUNIT : top) - viewz;
+
+    int lightnum = (front->lightlevel >> LIGHTSEGSHIFT) + r_extralight;
+    if (lightnum < 0)
+        lightnum = 0;
+    if (lightnum >= LIGHTLEVELS)
+        lightnum = LIGHTLEVELS - 1;
+
+    mfloorclip = ds->sprbottomclip;
+    mceilingclip = ds->sprtopclip;
+    maskedcolfunc = colfunc;
+    dc_mask = 255;
+    fixed_t scale = ds->scale1 + (x1 - ds->x1) * ds->scalestep;
+    for (int x = x1; x <= x2; x++, scale += ds->scalestep) {
+        if (ds->maskedcol[x] == MASKED_DONE || scale <= 0)
+            continue;
+        dc_x = x;
+        dc_colormap = scalelight[lightnum][r_scale_light(scale)];
+        dc_iscale = (fixed_t)(0xffffffffu / (unsigned)scale);
+        dc_texturemid = texturemid;
+        spryscale = scale;
+        sprtopscreen = centeryfrac - fixed_mul(texturemid, scale);
+        int col = ds->maskedcol[x] % pic->width;
+        draw_masked_column(pic->columns[col < 0 ? col + pic->width : col]);
+        ds->maskedcol[x] = MASKED_DONE;
+    }
+}
+
 static void draw_sprite(const vissprite_t *spr)
 {
     for (int x = spr->x1; x <= spr->x2; x++)
@@ -219,8 +256,11 @@ static void draw_sprite(const vissprite_t *spr)
             scale = ds->scale2;
         }
         if (scale < spr->scale ||
-            (lowscale < spr->scale && !point_on_seg_side(spr->gx, spr->gy, ds->curline)))
+            (lowscale < spr->scale && !point_on_seg_side(spr->gx, spr->gy, ds->curline))) {
+            if (ds->maskedcol)
+                draw_grate(ds, r1, r2); /* behind the sprite: drawn first */
             continue; /* wall is behind the sprite */
+        }
 
         int silhouette = ds->silhouette;
         if (spr->gz >= ds->bsilheight)
@@ -262,4 +302,8 @@ void r_draw_masked(void)
     }
     for (int i = 0; i < count; i++)
         draw_sprite(&vissprites[i]);
+    /* what is left of the grates, farthest first */
+    for (const drawseg_t *ds = ds_p - 1; ds >= drawsegs; ds--)
+        if (ds->maskedcol)
+            draw_grate(ds, ds->x1, ds->x2);
 }

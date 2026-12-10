@@ -17,7 +17,7 @@ void hud_draw(const player_t *pl, int fps);
 /* The weapon slots and keycards as on the status bar, HUD_INVENTORY_W x
    HUD_INVENTORY_H, top left at page position (x, y). */
 #define HUD_INVENTORY_W 90
-#define HUD_INVENTORY_H 26
+#define HUD_INVENTORY_H 27
 void hud_draw_inventory(const player_t *pl, int x, int y);
 /* Screen rows above the status bar: the 3D view's height. */
 int hud_view_height(void);

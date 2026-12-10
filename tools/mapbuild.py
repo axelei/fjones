@@ -46,10 +46,9 @@ moves every sector with "tag": TAG when the player uses it. A switch works
 once and stays on; a button springs back after a second and can be used
 again. It is drawn as a decal on the wall: "decal" (default "lever" for a
 switch, "button" for a button) at "x" and "z" as above, and its "_on"
-version (dc_lever_on) while it is on. Or the whole wall texture is the
-switch: when "tex" names a texture with an "_on" version (swtech and
-swtech_on), that one is shown while it is on, and the wall is
-lower-unpegged so the panel sits at the same height above the floor.
+version (dc_lever_on) while it is on. The wall under it keeps its own
+texture. (Older maps name textures with a switch painted on, such as
+"swtech": those are drawn as the plain wall, "tech1".)
 What the tagged sector does:
   - door: opens; from a switch it stays open, from a button it closes again
     after a while as a door does. Its lock does not matter;
@@ -59,12 +58,39 @@ What the tagged sector does:
 A door or lift with "remote": true opens only from a switch or button;
 floors and ceilings only ever move from one.
 
+Triggers: an edge attribute "walk": TAG fires the first time the player crosses the
+line, "rewalk": TAG every time (both ignored where the edge is a solid wall), and "shoot": TAG
+the first time the player shoots it. They move the tag's sectors as a switch does, but a
+floor or ceiling goes to "to" and stays there; a door opened by "rewalk" closes again.
+A sector with "cycle": true and "remote": true (a crusher) waits until a switch or
+trigger sets it off.
+
+Grates and fences: an edge attribute "mid": "mid_NAME" (data/sprites/mid_NAME.png, with
+holes) on a shared edge hangs that picture across the opening, seen from the side that has
+the attribute. "block": true on a shared edge stops the player and the monsters (not
+shots), "blockmonsters": true only the monsters.
+
+Lines inside a room: the map's "lines" is a list of {"a": [x, y], "b": [x, y], ...}, lines
+that don't bound a sector, with any of "walk", "rewalk", "shoot", "teleport", "mid",
+"block" and "blockmonsters". One outside every sector, or whose tag no sector has and
+that does nothing else, is left out.
+
+Death events: a monster thing with "tag": N; when every monster with that tag is dead,
+the sectors with tag N move as for a trigger.
+
 Scrolling and teleporters: an edge attribute "scroll": [x, y] makes the wall's
 texture slide, in eighths of a unit a tic (the texture moves along the wall for x, up
 or down for y); a sector's "scroll": [x, y] slides its floor texture and carries
 whatever stands on it along (a conveyor), the same units. "teleport": TAG on an edge
 (solid or two-sided) sends whoever crosses it to the "teleportdest" thing in the
 sector with that tag, facing the way the thing does.
+
+Illusory walls: an edge attribute "illusory": true (on either side of an edge shared by two
+plain sectors a step apart at most) makes a wall that can be walked through. It is drawn,
+shot at, listed on the map and blocks sight as a solid wall (the texture is the edge's
+"tex" on each side, else the sector's "wall"), but the player and the monsters pass.
+Put it on the edge between a room and a secret area, with the secret sector's
+"secret": true, for a secret found by walking into the wall.
 
 Secrets: a sector with "secret": true is a secret area. The first time the
 player steps into it the game announces it, and the intermission shows the
@@ -81,7 +107,7 @@ Sector types: "door" starts closed and opens to its "ceil"; "lift" starts
 at its "floor" and lowers to "low" (default: its lowest neighbour floor);
 "floor" and "ceiling" start at "floor" and "ceil" and move to "to".
 Solid walls of a door sector (its tracks) are lower-unpegged so they stay
-put while the door moves. A door with "lock": "red" or "yellow" only opens
+put while the door moves. A door with "lock": "red", "yellow" or "blue" only opens
 for a player holding that keycard; unless the sector says otherwise its
 face ("upper") and tracks ("wall") get the matching colored textures
 (doorred/trakred, dooryel/trakyel).
@@ -99,7 +125,7 @@ Binary format (little-endian), counts in header order:
                 i16 floor, i16 ceil, i16 alt, u16 floor flat, u16 ceil flat
                 (0xFFFF = sky), u8 light, u8 type: low 4 bits the kind
                 (0 normal, 1 door, 2 lift, 3 floor, 4 ceiling), high 4 bits
-                the lock (0 none, 1 red, 2 yellow), u16 tag, u8 flags
+                the lock (0 none, 1 red, 2 yellow, 3 blue), u16 tag, u8 flags
                 (bit 0 remote, 1 secret, 2 breakable, 3 hidden, 5 cycle), u8 pulse (the light
                 swings this many levels either way; 0 steady), u8 damage (health lost
                 a second by whatever stands on the floor; 0 harmless). alt is the door's open ceiling, the
@@ -107,7 +133,8 @@ Binary format (little-endian), counts in header order:
     sides       i16 xoff, i16 yoff, u16 upper, u16 lower, u16 mid
                 (0xFFFF = none), u16 sector
     lines       u16 v1, u16 v2, u16 flags, u16 side[2] (0xFFFF = none),
-                u16 special (0 none, 1 switch, 2 button), u16 tag,
+                u16 special (0 none, 1 switch, 2 button, 3 teleport, 4 illusory,
+                5 walk-over trigger, 6 repeating walk-over trigger, 7 shot trigger), u16 tag,
                 u16 "on" texture name (0xFFFF = none)
     segs        u16 v1, u16 v2, u16 line, u16 side, u32 angle (BAM),
                 i32 offset along the line (16.16)
@@ -127,26 +154,35 @@ import math
 import struct
 
 MAGIC = b"FJMP"
-VERSION = 7
+VERSION = 8
 NONE = 0xFFFF
 # Partition lines tried per BSP node; more segs than this are sampled.
 MAX_CANDIDATES = 48
 SUBSECTOR = 0x8000
 
+ML_BLOCKING = 1
+ML_BLOCKMONSTERS = 2
 ML_TWOSIDED = 4
 ML_DONTPEGTOP = 8
 ML_DONTPEGBOTTOM = 16
+ML_DONTDRAW = 32
 
 SECTOR_TYPES = {None: 0, "door": 1, "lift": 2, "floor": 3, "ceiling": 4}
 SPECIALS = {"switch": (1, "lever"), "button": (2, "button")}  # kind, default decal
+# wall textures with a switch or button painted on: the plain wall under it
+SWITCH_WALLS = {kind + name: wall for kind in ("sw", "bt") for name, wall in
+                (("brick", "brick1"), ("conc", "concrete1"), ("metal", "metal1"), ("stone", "stone1"),
+                 ("tech", "tech1"))}
+TRIGGERS = {"walk": 5, "rewalk": 6, "shoot": 7}
 DECAL_Z = 48
 SECTOR_REMOTE = 1
 SECTOR_SECRET = 2
 SECTOR_BREAKABLE = 4
 SECTOR_HIDDEN = 8
 SECTOR_CYCLE = 32
-LOCKS = {None: 0, "red": 1, "yellow": 2}
-LOCK_TEXTURES = {"red": ("doorred", "trakred"), "yellow": ("dooryel", "trakyel")}
+LOCKS = {None: 0, "red": 1, "yellow": 2, "blue": 3}
+LOCK_TEXTURES = {"red": ("doorred", "trakred"), "yellow": ("dooryel", "trakyel"),
+                 "blue": ("doorblue", "trakblue")}
 FRONT, BACK, SPLIT = 0, 1, 2
 
 
@@ -292,24 +328,76 @@ class Builder:
             lines.append((a, b, i, back))
         return edges, lines
 
-    def side(self, edge, neighbour):
+    def side(self, edge, neighbour, illusory=False):
         _, _, si, at = edge
         s = self.sectors[si]
         upper = lower = mid = NONE
-        if neighbour is None:
+        if neighbour is None or illusory:
             mid = self.name(self.edge_texture(at, s), "texture")
-        else:
+        if neighbour is not None:
             n = self.sectors[neighbour]
             for part in ("upper", "lower"):
                 tex = (at.get(part) or n.get(part) or s.get(part)
                        or n.get("wall") or s.get("wall"))
-                idx = self.name(tex, "texture")
+                idx = self.name(SWITCH_WALLS.get(tex, tex), "texture")
                 if part == "upper":
                     upper = idx
                 else:
                     lower = idx
+        if neighbour is not None and not illusory and at.get("mid"):
+            mid = self.grate(at["mid"])
         scroll = self.scroll_of(at.get("scroll"), "wall")
         return (at.get("xoff", 0), at.get("yoff", 0), upper, lower, mid, si) + scroll
+
+    def grate(self, name):
+        if not str(name).startswith("mid_") or not (self.data_dir / "sprites" / f"{name}.png").exists():
+            raise MapError(f"unknown grate '{name}' (data/sprites/mid_*.png)")
+        return self.name(name, "grate")
+
+    def sector_at(self, x, y):
+        """The number of the sector holding (x, y), or None."""
+        def within(ring):
+            c = False
+            for i, p in enumerate(ring):
+                q = ring[(i + 1) % len(ring)]
+                if (p[1] > y) != (q[1] > y) and x < p[0] + (y - p[1]) * (q[0] - p[0]) / (q[1] - p[1]):
+                    c = not c
+            return c
+        for si, s in enumerate(self.sectors):
+            holes = [h["poly"] if isinstance(h, dict) else h for h in s.get("holes", [])]
+            if within(s["poly"]) and not any(within(h) for h in holes):
+                return si
+        return None
+
+    def free_lines(self, vertex, sides, out_lines, segs):
+        """The map's "lines": two-sided lines with the same sector on both sides."""
+        tags = {s.get("tag") for s in self.sectors if s.get("tag")}
+        for fl in self.src.get("lines", []):
+            a, b = tuple(fl["a"]), tuple(fl["b"])
+            si = self.sector_at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            if si is None or a == b:
+                continue
+            special, tag = 0, 0
+            for name, number in list(TRIGGERS.items()) + [("teleport", 3)]:
+                if fl.get(name) in tags and not special:
+                    special, tag = number, fl[name]
+            flags = ML_TWOSIDED | (ML_BLOCKING if fl.get("block") else 0) \
+                | (ML_BLOCKMONSTERS if fl.get("blockmonsters") else 0)
+            mid = self.grate(fl["mid"]) if fl.get("mid") else NONE
+            if not special and mid == NONE and not flags & (ML_BLOCKING | ML_BLOCKMONSTERS):
+                continue
+            if mid == NONE:
+                flags |= ML_DONTDRAW
+            ids = []
+            for _ in range(2):
+                sides.append((fl.get("xoff", 0), 0, NONE, NONE, mid, si, 0, 0))
+                ids.append(len(sides) - 1)
+            li = len(out_lines)
+            out_lines.append((vertex(*a), vertex(*b), flags, ids[0], ids[1], special, tag, NONE))
+            if mid != NONE:     # only what is drawn needs to be in the BSP
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                segs.append(Seg(a[0], a[1], b[0], b[1], li, 0, 0.0, si, dx, dy))
+                segs.append(Seg(b[0], b[1], a[0], a[1], li, 1, 0.0, si, -dx, -dy))
 
     @staticmethod
     def scroll_of(value, what):
@@ -329,12 +417,8 @@ class Builder:
         return found[0] if found else None
 
     def edge_texture(self, at, s):
-        return at.get("tex") or s["wall"]
-
-    def texture_switch(self, at):
-        """The edge's texture when it is a switch texture (has an _on)."""
-        tex = at.get("tex")
-        return tex if tex and (self.data_dir / "textures" / f"{tex}_on.png").exists() else None
+        tex = at.get("tex") or s["wall"]
+        return SWITCH_WALLS.get(tex, tex)
 
     @staticmethod
     def on_piece(at, x):
@@ -433,12 +517,17 @@ class Builder:
             front_sector = edges[fe][2]
             back_sector = edges[be][2] if be is not None else None
             flags = 0
-            sides.append(self.side(edges[fe], back_sector))
+            illusory = be is not None and any(edges[x][3].get("illusory") for x in (fe, be))
+            if illusory:
+                sf, sb = self.sectors[front_sector], self.sectors[back_sector]
+                if sf.get("type") or sb.get("type"):
+                    raise MapError(f"illusory wall at {a}-{b}: the two sectors must be plain, not moving")
+            sides.append(self.side(edges[fe], back_sector, illusory))
             side_ids = [len(sides) - 1, NONE]
             attrs = [edges[fe][3]]
             if be is not None:
                 flags |= ML_TWOSIDED
-                sides.append(self.side(edges[be], front_sector))
+                sides.append(self.side(edges[be], front_sector, illusory))
                 side_ids[1] = len(sides) - 1
                 attrs.append(edges[be][3])
                 neighbours[front_sector].add(back_sector)
@@ -459,15 +548,14 @@ class Builder:
                     raise MapError(f"{kind} at {a}-{b}: no sector has tag {tag}")
                 special = SPECIALS[kind][0]
                 at = edges[fe][3]
-                tex = self.texture_switch(at)
-                if tex and "decal" not in at:
-                    on = self.name(tex + "_on", "texture")
-                    flags |= ML_DONTPEGBOTTOM
-                else:
-                    pic = at.get("decal", SPECIALS[kind][1])
-                    decals.append((len(sides) - 1, li, self.decal_pic(pic),
-                                   self.decal_pic(pic + "_on"),
-                                   round(self.on_piece(at, at.get("x"))), at.get("z", DECAL_Z)))
+                pic = at.get("decal", SPECIALS[kind][1])
+                decals.append((len(sides) - 1, li, self.decal_pic(pic),
+                               self.decal_pic(pic + "_on"),
+                               round(self.on_piece(at, at.get("x"))), at.get("z", DECAL_Z)))
+            if illusory:
+                if kind or edges[fe][3].get("teleport") is not None:
+                    raise MapError(f"{a}-{b}: an illusory wall is not also a switch or a teleporter")
+                special = 4
             tp = edges[fe][3].get("teleport")
             if tp is not None:
                 if kind:
@@ -476,6 +564,21 @@ class Builder:
                         sec.get("tag") == tp for sec in self.sectors):
                     raise MapError(f"teleport at {a}-{b}: needs the tag of a sector with a teleportdest in it")
                 special, tag = 3, tp
+            # (a walk-over trigger on a solid piece of an edge can't be walked over: ignored)
+            found = {k: at[k] for at in attrs for k in TRIGGERS if k in at and (k == "shoot" or be is not None)}
+            if found:
+                if len(found) > 1 or special:
+                    raise MapError(f"{a}-{b}: a trigger line is only one thing (not also a switch or teleporter)")
+                (name, tag), = found.items()
+                if not isinstance(tag, int) or not 0 < tag < 0x10000 or not any(
+                        sec.get("tag") == tag for sec in self.sectors):
+                    raise MapError(f"{name} at {a}-{b}: no sector has tag {tag}")
+                special = TRIGGERS[name]
+            if be is not None:
+                if any(at.get("block") for at in attrs):
+                    flags |= ML_BLOCKING
+                if any(at.get("blockmonsters") for at in attrs):
+                    flags |= ML_BLOCKMONSTERS
             for at in attrs:
                 if at.get("unpeg_upper"):
                     flags |= ML_DONTPEGTOP
@@ -501,6 +604,8 @@ class Builder:
             if be is not None:
                 segs.append(Seg(b[0], b[1], a[0], a[1], li, 1, 0.0, back_sector, -dx, -dy))
 
+        self.free_lines(vertex, sides, out_lines, segs)
+
         out_sectors = []
         for si, s in enumerate(self.sectors):
             kind = s.get("type")
@@ -508,7 +613,7 @@ class Builder:
                 raise MapError(f"sector {si}: unknown type '{kind}'")
             lock = s.get("lock")
             if lock not in LOCKS or (lock and kind != "door"):
-                raise MapError(f"sector {si}: 'lock' must be red or yellow, on a door")
+                raise MapError(f"sector {si}: 'lock' must be red, yellow or blue, on a door")
             floor, ceil, alt = s["floor"], s["ceil"], 0
             if kind == "door":
                 alt, ceil = ceil, floor
@@ -529,9 +634,10 @@ class Builder:
                 raise MapError(f"sector {si}: \"breakable\" and \"hidden\" are for doors")
             if breakable and (s.get("lock") or hidden):
                 raise MapError(f"sector {si}: a breakable wall is not hidden or locked")
-            remote = bool(s.get("remote")) or breakable or kind in ("floor", "ceiling")
-            if s.get("remote") and kind not in ("door", "lift"):
-                raise MapError(f"sector {si}: \"remote\" is for doors and lifts")
+            # a self-moving floor or ceiling is "remote" only if it waits to be set off
+            remote = bool(s.get("remote")) or breakable or (kind in ("floor", "ceiling") and not s.get("cycle"))
+            if s.get("remote") and kind not in ("door", "lift") and not s.get("cycle"):
+                raise MapError(f"sector {si}: \"remote\" is for doors, lifts and crushers (\"cycle\")")
             cycle = bool(s.get("cycle"))
             if cycle and kind not in ("floor", "ceiling"):
                 raise MapError(f"sector {si}: \"cycle\" is for floors and ceilings")
@@ -567,7 +673,8 @@ class Builder:
         players = 0
         for t in self.src.get("things", []):
             players += t["type"] == "player"
-            things.append((t["x"], t["y"], t.get("angle", 0) % 360, self.name(t["type"], "thing")))
+            things.append((t["x"], t["y"], t.get("angle", 0) % 360, self.name(t["type"], "thing"),
+                           t.get("tag", 0)))
         if players != 1:
             raise MapError("the map needs exactly one player start")
 
@@ -602,7 +709,7 @@ class Builder:
         for n in out_nodes:
             out += struct.pack("<iiii8hHH", *n)
         for t in things:
-            out += struct.pack("<hhHH", *t)
+            out += struct.pack("<hhHHH", *t)
         for d in decals:
             out += struct.pack("<HHHHhh", *d)
         return bytes(out)

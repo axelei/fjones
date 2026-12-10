@@ -193,7 +193,7 @@ static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *sl
             d = FRACUNIT;
         const line_t *ld = intercepts[i].line;
         if (ld) {
-            if (!ld->backsector)
+            if (!ld->backsector || ld->special == SPECIAL_ILLUSORY)
                 return false;
             opening_t o = line_opening(ld);
             if (o.range <= 0)
@@ -275,7 +275,7 @@ hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t 
         }
         const line_t *ld = in->line;
         dist = d;
-        if (!ld->backsector) {
+        if (!ld->backsector || ld->special == SPECIAL_ILLUSORY) {
             hit = HIT_WALL;
             continue;
         }
@@ -319,7 +319,7 @@ bool p_check_sight(const mobj_t *a, const mobj_t *b)
         fixed_t frac;
         if (!crosses(&s, ld, &frac))
             continue;
-        if (!ld->backsector)
+        if (!ld->backsector || ld->special == SPECIAL_ILLUSORY)
             return false;
         opening_t o = line_opening(ld);
         fixed_t z = za + fixed_mul(zb - za, frac);
@@ -346,8 +346,13 @@ static int shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
     hit_t hit = p_trace_shot(shooter, angle, slope, range, &x, &y, &z, &thing);
     if (hit == HIT_NONE || hit == HIT_SKY)
         return -1;
-    if (hit == HIT_WALL && shooter == player.mo)
-        p_hit_wall(x, y, 8, damage);
+    if (shooter == player.mo) {
+        /* a little past where it landed, which is just short of a wall */
+        unsigned fine = angle >> ANGLETOFINESHIFT;
+        p_shoot_triggers(shooter->x, shooter->y, x + 8 * finecosine[fine], y + 8 * finesine[fine]);
+        if (hit == HIT_WALL)
+            p_hit_wall(x, y, 8, damage);
+    }
     /* Monsters and the player bleed; a barrel just takes the hit. */
     bool bleeds = hit == HIT_THING && (thing->info->monster || thing == player.mo);
     p_spawn_effect(x, y, z, p_find_mobjinfo(bleeds ? "blood" : effect));

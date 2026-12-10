@@ -39,6 +39,9 @@ static bool check_line(const line_t *ld)
         return true;
     if (!ld->backsector)
         return false;
+    if ((ld->flags & (ML_BLOCKING | ML_BLOCKMONSTERS)) && !(tmthing->flags & (MF_MISSILE | MF_GRENADE)) &&
+        ((ld->flags & ML_BLOCKING) || tmthing != player.mo))
+        return false;
 
     opening_t o = line_opening(ld);
     if (o.top < tmceilingz)
@@ -100,7 +103,8 @@ static void touch_special(mobj_t *special)
     sound_start(NULL, info->pickup == PICKUP_SHOTGUN || info->pickup == PICKUP_SMG ||
                       info->pickup == PICKUP_LAUNCHER ? SFX_WEAPON_PICKUP
                       : info->pickup == PICKUP_TREASURE ? SFX_TREASURE_PICKUP
-                      : info->pickup == PICKUP_REDCARD || info->pickup == PICKUP_YELLOWCARD
+                      : info->pickup == PICKUP_REDCARD || info->pickup == PICKUP_YELLOWCARD ||
+                            info->pickup == PICKUP_BLUECARD
                           ? SFX_KEY_PICKUP : SFX_ITEM_PICKUP);
     if (info->message != TXT_NONE) {
         player.message = T(info->message);
@@ -137,6 +141,8 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
     mo->y = y;
     p_set_thing_position(mo);
 
+    if (mo == player.mo)
+        p_cross_triggers(mo, oldx, oldy);
     if ((mo == player.mo || mo->info->monster) && p_cross_teleporter(mo, oldx, oldy))
         return true;
 

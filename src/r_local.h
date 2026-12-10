@@ -115,7 +115,11 @@ typedef struct {
     int silhouette; /* SIL_* */
     fixed_t bsilheight, tsilheight;
     int16_t *sprtopclip, *sprbottomclip;
+    /* A grate: the texture column of each screen column still to draw
+       (indexed by x), or NULL. */
+    int16_t *maskedcol;
 } drawseg_t;
+#define MASKED_DONE INT16_MIN
 #define SIL_BOTTOM 1
 #define SIL_TOP    2
 #define MAXDRAWSEGS 512

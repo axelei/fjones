@@ -14,6 +14,7 @@ fixed_t rw_distance;
 
 static bool segtextured, markfloor, markceiling;
 static int midtexture, toptexture, bottomtexture;
+static int16_t *maskedcol; /* of the seg being drawn, if it has a grate */
 static int rw_x, rw_stopx;
 static angle_t rw_centerangle;
 static fixed_t rw_offset, rw_scale, rw_scalestep;
@@ -111,6 +112,8 @@ static void render_seg_loop(void)
             dc_colormap = walllights[r_scale_light(rw_scale)];
             dc_x = rw_x;
             dc_iscale = (fixed_t)(0xffffffffu / (unsigned)rw_scale);
+            if (maskedcol)
+                maskedcol[rw_x] = (int16_t)texturecolumn;
         }
 
         if (midtexture >= 0) {
@@ -294,7 +297,24 @@ void r_store_wall_range(int start, int stop)
         rw_bottomtexturemid += sidedef->rowoffset + r_scroll_offset(sidedef->scrolly);
     }
 
-    segtextured = midtexture >= 0 || toptexture >= 0 || bottomtexture >= 0;
+    /* A grate is drawn later, with the sprites: keep its columns, and the
+       clip edges on both sides. */
+    maskedcol = NULL;
+    if (backsector && sidedef->maskedpic >= 0 && lastopening + (stop + 1 - start) <= openings + maxopenings) {
+        maskedcol = lastopening - start;
+        lastopening += stop + 1 - start;
+        if (!(ds_p->silhouette & SIL_TOP)) {
+            ds_p->silhouette |= SIL_TOP;
+            ds_p->tsilheight = FIXED_MIN;
+        }
+        if (!(ds_p->silhouette & SIL_BOTTOM)) {
+            ds_p->silhouette |= SIL_BOTTOM;
+            ds_p->bsilheight = FIXED_MAX;
+        }
+    }
+    ds_p->maskedcol = maskedcol;
+
+    segtextured = midtexture >= 0 || toptexture >= 0 || bottomtexture >= 0 || maskedcol;
     segdecals = sidedef->decals;
     segnumdecals = segtextured ? sidedef->numdecals : 0;
     decalbase = frontsector->floorheight - viewz;

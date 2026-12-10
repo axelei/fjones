@@ -80,7 +80,7 @@ THINGS = {
     2011: "turkey", 2012: "turkey", 2013: "lifeforce", 83: "lifeforce", 2014: "beer", 2015: "beer",
     2023: "berserker", 2025: "boots",
     # keys
-    5: "redcard", 13: "redcard", 6: "yellowcard", 38: "redcard", 39: "yellowcard", 40: "redcard",
+    5: "bluecard", 13: "redcard", 6: "yellowcard", 38: "redcard", 39: "yellowcard", 40: "bluecard",
     # decoration
     2035: "barrel", 34: "candles", 35: "candles", 48: "column", 30: "column", 31: "column", 32: "column",
     33: "column", 36: "column", 37: "column", 2028: "lamp", 85: "lamp", 86: "lamp", 55: "firebarrel",
@@ -88,22 +88,103 @@ THINGS = {
     10: "bones", 12: "bones", 15: "bones", 25: "skeleton", 26: "skeleton", 27: "skeleton", 28: "skullpole",
     29: "skullpole", 53: "skeleton", 54: "oak", 43: "deadtree", 42: "deadtree2", 41: "trashcan",
 }
+# Doom's pickups and ours that stand where they lay (level["_items"], when converting
+# bare): health bonus a beer, stimpack and medikit a turkey; there is no armour, so it
+# becomes treasure, as do the gadgets.
+ITEMS = {
+    2014: "beer", 2011: "turkey", 2012: "turkey", 2013: "lifeforce", 83: "lifeforce", 2023: "berserker",
+    2025: "boots",
+    2015: "coins", 2018: "moneybag", 2019: "goldbar", 2022: "bills", 2024: "bills", 2026: "bills", 2045: "bills",
+    2007: "clip", 2048: "clip", 8: "clip", 2008: "shells", 2049: "shells", 2010: "grenades", 2046: "grenades",
+    2047: "plasmapack", 17: "plasmapack",
+    2001: "shotgun", 82: "shotgun", 2002: "smg", 2003: "glauncher", 2004: "plasmagun", 2006: "plasmagun",
+}
+# Doom's decoration (not monsters or pickups): replaced by our own props when converting bare
+DECOR = {2028, 85, 86, 34, 35, 48, 30, 31, 32, 33, 36, 37, 41, 42, 43, 44, 45, 46, 47, 53, 54, 55, 56, 57, 70,
+         10, 12, 15, 24, 25, 26, 27, 28, 29, 2035, 72, 63, 59, 60, 61, 62, 49, 50, 51, 52, 73, 74, 75, 76, 77, 78, 79, 80, 81}
 SOLID_NAMES = {"column", "barrel", "candles", "lamp", "firebarrel", "skeleton", "skullpole", "oak", "deadtree",
                "deadtree2", "trashcan"}
 
 # line specials: door-like (the sector on the line's back side), keys by colour
-DOOR_LINE = {1: None, 31: None, 117: None, 118: None, 26: "red", 27: "yellow", 28: "red", 32: "red", 33: "red",
-             34: "yellow", 99: "red", 133: "red", 134: "red", 135: "red", 136: "yellow", 137: "yellow"}
+DOOR_LINE = {1: None, 31: None, 117: None, 118: None, 26: "blue", 27: "yellow", 28: "red", 32: "blue", 33: "red",
+             34: "yellow", 99: "blue", 133: "blue", 134: "red", 135: "red", 136: "yellow", 137: "yellow"}
 # switch/button lines that open the doors of their tag
-DOOR_SWITCH = {29, 63, 61, 103, 111, 112, 114, 115, 116, 90 - 90 + 90, 133, 134, 135, 136, 137, 99}
+DOOR_SWITCH = {29, 63, 61, 103, 111, 112, 114, 115, 116, 133, 134, 135, 136, 137, 99}
 # walk-over lines that move doors: the door becomes an ordinary usable one
 DOOR_WALK = {2, 3, 4, 16, 75, 76, 86, 90, 105, 106, 107, 108, 109, 110}
 LIFT_ANY = {10, 21, 62, 88, 120, 121, 122, 123}
-FLOOR_SWITCH_LOWER = {23, 60, 102, 19, 37, 38, 45}
+# moving floors: special -> (what sets it off, where the floor goes). Where: down to the
+# "lowest" or "highest" neighbour floor ("turbo": 8 above the highest), up to the "next"
+# higher floor, to the lowest neighbour "ceiling" ("crush": 8 under it), or "up24"/"up32".
+FLOORS = {}
+for _how, _to, _specials in (
+        ("switch", "lowest", (23, 60)), ("switch", "highest", (102, 45)), ("switch", "turbo", (71, 70)),
+        ("switch", "next", (18, 69, 20, 68, 131, 132, 140, 176, 177, 178)), ("switch", "ceiling", (101, 64)),
+        ("switch", "crush", (55, 65)), ("switch", "up24", (15, 66)), ("switch", "up32", (14, 67)),
+        ("walk", "lowest", (38, 37)), ("walk", "highest", (19,)), ("walk", "turbo", (36,)),
+        ("walk", "next", (119, 130, 22)), ("walk", "ceiling", (5,)), ("walk", "crush", (56,)),
+        ("walk", "up24", (58, 59)),
+        ("rewalk", "lowest", (82, 84)), ("rewalk", "highest", (83,)), ("rewalk", "turbo", (98,)),
+        ("rewalk", "next", (128, 129, 95)), ("rewalk", "ceiling", (91,)), ("rewalk", "crush", (94,)),
+        ("rewalk", "up24", (92, 93)),
+        ("shoot", "ceiling", (24,)), ("shoot", "next", (47,))):
+    FLOORS.update({n: (_how, _to) for n in _specials})
+# crushers, set off by a switch or by walking over a line
+CRUSHERS = {49: "switch", 6: "walk", 25: "walk", 141: "walk", 73: "rewalk", 77: "rewalk"}
+# stair builders: (what sets them off, the height of a step)
+STAIRS = {7: ("switch", 8), 127: ("switch", 16), 8: ("walk", 8), 100: ("walk", 16)}
+SHOOT_DOORS = {46}
+# platforms that, once set off, go up and down for good
+PLATFORMS = {53: "walk", 87: "rewalk"}
+# Boom's conveyors: the tagged floors slide along the line, a quarter of its length
+# in eighths of a unit a tic
+CONVEYORS = {251, 252, 253}
+# monsters whose death moves sectors on the maps that have such an ending:
+# map -> {monster: tag}, and what the sectors of each tag then do
+DEATHS = {"MAP07": {67: 666, 68: 667}, "MAP32": {72: 666}, "E1M8": {3003: 666}, "E4M6": {16: 666},
+          "E4M8": {7: 666}}
+DEATH_MOVES = {("MAP07", 666): "lowest", ("MAP07", 667): "up64", ("MAP32", 666): "door",
+               ("E1M8", 666): "lowest", ("E4M6", 666): "door", ("E4M8", 666): "lowest"}
+MONSTER_IDS = {3004, 9, 3001, 3002, 58, 3006, 3005, 71, 3003, 69, 65, 66, 67, 68, 64, 84, 16, 7, 72}
+KEY_IDS = {5: "blue", 40: "blue", 13: "red", 38: "red", 6: "yellow", 39: "yellow"}
+BARREL = 2035
+# see-through textures on open lines, by name -> our grates (data/sprites/mid_*.png)
+GRATE_RULES = [(r"VINE|IVY|MOSS|WEB", "mid_vine"), (r"RAIL|FENCE[0-9]*L|BANIST", "mid_rail"),
+               (r"BAR|SPACE|CAGE|JAIL", "mid_bars"), (r"CHAIN|FENCE|WIRE|MESH|NET", "mid_chain"),
+               (r"GRAT|GRIL|BRNSMAL|LATT|VENT|MID", "mid_grate")]
+# what sets each special off: a "switch" wall, crossing a line ("walk" once, "rewalk"
+# every time) or shooting it. Doors and lifts so opened can also still be used.
+TRIGGERED = {n: "switch" for n in DOOR_SWITCH | {21, 62, 122, 123}}
+TRIGGERED.update({2: "walk", 4: "walk", 108: "walk", 109: "walk", 86: "rewalk", 90: "rewalk", 105: "rewalk",
+                  106: "rewalk", 10: "walk", 121: "walk", 88: "rewalk", 120: "rewalk"})
+TRIGGERED.update({n: how for n, (how, _) in FLOORS.items()})
+TRIGGERED.update({n: how for n, (how, _) in STAIRS.items()})
+TRIGGERED.update(CRUSHERS)
+TRIGGERED.update({n: "shoot" for n in SHOOT_DOORS})
+TRIGGERED.update(PLATFORMS)
+TRIGGER_KEYS = ("switch", "button", "walk", "rewalk", "shoot")
 TELEPORT = {39, 97, 125, 126}
 EXIT_LINE = {11, 51}
 EXIT_WALK = {52, 124}
 SCROLL_LEFT = {48}
+
+
+def boom_equivalent(special, tag):
+    """Boom's generalized line types folded onto the vanilla ones we know."""
+    if 0x3C00 <= special < 0x4000:        # generalized door
+        trig = special & 7
+        if tag == 0:
+            return 1
+        return 2 if trig in (0, 1) else 63
+    if 0x3800 <= special < 0x3C00:        # generalized locked door
+        lock = (special >> 6) & 7
+        colour = 27 if lock in (3, 5) else 28
+        return colour if tag == 0 else 133
+    if 0x3400 <= special < 0x3800 and tag:  # generalized lift
+        return 62
+    if 0x6000 <= special < 0x8000 and tag:  # generalized floor mover: a lift is closest
+        return 62
+    return special
 
 
 def sector_effects(special):
@@ -141,6 +222,11 @@ def pick(rules, name, fallback):
         if re.search(pat, name):
             return ours
     return fallback
+
+
+def game_palette(data_dir):
+    """Our palette, for a WAD that doesn't bring one."""
+    return (data_dir / "palette.pal").read_bytes()[:768]
 
 
 # --- geometry ----------------------------------------------------------------------
@@ -202,7 +288,9 @@ def trace_loops(edges, verts):
 
 # --- the conversion -------------------------------------------------------------------
 
-def convert(wad, mapname, palette, level_name, report):
+def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None):
+    """own_art: a data directory; the WAD's own textures and floors that the map uses
+    are written there and used (tools/wadtex.py; check the WAD's license first)."""
     lumps = wad.map_lumps(mapname)
     verts = [(x, y) for x, y in records(lumps["VERTEXES"], "<hh")]
     sectors = records(lumps["SECTORS"], "<hh8s8shhh")
@@ -211,22 +299,48 @@ def convert(wad, mapname, palette, level_name, report):
     things = records(lumps["THINGS"], "<hhhhh")
 
     walls, floors, ceils = palette["walls"], palette["floors"], palette["ceils"]
+    props = palette.get("props", [])
+
+    own_walls, own_flats = {}, {}
+    if own_art:
+        import wadtex
+        wall_use = Counter(name8(sd[i]) for sd in sides for i in (2, 3, 4))
+        # (see-through middle textures are grates, ours: only walls and steps count)
+        for line in lines:
+            if line[6] != -1:
+                for sd in (line[5], line[6]):
+                    if sd != -1:
+                        wall_use.subtract([name8(sides[sd][4])])
+        flat_use = Counter(name8(s[i]) for s in sectors for i in (2, 3))
+        own_walls, own_flats = wadtex.convert(wad, +wall_use, flat_use, own_art, game_palette(own_art))
+        report["own textures"] = len(own_walls)
+        report["own floors"] = len(own_flats)
 
     def wall_tex(name, salt=0):
         if name in ("-", "") or name.startswith("-"):
             return None
+        if name in own_walls:
+            return own_walls[name]
         fb = walls[zlib.crc32(name.encode()) % len(walls)]
         return pick(WALL_RULES, name, fb)
 
     def flat_tex(name, ceiling):
         pool = ceils if ceiling else floors
+        if name in own_flats:
+            return own_flats[name]
+        if not ceiling and name.upper().startswith("F_SKY"):
+            return floors[0]       # no sky underfoot
         return pick(FLAT_RULES, name, pool[zlib.crc32(name.encode()) % len(pool)])
 
     # line specials -> what each tagged / door sector becomes
     door_sectors = {}      # sector -> lock
     remote_doors = set()   # sectors opened from switches
     lift_sectors = set()
-    floor_sectors = {}     # sector -> "lower"
+    floor_sectors = {}     # sector -> where its floor goes (see FLOORS)
+    stairs = {}            # sector -> (height it rises to, the trigger's tag)
+    crushers = set()
+    platforms = set()
+    conveyors = {}         # sector -> scroll [x, y]
     tele_tags = set()
     unhandled = Counter()
     tags_in_use = set()
@@ -235,37 +349,93 @@ def convert(wad, mapname, palette, level_name, report):
     for i, s in enumerate(sectors):
         if s[6]:
             tagged[s[6]].append(i)
+    def build_stairs(tag, step):
+        """From each tagged sector on through the neighbours with the same floor picture,
+        each (across a line facing away from the last) a step higher than the one before."""
+        for first in tagged.get(tag, []):
+            si, height = first, sectors[first][0] + step
+            while si is not None and si not in stairs:
+                stairs[si] = (height, tag)
+                height += step
+                nxt = None
+                for line in lines:
+                    right, left = line[5], line[6]
+                    if right == -1 or left == -1 or sides[right][5] != si:
+                        continue
+                    other = sides[left][5]
+                    if other != si and other not in stairs and sectors[other][2] == sectors[si][2]:
+                        nxt = other
+                        break
+                si = nxt
+
     for v1, v2, flags, special, tag, right, left in lines:
         if not special:
             continue
-        if special in DOOR_LINE and left != -1 and left < len(sides) and not tag:
+        special = boom_equivalent(special, tag)
+        if special in SHOOT_DOORS and tag:
+            for s in tagged.get(tag, []):
+                remote_doors.add(s)
+                door_sectors.setdefault(s, None)
+            tags_in_use.add(tag)
+        elif special in DOOR_LINE and left != -1 and left < len(sides) and not tag:
             door_sectors[sec_of(left)] = DOOR_LINE[special]
         elif special in DOOR_LINE and tag:
             for s in tagged.get(tag, []):
                 remote_doors.add(s)
-                door_sectors.setdefault(s, DOOR_LINE[special])
+                door_sectors.setdefault(s, None)   # a switch works it: no card needed
             tags_in_use.add(tag)
         elif special in DOOR_SWITCH and tag:
             for s in tagged.get(tag, []):
                 remote_doors.add(s)
-                door_sectors.setdefault(s, DOOR_LINE.get(special))
+                door_sectors.setdefault(s, None)
             tags_in_use.add(tag)
         elif special in DOOR_WALK and tag:
             for s in tagged.get(tag, []):
                 door_sectors.setdefault(s, None)
         elif special in LIFT_ANY and tag:
             lift_sectors.update(tagged.get(tag, []))
-        elif special in FLOOR_SWITCH_LOWER and tag and right != -1:
-            for s in tagged.get(tag, []):
-                floor_sectors[s] = special
             tags_in_use.add(tag)
+        elif special in FLOORS and tag and right != -1:
+            for s in tagged.get(tag, []):
+                floor_sectors.setdefault(s, FLOORS[special][1])
+            tags_in_use.add(tag)
+        elif special in CRUSHERS and tag:
+            crushers.update(tagged.get(tag, []))
+            tags_in_use.add(tag)
+        elif special in STAIRS and tag:
+            build_stairs(tag, STAIRS[special][1])
+            tags_in_use.add(tag)
+        elif special in PLATFORMS and tag:
+            platforms.update(tagged.get(tag, []))
+            tags_in_use.add(tag)
+        elif special in CONVEYORS and tag:
+            dx, dy = verts[v2][0] - verts[v1][0], verts[v2][1] - verts[v1][1]
+            for s in tagged.get(tag, []):
+                conveyors[s] = [max(-127, min(127, int(dx / 4))), max(-127, min(127, int(dy / 4)))]
         elif special in TELEPORT or special in EXIT_LINE or special in EXIT_WALK or special in SCROLL_LEFT:
             pass
         else:
             unhandled[special] += 1
-    for t in things:
-        if t[3] == 14:
-            tele_tags.add(None)
+    # endings set off by killing certain monsters
+    deaths = {}
+    present = {t[3] for t in things if t[4] & 0x02 and not t[4] & 0x10}
+    for monster, tag in DEATHS.get(mapname, {}).items():
+        if monster in present and tagged.get(tag):
+            deaths[monster] = tag
+            tags_in_use.add(tag)
+            for s in tagged[tag]:
+                if DEATH_MOVES[(mapname, tag)] == "door":
+                    remote_doors.add(s)
+                    door_sectors.setdefault(s, None)
+                else:
+                    floor_sectors.setdefault(s, DEATH_MOVES[(mapname, tag)])
+
+    def grate(name):
+        if name in ("-", ""):
+            return None
+        return pick(GRATE_RULES, name, "mid_bars")
+
+    free = []              # lines inside one sector that still do something
 
     # edges per sector
     sec_edges = defaultdict(list)
@@ -275,7 +445,22 @@ def convert(wad, mapname, palette, level_name, report):
         rs = sec_of(right)
         ls = sec_of(left) if left != -1 else None
         if rs == ls:
-            continue   # a line with the same sector both sides: decoration, dropped
+            # no edge of a room: kept apart if it is a trigger, a teleporter, a grate or a fence
+            fl = {"a": list(verts[v1]), "b": list(verts[v2])}
+            if TRIGGERED.get(special) in ("walk", "rewalk", "shoot") and tag:
+                fl[TRIGGERED[special]] = tag
+            elif special in TELEPORT and tag:
+                fl["teleport"] = tag
+            mid = grate(name8(sides[right][4]))
+            if mid:
+                fl["mid"] = mid
+            if flags & 0x01:
+                fl["block"] = True
+            elif flags & 0x02:
+                fl["blockmonsters"] = True
+            if len(fl) > 2:
+                free.append(fl)
+            continue
         sec_edges[rs].append((v1, v2, (li, right, left, False)))
         if ls is not None:
             sec_edges[ls].append((v2, v1, (li, left, right, True)))
@@ -287,8 +472,35 @@ def convert(wad, mapname, palette, level_name, report):
                 out.append(sectors[sec_of(theirs)][1])
         return out
 
+    def raise_target(si, floor_h):
+        """The higher floor along most of the sector's border (not a sliver's)."""
+        run = defaultdict(float)
+        for (a, b, (li, m, t, _)) in sec_edges[si]:
+            if t != -1 and sectors[sec_of(t)][0] > floor_h:
+                run[sectors[sec_of(t)][0]] += math.hypot(verts[b][0] - verts[a][0], verts[b][1] - verts[a][1])
+        return max(run, key=lambda f: (run[f], -f)) if run else None
+
     def neighbour_floors(si):
         return [sectors[sec_of(t)][0] for (_, _, (li, m, t, _)) in sec_edges[si] if t != -1]
+
+    def floor_target(si, where, floor_h, ceil_h):
+        """Where a moving floor goes, or None if it would not move."""
+        around = neighbour_floors(si)
+        lows = [f for f in around if f < floor_h]
+        if where in ("lowest", "highest", "turbo"):
+            if where != "lowest" and around:
+                top = max(around) + (8 if where == "turbo" else 0)
+                if top < floor_h:
+                    return top
+            return min(lows) if lows else floor_h - 64
+        if where == "next":
+            to = raise_target(si, floor_h)
+        elif where.startswith("up"):
+            to = floor_h + int(where[2:])
+        else:
+            ceils = [c for c in neighbour_ceils(si) if c > floor_h]
+            to = min(ceils + [ceil_h]) - (8 if where == "crush" else 0)
+        return to if to is not None and floor_h < to <= ceil_h else None
 
     out_sectors, dropped = [], []
     tele_dest_sectors = set()
@@ -321,6 +533,12 @@ def convert(wad, mapname, palette, level_name, report):
                         t = wall_tex(nm)
                         if t:
                             attrs[key] = t
+                    if grate(tex_mid):
+                        attrs["mid"] = grate(tex_mid)
+                    if flags & 0x01:
+                        attrs["block"] = True
+                    elif flags & 0x02:
+                        attrs["blockmonsters"] = True
                 if sd[0]:
                     attrs["xoff"] = max(-30000, min(30000, sd[0]))
                 if sd[1]:
@@ -334,11 +552,17 @@ def convert(wad, mapname, palette, level_name, report):
                     tags_in_use.add(ltag)
                 elif lspecial in SCROLL_LEFT:
                     attrs["scroll"] = [8, 0]
-                elif lspecial and theirs == -1 and not flipped and ltag and lspecial in (DOOR_SWITCH | FLOOR_SWITCH_LOWER):
-                    if any(s in remote_doors or s in floor_sectors for s in tagged.get(ltag, [])):
-                        attrs["switch"] = ltag
-                elif lspecial in EXIT_LINE and theirs == -1:
-                    attrs["_exit"] = True
+                elif lspecial in TRIGGERED and ltag and not flipped:
+                    how = TRIGGERED[lspecial]
+                    moves = lspecial in STAIRS or any(
+                        s in door_sectors or s in lift_sectors or s in floor_sectors or s in crushers
+                        or s in platforms for s in tagged.get(ltag, []))
+                    # switches are solid walls, walk-over lines open ones
+                    fits = theirs == -1 if how == "switch" else how == "shoot" or theirs != -1
+                    if moves and fits:
+                        attrs[how] = ltag
+                if lspecial in (EXIT_LINE | EXIT_WALK) and not flipped:
+                    attrs["_exit"] = lspecial
                 pts.append((verts[a], attrs))
             polys.append(pts)
         areas = [signed_area([p[0] for p in pts]) for pts in polys]
@@ -361,6 +585,9 @@ def convert(wad, mapname, palette, level_name, report):
                 sec["pulse"] = sp_pulse
             if sp_secret:
                 sec["secret"] = True
+            if si in conveyors and conveyors[si] != [0, 0]:
+                sec["scroll"] = conveyors[si]
+            around = neighbour_floors(si) + [floor_h]
             lock = door_sectors.get(si)
             if si in door_sectors:
                 nc = [c for c in neighbour_ceils(si) if c > floor_h]
@@ -375,9 +602,15 @@ def convert(wad, mapname, palette, level_name, report):
                 sec["type"] = "lift"
                 if tag:
                     sec["tag"] = tag
-            elif si in floor_sectors:
-                lows = [f for f in neighbour_floors(si) if f < floor_h]
-                sec.update(type="floor", to=min(lows) if lows else floor_h - 64, tag=tag)
+            elif si in stairs and stairs[si][0] <= ceil_h:
+                sec.update(type="floor", to=stairs[si][0], tag=stairs[si][1])
+            elif si in floor_sectors and floor_target(si, floor_sectors[si], floor_h, ceil_h) is not None:
+                sec.update(type="floor", to=floor_target(si, floor_sectors[si], floor_h, ceil_h), tag=tag)
+            elif si in platforms and min(around) < min(max(around), ceil_h):
+                low, high = min(around), min(max(around), ceil_h)
+                sec.update(type="floor", to=low if floor_h > low else high, tag=tag, cycle=True, remote=True)
+            elif si in crushers and ceil_h > floor_h + 8:
+                sec.update(type="ceiling", to=floor_h + 8, tag=tag, cycle=True, remote=True)
             elif tag and tag in tags_in_use:
                 sec["tag"] = tag
             else:
@@ -385,6 +618,8 @@ def convert(wad, mapname, palette, level_name, report):
                     pass
             if tag and "tag" not in sec and tag in {t[4] for t in lines if t[3] in TELEPORT}:
                 sec["tag"] = tag
+            if special == 11:                       # a floor that ends the level
+                sec["_end"] = True
             sec["poly"] = [[p[0][0], p[0][1], p[1]] if p[1] else [p[0][0], p[0][1]] for p in polys[oi]]
             hs = []
             for hi in holes:
@@ -393,6 +628,16 @@ def convert(wad, mapname, palette, level_name, report):
             if hs:
                 sec["holes"] = hs
             out_sectors.append(sec)
+
+    # a switch or teleporter line whose sectors were all dropped is a plain wall
+    live = {s.get("tag") for s in out_sectors if s.get("tag")}
+    for s in out_sectors:
+        for ring in [s["poly"]] + s.get("holes", []):
+            for p in ring:
+                if len(p) > 2:
+                    for k in TRIGGER_KEYS + ("teleport",):
+                        if k in p[2] and p[2][k] not in live:
+                            del p[2][k]
 
     # exits placed on switch walls / walk-over lines (an exit thing next to the wall)
     out_things = []
@@ -406,6 +651,8 @@ def convert(wad, mapname, palette, level_name, report):
         return None
 
     start = None
+    items = []
+    monsters, keys = [], []
     skipped = Counter()
     for x, y, angle, typ, flags in things:
         if flags & 0x10 or not flags & 0x02:   # multiplayer only; not on medium
@@ -413,39 +660,67 @@ def convert(wad, mapname, palette, level_name, report):
         if typ == 1:
             start = {"type": "player", "x": x, "y": y, "angle": angle}
             continue
-        if typ == 14:
-            s = sector_at(x, y)
-            if s is not None and s.get("tag"):
-                out_things.append({"type": "teleportdest", "x": x, "y": y, "angle": angle})
-            else:
-                # the destination's sector needs a tag for the line to find it
-                if s is not None:
-                    s["tag"] = next((t for t in tele_tags if t), None) or s.get("tag")
-                skipped["teleport destination without a sector tag"] += 1
+        if typ in (2, 3, 4, 11):
             continue
-        if typ in (2, 3, 4, 11, 10 + 0 * 1) and typ != 10:
+        if typ == 14:
+            out_things.append({"type": "teleportdest", "x": x, "y": y, "angle": angle})
+            continue
+        if bare:
+            # decoration stays, swapped for our props (barrels stay barrels); pickups,
+            # monsters and keys are noted for populate.py
+            if typ == BARREL:
+                out_things.append({"type": "barrel", "x": x, "y": y})
+                continue
+            if typ in MONSTER_IDS:
+                m = {"type": THINGS.get(typ, "zombie"), "x": x, "y": y, "angle": angle}
+                if typ in deaths:
+                    m["tag"] = deaths[typ]
+                monsters.append(m)
+                continue
+            if typ in KEY_IDS:
+                keys.append({"color": KEY_IDS[typ], "x": x, "y": y})
+                continue
+            if typ in ITEMS:
+                items.append({"type": ITEMS[typ], "x": x, "y": y})
+            if typ in DECOR and props:
+                out_things.append({"type": props[typ % len(props)], "x": x, "y": y})
+            elif typ not in DECOR and typ not in THINGS and typ not in ITEMS:
+                skipped[typ] += 1
             continue
         ours = THINGS.get(typ)
         if not ours:
             skipped[typ] += 1
             continue
-        if ours in ("bones",) or True:
-            out_things.append({"type": ours, "x": x, "y": y, "angle": angle} if ours not in SOLID_NAMES | {"bones"}
-                              and typ not in (2035,) and ours in (set(THINGS.values()) - SOLID_NAMES)
-                              else {"type": ours, "x": x, "y": y})
-    for s in out_sectors:
-        pass
-    # exit lines: an exit thing in front of the first marked wall of each
+        th = {"type": ours, "x": x, "y": y}
+        if ours not in SOLID_NAMES and ours != "bones":
+            th["angle"] = angle
+        out_things.append(th)
+    # where the map itself ends: in front of each exit switch, on each exit line, and
+    # in the sectors whose floor ends the level. (x, y) is on the line's front side,
+    # (bx, by) behind it.
+    exits = []
     for s in out_sectors:
         for ring in [s["poly"]] + s.get("holes", []):
             for i, p in enumerate(ring):
-                if len(p) > 2 and p[2].pop("_exit", None):
+                special = p[2].pop("_exit", None) if len(p) > 2 else None
+                if special:
                     q = ring[(i + 1) % len(ring)]
                     mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
                     ex, ey = q[0] - p[0], q[1] - p[1]
                     ln = math.hypot(ex, ey) or 1
                     # the sector is on the right of the edge: step that way
-                    out_things.append({"type": "exit", "x": int(mx + ey / ln * 24), "y": int(my - ex / ln * 24)})
+                    dx, dy = ey / ln * 24, -ex / ln * 24
+                    exits.append({"x": int(mx + dx), "y": int(my + dy), "bx": int(mx - dx), "by": int(my - dy),
+                                  "walk": special in EXIT_WALK, "secret": special in (51, 124)})
+    for s in out_sectors:
+        if s.pop("_end", None):
+            xs = [p[0] for p in s["poly"]]
+            ys = [p[1] for p in s["poly"]]
+            x, y = sum(xs) // len(xs), sum(ys) // len(ys)
+            if sector_at(x, y) is s:
+                exits.append({"x": x, "y": y, "bx": x, "by": y, "walk": True, "secret": False})
+    if not bare:
+        out_things += [{"type": "exit", "x": e["x"], "y": e["y"]} for e in exits if not e["walk"]]
     for s in out_sectors:
         for ring in [s["poly"]] + s.get("holes", []):
             for p in ring:
@@ -455,7 +730,7 @@ def convert(wad, mapname, palette, level_name, report):
                         del p[2]
     if start is None:
         raise SystemExit(f"{mapname}: no player 1 start")
-    if not any(t["type"] == "exit" for t in out_things):
+    if not bare and not any(t["type"] == "exit" for t in out_things):
         # an exit in the middle of the room farthest from the start
         far = max(out_sectors, key=lambda s: math.hypot(s["poly"][0][0] - start["x"], s["poly"][0][1] - start["y"]))
         xs = [p[0] for p in far["poly"]]
@@ -469,7 +744,8 @@ def convert(wad, mapname, palette, level_name, report):
     report["things without an equivalent"] = dict(skipped)
     return {"name": level_name, "sky": palette["sky"],
             "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concrete1", "light": 160},
-            "sectors": out_sectors, "things": out_things}
+            "sectors": out_sectors, "things": out_things, **({"lines": free} if free else {}),
+            **({"_exits": exits, "_items": items, "_monsters": monsters, "_keys": keys} if bare else {})}
 
 
 def main():
@@ -479,6 +755,7 @@ def main():
     ap.add_argument("-o", "--out")
     ap.add_argument("--wing", type=int, default=1, help="look: which of the eight wings' textures to prefer")
     ap.add_argument("--name", default=None, help="the level's name")
+    ap.add_argument("--bare", action="store_true", help="no monsters, pickups or keys: only geometry, specials and decoration")
     ap.add_argument("--list", action="store_true")
     args = ap.parse_args()
     wad = Wad(args.wad)
@@ -488,9 +765,10 @@ def main():
     sys.path.insert(0, str(Path(__file__).parent / "levelgen"))
     import themes
     w = themes.WINGS[args.wing - 1]
-    palette = dict(walls=w["walls"], floors=w["floors"], ceils=w["ceils"], sky=w["sky"])
+    palette = dict(walls=w["walls"], floors=w["floors"], ceils=w["ceils"], sky=w["sky"],
+                   props=[p[0] for p in w["props"] if p[0] not in ("tv", "micstand", "guitar", "drums")])
     report = Counter()
-    level = convert(wad, args.map.upper(), palette, args.name or args.map.upper(), report)
+    level = convert(wad, args.map.upper(), palette, args.name or args.map.upper(), report, args.bare)
     out = Path(args.out) if args.out else Path(args.map.lower() + ".json")
     out.write_text(json.dumps(level, separators=(",", ":")))
     print(f"{out}: {len(level['sectors'])} sectors, {len(level['things'])} things")

@@ -8,8 +8,8 @@
 
 #include "pak.h"
 
-#define MAX_TEXTURES 128
-#define MAX_FLATS    64
+#define MAX_TEXTURES 192
+#define MAX_FLATS    128
 #define MAX_SPRITES  1536
 #define FLAT_SIZE    (64 * 64)
 

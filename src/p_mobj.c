@@ -23,21 +23,23 @@ static const char *const plasma_anim[] = { "plas1", "plas2" };
 static const char *const dball_anim[] = { "dball1", "dball2", "dball3", "dball4" };
 static const char *const pboom_anim[] = { "pboom1", "pboom2", "pboom3", "pboom4" };
 static const char *const gren_anim[] = { "gren1", "gren2", "gren3", "gren4" };
+static const char *const orb_anim[] = { "tporb1", "tporb2", "tporb3", "tporb4" };
 
 static const mobjinfo_t mobjinfo[] = {
     /* name      sprite      r   h   flags                    pickup          amount score message   anim */
-    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW | MF_SHOOTABLE, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false },
-    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 4, 0 , false },
-    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false },
-    { "barrel",  "barrel",   10, 32, MF_SOLID | MF_SHOOTABLE | MF_EXPLODES, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 20, 0, NULL, 0, 0, 0, 0 , false },
-    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false },
-    { "turkey",  "turkey",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  TXT_PICKUP_TURKEY, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false },
-    { "beer",    "beer",     8,  12, MF_SPECIAL,               PICKUP_HEALTH,  1,  1,   TXT_PICKUP_BEER, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false },
-    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  TXT_PICKUP_CLIP, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false },
-    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  TXT_PICKUP_SHELLS, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false },
-    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false },
-    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false },
-    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false },
+    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW | MF_SHOOTABLE, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 4, 0 , false, false },
+    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "barrel",  "barrel",   10, 32, MF_SOLID | MF_SHOOTABLE | MF_EXPLODES, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 20, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "turkey",  "turkey",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  TXT_PICKUP_TURKEY, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "beer",    "beer",     8,  12, MF_SPECIAL,               PICKUP_HEALTH,  1,  1,   TXT_PICKUP_BEER, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  TXT_PICKUP_CLIP, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  TXT_PICKUP_SHELLS, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "bluecard", "p_blucard", 12, 12, MF_SPECIAL,           PICKUP_BLUECARD, 0, 50, TXT_PICKUP_BLUECARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
     { .name = "grenades", .sprite = "p_grenades", .radius = 12, .height = 16, .flags = MF_SPECIAL,
       .pickup = PICKUP_GRENADES, .amount = 5, .score = 20, .message = TXT_PICKUP_GRENADES },
     { .name = "smg", .sprite = "p_smg", .radius = 16, .height = 12, .flags = MF_SPECIAL,
@@ -52,7 +54,7 @@ static const mobjinfo_t mobjinfo[] = {
       .flags = MF_SPECIAL | MF_FULLBRIGHT, .pickup = PICKUP_BERSERK, .score = 50, .glow = 3, .pulse = true,
       .message = TXT_PICKUP_BERSERK },
     /* The same lights, with a throbbing glow. */
-    { "lamppulse", "lamp", 12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 4, 0, true },
+    { "lamppulse", "lamp", 12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 4, 0, true, false },
     { .name = "firebarrelpulse", .sprite = "firebarrel", .radius = 9, .height = 44, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 4, .pulse = true },
     { .name = "candlespulse", .sprite = "candles", .radius = 11, .height = 52, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 3, .pulse = true },
     { .name = "boots", .sprite = "p_boots", .radius = 12, .height = 16, .flags = MF_SPECIAL,
@@ -180,6 +182,9 @@ static const mobjinfo_t mobjinfo[] = {
     /* Effects: not placed in maps, spawned by shots. */
     { .name = "puff", .sprite = "puff1", .message = TXT_NONE,
       .anim = puff_anim, .numanim = 4, .anim_tics = 4, .rise = FRACUNIT / 2 },
+    /* The light floating over a teleporter: not placed in maps. */
+    { .name = "teleorb", .sprite = "tporb1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
+      .anim = orb_anim, .numanim = 4, .anim_tics = 5, .glow = 3, .pulse = true, .hover = true },
     /* Where a teleporter sends you: not drawn. */
     { .name = "teleportdest", .sprite = "p_clip", .flags = MF_NODRAW, .message = TXT_NONE },
     { .name = "spark", .sprite = "spark1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
@@ -323,12 +328,66 @@ mobj_t *p_spawn_effect(fixed_t x, fixed_t y, fixed_t z, const mobjinfo_t *info)
     return mo;
 }
 
+#define PAD_SIZE (128 * FRACUNIT) /* teleporter lines this close make one pad */
+
+/* A light floating over each teleporter: in the middle of its pad (its
+   lines), or just in front of a teleporter wall. */
+static void spawn_teleporter_orbs(void)
+{
+    const mobjinfo_t *info = p_find_mobjinfo("teleorb");
+    uint8_t *done = calloc((size_t)numlines + 1, 1);
+    for (int i = 0; done && i < numlines; i++) {
+        const line_t *first = &lines[i];
+        if (first->special != SPECIAL_TELEPORT || done[i])
+            continue;
+        fixed_t fx = first->v1->x + first->dx / 2, fy = first->v1->y + first->dy / 2;
+        int64_t sx = 0, sy = 0;
+        int n = 0;
+        for (int j = i; j < numlines; j++) {
+            const line_t *ld = &lines[j];
+            if (ld->special != SPECIAL_TELEPORT || ld->tag != first->tag || done[j])
+                continue;
+            fixed_t x = ld->v1->x + ld->dx / 2, y = ld->v1->y + ld->dy / 2;
+            if (abs(x - fx) > PAD_SIZE || abs(y - fy) > PAD_SIZE)
+                continue;
+            done[j] = 1;
+            sx += x;
+            sy += y;
+            n++;
+        }
+        fixed_t x = (fixed_t)(sx / n), y = (fixed_t)(sy / n);
+        if (n == 1 && !first->backsector) {
+            /* 24 units out from the wall, on its front side */
+            int dx = first->dx >> FRACBITS, dy = first->dy >> FRACBITS;
+            int ax = abs(dx), ay = abs(dy);
+            int len = ax > ay ? ax + ay * 3 / 8 : ay + ax * 3 / 8;
+            if (len) {
+                x += dy * 24 / len * FRACUNIT;
+                y -= dx * 24 / len * FRACUNIT;
+            }
+        }
+        p_spawn_mobj(x, y, info);
+    }
+    free(done);
+}
+
 void p_run_effects(void)
 {
     for (mobj_t *mo = mobjs, *next; mo; mo = next) {
         next = mo->next;
         if (!mo->info->anim || (mo->flags & (MF_MISSILE | MF_GRENADE)))
             continue; /* missiles and grenades animate as they fly */
+        if (mo->info->hover) {
+            /* 24 units up, rising and sinking 6 */
+            angle_t a = (angle_t)leveltime << 26;
+            mo->z = mo->floorz + 24 * FRACUNIT + 6 * finesine[a >> ANGLETOFINESHIFT];
+            int frame = (int)(leveltime / (unsigned)mo->info->anim_tics) % mo->info->numanim;
+            if (frame != mo->frame) {
+                mo->frame = frame;
+                mo->sprite = r_sprite_num(mo->info->anim[frame]);
+            }
+            continue;
+        }
         mo->z += mo->momz;
         if (mo->z < mo->floorz)
             mo->z = mo->floorz;
@@ -584,6 +643,8 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         }
         free(originals);
     }
+
+    spawn_teleporter_orbs();
 
     leveltime = 0;
     rndseed = 0;

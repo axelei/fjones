@@ -433,7 +433,7 @@ class Builder:
         top = max(a.floor, b.floor) if kind == "lift" else max(f, min(a.floor, b.floor))
         at = dict(floor=f, ceil=(f if kind == "step" else top) + corr_h, floortex=e.floortex,
                   ceiltex=self.rng.choice(W["ceils"]), wall=W["corridor"],
-                  light=max(60, (a.light + b.light) // 2 - 25))
+                  light=max(60, (a.light + b.light) // 2 - (10 if W["light"][0] >= 160 else 25)))
         if kind == "step":
             at["lower"] = "step1"
             at["ceil"] = max(a.floor, b.floor) + corr_h
@@ -891,9 +891,11 @@ class Builder:
             th = self.put(kind, rng.choices(wa, ww)[0], jitter=10)
             if th:
                 supply += check.YIELD[kind]
-        for _ in range(int(total / 90) + 2):
+        # health is scarce, as in the converted maps (the boss's arena has its own)
+        minions = sum(check.HEALTH[m["type"]] for m in monsters if m["type"] != "demon")
+        for _ in range(min(24, minions // 220 + 2)):
             self.put("turkey", rng.choices(wa, ww)[0], jitter=10)
-        for _ in range(max(1, len(areas) // 6)):
+        for _ in range(max(1, min(20, len(areas) // 6))):
             self.put("beer", rng.choice(areas), jitter=10)
         for _ in range(max(3, len(areas) // 2)):
             kind = rng.choice(("bills", "coins", "moneybag", "goldbar", "bills", "coins"))
@@ -902,9 +904,19 @@ class Builder:
             else:
                 self.put(kind, rng.choice(areas), jitter=10)
         if self.pools:
-            self.put_hidden("boots", rng.choice(near))
+            self.put_boots()
         if n >= 4 and n % 3 == 1:
             self.put_hidden("lifeforce", self.remote_area())
+
+    def put_boots(self):
+        """Asbestos boots only beside a hazard: in a pool's own area, a few tiles from it."""
+        a, r = self.rng.choice(self.pools)
+        pool = set(self.grid.tiles_of(r.id))
+        reach_tiles = check.BOOTS_RANGE // 64 - 1
+        close = sorted(t for t in self.free_tiles(a) if t not in pool
+                       and any(abs(t[0] - u[0]) + abs(t[1] - u[1]) <= reach_tiles for u in pool))
+        if close:
+            self.put("boots", a, tile=self.rng.choice(close), jitter=6)
 
     def remote_area(self):
         """A dead end, or failing that any room off the main route."""
@@ -961,8 +973,7 @@ class Builder:
                 if c:
                     self.put("barrel", a, tile=c[0])
             first = rng.choice(["goldbar", "moneybag", "turkey", "shells", "clip"] +
-                               (["lifeforce"] if i % 4 == 0 else []) + (["berserker"] if i % 5 == 1 else []) +
-                               (["boots"] if i % 7 == 3 else []))
+                               (["lifeforce"] if i % 4 == 0 else []) + (["berserker"] if i % 5 == 1 else []))
             picks = [first] + rng.choices(["bills", "coins", "turkey", "clip", "shells"], k=min(3, 1 + len(R) // 6))
             for kind, tile in zip(picks, R):
                 x, y = self.tile_pos(tile)

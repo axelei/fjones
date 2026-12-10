@@ -124,7 +124,7 @@ monsterinfo_t cyborg_info = {
 };
 
 monsterinfo_t cyborgred_info = {
-    .health = 60, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
+    .health = 60, .speed = 8, .attack_frame = 3, .damage_min = 2, .damage_max = 10,
     .ranged = true, .pellets = 3, .drop = "shells",
     .idle   = { "cyb_idle",   4, 10, true },
     .walk   = { "cyb_walk",   4, 5,  true },
@@ -140,9 +140,9 @@ monsterinfo_t cyborgred_info = {
    lands, splashing. Out of range, or when it doesn't feel like spitting,
    it comes for you. */
 monsterinfo_t beast_info = {
-    .health = 250, .speed = 9, .attack_frame = 3, .damage_min = 10, .damage_max = 30,
+    .health = 250, .speed = 9, .attack_frame = 3, .damage_min = 7, .damage_max = 20,
     .lob = "acid", .lob_min = 160, .lob_max = 448, .spit_frame = 2,
-    .lob_damage_min = 5, .lob_damage_max = 12,
+    .lob_damage_min = 4, .lob_damage_max = 9,
     .idle   = { "bst_idle",   4, 10, true },
     .walk   = { "bst_walk",   4, 5,  true },
     .attack = { "bst_attack", 6, 4,  true },
@@ -157,7 +157,7 @@ monsterinfo_t beast_info = {
    sprites of its own), lean and quick. It runs like the zombie dog and
    claws twice as fast, but it can't spit: it only comes for you. */
 monsterinfo_t beastgrey_info = {
-    .health = 250, .speed = 10, .attack_frame = 3, .damage_min = 10, .damage_max = 30,
+    .health = 250, .speed = 10, .attack_frame = 3, .damage_min = 6, .damage_max = 18,
     .idle   = { "bst_idle",   4, 8,  true },
     .walk   = { "bst_walk",   4, 3,  true },
     .attack = { "bst_attack", 6, 3,  true },
@@ -172,10 +172,10 @@ monsterinfo_t beastgrey_info = {
    and takes a whole load of the plasma blaster to bring down. A few
    seconds after it dies the level is over. */
 monsterinfo_t demon_info = {
-    .health = 8000, .speed = 12, .attack_frame = 4, .damage_min = 8, .damage_max = 20,
+    .health = 8000, .speed = 12, .attack_frame = 4, .damage_min = 5, .damage_max = 14,
     .ranged = true, .missile = "demonball", .boss = true,
     .lob = "acid", .lob_min = 160, .lob_max = 512, .spit_frame = 2,
-    .lob_damage_min = 8, .lob_damage_max = 16, .spit_sound = SFX_BEAST_SPIT,
+    .lob_damage_min = 5, .lob_damage_max = 11, .spit_sound = SFX_BEAST_SPIT,
     /* It breathes in two frames (its sprites are big). */
     .idle   = { "dmn_idle",   2, 20, true },
     .walk   = { "dmn_walk",   4, 6,  true },
@@ -222,7 +222,7 @@ monsterinfo_t goblinred_info = {
    once it runs; see monsterinfo_t.charger. Its claws do damage_min to
    damage_max, and a charge twice that. */
 monsterinfo_t charger_info = {
-    .health = 90, .speed = 9, .attack_frame = 2, .damage_min = 8, .damage_max = 20,
+    .health = 90, .speed = 9, .attack_frame = 2, .damage_min = 5, .damage_max = 14,
     .charger = true,
     .idle   = { "chg_idle",   4, 10, true },
     .walk   = { "chg_walk",   4, 5,  true },
@@ -1022,6 +1022,7 @@ static void kill(mobj_t *mo, mobj_t *source)
     if (mo->info->monster->turret) /* it blows up, leaving the wreck */
         p_spawn_effect(mo->x, mo->y, mo->z + 20 * FRACUNIT, p_find_mobjinfo("explosion"));
     sound_start(mo, (sfx_id)mo->info->monster->death_sound);
+    p_monster_died(mo);
     player.stats.score += mo->info->score;
     if (mo->info->monster->drop) {
         const mobjinfo_t *info = p_find_mobjinfo(mo->info->monster->drop);

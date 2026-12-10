@@ -259,6 +259,7 @@ void am_draw(const gfx_color *pal, int level, const char *level_name)
     const uint8_t col_use = (uint8_t)nearest(pal, 60, 225, 60);
     const uint8_t col_red = (uint8_t)nearest(pal, 235, 40, 40);
     const uint8_t col_yellow = (uint8_t)nearest(pal, 245, 215, 50);
+    const uint8_t col_blue = (uint8_t)nearest(pal, 70, 110, 245);
     const uint8_t col_player = (uint8_t)nearest(pal, 255, 255, 255);
 
     double ux = gfx_width / (double)SCREEN_W, uy = gfx_height / (double)SCREEN_H;
@@ -272,7 +273,7 @@ void am_draw(const gfx_color *pal, int level, const char *level_name)
 
     for (int i = 0; i < numlines; i++) {
         const line_t *ld = &lines[i];
-        if (!(ld->flags & ML_MAPPED))
+        if (!(ld->flags & ML_MAPPED) || (ld->flags & ML_DONTDRAW))
             continue;
         const sector_t *front = ld->frontsector, *back = ld->backsector;
         const sector_t *moving = front && front->type != SECTOR_NORMAL ? front
@@ -283,10 +284,11 @@ void am_draw(const gfx_color *pal, int level, const char *level_name)
         bool disguised = moving && (moving->flags & (SF_HIDDEN | SF_BREAKABLE)) &&
                          !moving->mover && moving->ceilingheight <= moving->floorheight;
         uint8_t c;
-        if (disguised)
+        if (disguised || ld->special == SPECIAL_ILLUSORY)
             c = col_wall;
         else if (moving)
-            c = moving->lock == LOCK_RED ? col_red : moving->lock == LOCK_YELLOW ? col_yellow : col_use;
+            c = moving->lock == LOCK_RED ? col_red : moving->lock == LOCK_YELLOW ? col_yellow
+              : moving->lock == LOCK_BLUE ? col_blue : col_use;
         else if (!back)
             c = col_wall;
         else if (front->floorheight != back->floorheight)

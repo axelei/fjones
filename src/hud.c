@@ -33,10 +33,10 @@
 #define SCORE_RIGHT  298
 #define SCORE_Y      7
 #define CARDS_X      306
-#define CARDS_Y      4
+#define CARDS_Y      3
 #define CARD_W       10
-#define CARD_H       11
-#define CARD_STEP    13
+#define CARD_H       8
+#define CARD_STEP    9
 
 /* Face strip: 5 pain levels x these, then the dead face. */
 enum { FACE_STRAIGHT, FACE_LEFT, FACE_RIGHT, FACE_GRIN, FACE_RAMPAGE, FACES_PER_LEVEL };

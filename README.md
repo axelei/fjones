@@ -46,7 +46,7 @@ The game waits meanwhile. Only walls the player has seen are drawn, as in
 Doom: a wall goes on the map the first time it is on screen, and saved
 games keep the map. Solid walls are light grey, steps brown, changes in
 ceiling height dark grey; what can be used is green (doors, lifts, the
-exit), and doors locked by a keycard are red or yellow.
+exit), and doors locked by a keycard are red, yellow or blue.
 
 | Key | On the map |
 |-----|------------|
@@ -174,7 +174,7 @@ its own samples, any 1 MB file does for testing.
 Guns, the knife, doors, lifts, switches, buttons and moving floors, pickups, the barrels, the player's grunts,
 the zombie's, the cop's, the zombie dog's, the gazer's, the cyborg's and the beast's voices (sighting, growling or radio chatter
 while hunting, attacking, pain, death), the beast's claws and spitting, the energy ball's, the plasma bolt's and the acid's bursts,
-treasure, plus the menu: 68 sounds in
+treasure, the teleporters, plus the menu: 69 sounds in
 `data/sounds/`, generated with ElevenLabs' sound-effects model and trimmed
 to game length. Any 8- or 16-bit WAV dropped there is packed, converted to
 22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all of
@@ -566,6 +566,24 @@ killing it ends the game. They come in eight themed wings of four (a strip
 mall, an arcade, a shopping mall, a TV studio, a dot-com office, a rave
 warehouse, a drive-in and waterpark, the Core bunker).
 
+Levels 1-31 are the other way round: their *geometry* (rooms, outdoor areas,
+caves, stairs, lifts, doors, switches, teleporters, scrolling walls) comes from the
+maps of freely licensed community WADs from the idgames archive (CC BY, CC BY-SA or
+"authors may use as a base"; the source map, authors and license of each level are in
+`CREDITS.txt`), converted by `tools/levelgen/from_wad.py` (`python tools/levelgen/from_wad.py a.wad b.wad
+--auto 31`: it takes the maps of the given WADs, leaves out boss maps, maps with more
+than 1300 sectors and maps that cannot be finished, orders the rest by size and turns them into
+levels 1..31; any Doom-format WAD works, whose author's license allows it). `tools/wad2json.py` does
+the conversion proper (textures and flats become the wing's, Doom decoration becomes
+our props, Boom generalized doors and lifts are folded onto ours, raise-floor switches
+become moving floors); `levelgen/populate.py` then adds keys, the exit (where the map's own is, if the player
+can be got there), monsters, ammo,
+health and treasure for that level number, and `levelgen/reach.py` plays the level out
+(keys, switches, teleporters, steps) to repair what cannot be finished (pits the player
+could not climb out of are raised into stairs, switches out of reach get a new one,
+`check.playability_check` verifies the result). Level 32 (the boss arena) is still made by
+the generator below.
+
 All 32 are made by `tools/levelgen/` (`python tools/levelgen/generate.py`
 writes `data/maps/level01.json` .. `level32.json`; give level numbers to
 make only those, `--preview` to draw their plans too). Each level comes from
@@ -580,7 +598,9 @@ different heights (stairs or lifts between them), plain doors, keycard doors
 (red from 3, yellow from 7) and switch-opened doors (from 10) on bridges of the
 path to the exit, with every key or switch on the near side (the generator floods
 the map to check), crusher corridors (from 14), 3 secrets growing to 12 (hidden
-and breakable doors to closets holding treasure and power-ups), monsters by
+and breakable doors to closets holding treasure and power-ups; converted levels can also have
+illusory walls: edge attribute `illusory`, a wall that looks, shoots and maps as solid but can be
+walked through), monsters by
 tier, and pickups. A level grows from about 3000x3000 units at level 1 to
 9000x9000 at 31; level 32 puts the demon in the biggest far room, with its ammo
 around it, and no exit: killing it ends the game. `tools/levelgen/check.py`
@@ -654,6 +674,27 @@ A sample:
           [320, 512, {"button": 2, "tex": "btconc"}], [384, 512], ...]}
 ```
 
+Triggers move sectors without being used, as in Doom. An edge attribute `"walk": TAG`
+fires the first time the player crosses the line, `"rewalk": TAG` every time, and
+`"shoot": TAG` the first time the player shoots it. A floor or ceiling a trigger moves
+goes to `"to"` and stays there. A sector with `"cycle": true` and `"remote": true` is a
+crusher that waits until a switch or trigger sets it off. `tools/wad2json.py` converts
+Doom's walk-over, shot and switch types for doors, lifts, moving floors, stair builders,
+crushers and endlessly moving platforms, and Boom's conveyors.
+
+Grates, fences and death events (map format version 8). `"mid": "mid_bars"` on a shared
+edge hangs a see-through picture across the opening (`mid_bars`, `mid_chain`,
+`mid_grate`, `mid_rail`, `mid_vine`, in `data/sprites/`). `"block": true` stops the
+player and the monsters there, `"blockmonsters": true` only the monsters. The map's
+`"lines"` lists such lines and triggers that lie inside a room. A monster with
+`"tag": N` is part of a group: when the last of them dies, the sectors with that tag
+move. Each teleporter gets a floating light by itself.
+
+A converted map keeps its author's monsters (as ours, at most 40 + 3 per level number),
+keys, barrels and pickups. `tools/levelgen/from_wad.py --own-textures` also uses the
+WAD's own wall and floor pictures (`tools/wadtex.py`); use it only where the WAD's
+license covers them, since many WADs carry art borrowed from other games.
+
 Scrolling and teleporters (map format version 7). An edge attribute
 `"scroll": [x, y]` makes that wall's texture slide, in eighths of a unit a tic:
 positive x moves it to the left as seen from the room (as Doom's scrolling
@@ -673,7 +714,7 @@ lava), `sludge1` (toxic sludge) and `hotrock1` (cracked, glowing rock) were
 drawn for it, but any floor will do. Asbestos boots (`boots`, 40 seconds or
 to the end of the level, kept in saves) turn the damage away, and show an
 icon at the top right of the view, blinking for the last 5 seconds. The
-hazard hurts the monsters too, each a hit a second on its own beat (they don't avoid it, and a kill counts as yours): only the gazer, which hovers, is safe. The boots are the player's only.
+hazard hurts the monsters too, each a hit a second on its own beat (they don't avoid it, and a kill counts as yours): only the gazer, which hovers, is safe. The boots are the player's only. Converted maps keep their pickups where the original WAD had them (health bonus: beer; stimpack and medikit: turkey; armour: treasure), thinned: health is scarce (at most one turkey per 220 points of monster health, 24 a level, and 20 beers). Level rule: boots are only placed near a hazard, within 512 units of a damaging floor (the generators follow it and `check.py` reports any that don't).
 
 Any sector can have a pulsing light: `"pulse": 40` makes its light swing 40
 levels up and down (light levels run 0-255; 16 is one step of the shading),
@@ -725,7 +766,7 @@ shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `smg` (the submachine gun plus 20 bullets, or just the bullets),
 `glauncher` (the grenade launcher plus 5 grenades, or just the
 grenades), `grenades` (5), `plasmagun` (the plasma blaster plus 40 plasma,
-or just the plasma), `plasmapack` (20 plasma), `boots` (asbestos boots, 50 points: floors that hurt do no harm for 40 seconds), `lifeforce` (a floating green orb, rare: health to 200%, the only way above 100; 250 points), `berserker` (a floating red orb: for 20 seconds, or to the end of the level, you run half as fast again, swing the knife three times as fast and take half the damage, the picture is tinted red, and the knife is drawn; 50 points), `redcard`, `yellowcard`. See `data/maps/level01.json` and the
+or just the plasma), `plasmapack` (20 plasma), `boots` (asbestos boots, 50 points: floors that hurt do no harm for 40 seconds), `lifeforce` (a floating green orb, rare: health to 200%, the only way above 100; 250 points), `berserker` (a floating red orb: for 20 seconds, or to the end of the level, you run half as fast again, swing the knife three times as fast and take half the damage, the picture is tinted red, and the knife is drawn; 50 points), `redcard`, `yellowcard`, `bluecard`. See `data/maps/level01.json` and the
 docstring of `tools/mapbuild.py` for all options.
 
 `sky` picks the sky shown over sectors whose ceiling is `"sky"`: any
@@ -853,7 +894,7 @@ attacking or dead:
   ground (a grenade's speed), falling under a grenade's gravity, thrown up
   just enough to come down on the middle of the player where they stood.
   Unlike a grenade it doesn't bounce: it bursts on the first wall, floor,
-  ceiling or thing it touches, hurting what it hits by 5-12 and splashing
+  ceiling or thing it touches, hurting what it hits by 4-9 and splashing
   everything within 24 units (24 damage at the centre, as a small blast,
   which pushes too). Stepping aside dodges it; nearer than 160 units or
   farther than 448 it doesn't spit, it comes for you. Out to 448 units the
@@ -878,16 +919,16 @@ attacking or dead:
 | Zombie dog | `dog` | 20 | melee (bite) | 3-15 | 100 | - |
 | Gazer | `gazer` | 100 | energy ball, any range | 5-20 | 150 | `plasmapack` |
 | Cyborg | `cyborg` | 60 | pistol, any range | 3-15 | 200 | `clip` |
-| Red cyborg | `cyborgred` | 60 | shotgun, any range: 3 pellets | 3-15 each | 250 | `shells` |
-| Beast | `beast` | 250 | claws; acid lobbed from 160-448 units | 10-30; acid 5-12 + splash up to 24 | 400 | - |
-| Grey beast | `beastgrey` | 250 | claws only | 10-30 | 400 | - |
+| Red cyborg | `cyborgred` | 60 | shotgun, any range: 3 pellets | 2-10 each | 250 | `shells` |
+| Beast | `beast` | 250 | claws; acid lobbed from 160-448 units | 7-20; acid 4-9 + splash up to 24 | 400 | - |
+| Grey beast | `beastgrey` | 250 | claws only | 6-18 | 400 | - |
 | Goblin | `goblin` | 40 | hand grenades from 160-768 units, poor aim; now and then at other monsters | blast up to 128 | 150 | `grenades` |
 | Red goblin | `goblinred` | 40 | hand grenades from 160-768 units, poorer aim | blast up to 128 | 150 | `grenades` |
-| Charger | `charger` | 90 | claws; a charge from 192-704 units | 8-20; charge 16-40 | 250 | - |
+| Charger | `charger` | 90 | claws; a charge from 192-704 units | 5-14; charge 10-28 | 250 | - |
 | Pistol turret | `turret` | 80 | pistol rounds, any range, never moves | 3-15 | 150 | - |
 | Red turret | `turretsmg` | 100 | bursts of 5 shots, any range | 2-8 each | 200 | - |
 | Green turret | `turretgren` | 120 | grenades from 160-768 units | blast up to 128 | 250 | - |
-| Demon (boss) | `demon` | 8000 | plasma volleys, any range; acid lobbed from 160-512 units | 8-20 a ball; acid 8-16 + splash up to 24 | 5000 | - |
+| Demon (boss) | `demon` | 8000 | plasma volleys, any range; acid lobbed from 160-512 units | 5-14 a ball; acid 5-11 + splash up to 24 | 5000 | - |
 
 The red cyborg has no sprites of its own: it is the cyborg drawn with a
 colour swap. The swap is a precomputed 256-byte table: mkpak.py builds
