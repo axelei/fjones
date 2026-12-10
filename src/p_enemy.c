@@ -1093,18 +1093,18 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
 
 /* --- explosions ------------------------------------------------------------------- */
 
-/* A goblin's grenade does this fraction (1/n) of what other blasts do. */
-#define GOBLIN_GRENADE_PART 4
+/* A goblin's or a turret's grenade does this fraction (1/n) of what other
+   blasts do. */
+#define MONSTER_GRENADE_PART 4
 
 /* Hurts every shootable thing that the blast can see, by `damage` at the
    centre and one point less per unit of distance (Doom's P_RadiusAttack),
-   though goblins' grenades hurt less. */
+   though monsters' grenades hurt less. */
 static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
 {
     p_blast_walls(bomb->x, bomb->y, damage);
-    int part = (bomb->flags & MF_GRENADE) && source &&
-               (source->info->monster == &goblin_info || source->info->monster == &goblinred_info)
-                   ? GOBLIN_GRENADE_PART : 1;
+    int part = (bomb->flags & MF_GRENADE) && source && source->info->monster
+                   ? MONSTER_GRENADE_PART : 1; /* only the player has no monster info */
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
         if (mo == bomb || !(mo->flags & MF_SHOOTABLE))
             continue;
