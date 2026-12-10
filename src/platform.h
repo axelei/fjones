@@ -68,6 +68,9 @@ const char *plat_language(void);
 /* Reports a fatal error to the user. Call outside plat_init/plat_shutdown,
    while no game screen is up. */
 void plat_error(const char *message);
+/* The farewell, after a normal quit and plat_shutdown: on DOS, the title in
+   ASCII art with these two lines (UTF-8) under it. Elsewhere, nothing. */
+void plat_goodbye(const char *thanks, const char *credits);
 
 /* 1 if the game fills the screen, 0 if in a window, -1 if it always
    fills it (DOS). */

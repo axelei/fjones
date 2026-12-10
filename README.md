@@ -1139,6 +1139,9 @@ scripts\dosbox-pentium.conf` on Windows).
 DOSBox-X is looked up through the `DOSBOX_X` environment variable, then the
 `PATH`, then `C:\DOSBox-X\dosbox-x.exe`.
 
+On quitting, the DOS version leaves the title in ASCII art on the screen,
+with a thank-you (translated: `bye.thanks`) and the version and author.
+
 On real hardware or another emulator, copy `FJONES.EXE`, `CWSDPMI.EXE` and
 `DATA.PAK` to the same directory and run `FJONES`. It needs VGA and a 486 or later (the
 compiler targets i586 by default).

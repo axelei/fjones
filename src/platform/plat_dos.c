@@ -376,6 +376,75 @@ void plat_error(const char *message)
     printf("Frankie Jones 3D: %s\n", message);
 }
 
+/* The title, 45 columns wide: not translated. */
+static const char *const title_art[] = {
+    " _____ ____      _    _   _ _  _____ _____",
+    "|  ___|  _ \\    / \\  | \\ | | |/ /_ _| ____|",
+    "| |_  | |_) |  / _ \\ |  \\| | ' / | ||  _|",
+    "|  _| |  _ <  / ___ \\| |\\  | . \\ | || |___",
+    "|_|   |_| \\_\\/_/   \\_\\_| \\_|_|\\_\\___|_____|",
+    "",
+    "     _  ___  _   _ _____ ____    _____ ____",
+    "    | |/ _ \\| \\ | | ____/ ___|  |___ /|  _ \\",
+    " _  | | | | |  \\| |  _| \\___ \\    |_ \\| | | |",
+    "| |_| | |_| | |\\  | |___ ___) |  ___) | |_| |",
+    " \\___/ \\___/|_| \\_|_____|____/  |____/|____/",
+};
+#define ART_WIDTH 45
+
+/* UTF-8 text in the text screen's code page (437, whose letters 850
+   shares): the Spanish ones, and "?" for anything else past ASCII. */
+static void to_codepage(const char *s, char *out, size_t size)
+{
+    static const struct { unsigned char utf, dos; } map[] = {
+        /* the second byte of C2 xx and C3 xx */
+        { 0xA1, 0xAD }, { 0xBF, 0xA8 },                                   /* inverted ! ? */
+        { 0xA1, 0xA0 }, { 0xA9, 0x82 }, { 0xAD, 0xA1 }, { 0xB3, 0xA2 },   /* a e i o acute */
+        { 0xBA, 0xA3 }, { 0xB1, 0xA4 }, { 0x91, 0xA5 }, { 0xBC, 0x81 },   /* u, n, N, u uml */
+        { 0x81, 'A' },  { 0x89, 0x90 }, { 0x8D, 'I' },  { 0x93, 'O' },    /* A E I O acute */
+        { 0x9A, 'U' },  { 0x9C, 0x9A },                                   /* U, U uml */
+    };
+    size_t n = 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p && n + 1 < size; p++) {
+        if (*p < 0x80) {
+            out[n++] = (char)*p;
+            continue;
+        }
+        unsigned char lead = *p, c = '?';
+        if ((lead == 0xC2 || lead == 0xC3) && p[1]) {
+            p++;
+            size_t first = lead == 0xC2 ? 0 : 2, last = lead == 0xC2 ? 2 : sizeof map / sizeof map[0];
+            for (size_t i = first; i < last; i++)
+                if (map[i].utf == *p)
+                    c = map[i].dos;
+        } else {
+            while ((p[1] & 0xC0) == 0x80)
+                p++;
+        }
+        out[n++] = (char)c;
+    }
+    out[n] = '\0';
+}
+
+static void print_centered(const char *utf8)
+{
+    char line[80];
+    to_codepage(utf8, line, sizeof line);
+    printf("%*s%s\n", (int)(80 - strlen(line)) / 2, "", line);
+}
+
+void plat_goodbye(const char *thanks, const char *credits)
+{
+    printf("\n");
+    for (size_t i = 0; i < sizeof title_art / sizeof title_art[0]; i++)
+        printf("%*s%s\n", (80 - ART_WIDTH) / 2, "", title_art[i]);
+    printf("\n");
+    print_centered(thanks);
+    printf("\n");
+    print_centered(credits);
+    printf("\n");
+}
+
 void plat_poll(void)
 {
     /* Input arrives asynchronously through kbd_handler. */

@@ -220,6 +220,12 @@ void plat_error(const char *message)
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Frankie Jones 3D", message, NULL);
 }
 
+void plat_goodbye(const char *thanks, const char *credits)
+{
+    (void)thanks; /* the window just closes */
+    (void)credits;
+}
+
 int plat_fullscreen(void)
 {
     return window && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;

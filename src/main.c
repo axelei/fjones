@@ -4,6 +4,7 @@
 
 #include "game.h"
 #include "gfx.h"
+#include "lang.h"
 #include "pak.h"
 #include "platform.h"
 
@@ -115,8 +116,13 @@ int main(int argc, char *argv[])
 
     plat_shutdown();
     err = game_error();
-    if (err)
+    if (err) {
         plat_error(err);
+    } else {
+        char credits[96];
+        snprintf(credits, sizeof credits, T(TXT_TITLE_VERSION), FJ_VERSION);
+        plat_goodbye(T(TXT_BYE_THANKS), credits);
+    }
     game_shutdown();
     pak_close();
     return err ? 1 : 0;

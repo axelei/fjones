@@ -121,6 +121,7 @@
     X(TXT_MAP_SCORE,            "map.score", "ld") \
     X(TXT_MAP_KEYS,             "map.keys", "") \
     X(TXT_TITLE_VERSION,        "title.version", "s") \
+    X(TXT_BYE_THANKS,           "bye.thanks", "") \
     X(TXT_OPT_LANGUAGE,         "options.language", "") \
     X(TXT_LANGUAGE_NAME,        "language.name", "")
 
