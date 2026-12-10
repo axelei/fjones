@@ -1,5 +1,6 @@
 /* Things ("map objects"): spawning, sector links and level setup. */
 
+#include "frankie.h"
 #include "play.h"
 #include "zone.h"
 #include "sound.h"
@@ -80,30 +81,56 @@ static const mobjinfo_t mobjinfo[] = {
     { .name = "skeleton", .sprite = "skeleton", .radius = 12, .height = 30, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "bones", .sprite = "bones", .radius = 10, .height = 16, .flags = 0, .message = TXT_NONE },
     { .name = "skullpole", .sprite = "skullpole", .radius = 7, .height = 56, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "tombstone", .sprite = "tombstone", .radius = 12, .height = 36, .flags = MF_SOLID, .message = TXT_NONE },
+    { .name = "tombstone", .sprite = "tombstone", .radius = 12, .height = 36, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE, .message = TXT_NONE,
+      .health = 50, .breaks = SFX_BREAK_WOOD },
     { .name = "gravecross", .sprite = "gravecross", .radius = 12, .height = 44, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "trashcan", .sprite = "trashcan", .radius = 9, .height = 34, .flags = MF_SOLID, .message = TXT_NONE },
+    { .name = "trashcan", .sprite = "trashcan", .radius = 9, .height = 34, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE, .message = TXT_NONE,
+      .health = 20, .breaks = SFX_BREAK_METAL },
     { .name = "garbage", .sprite = "garbage", .radius = 14, .height = 36, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "firebarrel", .sprite = "firebarrel", .radius = 9, .height = 44, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 4 },
     { .name = "candles", .sprite = "candles", .radius = 11, .height = 52, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 3 },
     { .name = "cage", .sprite = "cage", .radius = 16, .height = 44, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "coffin", .sprite = "coffin", .radius = 14, .height = 60, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "micstand", .sprite = "micstand", .radius = 8, .height = 56, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "tv", .sprite = "tv", .radius = 10, .height = 30, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "cone", .sprite = "cone", .radius = 6, .height = 24, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "hydrant", .sprite = "hydrant", .radius = 7, .height = 30, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "plant", .sprite = "plant", .radius = 13, .height = 44, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "crate", .sprite = "crate", .radius = 15, .height = 40, .flags = MF_SOLID, .message = TXT_NONE },
+    { .name = "tv", .sprite = "tv", .radius = 10, .height = 30, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE, .message = TXT_NONE,
+      .health = 10, .breaks = SFX_BREAK_GLASS },
+    { .name = "cone", .sprite = "cone", .radius = 6, .height = 24, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE, .message = TXT_NONE,
+      .health = 5, .breaks = SFX_BREAK_WOOD },
+    { .name = "hydrant", .sprite = "hydrant", .radius = 7, .height = 30, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE, .message = TXT_NONE,
+      .health = 40, .breaks = SFX_BREAK_METAL },
+    { .name = "plant", .sprite = "plant", .radius = 13, .height = 44, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE, .message = TXT_NONE,
+      .health = 10, .breaks = SFX_BREAK_WOOD },
+    { .name = "crate", .sprite = "crate", .radius = 15, .height = 40, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE, .message = TXT_NONE,
+      .health = 30, .breaks = SFX_BREAK_WOOD },
     { .name = "tires", .sprite = "tires", .radius = 9, .height = 36, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "guitar", .sprite = "guitar", .radius = 7, .height = 44, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "newsbox", .sprite = "newsbox", .radius = 9, .height = 46, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "flamingo", .sprite = "flamingo", .radius = 10, .height = 48, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE },
-    { .name = "drums", .sprite = "drums", .radius = 18, .height = 40, .flags = MF_SOLID, .message = TXT_NONE },
-    { .name = "cooler", .sprite = "cooler", .radius = 11, .height = 52, .flags = MF_SOLID, .message = TXT_NONE },
+    { .name = "guitar", .sprite = "guitar", .radius = 7, .height = 44, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE, .message = TXT_NONE,
+      .health = 10, .breaks = SFX_BREAK_WOOD },
+    { .name = "newsbox", .sprite = "newsbox", .radius = 9, .height = 46, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE, .message = TXT_NONE,
+      .health = 25, .breaks = SFX_BREAK_METAL },
+    { .name = "flamingo", .sprite = "flamingo", .radius = 10, .height = 48, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE | MF_FULLBRIGHT, .message = TXT_NONE,
+      .health = 5, .breaks = SFX_BREAK_GLASS },
+    { .name = "drums", .sprite = "drums", .radius = 18, .height = 40, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE, .message = TXT_NONE,
+      .health = 25, .breaks = SFX_BREAK_WOOD },
+    { .name = "cooler", .sprite = "cooler", .radius = 11, .height = 52, .flags = MF_SOLID | MF_SHOOTABLE | MF_BREAKABLE, .message = TXT_NONE,
+      .health = 15, .breaks = SFX_BREAK_GLASS },
     { .name = "deadtree", .sprite = "deadtree", .radius = 16, .height = 108, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "deadtree2", .sprite = "deadtree2", .radius = 16, .height = 111, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "oak", .sprite = "oak", .radius = 16, .height = 121, .flags = MF_SOLID, .message = TXT_NONE },
     { .name = "palm", .sprite = "palm", .radius = 16, .height = 121, .flags = MF_SOLID, .message = TXT_NONE },
+    /* What is left of the scenery that has been smashed: walked over, not
+       placed in maps. */
+    { .name = "w_tombstone", .sprite = "w_tombstone", .radius = 12, .height = 13, .message = TXT_NONE },
+    { .name = "w_trashcan", .sprite = "w_trashcan", .radius = 9, .height = 22, .message = TXT_NONE },
+    { .name = "w_tv", .sprite = "w_tv", .radius = 10, .height = 8, .message = TXT_NONE },
+    { .name = "w_cone", .sprite = "w_cone", .radius = 6, .height = 10, .message = TXT_NONE },
+    { .name = "w_hydrant", .sprite = "w_hydrant", .radius = 7, .height = 24, .message = TXT_NONE },
+    { .name = "w_plant", .sprite = "w_plant", .radius = 13, .height = 15, .message = TXT_NONE },
+    { .name = "w_crate", .sprite = "w_crate", .radius = 15, .height = 9, .message = TXT_NONE },
+    { .name = "w_guitar", .sprite = "w_guitar", .radius = 7, .height = 11, .message = TXT_NONE },
+    { .name = "w_newsbox", .sprite = "w_newsbox", .radius = 9, .height = 13, .message = TXT_NONE },
+    { .name = "w_flamingo", .sprite = "w_flamingo", .radius = 10, .height = 16, .message = TXT_NONE },
+    { .name = "w_drums", .sprite = "w_drums", .radius = 18, .height = 18, .message = TXT_NONE },
+    { .name = "w_cooler", .sprite = "w_cooler", .radius = 11, .height = 29, .message = TXT_NONE },
     /* Monsters */
     { .name = "zombie", .sprite = "zom_idle1_0", .radius = 20, .height = 56,
       .flags = MF_SOLID | MF_SHOOTABLE, .score = 100, .message = TXT_NONE,
@@ -293,6 +320,13 @@ mobj_t *p_spawn_mobj(fixed_t x, fixed_t y, const mobjinfo_t *info)
     int sprite = -1;
     if (info->sprite && (sprite = r_sprite_num(info->sprite)) < 0)
         return NULL;
+    if (info->breaks) {
+        /* Its wreck is read now too, not in the middle of a fight. */
+        char wreck[24];
+        snprintf(wreck, sizeof wreck, "w_%s", info->name);
+        if (r_sprite_num(wreck) < 0)
+            return NULL;
+    }
     mobj_t *mo = z_calloc(1, sizeof *mo);
     if (!mo)
         return NULL;
@@ -539,6 +573,7 @@ void p_check_secret(player_t *pl)
     pl->message = T(TXT_SECRET_FOUND);
     pl->message_tics = 3 * 35;
     sound_start(NULL, SFX_SECRET);
+    frankie_say(VOICE_SECRET);
 }
 
 const char *p_setup_level(const char *map, const player_stats_t *carry)
@@ -655,6 +690,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     leveltime = 0;
     rndseed = 0;
     level_exited = false;
+    frankie_reset();
     player.stats = carry ? *carry : p_new_game_stats();
     memset(player.cards, 0, sizeof player.cards); /* keycards don't carry over */
     player.invulntics = INVULN_TICS;

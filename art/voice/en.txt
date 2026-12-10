@@ -1,0 +1,66 @@
+# What Frankie says, in English. One line each: id: words
+#
+# The recording of each line is data/sounds/vo_<id>.wav. For another language,
+# copy this file to art/voice/<code>.txt, translate the words (keep the ids),
+# record them, and put the recordings in data/lang/<code>/sounds/ under the
+# same file names. A line without a recording in a language is heard in English.
+#
+# Voice: ElevenLabs "Jacob L. - Action Hero & Adventure"
+# (g7S4FQ2DWsoSDG2djJf4), model eleven_v4.
+
+# Picking up a weapon for the first time
+shotgun: Say hello to both barrels.
+smg: Now we're talking. Fast.
+launcher: Grenades. My love language.
+plasma: Oh, mama. Come to Frankie.
+
+# Picking up a power-up
+berserk: Now I'm really mad!
+lifeforce: I feel brand new.
+
+# Finding a secret
+secret1: Thought you could hide that from me?
+secret2: Jackpot.
+secret3: Sneaky. I like it.
+
+# Three or more kills in quick succession
+spree1: Who's next?
+spree2: Clean-up on aisle three.
+spree3: I should charge by the head.
+
+# Smashing the scenery
+smash1: I never liked that thing.
+smash2: Put it on my tab.
+smash3: No refunds.
+
+# Badly hurt
+hurt1: I've had worse Mondays.
+hurt2: Just a flesh wound. A big one.
+
+# Starting a level
+start1: Let's get this over with. I've got a date.
+start2: Frankie's here. Hide your demons.
+start3: Another day, another nightmare.
+start4: Knock knock. It's pest control.
+start5: I smell trouble. And old pizza.
+start6: Okay, who ordered the beating?
+start7: This place needs a decorator. Or a bomb.
+start8: I'm not lost. I'm exploring.
+start9: Smile, boys. Daddy's home.
+start10: Five minutes, tops. Then tacos.
+
+# Finishing a level
+done1: Too easy.
+done2: And that's how it's done.
+done3: Next!
+done4: I'd leave a tip, but the service was terrible.
+done5: Somebody else can mop that up.
+done6: That was fun. Let's never do it again.
+done7: One down. My feet are killing me.
+done8: You're welcome.
+done9: Frankie one, demons zero.
+done10: Now, where's my paycheck?
+
+# The final boss: seeing it, and killing it
+boss: You're even uglier than I imagined.
+bossdead: And stay down.

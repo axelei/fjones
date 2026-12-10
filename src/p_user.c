@@ -1,5 +1,6 @@
 /* Player movement and the per-tic update. */
 
+#include "frankie.h"
 #include "play.h"
 #include "sound.h"
 
@@ -230,5 +231,6 @@ void p_ticker(const ticcmd_t *cmd)
         player.message = NULL;
     if (player.stats.cheated)
         player.stats.score = 0;
+    frankie_tick();
     sound_update();
 }

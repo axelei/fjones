@@ -145,8 +145,8 @@ choose, Esc goes back.
   entering it.
 - **Options**: **Video setup** (below), **Controls**, language and **Sound
   setup**: music device and volume, sound effects on or off, their volume,
-  how many play at once, mixing rate and stereo. They are kept in
-  `FJONES.CFG`.
+  how many play at once, mixing rate, stereo, and whether Frankie talks.
+  They are kept in `FJONES.CFG`.
 - **Help** and **Story** are pages of text that scroll (Up/Down,
   PgUp/PgDn, Home/End).
 - **Quit** asks with one of 16 taunts, as Doom did (`quit.01`-`quit.16`
@@ -242,7 +242,7 @@ its own samples, any 1 MB file does for testing.
 Guns, the knife, doors, lifts, switches, buttons and moving floors, pickups, the barrels, the player's grunts,
 the zombie's, the cop's, the zombie dog's, the gazer's, the cyborg's and the beast's voices (sighting, growling or radio chatter
 while hunting, attacking, pain, death), the beast's claws and spitting, the energy ball's, the plasma bolt's and the acid's bursts,
-treasure, the teleporters, plus the menu and more: 81 sounds in
+treasure, the teleporters, smashed scenery, plus the menu and more: 84 sounds in
 `data/sounds/`, generated with ElevenLabs' sound-effects model and trimmed
 to game length. Any 8- or 16-bit WAV dropped there is packed, converted to
 22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all of
@@ -266,6 +266,26 @@ can do:
 
 On a 486, 11 kHz and a few channels leave the most time for drawing.
 
+## Frankie's remarks
+
+Frankie has something to say at the start of every level and when he
+finishes one (ten lines for each, taken in turn), and now and then in
+between: on picking up a weapon for the first time or a power-up, finding a
+secret, killing three in a row, smashing the scenery, getting badly hurt,
+and meeting (and finishing) the boss. He doesn't talk all the time, and
+Options > Sound setup can shut him up.
+
+Everything he says is written down in [`art/voice/en.txt`](art/voice/en.txt)
+and [`art/voice/es.txt`](art/voice/es.txt), one line each with its name. The
+recordings (ElevenLabs voices) are `data/sounds/vo_<name>.wav` in English
+and `data/lang/es/sounds/vo_<name>.wav` in Spanish. To add a language,
+translate `en.txt` into `art/voice/<code>.txt` and put its recordings in
+`data/lang/<code>/sounds/` under the same names; a line without one is heard
+in English.
+
+They are packed at 11 kHz and not kept in memory: each is read from disk
+when he says it, into a buffer of about 40 KB.
+
 ## Language
 
 The game is in English and Spanish. Options > Language switches between
@@ -283,6 +303,7 @@ src/
   zone.c          memory for the level, in one block
   music.c         plays the MIDI songs
   sound.c         mixes the sound effects
+  frankie.c       when Frankie speaks, and which line
   game.c          title, levels, intermission and win screens, input,
                   settings, the saves behind the menu
   menu.c          main menu, load/save slots, options, help and story pages
@@ -920,6 +941,14 @@ tilted towards the middle of the first thing that can be hurt along its
 line, if one can be seen, so short targets like barrels are hit too.
 Monsters' shots are aimed the same way, at the player's direction: a
 barrel standing in between takes the bullet.
+
+Some of the scenery can be smashed: TVs, water coolers, crates, neon
+flamingos, hydrants, newspaper boxes, trash cans, potted plants, drum kits,
+guitars, traffic cones and tombstones. It bursts and leaves wreckage that
+can be walked over. Auto-aim picks it only when there is nothing alive
+behind it, doors and conveyor floors ignore it, and blasts break it without
+throwing it around, so it can't end up in the way. Saved games keep what
+has been broken.
 
 Barrels have 20 health. A barrel shot to nothing (by anyone) blows up 3
 tics later in a fireball (`boom1-5`): the blast hurts everything that can

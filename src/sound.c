@@ -103,6 +103,10 @@ static const sfx_def_t defs[NUM_SFX] = {
     [SFX_SECRET]         = { "secret",         110, 110 },
     [SFX_WALL_BREAK]     = { "wall_break",     100, 120 },
     [SFX_TELEPORT]       = { "teleport",       100, 110 },
+    [SFX_BREAK_GLASS]    = { "break_glass",    72,  115 },
+    [SFX_BREAK_WOOD]     = { "break_wood",     72,  115 },
+    [SFX_BREAK_METAL]    = { "break_metal",    72,  115 },
+    [SFX_VOICE]          = { "",               125, 128 }, /* no sample of its own */
     [SFX_GLAUNCHER]      = { "glauncher",      64,  115 },
     [SFX_GLAUNCHER_LOAD] = { "glauncher_load", 64,  90 },
     [SFX_GRENADE_BOUNCE] = { "grenade_bounce", 60,  95 },
@@ -147,6 +151,10 @@ static bool detected, have_device;
 static plat_sound_caps_t caps;
 static unsigned start_count;
 static uint32_t rng_state = 0x1234567u;
+/* The spoken lines are too much to keep in memory: the one being said is
+   read into this, which holds the longest. */
+static uint8_t *voice_buf;
+static uint32_t voice_size;
 
 /* --- the mixer (audio thread or interrupt) ------------------------------------------ */
 
@@ -359,18 +367,33 @@ void sound_configure(bool on, int rate, bool stereo, int channels_wanted, int vo
     }
 }
 
+static void init_voice(void)
+{
+    for (int i = 0; i < pak_count(); i++)
+        if (strstr(pak_name(i), "sounds/vo_") && pak_entry_size(i) > voice_size)
+            voice_size = pak_entry_size(i);
+    voice_buf = voice_size ? malloc(voice_size) : NULL;
+    if (voice_buf)
+        plat_sound_lock_memory(voice_buf, voice_size);
+}
+
 void sound_init(bool on, int rate, bool stereo, int channels_wanted, int volume)
 {
     plat_sound_lock_memory(channels, sizeof channels);
     plat_sound_lock_memory(acc, sizeof acc);
     plat_sound_lock_memory(samples, sizeof samples);
     load_samples();
+    init_voice();
     sound_configure(on, rate, stereo, channels_wanted, volume);
 }
 
 void sound_shutdown(void)
 {
     close_output();
+    samples[SFX_VOICE].data = NULL; /* it is voice_buf */
+    free(voice_buf);
+    voice_buf = NULL;
+    voice_size = 0;
     for (int i = 0; i < NUM_SFX; i++) {
         free(samples[i].data);
         samples[i].data = NULL;
@@ -488,6 +511,31 @@ void sound_start(const mobj_t *origin, sfx_id id)
 void sound_start_at(const void *key, fixed_t x, fixed_t y, sfx_id id)
 {
     start(key, NULL, true, x, y, id);
+}
+
+void sound_say(const char *line)
+{
+    if (!open_now || !voice_buf || master == 0)
+        return;
+    char name[48];
+    snprintf(name, sizeof name, "sounds/vo_%s.snd", line);
+    int index = pak_find(name);
+    if (index < 0 || pak_entry_size(index) < 8 || pak_entry_size(index) > voice_size)
+        return;
+    /* The mixer must not be playing the buffer while it is filled. */
+    plat_sound_lock();
+    for (int i = 0; i < SOUND_CHANNELS_MAX; i++)
+        if (channels[i].s == &samples[SFX_VOICE])
+            channels[i].s = NULL;
+    plat_sound_unlock();
+    if (!pak_read(index, voice_buf))
+        return;
+    uint32_t len = (uint32_t)(voice_buf[4] | voice_buf[5] << 8 | voice_buf[6] << 16 |
+                              (uint32_t)voice_buf[7] << 24);
+    if (len > pak_entry_size(index) - 8)
+        len = pak_entry_size(index) - 8;
+    samples[SFX_VOICE] = (sample_t){ voice_buf, len, voice_buf[0] | voice_buf[1] << 8 };
+    start(&samples[SFX_VOICE], NULL, false, 0, 0, SFX_VOICE);
 }
 
 void sound_forget_origin(const mobj_t *origin)

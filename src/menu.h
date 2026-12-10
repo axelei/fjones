@@ -80,6 +80,7 @@ typedef struct {
     int sound_channels; /* sounds at once, 1..SOUND_CHANNELS_MAX */
     int sound_rate;    /* mixing rate: one of sound_rates (sound.h) */
     bool sound_stereo;
+    bool frankie;      /* Frankie's spoken remarks */
     int resolution;    /* resolution_t (platform.h) */
     int hud_scale;     /* UI_SCALE_* (gfx.h) */
     bool mouse;        /* turn and shoot with the mouse */

@@ -305,11 +305,13 @@ bool p_change_sector(sector_t *sec)
             mo->z = mo->floorz;
         if (mo->z + mo->height > mo->ceilingz)
             mo->z = mo->ceilingz - mo->height;
-        /* Only the living (and barrels) stop it, and only those it is
+        /* Only the living (and barrels) stop it, not scenery that can be
+           smashed, and only those it is
            squeezing: not an item or prop, not something next door that was
            tight already, or doors and floors there would never move. */
         fixed_t left_over = mo->ceilingz - mo->floorz;
-        if (left_over < mo->height && left_over < room && (mo->flags & MF_SHOOTABLE) && in_sector(mo, sec)) {
+        if (left_over < mo->height && left_over < room && (mo->flags & MF_SHOOTABLE) &&
+            !(mo->flags & MF_BREAKABLE) && in_sector(mo, sec)) {
             fits = false;
             if (num_squeezed < MAX_CRUSHED)
                 squeezed[num_squeezed++] = mo;

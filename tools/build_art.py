@@ -746,7 +746,25 @@ def build_decals():
     return count
 
 
+# What is left of the props that can be smashed (art/props/wreck/), saved as
+# w_<name>.png and shrunk by as much as the whole prop is.
+WRECKS = ("tv", "cooler", "crate", "flamingo", "hydrant", "newsbox", "trashcan",
+          "plant", "drums", "guitar", "cone", "tombstone")
+
+
+def build_wrecks():
+    for name in WRECKS:
+        whole = Pic.load(ART / "props" / f"{name}.png").bbox()
+        pic = Pic.load(ART / "props" / "wreck" / f"{name}.png")
+        pic = pic.crop(*pic.bbox())
+        height = PROPS[name]
+        if height:
+            pic = scaled(pic, max(1, round(pic.h * height / (whole[3] - whole[1]))))
+        pic.save(DATA / "sprites" / f"w_{name}.png")
+
+
 def build_props():
+    build_wrecks()
     for name, height in PROPS.items():
         pic = Pic.load(ART / "props" / f"{name}.png")
         pic = pic.crop(*pic.bbox())

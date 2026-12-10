@@ -47,6 +47,7 @@ onto black.
                               brightness among the "strong" (or, for a
                               greyer one, "weak") hues; the rest kept as is
     maps/*.json     -> .map   see tools/mapbuild.py
+    sounds/vo_*.wav -> .snd   as below, but at 11025 (spoken lines)
     sounds/*.wav    -> .snd   u16 sample rate (22050), u16 0, u32 length,
                               then 8-bit unsigned mono samples. PCM WAV of
                               8 or 16 bits, any rate (resampled to 22050),
@@ -580,10 +581,12 @@ def convert_lang(path, ctx):
 
 
 SOUND_RATE = 22050
+VOICE_RATE = 11025  # vo_*.wav, spoken lines: half the size to read as one plays
 
 
 def convert_snd(path, ctx):
     import wave
+    target = VOICE_RATE if path.stem.lower().startswith("vo_") else SOUND_RATE
     try:
         with wave.open(str(path), "rb") as w:
             channels, width, rate = w.getnchannels(), w.getsampwidth(), w.getframerate()
@@ -600,16 +603,16 @@ def convert_snd(path, ctx):
         scale = 256
     mono = [sum(values[i:i + channels]) / channels / scale
             for i in range(0, len(values) - channels + 1, channels)]
-    if rate != SOUND_RATE and mono:
+    if rate != target and mono:
         # Linear interpolation; going down, a moving average first so
         # what's above the new Nyquist doesn't fold back.
-        if rate > SOUND_RATE:
-            k = max(1, round(rate / SOUND_RATE))
+        if rate > target:
+            k = max(1, round(rate / target))
             mono = [sum(mono[max(0, i - k + 1):i + 1]) / min(k, i + 1) for i in range(len(mono))]
-        n = int(len(mono) * SOUND_RATE / rate)
+        n = int(len(mono) * target / rate)
         out_vals = []
         for j in range(n):
-            t = j * rate / SOUND_RATE
+            t = j * rate / target
             i = int(t)
             f = t - i
             a = mono[min(i, len(mono) - 1)]
@@ -617,7 +620,7 @@ def convert_snd(path, ctx):
             out_vals.append(a + (b - a) * f)
         mono = out_vals
     out = bytes(max(0, min(255, int(round(v)) + 128)) for v in mono)
-    return struct.pack("<HHI", SOUND_RATE, 0, len(out)) + out
+    return struct.pack("<HHI", target, 0, len(out)) + out
 
 
 def converter_for(rel):

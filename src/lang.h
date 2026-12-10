@@ -103,6 +103,7 @@
     X(TXT_OPT_SOUND_CHANNELS, "options.sound_channels",   "") \
     X(TXT_OPT_SOUND_RATE,     "options.sound_rate",       "") \
     X(TXT_OPT_SOUND_STEREO,   "options.sound_stereo",     "") \
+    X(TXT_OPT_FRANKIE,        "options.frankie",          "") \
     X(TXT_OPT_VIDEO_SETUP,    "options.video_setup",      "") \
     X(TXT_MENU_VIDEO,         "menu.video",               "") \
     X(TXT_OPT_RESOLUTION,     "options.resolution",       "") \

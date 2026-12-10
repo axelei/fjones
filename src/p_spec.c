@@ -105,7 +105,8 @@ static void conveyors(void)
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
         if (!mo->subsector || mo->z > mo->floorz)
             continue;
-        if (!(mo == player.mo || (mo->info->monster && mo->mstate != MS_DEAD) || (mo->flags & MF_SHOOTABLE)))
+        if (!(mo == player.mo || (mo->info->monster && mo->mstate != MS_DEAD) ||
+              ((mo->flags & MF_SHOOTABLE) && !(mo->flags & MF_BREAKABLE))))
             continue;
         const sector_t *sec = mo->subsector->sector;
         if (!sec->scrollx && !sec->scrolly)

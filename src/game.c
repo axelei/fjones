@@ -1,3 +1,4 @@
+#include "frankie.h"
 #include "game.h"
 
 #include <stdio.h>
@@ -84,7 +85,7 @@ static const char *title_note;      /* shown on the title for a while */
 static bool keys_down[KEY_COUNT], keys_pressed[KEY_COUNT];
 static int turnheld;
 
-settings_t settings = { DETAIL_HIGH, false, false, false, MUS_AUTO, 12, true, 12, 4, 11025, true,
+settings_t settings = { DETAIL_HIGH, false, false, false, MUS_AUTO, 12, true, 12, 4, 11025, true, true,
                         RES_320X200, UI_SCALE_INTEGER, true, true, 5, false, false, "" };
 static int screen_res = -1; /* the resolution set, once the screen is up */
 static int saved_res = -1;  /* written instead of settings.resolution, if set */
@@ -295,6 +296,8 @@ static void enter_scene(scene_id id)
     scene = id;
     scene_tick = 0;
     menu_close();
+    if (id == SCENE_INTERMISSION)
+        frankie_level_done();
     play_scene_music();
     fade = 0;
     leaving = false;
@@ -411,6 +414,8 @@ static void load_settings(void)
                 settings.sound_rate = v;
             else if (sscanf(line, "sound_stereo = %d", &v) == 1)
                 settings.sound_stereo = v != 0;
+            else if (sscanf(line, "frankie = %d", &v) == 1)
+                settings.frankie = v != 0;
             else if (sscanf(line, "resolution = %d", &v) == 1 && v >= 0 && v < NUM_RES)
                 settings.resolution = v;
             else if (sscanf(line, "hud_scale = %d", &v) == 1 && v >= 0 && v < UI_SCALE_COUNT)
@@ -478,9 +483,9 @@ void game_apply_settings(void)
                 settings.sound_stereo, saved_res >= 0 ? saved_res : settings.resolution,
                 settings.hud_scale);
         fprintf(f, "mouse = %d\nmouse_look = %d\nmouse_sensitivity = %d\nmouse_invert = %d\n"
-                   "crosshair = %d\n",
+                   "crosshair = %d\nfrankie = %d\n",
                 settings.mouse, settings.mouse_look, settings.mouse_sensitivity,
-                settings.mouse_invert, settings.crosshair);
+                settings.mouse_invert, settings.crosshair, settings.frankie);
         if (settings.language[0])
             fprintf(f, "language = %s\n", settings.language);
         fclose(f);

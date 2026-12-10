@@ -22,6 +22,7 @@
  * close together turns on the other unprovoked.
  */
 
+#include "frankie.h"
 #include "play.h"
 #include "sound.h"
 
@@ -490,6 +491,8 @@ static void go_for(mobj_t *mo, mobj_t *enemy)
     face(mo, enemy);
     set_anim(mo, &mo->info->monster->walk);
     sound_start(mo, (sfx_id)mo->info->monster->sight_sound);
+    if (mo->info->monster->boss && enemy == player.mo)
+        frankie_say(VOICE_BOSS);
 }
 
 static void wake(mobj_t *mo)
@@ -1013,7 +1016,10 @@ void p_run_monsters(void)
 
 static void kill(mobj_t *mo, mobj_t *source)
 {
-    (void)source;
+    if (mo->info->monster->boss)
+        frankie_say(VOICE_BOSSDEAD);
+    else if (source == player.mo)
+        frankie_kill();
     mo->flags &= ~(MF_SOLID | MF_SHOOTABLE);
     mo->mstate = MS_DEAD;
     mo->target = NULL;
@@ -1030,6 +1036,28 @@ static void kill(mobj_t *mo, mobj_t *source)
         if (info)
             p_spawn_mobj(mo->x, mo->y, info);
     }
+}
+
+#define BADLY_HURT 25 /* health: Frankie complains */
+
+/* Scenery shot to bits: the thing turns into its wreck, which can be walked
+   over. */
+static void smash(mobj_t *mo, const mobj_t *source)
+{
+    char name[24];
+    snprintf(name, sizeof name, "w_%s", mo->info->name);
+    const mobjinfo_t *wreck = p_find_mobjinfo(name);
+    sound_start(mo, (sfx_id)mo->info->breaks);
+    p_spawn_effect(mo->x, mo->y, mo->z + mo->height / 2, p_find_mobjinfo("puff"));
+    mo->flags = 0;
+    mo->momx = mo->momy = 0;
+    if (wreck) {
+        mo->info = wreck;
+        mo->height = wreck->height * FRACUNIT;
+        mo->sprite = r_sprite_num(wreck->sprite);
+    }
+    if (source == player.mo)
+        frankie_say(VOICE_SMASH);
 }
 
 void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
@@ -1050,8 +1078,11 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
             player.stats.armor -= saved;
             damage -= saved;
         }
+        bool fine = player.stats.health > BADLY_HURT;
         player.stats.health -= damage;
         player.damagecount += damage;
+        if (fine && player.stats.health <= BADLY_HURT && player.stats.health > 0)
+            frankie_say(VOICE_HURT);
         if (player.damagecount > 100)
             player.damagecount = 100;
         if (player.stats.health <= 0) {
@@ -1065,6 +1096,11 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
         return;
     }
     target->health -= damage;
+    if (target->flags & MF_BREAKABLE) {
+        if (target->health <= 0)
+            smash(target, source);
+        return;
+    }
     if (!target->info->monster) {
         if (target->health <= 0 && (target->flags & MF_EXPLODES)) {
             /* Lit: it blows up when the fuse has burnt. Whoever set it off
@@ -1119,7 +1155,10 @@ static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
         fixed_t thrust = (damage - d) * (FRACUNIT / 8);
         if (mo->x == bomb->x && mo->y == bomb->y)
             an = (angle_t)p_random() << 24; /* right on top: any way */
-        if (!mo->info->monster || !(mo->info->monster->boss || mo->info->monster->turret)) { /* too heavy to move */
+        /* Scenery stays put (it could end up blocking the way), and so do
+           bosses and turrets: too heavy. */
+        if (!(mo->flags & MF_BREAKABLE) &&
+            (!mo->info->monster || !(mo->info->monster->boss || mo->info->monster->turret))) {
             mo->momx += fixed_mul(thrust, finecosine[an >> ANGLETOFINESHIFT]);
             mo->momy += fixed_mul(thrust, finesine[an >> ANGLETOFINESHIFT]);
         }
@@ -1390,8 +1429,8 @@ void p_run_grenades(void)
             /* Lying still: whatever walks into it sets it off, as in Quake. */
             mobj_t *t;
             for (t = mobjs; t; t = t->next)
-                if (t != mo && (t->flags & MF_SHOOTABLE) && (mo->movecount || t != mo->target) &&
-                    touches(mo, t))
+                if (t != mo && (t->flags & MF_SHOOTABLE) && !(t->flags & MF_BREAKABLE) &&
+                    (mo->movecount || t != mo->target) && touches(mo, t))
                     break;
             if (t)
                 grenade_explode(mo);
@@ -1420,7 +1459,7 @@ void p_run_grenades(void)
                                        mo->z + mo->momz / steps, !mo->movecount, &thing, &wall);
             if (r == GM_OK)
                 continue;
-            if (r == GM_THING && (thing->flags & MF_SHOOTABLE)) {
+            if (r == GM_THING && (thing->flags & MF_SHOOTABLE) && !(thing->flags & MF_BREAKABLE)) {
                 grenade_explode(mo); /* a monster, the player or a barrel */
                 break;
             }

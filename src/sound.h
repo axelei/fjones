@@ -35,6 +35,8 @@ typedef enum {
     SFX_DEMON_SIGHT, SFX_DEMON_ACTIVE, SFX_DEMON_ATTACK, SFX_DEMON_PAIN, SFX_DEMON_DEATH,
     SFX_GOBLIN_SIGHT, SFX_GOBLIN_ACTIVE, SFX_GOBLIN_THROW, SFX_GOBLIN_PAIN, SFX_GOBLIN_DEATH,
     SFX_BALL_HIT, SFX_SECRET, SFX_WALL_BREAK, SFX_TELEPORT,
+    SFX_BREAK_GLASS, SFX_BREAK_WOOD, SFX_BREAK_METAL,
+    SFX_VOICE, /* whatever Frankie is saying (sound_say) */
     SFX_GLAUNCHER, SFX_GLAUNCHER_LOAD, SFX_GRENADE_BOUNCE, SFX_GRENADE_EXPLODE,
     SFX_MENU_MOVE, SFX_MENU_CHANGE, SFX_MENU_SELECT, SFX_MENU_BACK, SFX_MENU_OPEN,
     NUM_SFX
@@ -75,6 +77,9 @@ void sound_forget_origin(const struct mobj_s *origin);
 void sound_stop_level(void);
 /* Once per tic in a level: follows moving things and the listener. */
 void sound_update(void);
+/* Says a spoken line, sounds/vo_<line>.snd (the current language's, if it
+   has one), cutting off any other. It is read from disk now. */
+void sound_say(const char *line);
 /* True with a chance of n/256, from a generator of its own, so that sounds
    can be random without changing the game. */
 bool sound_chance(int n);

@@ -1,0 +1,119 @@
+/*
+ * Frankie's remarks (see frankie.h).
+ *
+ * Nothing here touches the game: chance comes from the sound's own dice,
+ * so a level plays the same with him talking or not.
+ */
+
+#include "frankie.h"
+
+#include <stdio.h>
+
+#include "menu.h"
+#include "platform.h"
+#include "play.h"
+#include "sound.h"
+
+#define SPREE_KILLS 3
+#define SPREE_TICS  (2 * 35) /* the longest gap between the kills of a spree */
+
+/* The order of voice_t is also how much a line matters: while one waits to
+   be said, only one at least as far down the list takes its place. */
+static const struct {
+    const char *name; /* of the sound, followed by 1, 2... if there are several */
+    int lines;        /* how many to choose from */
+    int chance;       /* of saying anything, out of 256 */
+    int quiet;        /* seconds that must have passed since his last line */
+    int delay;        /* tics between what happens and the line */
+} voices[NUM_VOICES] = {
+    [VOICE_START]     = { "start",     10, 256, 0, 35 },
+    [VOICE_SMASH]     = { "smash",     3, 80,  20, 18 },
+    [VOICE_SPREE]     = { "spree",     3, 192, 20, 18 },
+    [VOICE_HURT]      = { "hurt",      2, 256, 15, 25 },
+    [VOICE_SECRET]    = { "secret",    3, 256, 4,  30 },
+    [VOICE_SHOTGUN]   = { "shotgun",   1, 256, 2,  18 },
+    [VOICE_SMG]       = { "smg",       1, 256, 2,  18 },
+    [VOICE_LAUNCHER]  = { "launcher",  1, 256, 2,  18 },
+    [VOICE_PLASMA]    = { "plasma",    1, 256, 2,  18 },
+    [VOICE_BERSERK]   = { "berserk",   1, 256, 2,  18 },
+    [VOICE_LIFEFORCE] = { "lifeforce", 1, 256, 2,  18 },
+    [VOICE_BOSS]      = { "boss",      1, 256, 0,  50 },
+    [VOICE_BOSSDEAD]  = { "bossdead",  1, 256, 0,  35 },
+    [VOICE_DONE]      = { "done",      10, 256, 0, 0 },
+};
+
+static int pending = -1;       /* the line waiting to be said */
+static int delay;              /* tics left until then */
+static unsigned silence;       /* tics since his last line */
+static int kills, kill_tics;   /* the spree so far */
+static unsigned said[NUM_VOICES]; /* times, to go through the lines in turn */
+
+/* Says the next of the lines for `what`. */
+static void speak(int what)
+{
+    /* Each run of the game starts somewhere else in the lists. */
+    static bool shuffled;
+    if (!shuffled) {
+        shuffled = true;
+        unsigned seed = plat_ticks_ms() / 16;
+        for (int i = 0; i < NUM_VOICES; i++)
+            said[i] = seed + (unsigned)i;
+    }
+    char line[24];
+    if (voices[what].lines > 1)
+        snprintf(line, sizeof line, "%s%u", voices[what].name,
+                 said[what] % (unsigned)voices[what].lines + 1);
+    else
+        snprintf(line, sizeof line, "%s", voices[what].name);
+    said[what]++;
+    sound_say(line);
+    silence = 0;
+}
+
+void frankie_say(voice_t what)
+{
+    if (!settings.frankie || player.dead || (pending >= 0 && pending > (int)what))
+        return;
+    if (silence < (unsigned)voices[what].quiet * 35)
+        return;
+    if (voices[what].chance < 256 && !sound_chance(voices[what].chance))
+        return;
+    pending = what;
+    delay = voices[what].delay;
+}
+
+void frankie_level_done(void)
+{
+    pending = -1;
+    if (settings.frankie)
+        speak(VOICE_DONE);
+}
+
+void frankie_kill(void)
+{
+    kills++;
+    kill_tics = SPREE_TICS;
+    if (kills == SPREE_KILLS)
+        frankie_say(VOICE_SPREE);
+}
+
+void frankie_tick(void)
+{
+    silence++;
+    if (kill_tics > 0 && --kill_tics == 0)
+        kills = 0;
+    if (leveltime == 1)
+        frankie_say(VOICE_START);
+    if (pending < 0 || --delay > 0)
+        return;
+    if (!player.dead && settings.frankie)
+        speak(pending);
+    pending = -1;
+}
+
+void frankie_reset(void)
+{
+    pending = -1;
+    kills = kill_tics = 0;
+    silence = 60 * 35;
+}

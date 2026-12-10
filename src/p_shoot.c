@@ -182,7 +182,8 @@ static int gather(const mobj_t *shooter, angle_t angle, fixed_t range)
    window that openings narrow, starting 100/160 up and down. A player
    looking up or down only gets help near where they look: 5/32 either
    side. False if there is none, with the slope of the look (level, for
-   anyone else). */
+   anyone else). Scenery that can be smashed is aimed at only by the
+   player, and only when there is nothing alive behind it. */
 static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *slope)
 {
     fixed_t look = shooter == player.mo ? player.pitch : 0;
@@ -195,6 +196,8 @@ static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *sl
     int n = gather(shooter, angle, range);
     fixed_t z0 = shooter->z + SHOOTHEIGHT;
     fixed_t top = look + reach, bottom = look - reach;
+    fixed_t scenery = 0;
+    bool found_scenery = false;
     for (int i = 0; i < n; i++) {
         fixed_t d = fixed_mul(intercepts[i].frac, range);
         if (d < FRACUNIT)
@@ -202,17 +205,17 @@ static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *sl
         const line_t *ld = intercepts[i].line;
         if (ld) {
             if (!ld->backsector || ld->special == SPECIAL_ILLUSORY)
-                return false;
+                break;
             opening_t o = line_opening(ld);
             if (o.range <= 0)
-                return false;
+                break;
             fixed_t b = fixed_div(o.bottom - z0, d), t = fixed_div(o.top - z0, d);
             if (b > bottom)
                 bottom = b;
             if (t < top)
                 top = t;
             if (top <= bottom)
-                return false;
+                break;
             continue;
         }
         const mobj_t *mo = intercepts[i].thing;
@@ -225,10 +228,19 @@ static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *sl
             t = top;
         if (b < bottom)
             b = bottom;
+        if (mo->flags & MF_BREAKABLE) {
+            if (shooter == player.mo && !found_scenery) {
+                scenery = (t + b) / 2;
+                found_scenery = true;
+            }
+            continue;
+        }
         *slope = (t + b) / 2;
         return true;
     }
-    return false;
+    if (found_scenery)
+        *slope = scenery;
+    return found_scenery;
 }
 
 static fixed_t aim_slope(const mobj_t *shooter, angle_t angle, fixed_t range)

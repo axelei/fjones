@@ -24,6 +24,7 @@
 #define MF_MISSILE    0x80 /* flies on until it hits something (energy balls) */
 #define MF_GRENADE    0x100 /* falls, bounces, and blows up on a fuse or on contact */
 #define MF_COUNTITEM  0x200 /* a pickup placed in the map: counts for the items total */
+#define MF_BREAKABLE  0x800 /* scenery that can be smashed (with MF_SHOOTABLE) */
 #define MF_LOBBED     0x400 /* a missile that falls as it flies, like a grenade (acid) */
 
 typedef enum {
@@ -143,6 +144,8 @@ typedef struct {
     int translation; /* drawn with its colours swapped (TR_*, render.h); 0: as drawn */
     bool pulse;      /* its glow throbs (2 s a cycle) instead of staying steady */
     bool hover;      /* shows its anim over and over, bobbing above the floor (teleporters) */
+    int breaks;      /* scenery that can be smashed: the sound it makes
+                        (sfx_id); it turns into the thing "w_<name>" */
 } mobjinfo_t;
 
 /* MS_WINDUP, MS_CHARGE and MS_STUN are the charger's (see monsterinfo_t.charger). */

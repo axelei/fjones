@@ -38,6 +38,7 @@ typedef enum {
     OPT_MUSIC, OPT_MUSIC_VOLUME, OPT_SOUND, OPT_SOUND_VOLUME, OPT_SOUND_CHANNELS, OPT_SOUND_RATE,
     OPT_SOUND_STEREO, OPT_VIDEO_SETUP, OPT_RESOLUTION, OPT_HUD_SCALE, OPT_LANGUAGE,
     OPT_CONTROLS_SETUP, OPT_MOUSE, OPT_MOUSE_LOOK, OPT_SENSITIVITY, OPT_MOUSE_INVERT, OPT_CROSSHAIR,
+    OPT_FRANKIE,
     NUM_OPTIONS
 } option_id;
 
@@ -318,6 +319,7 @@ static void sound_page(void)
         options[numoptions++] = OPT_SOUND_RATE;
         if (sound_can_stereo())
             options[numoptions++] = OPT_SOUND_STEREO;
+        options[numoptions++] = OPT_FRANKIE;
     }
     option = 0;
     state = M_SOUND;
@@ -429,6 +431,9 @@ static void change_option(int dir)
         break;
     case OPT_CROSSHAIR:
         settings.crosshair = !settings.crosshair;
+        break;
+    case OPT_FRANKIE:
+        settings.frankie = !settings.frankie;
         break;
     case OPT_RESOLUTION:
         change_resolution(dir);
@@ -980,6 +985,9 @@ static const char *option_value(option_id id)
     case OPT_SOUND_STEREO:
         on = settings.sound_stereo;
         break;
+    case OPT_FRANKIE:
+        on = settings.frankie;
+        break;
     case OPT_LANGUAGE:
         return T(TXT_LANGUAGE_NAME);
     default:
@@ -996,14 +1004,14 @@ static void draw_options(void)
         TXT_OPT_SOUND_CHANNELS, TXT_OPT_SOUND_RATE, TXT_OPT_SOUND_STEREO, TXT_OPT_VIDEO_SETUP,
         TXT_OPT_RESOLUTION, TXT_OPT_HUD_SCALE, TXT_OPT_LANGUAGE, TXT_OPT_CONTROLS_SETUP,
         TXT_OPT_MOUSE, TXT_OPT_MOUSE_LOOK, TXT_OPT_SENSITIVITY, TXT_OPT_MOUSE_INVERT,
-        TXT_OPT_CROSSHAIR
+        TXT_OPT_CROSSHAIR, TXT_OPT_FRANKIE
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;
     /* The sound and controls pages have more rows: closer together, so
        they fit above the status bar. */
-    int step = numoptions > 5 ? 16 : ITEM_STEP;
-    int y = numoptions > 5 ? 52 : 64;
+    int step = numoptions > 7 ? 15 : numoptions > 5 ? 16 : ITEM_STEP;
+    int y = numoptions > 7 ? 47 : numoptions > 5 ? 52 : 64;
     draw_heading(24, state == M_SOUND ? TXT_MENU_SOUND
                      : state == M_VIDEO ? TXT_MENU_VIDEO
                      : state == M_CONTROLS ? TXT_MENU_CONTROLS : TXT_MENU_OPTIONS);

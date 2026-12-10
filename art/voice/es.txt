@@ -1,0 +1,59 @@
+# Lo que dice Frankie, en español. Una frase por línea: id: texto
+# (see en.txt for how this works)
+
+# Al coger un arma por primera vez
+shotgun: Saluda a los dos cañones.
+smg: Esto ya es otra cosa. Rapidito.
+launcher: Granadas. Así demuestro mi cariño.
+plasma: Madre mía. Ven con Frankie.
+
+# Al coger un poder
+berserk: ¡Ahora sí que me he cabreado!
+lifeforce: Estoy como nuevo.
+
+# Al encontrar un secreto
+secret1: ¿Creíais que no lo iba a encontrar?
+secret2: Premio gordo.
+secret3: Qué escondidito. Me gusta.
+
+# Tres bajas o más seguidas
+spree1: ¿Quién es el siguiente?
+spree2: Que pasen la fregona por el pasillo tres.
+spree3: Debería cobrar por cabeza.
+
+# Al destrozar el decorado
+smash1: Nunca me gustó ese trasto.
+smash2: Apúntalo en mi cuenta.
+smash3: No se admiten devoluciones.
+
+# Malherido
+hurt1: He tenido lunes peores.
+hurt2: Es solo un rasguño. Uno gordo.
+
+# Al empezar un nivel
+start1: Acabemos pronto, que tengo una cita.
+start2: Ha llegado Frankie. Esconded a vuestros demonios.
+start3: Otro día, otra pesadilla.
+start4: Toc, toc. Control de plagas.
+start5: Huele a problemas. Y a pizza rancia.
+start6: A ver, ¿quién ha pedido una paliza?
+start7: Este sitio necesita un decorador. O una bomba.
+start8: No me he perdido. Estoy explorando.
+start9: Sonreíd, chicos. Papá ya está en casa.
+start10: Cinco minutos como mucho. Y luego, unas bravas.
+
+# Al terminar un nivel
+done1: Demasiado fácil.
+done2: Y así es como se hace.
+done3: ¡Siguiente!
+done4: Dejaría propina, pero el servicio ha sido pésimo.
+done5: Que lo friegue otro.
+done6: Ha sido divertido. No lo repitamos nunca.
+done7: Uno menos. Los pies me están matando.
+done8: De nada.
+done9: Frankie uno, demonios cero.
+done10: ¿Y ahora quién me paga a mí?
+
+# El jefe final: al verlo y al matarlo
+boss: Eres aún más feo de lo que imaginaba.
+bossdead: Y ahí te quedas.
