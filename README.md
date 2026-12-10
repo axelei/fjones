@@ -1,11 +1,57 @@
 # Frankie Jones 3D
 
+![Frankie Jones 3D](docs/images/title.png)
+
 **Frankie Jones 3D** is a first-person 3D game in 320x200 and 256 colors for MS-DOS, Windows, Linux
 and macOS, with a Doom-style BSP software renderer. The target machine is a
 486DX with 8 MB of RAM and VLB graphics. In the code, files and executables
 it goes by the short name `fjones` (`FJONES.EXE` on DOS).
 
+It has 32 levels in eight themed wings, a dozen kinds of monster and a final
+boss, six weapons, its own soundtrack, and is in English and Spanish.
+
+## Screenshots
+
+From the Windows version at 800x600.
+
+| | |
+|---|---|
+| ![Screenshot](docs/images/shot1.png) | ![Screenshot](docs/images/shot2.png) |
+| ![Screenshot](docs/images/shot3.png) | ![Screenshot](docs/images/shot4.png) |
+| ![Screenshot](docs/images/shot5.png) | ![Screenshot](docs/images/shot6.png) |
+
+## Download and play
+
+Get the package for your system from the
+[Releases page](https://github.com/axelei/fjones/releases), unpack it and run
+the game:
+
+| System | Package | Run |
+|---|---|---|
+| Windows | `fjones-<ver>-windows.zip` | `fjones.exe` |
+| Linux | `fjones-<ver>-linux.tar.gz` | `./fjones` |
+| macOS | `fjones-<ver>-macos.tar.gz` | `Frankie Jones 3D.app` (see below) |
+| MS-DOS, 486DX or better | `fjones-<ver>-dos.zip` | `FJONES` |
+| MS-DOS, Pentium or better | `fjones-<ver>-dos-pentium.zip` | `FJONES` |
+
+### Opening it on macOS
+
+The app isn't signed with an Apple developer certificate, so recent versions
+of macOS refuse to open it, saying that it is damaged or that it can't be
+checked for malware. Remove the quarantine mark that macOS puts on
+downloads: open Terminal, go to the folder you unpacked it in, and run
+
+```sh
+xattr -dr com.apple.quarantine "Frankie Jones 3D.app"
+```
+
+Then open it as usual. (You can also type `xattr -dr com.apple.quarantine `,
+with the space at the end, and drag the app onto the Terminal window.) This
+is needed once for each version you download.
+
 ## Quick start
+
+To build it from source:
 
 ```bat
 scripts\run.cmd            :: Windows: build and play
@@ -101,6 +147,8 @@ choose, Esc goes back.
   setup**: music device and volume, sound effects on or off, their volume,
   how many play at once, mixing rate and stereo. They are kept in
   `FJONES.CFG`.
+- **Help** and **Story** are pages of text that scroll (Up/Down,
+  PgUp/PgDn, Home/End).
 - **Quit** asks with one of 16 taunts, as Doom did (`quit.01`-`quit.16`
   in the language files); Enter quits, Esc stays.
 - **Controls**: always run, mouse on or off, mouse look, sensitivity (1-10),
@@ -139,13 +187,14 @@ the game asks to keep it and goes back to the previous one after 10
 seconds, or on Esc, so a mode the monitor can't show is never kept.
 VESA modes use the linear framebuffer when the card offers one, otherwise
 64 KB banks.
-- **Help** and **Story** are pages of text that scroll (Up/Down,
-  PgUp/PgDn, Home/End).
+
+### Saved games and settings
 
 Saves (`FJSAVE0.SAV`..`FJSAVE5.SAV`, `FJAUTO.SAV`) and `FJONES.CFG` go in
 the user's data folder (`%APPDATA%\Frankie Jones 3D` on Windows,
-`~/.local/share/Frankie Jones 3D` on Linux), and next to `FJONES.EXE` on
-DOS. Saves are the same on every system and can be copied between them.
+`~/.local/share/Frankie Jones 3D` on Linux,
+`~/Library/Application Support/Frankie Jones 3D` on macOS), and next to
+`FJONES.EXE` on DOS. Saves are the same on every system and can be copied between them.
 
 ## Music
 
@@ -154,9 +203,11 @@ levels and the ending: 90's rock, from the title's Duke-style blast to
 slow doom riffs, about two hours in all (a song for each of the 32 levels:
 the first 15 and the last written by hand, 16-31 built from a style per wing). They are General MIDI files in
 `data/music/`, written by `tools/compose_music.py` (a small riff and drum
-notation in Python; run it to regenerate them).
+notation in Python; run it to regenerate them). Each file carries its title (a
+level's song has the level's name), the game's name, the composer and the
+copyright, which MIDI players show.
 
-The song is played by whatever the machine has. Options > Music picks one;
+The song is played by whatever the machine has. Options > Sound setup picks one;
 AUTO takes the first one found, in this order:
 
 | System | Devices |
@@ -191,7 +242,7 @@ its own samples, any 1 MB file does for testing.
 Guns, the knife, doors, lifts, switches, buttons and moving floors, pickups, the barrels, the player's grunts,
 the zombie's, the cop's, the zombie dog's, the gazer's, the cyborg's and the beast's voices (sighting, growling or radio chatter
 while hunting, attacking, pain, death), the beast's claws and spitting, the energy ball's, the plasma bolt's and the acid's bursts,
-treasure, the teleporters, plus the menu: 69 sounds in
+treasure, the teleporters, plus the menu and more: 81 sounds in
 `data/sounds/`, generated with ElevenLabs' sound-effects model and trimmed
 to game length. Any 8- or 16-bit WAV dropped there is packed, converted to
 22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all of
@@ -229,6 +280,9 @@ that run, e.g. `fjones -lang es` or `FJONES -lang en`.
 ```
 src/
   main.c          fixed-timestep loop
+  zone.c          memory for the level, in one block
+  music.c         plays the MIDI songs
+  sound.c         mixes the sound effects
   game.c          title, levels, intermission and win screens, input,
                   settings, the saves behind the menu
   menu.c          main menu, load/save slots, options, help and story pages
@@ -265,6 +319,8 @@ src/
   platform/
     plat_sdl3.c   Windows, Linux, macOS (SDL3)
     plat_dos.c    MS-DOS (DJGPP): VGA mode 13h, INT 9 keyboard, uclock timer
+    mus_*.c       music devices (SoundFont, Windows MIDI; AWE32, OPL, MPU-401)
+    snd_*.c       sound output (SDL; Sound Blaster)
 data/             game resources, packed into DATA.PAK at build time
 art/              sources that tools/build_art.py turns into data/ (faces,
                   weapons, props), and the program icon (art/icon/)
@@ -274,7 +330,11 @@ tools/
   mkpak.py        the packer and converters
   mapbuild.py     level compiler: sector polygons to lines and BSP
   levelpreview.py             draws a level as a PNG plan with coordinates (not kept in git)
-  levelgen/          the level generator (generate.py, build.py, themes.py, check.py...)
+  wad2json.py     converts a Doom-format map to a level (wadtex.py: its textures)
+  levelgen/       makes the levels: converting, filling, checking, decorating
+  compose_music.py         writes the songs (data/music/*.mid)
+  build_awe_bank.py        cuts the AWE32 bank from the SoundFont
+  make_sounds.py           synthesises stand-in sound effects
   gen_placeholder_art.py   generates the palette and placeholder art
   build_art.py             builds faces, weapon frames and props from art/
   build_icon.py            builds res/fjones.ico and res/fjones.icns
@@ -296,33 +356,31 @@ render half or a quarter of the columns and widen each pixel.
 
 ### Performance
 
-Rendering time per frame on DOSBox-X's 486DX2-66 profile
-(`scripts/dosbox-486.conf`) in the example level, plain C so far:
+Measured in DOSBox-X with `-bench` (below): a full turn at the start of the
+first level, plain C so far. Each figure is drawing + copying to the screen,
+and the frames per second that gives.
+
+On the 486DX2-66 profile (`scripts/dosbox-486.conf`), at 320x200:
 
 | Detail | ms per frame | frames per second |
 |--------|--------------|-------------------|
-| high   | 40-44        | ~23               |
-| low    | 21-23        | ~45               |
-| potato | 12-14        | ~75               |
+| high   | 45 + 12      | ~17               |
+| low    | 28 + 15      | ~23               |
+| potato | 19 + 10      | ~34               |
 
-The DOS build waits for vertical retrace before copying a frame, so the
-displayed rate snaps to 70/n (35, 23.3, 17.5, ...).
-
-With `-bench` (below), turning a full circle at the start of the first
-level, the 486 profile gives 48 ms at high detail, 28 ms at low and 19 ms at
-potato for 320x200. On `scripts/dosbox-pentium.conf` (Pentium 133, PCI
-S3 Trio64V+), drawing and copying to the screen:
+On the Pentium 133 profile (`scripts/dosbox-pentium.conf`, PCI S3 Trio64V+):
 
 | Resolution | high | low | potato |
 |------------|------|-----|--------|
-| 320x200    | 20 + 8 ms, ~34 fps | | |
-| 320x240    | 24 + 10 ms, ~29 fps | 15 + 19 ms | |
-| 640x400    | 75 + 12 ms, ~11 fps | | |
-| 640x480    | 88 + 12 ms, ~9 fps | 52 + 8 ms, ~16 fps | 36 + 7 ms, ~23 fps |
-| 800x600    | 132 + 11 ms, ~6 fps | 75 + 11 ms, ~11 fps | 49 + 9 ms, ~17 fps |
+| 320x200    | 17 + 12 ms, ~34 fps | 10 + 4 ms, ~68 fps | 7 + 8 ms, ~68 fps |
+| 320x240    | 20 + 14 ms, ~29 fps | 12 + 21 ms, ~29 fps | 8 + 9 ms, ~58 fps |
+| 640x400    | 70 + 13 ms, ~11 fps | 44 + 14 ms, ~17 fps | 30 + 13 ms, ~23 fps |
+| 640x480    | 83 + 11 ms, ~10 fps | 51 + 8 ms, ~17 fps | 34 + 9 ms, ~23 fps |
+| 800x600    | 124 + 14 ms, ~7 fps | 72 + 14 ms, ~11 fps | 46 + 11 ms, ~17 fps |
 
 So the higher resolutions want a fast Pentium or better, and low or potato
-detail.
+detail. The DOS build waits for vertical retrace before copying a frame, so
+the frame rate moves in steps (70/n at 320x200: 70, 35, 23.3, 17.5, ...).
 
 ### Developer options
 
@@ -563,7 +621,7 @@ shaded in each font's style). Both keep existing glyphs unless run with
 
 ### Levels
 
-The game has `NUM_LEVELS` levels (16, set in `src/game.h`), played in order:
+The game has 32 levels (`NUM_LEVELS` in `src/game.h`), played in order:
 `data/maps/level01.json` to `level32.json`. Each level ends when the player
 uses (Space/E) the `exit` thing, a terminal; then a summary screen shows
 health, score, the share of the level's enemies killed and of its treasure
@@ -577,13 +635,13 @@ between levels. At startup only each level's name is read (from the
 map's header); `-checkmaps` loads every level to report a missing or broken
 map.
 
-There are 32 levels, a steady climb in size from level 1 (medium) to level 31
-(the largest), with level 32 the finale: it has the boss, the demon, and
-killing it ends the game. They come in eight themed wings of four (a strip
+They climb in size from level 1 to level 31, and level 32 is the finale: it
+has the only boss, the demon, and killing it ends the game. They come in eight
+themed wings of four (a strip
 mall, an arcade, a shopping mall, a TV studio, a dot-com office, a rave
 warehouse, a drive-in and waterpark, the Core bunker).
 
-Levels 1-31 are the other way round: their *geometry* (rooms, outdoor areas,
+The *geometry* of levels 1-31 (rooms, outdoor areas,
 caves, stairs, lifts, doors, switches, teleporters, scrolling walls) comes from the
 maps of freely licensed community WADs from the idgames archive (CC BY, CC BY-SA or
 "authors may use as a base"; the source map, authors and license of each level are in
@@ -607,10 +665,17 @@ to the exit. `levelgen/fit.py` moves monsters that don't fit where the original 
 and any that could see the player's start to the nearest spot out of sight. It also adds
 any weapon met by that level which the map would otherwise lack.
 
-All 32 are made by `tools/levelgen/` (`python tools/levelgen/generate.py`
-writes `data/maps/level01.json` .. `level32.json`; give level numbers to
-make only those, `--preview` to draw their plans too). Each level comes from
-its number alone (a fixed seed), so a rerun gives the same maps; edit the
+Last, `levelgen/decorate.py` gives each level its looks, by its wing's theme: up to 90
+wall decals, a mix of scenery objects instead of the same few, and more of them against
+the walls of levels that have little (never leaving less room than the player needs to
+pass). Both generators run it. It can also be run on maps already made
+(`python tools/levelgen/decorate.py`, `--out DIR` to try it on copies); a map it has
+done is left alone.
+
+Level 32 comes from the generator, `python tools/levelgen/generate.py 32`.
+It can make any level from its number (`--preview` draws the plan too), but
+**without a number it writes all 32, replacing the converted ones**. Each
+comes from its number alone (a fixed seed), so a rerun gives the same map; edit the
 curve in `tools/levelgen/themes.py` (size, monsters, secrets, gates, the look of
 each wing) and the rules in `build.py`. How a level is made: the map is cut
 by BSP into cells, each holding a room (rectangle, L, cross, octagon, or a
@@ -759,7 +824,9 @@ while it is on, and the wall is pegged to the floor so the panel stays at
 chest height. Floors and ceilings move one unit a tic, waiting while
 something is in the way. Saved games keep each switch and button as it was.
 
-Decals are pictures over a wall: cracks, stains, signs, the switches. An
+Decals are pictures over a wall: cracks, stains, signs, the switches. The
+cracks mean a wall that a blast can bring down, so they are used for nothing
+else. An
 edge's `"decals"` lists them (or gives one):
 
 ```json
@@ -799,7 +866,7 @@ docstring of `tools/mapbuild.py` for all options.
 texture, normally one of the four skies, a day passing through the game.
 Levels 1-8 use `sky1` (day), 9-16 `sky2` (late afternoon), 17-24 `sky3`
 (sunset) and 25-32 `sky4` (night); `levelgen` follows the
-same rule (each wing is to get a sky of its own). A sky is 256 texels for a quarter turn, so a 256-wide one shows
+same rule. A sky is 256 texels for a quarter turn, so a 256-wide one shows
 four times around the player.
 
 ### Player and weapons
@@ -882,7 +949,7 @@ that can be hurt: a monster, a barrel, or the player, once it has left the
 player who fired it (so a grenade bounced back hurts its owner). One lying
 on the floor goes off when something that can be hurt walks into it.
 
-Pistol, shotgun and launcher shots are heard: they wake every monster within 768
+Gunshots are heard (the knife is silent): they wake every monster within 768
 units that the sound can reach through open doorways (a closed door stops
 it). When the player is hurt the screen flashes red, more for more damage.
 At 0 health the view sinks to the floor and the weapon drops; a key
@@ -1035,8 +1102,8 @@ hand on their right side). The goblins, added since, are another 77.
 
 The zombie, the cop, the cyborgs and the gazer (which floats, but over the same ground) walk 8 units a step, a step every 5 tics; the dog runs 10 units a
 step, a step every 3 tics (about twice as fast), and bites a little quicker. On the 486 profile
-the monsters take about 0.1 ms per tic when idle, and 2 ms on average with
-all 30 of the last level's chasing at once (14 ms on the worst tic).
+a level with some 350 things takes about 2 ms per tic to simulate, and 3 ms
+with every monster in it awake and chasing.
 
 The status bar shows ammo for the weapon in hand, health, the player's face
 (five stages of injury, glancing around, grinning after a new weapon,
@@ -1107,8 +1174,8 @@ macOS packages have to be built on those systems.
 |---------|---------------------------------|----------|
 | DOS     | `fjones-<ver>-dos.zip`          | `FJONES\` with `FJONES.EXE`, `CWSDPMI.EXE`, `DATA.PAK`, `README.TXT`, `LICENSE.TXT` |
 | DOS, Pentium | `fjones-<ver>-dos-pentium.zip` | the same, compiled for the Pentium |
-| Windows | `fjones-<ver>-windows.zip`      | `fjones.exe`, `DATA.PAK`, `README.txt`, `LICENSE.txt` |
-| Linux   | `fjones-<ver>-linux.tar.gz`     | `fjones`, `DATA.PAK`, `README`, `LICENSE` |
+| Windows | `fjones-<ver>-windows.zip`      | `fjones.exe`, `DATA.PAK`, `TIMGM6MB.SF2`, `README.txt`, `LICENSE.txt` |
+| Linux   | `fjones-<ver>-linux.tar.gz`     | `fjones`, `DATA.PAK`, `TIMGM6MB.SF2`, `README`, `LICENSE` |
 | macOS   | `fjones-<ver>-macos.tar.gz`     | `Frankie Jones 3D.app`, `README`, `LICENSE` |
 
 `<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
@@ -1116,13 +1183,18 @@ macOS packages have to be built on those systems.
 ### Releases
 
 CI (`.github/workflows/ci.yml`) runs only when a tag is pushed. It packages
-all four platforms and publishes them as a GitHub Release named after the
-tag:
+Windows, Linux, macOS and both DOS builds, and publishes them as a GitHub
+Release named after the tag:
 
 ```sh
-git tag v0.1.0
-git push origin v0.1.0
+git tag 0.2.0
+git push origin 0.2.0
 ```
+
+The tag also becomes the version the game shows (on the title screen, and on
+DOS when quitting), so there is nothing to edit first: a leading `v` is
+dropped, so `v0.2.0` shows as 0.2.0. Other builds show the version in
+`CMakeLists.txt`, unless `FJ_VERSION` is set when configuring.
 
 ## Running the DOS build
 
@@ -1177,7 +1249,10 @@ build gains on real hardware.
 - [font8x8](https://github.com/dhepper/font8x8) by Daniel Hepper — public domain.
 - The renderer follows the design of id Software's Doom engine (GPL) and
   borrows ideas from [FastDoom](https://github.com/viti95/FastDoom); the code
-  and all art and levels here are original.
+  and the art here are original.
+- Levels 1-31 are built from freely licensed community Doom maps; each one's
+  authors and license are in [`CREDITS.txt`](CREDITS.txt).
+- The fonts are based on those of [Freedoom](https://freedoom.github.io) (BSD).
 - [CWSDPMI](http://sandmann.dotster.com/cwsdpmi/) by Charles W. Sandmann —
   free to redistribute unmodified with programs.
 - [TinySoundFont](https://github.com/schellingb/TinySoundFont) by Bernhard

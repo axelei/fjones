@@ -7,7 +7,8 @@
 # platform, plus both DOS builds if the DJGPP cross-compiler is installed.
 #
 # The version in the file names comes from $FJ_VERSION, else from
-# `git describe`, else "dev".
+# `git describe`, else "dev". $FJ_VERSION is also the version the game shows
+# (see CMakeLists.txt).
 #
 # Output, per target:
 #   dist/fjones-<version>-dos.zip        FJONES\FJONES.EXE, CWSDPMI.EXE, DATA.PAK, ...
@@ -191,7 +192,7 @@ foreach(target IN LISTS targets)
                 # The app bundle holds DATA.PAK and the SoundFont itself.
                 file(REMOVE "${stage}/DATA.PAK" "${stage}/TIMGM6MB.SF2")
                 file(COPY "${out}/Frankie Jones 3D.app" DESTINATION "${stage}" USE_SOURCE_PERMISSIONS)
-                set(run_hint "Open Frankie Jones 3D.app. If macOS won't open it, right-click it and choose Open.")
+                set(run_hint "Open Frankie Jones 3D.app. If macOS says it is damaged or can't be checked, run this in Terminal from this folder, once: xattr -dr com.apple.quarantine \"Frankie Jones 3D.app\"")
             else()
                 file(COPY_FILE "${out}/fjones" "${stage}/fjones")
                 file(CHMOD "${stage}/fjones"
