@@ -218,9 +218,8 @@ static void draw_text(int level, const char *level_name)
 {
     char buf[96];
     int lh = font_line_height(FONT_SMALL);
-    int kills, total_kills, items, total_items, secrets, total_secrets;
+    int kills, total_kills, items, total_items;
     p_level_counts(&kills, &total_kills, &items, &total_items);
-    p_secret_counts(&secrets, &total_secrets);
 
     /* Top: the level and the keys. */
     gfx_ui_anchor(0, 0);
@@ -238,8 +237,6 @@ static void draw_text(int level, const char *level_name)
     snprintf(buf, sizeof buf, T(TXT_MAP_KILLS), kills, total_kills);
     int x = font_draw(FONT_SMALL, 4, y, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_MAP_ITEMS), items, total_items);
-    x = font_draw(FONT_SMALL, x + 12, y, buf, TINT_CHROME);
-    snprintf(buf, sizeof buf, T(TXT_MAP_SECRETS), secrets, total_secrets);
     font_draw(FONT_SMALL, x + 12, y, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_MAP_TIME), (int)(secs / 60), (int)(secs % 60));
     x = font_draw(FONT_SMALL, 4, y + lh + 2, buf, TINT_CHROME);

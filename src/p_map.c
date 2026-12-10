@@ -262,6 +262,22 @@ void p_crush(int damage)
     num_crushed = 0;
 }
 
+/* Does the thing, its box set (set_bbox), stand in the sector or over
+   one of its edges? */
+static bool in_sector(const mobj_t *mo, const sector_t *sec)
+{
+    if (mo->subsector->sector == sec)
+        return true;
+    for (int i = 0; i < sec->linecount; i++) {
+        const line_t *ld = sec->lines[i];
+        if (tmbbox[BOXRIGHT] > ld->bbox[BOXLEFT] && tmbbox[BOXLEFT] < ld->bbox[BOXRIGHT] &&
+            tmbbox[BOXTOP] > ld->bbox[BOXBOTTOM] && tmbbox[BOXBOTTOM] < ld->bbox[BOXTOP] &&
+            box_on_line_side(tmbbox, ld) == -1)
+            return true;
+    }
+    return false;
+}
+
 bool p_change_sector(sector_t *sec)
 {
     /* Only the things near the sector can be touched by it. */
@@ -280,6 +296,7 @@ bool p_change_sector(sector_t *sec)
     thingiter_box(&ti, left, bottom, right, top);
     for (mobj_t *mo; (mo = thingiter_next(&ti));) {
         bool onfloor = mo->z <= mo->floorz;
+        fixed_t room = mo->ceilingz - mo->floorz;
         set_bbox(mo, mo->x, mo->y);
         check_lines();
         mo->floorz = tmfloorz;
@@ -288,9 +305,13 @@ bool p_change_sector(sector_t *sec)
             mo->z = mo->floorz;
         if (mo->z + mo->height > mo->ceilingz)
             mo->z = mo->ceilingz - mo->height;
-        if (mo->ceilingz - mo->floorz < mo->height && !(mo->flags & (MF_MISSILE | MF_GRENADE))) {
-            fits = false; /* (a missile in a closing door just bursts) */
-            if ((mo->flags & MF_SHOOTABLE) && num_squeezed < MAX_CRUSHED)
+        /* Only the living (and barrels) stop it, and only those it is
+           squeezing: not an item or prop, not something next door that was
+           tight already, or doors and floors there would never move. */
+        fixed_t left_over = mo->ceilingz - mo->floorz;
+        if (left_over < mo->height && left_over < room && (mo->flags & MF_SHOOTABLE) && in_sector(mo, sec)) {
+            fits = false;
+            if (num_squeezed < MAX_CRUSHED)
                 squeezed[num_squeezed++] = mo;
         }
     }

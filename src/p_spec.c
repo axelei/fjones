@@ -682,8 +682,11 @@ void p_use_lines(player_t *pl)
     double dx = USERANGE * cosa;
     double dy = USERANGE * sina;
 
-    /* Walk the lines crossed by the use ray, nearest first. */
+    /* Walk the lines crossed by the use ray, nearest first. An open door
+       or lowered lift on the way is only used if there is no switch past it:
+       some switches sit just inside a doorway. */
     double last = 0;
+    sector_t *passed = NULL;
     for (;;) {
         line_t *best = NULL;
         double best_t = 2;
@@ -704,30 +707,39 @@ void p_use_lines(player_t *pl)
             }
         }
         if (!best)
-            return;
+            break;
 
         if (best->backsector) {
             sector_t *front = best->frontsector, *back = best->backsector;
             bool front_moves = usable(front);
             bool back_moves = usable(back);
             if (front_moves || back_moves) {
-                if (front_moves && back_moves)
-                    activate(pl, point_on_line_side(mo->x, mo->y, best) == 0 ? back : front);
-                else
-                    activate(pl, front_moves ? front : back);
-                return;
-            }
-            if (line_opening(best).range <= 0) {
-                sound_start(mo, SFX_OOF); /* nothing to use */
-                return;
+                sector_t *moving = !front_moves ? back
+                                 : !back_moves  ? front
+                                 : point_on_line_side(mo->x, mo->y, best) == 0 ? back : front;
+                if (line_opening(best).range < mo->height) {
+                    if (!passed)
+                        passed = moving;
+                    break;
+                }
+                if (!passed)
+                    passed = moving;
+            } else if (line_opening(best).range <= 0) {
+                if (!passed)
+                    sound_start(mo, SFX_OOF); /* nothing to use */
+                break;
             }
         } else {
-            if (LINE_IS_SWITCH(best) && point_on_line_side(mo->x, mo->y, best) == 0)
+            if (LINE_IS_SWITCH(best) && point_on_line_side(mo->x, mo->y, best) == 0) {
                 use_switch(best);
-            else
+                return;
+            }
+            if (!passed)
                 sound_start(mo, SFX_OOF); /* solid wall */
-            return;
+            break;
         }
         last = best_t;
     }
+    if (passed)
+        activate(pl, passed);
 }
