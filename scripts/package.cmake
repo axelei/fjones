@@ -1,10 +1,10 @@
 # Builds release packages into dist/.
 #
-#   cmake -P scripts/package.cmake [dos|dos-pentium|windows|linux|macos|all]...
+#   cmake -P scripts/package.cmake [dos|dos-pentium|dos-386|windows|linux|macos|all]...
 #
 # (or scripts/package.cmd / scripts/package.sh, which call this). With no
 # target, or "all", it packages everything this machine can build: the host
-# platform, plus both DOS builds if the DJGPP cross-compiler is installed.
+# platform, plus the DOS builds if the DJGPP cross-compiler is installed.
 #
 # The version in the file names comes from $FJ_VERSION, else from
 # `git describe`, else "dev". $FJ_VERSION is also the version the game shows
@@ -13,6 +13,7 @@
 # Output, per target:
 #   dist/fjones-<version>-dos.zip        FJONES\FJONES.EXE, CWSDPMI.EXE, DATA.PAK, ...
 #   dist/fjones-<version>-dos-pentium.zip  the same, compiled for the Pentium
+#   dist/fjones-<version>-dos-386.zip      the same, for the 386 (best effort)
 #   dist/fjones-<version>-windows.zip
 #   dist/fjones-<version>-linux.tar.gz
 #   dist/fjones-<version>-macos.tar.gz   Frankie Jones 3D.app, ...
@@ -55,11 +56,11 @@ foreach(t IN LISTS requested)
     if(t STREQUAL "all")
         list(APPEND targets ${host})
         if(djgpp_gcc)
-            list(APPEND targets dos dos-pentium)
+            list(APPEND targets dos dos-pentium dos-386)
         else()
             message(WARNING "DJGPP not found; skipping the DOS packages.")
         endif()
-    elseif(t MATCHES "^dos(-pentium)?$")
+    elseif(t MATCHES "^dos(-pentium|-386)?$")
         if(NOT djgpp_gcc)
             message(FATAL_ERROR "DOS needs the DJGPP cross-compiler (set DJGPP_PREFIX).")
         endif()
@@ -70,7 +71,7 @@ foreach(t IN LISTS requested)
         endif()
         list(APPEND targets ${t})
     else()
-        message(FATAL_ERROR "Unknown target '${t}'. Use dos, dos-pentium, windows, linux, macos or all.")
+        message(FATAL_ERROR "Unknown target '${t}'. Use dos, dos-pentium, dos-386, windows, linux, macos or all.")
     endif()
 endforeach()
 list(REMOVE_DUPLICATES targets)
@@ -133,8 +134,20 @@ foreach(target IN LISTS targets)
     file(REMOVE_RECURSE "${stage_root}")
 
     if(target MATCHES "^dos")
+        # The 386 build comes with a warning at the top of its README.TXT.
+        set(warning)
         if(target STREQUAL "dos-pentium")
             set(cpu "Pentium")
+        elseif(target STREQUAL "dos-386")
+            set(cpu "386SX")
+            # The final \n leaves a blank line (an empty list item would be dropped).
+            set(warning
+                "BEST EFFORT, NO GUARANTEES: this 386 build is there for the fun of it."
+                "There is no promise that it works, keeps working or gets fixed. It is"
+                "ATROCIOUSLY SLOW: on a 386SX at 25 MHz it takes about a minute and a"
+                "half to reach the title screen. Without a maths coprocessor, DJGPP's"
+                "emulator does that work. There is no star transition between screens."
+                "With a 486 or better, play the dos or dos-pentium package instead.\n")
         else()
             set(cpu "486DX")
         endif()
@@ -152,6 +165,7 @@ foreach(target IN LISTS targets)
         write_text("${stage}/README.TXT" CRLF
             "Frankie Jones 3D ${version} for MS-DOS"
             ""
+            ${warning}
             "Requirements: ${cpu} or better, VGA, a DPMI host (CWSDPMI.EXE is included)."
             ""
             "Keep FJONES.EXE, CWSDPMI.EXE and DATA.PAK in the same directory"

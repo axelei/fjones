@@ -1,5 +1,5 @@
 @echo off
-rem Builds release packages into dist\. Usage: scripts\package.cmd [dos^|windows^|all]...
+rem Builds release packages into dist\. Usage: scripts\package.cmd [dos^|dos-pentium^|dos-386^|windows^|all]...
 rem See scripts\package.cmake for details.
 setlocal
 

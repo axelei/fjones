@@ -33,6 +33,7 @@ the game:
 | macOS | `fjones-<ver>-macos.tar.gz` | `Frankie Jones 3D.app` (see below) |
 | MS-DOS, 486DX or better | `fjones-<ver>-dos.zip` | `FJONES` |
 | MS-DOS, Pentium or better | `fjones-<ver>-dos-pentium.zip` | `FJONES` |
+| MS-DOS, 386 (best effort, no guarantees, atrociously slow: see [The 386 build](#the-386-build)) | `fjones-<ver>-dos-386.zip` | `FJONES` |
 
 ### Opening it on macOS
 
@@ -1220,8 +1221,8 @@ minute and a half to reach the title screen. The sine and tangent tables are
 computed when it is built, and there is no star transition between screens,
 as both would take minutes on the emulator. It has been tried briefly in 86Box
 (DOSBox-X can't stand in for a machine without a coprocessor: with
-`fpu=false` it shows a black screen). It isn't part of the releases; build it
-yourself with the preset above.
+`fpu=false` it shows a black screen). The releases include it, as
+`fjones-<ver>-dos-386.zip`, with the same warning in its `README.TXT`.
 
 `DATA.PAK` is placed next to each executable (inside the app bundle's
 `Contents/Resources` on macOS, with the SoundFont). The Windows executable
@@ -1234,21 +1235,22 @@ The package scripts do a Release build and create distributable archives in
 `dist/`:
 
 ```bat
-scripts\package.cmd [dos|dos-pentium|windows|all]
+scripts\package.cmd [dos|dos-pentium|dos-386|windows|all]
 ```
 
 ```sh
-scripts/package.sh [dos|dos-pentium|windows|linux|macos|all]
+scripts/package.sh [dos|dos-pentium|dos-386|windows|linux|macos|all]
 ```
 
 Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they
-package the platform you are on, plus both DOS builds if DJGPP is installed. Linux and
+package the platform you are on, plus the three DOS builds if DJGPP is installed. Linux and
 macOS packages have to be built on those systems.
 
 | Target  | Archive                         | Contents |
 |---------|---------------------------------|----------|
 | DOS     | `fjones-<ver>-dos.zip`          | `FJONES\` with `FJONES.EXE`, `CWSDPMI.EXE`, `DATA.PAK`, `README.TXT`, `LICENSE.TXT` |
 | DOS, Pentium | `fjones-<ver>-dos-pentium.zip` | the same, compiled for the Pentium |
+| DOS, 386 | `fjones-<ver>-dos-386.zip` | the same, for the 386 (best effort; the warning heads `README.TXT`) |
 | Windows | `fjones-<ver>-windows.zip`      | `fjones.exe`, `DATA.PAK`, `TIMGM6MB.SF2`, `README.txt`, `LICENSE.txt` |
 | Linux   | `fjones-<ver>-linux.tar.gz`     | `fjones`, `DATA.PAK`, `TIMGM6MB.SF2`, `README`, `LICENSE` |
 | macOS   | `fjones-<ver>-macos.tar.gz`     | `Frankie Jones 3D.app`, `README`, `LICENSE` |
@@ -1258,7 +1260,7 @@ macOS packages have to be built on those systems.
 ### Releases
 
 CI (`.github/workflows/ci.yml`) runs only when a tag is pushed. It packages
-Windows, Linux, macOS and both DOS builds, and publishes them as a GitHub
+Windows, Linux, macOS and the three DOS builds (486, Pentium, 386), and publishes them as a GitHub
 Release named after the tag:
 
 ```sh
@@ -1319,9 +1321,10 @@ fine). **Don't load SMARTDRV** or other disk caches on 8 MB: they take up to
 it won't run. The 640x400 and higher resolutions are only offered on a
 Pentium or better.
 
-There are two DOS builds of the same game: `dos`, compiled for the 486
+There are two DOS builds of the same game to play: `dos`, compiled for the 486
 (`-march=i486`), and `dos-pentium` (`-march=pentium`), which orders its
-instructions for the Pentium's two pipelines and needs one. DOSBox-X counts
+instructions for the Pentium's two pipelines and needs one. A third,
+`dos-386`, is a best-effort curiosity (see [The 386 build](#the-386-build)). DOSBox-X counts
 instructions without modelling pipelines, so it can't show what the Pentium
 build gains on real hardware.
 

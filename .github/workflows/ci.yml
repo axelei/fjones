@@ -23,6 +23,7 @@ jobs:
           - { os: macos-latest,   target: macos }
           - { os: ubuntu-latest,  target: dos }
           - { os: ubuntu-latest,  target: dos-pentium }
+          - { os: ubuntu-latest,  target: dos-386 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
