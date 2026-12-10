@@ -73,6 +73,11 @@ endif()
 if(FJ_PLATFORM STREQUAL "dos")
     include(CWSDPMI)
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_DOS)
+    # The processor the code is compiled for: i486 runs on anything from a
+    # 486DX up; pentium (the dos-pentium preset) only on a Pentium or later.
+    set(FJ_DOS_CPU "i486" CACHE STRING "CPU the DOS build is for: i486 or pentium")
+    set_property(CACHE FJ_DOS_CPU PROPERTY STRINGS i486 pentium)
+    target_compile_options(fjones PRIVATE -march=${FJ_DOS_CPU} -mtune=${FJ_DOS_CPU})
     # DJGPP hides its DOS-specific API (inportb, uclock, ...) in strict ANSI mode.
     # Its linker always writes a lowercase ".exe"; DOS shows it as FJONES.EXE.
     set_target_properties(fjones PROPERTIES

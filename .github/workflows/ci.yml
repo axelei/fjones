@@ -21,6 +21,7 @@ jobs:
           - { os: ubuntu-latest,  target: linux }
           - { os: macos-latest,   target: macos }
           - { os: ubuntu-latest,  target: dos }
+          - { os: ubuntu-latest,  target: dos-pentium }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +51,7 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install DJGPP
-        if: matrix.target == 'dos'
+        if: startsWith(matrix.target, 'dos')
         run: |
           sudo apt-get update && sudo apt-get install -y ninja-build
           curl -fsSL -o djgpp.tar.bz2 \

@@ -1,16 +1,17 @@
 # Builds release packages into dist/.
 #
-#   cmake -P scripts/package.cmake [dos|windows|linux|macos|all]...
+#   cmake -P scripts/package.cmake [dos|dos-pentium|windows|linux|macos|all]...
 #
 # (or scripts/package.cmd / scripts/package.sh, which call this). With no
 # target, or "all", it packages everything this machine can build: the host
-# platform, plus DOS if the DJGPP cross-compiler is installed.
+# platform, plus both DOS builds if the DJGPP cross-compiler is installed.
 #
 # The version in the file names comes from $FJ_VERSION, else from
 # `git describe`, else "dev".
 #
 # Output, per target:
 #   dist/fjones-<version>-dos.zip        FJONES\FJONES.EXE, CWSDPMI.EXE, DATA.PAK, ...
+#   dist/fjones-<version>-dos-pentium.zip  the same, compiled for the Pentium
 #   dist/fjones-<version>-windows.zip
 #   dist/fjones-<version>-linux.tar.gz
 #   dist/fjones-<version>-macos.tar.gz   Frankie Jones 3D.app, ...
@@ -53,22 +54,22 @@ foreach(t IN LISTS requested)
     if(t STREQUAL "all")
         list(APPEND targets ${host})
         if(djgpp_gcc)
-            list(APPEND targets dos)
+            list(APPEND targets dos dos-pentium)
         else()
-            message(WARNING "DJGPP not found; skipping the DOS package.")
+            message(WARNING "DJGPP not found; skipping the DOS packages.")
         endif()
-    elseif(t STREQUAL "dos")
+    elseif(t MATCHES "^dos(-pentium)?$")
         if(NOT djgpp_gcc)
             message(FATAL_ERROR "DOS needs the DJGPP cross-compiler (set DJGPP_PREFIX).")
         endif()
-        list(APPEND targets dos)
+        list(APPEND targets ${t})
     elseif(t MATCHES "^(windows|linux|macos)$")
         if(NOT t STREQUAL host)
             message(FATAL_ERROR "The ${t} package must be built on ${t} (this is ${host}).")
         endif()
         list(APPEND targets ${t})
     else()
-        message(FATAL_ERROR "Unknown target '${t}'. Use dos, windows, linux, macos or all.")
+        message(FATAL_ERROR "Unknown target '${t}'. Use dos, dos-pentium, windows, linux, macos or all.")
     endif()
 endforeach()
 list(REMOVE_DUPLICATES targets)
@@ -130,7 +131,12 @@ foreach(target IN LISTS targets)
     set(stage_root "${dist}/stage/${target}")
     file(REMOVE_RECURSE "${stage_root}")
 
-    if(target STREQUAL "dos")
+    if(target MATCHES "^dos")
+        if(target STREQUAL "dos-pentium")
+            set(cpu "Pentium")
+        else()
+            set(cpu "486DX")
+        endif()
         # DOS tools expect 8.3 names, so the folder inside the zip is FJONES.
         set(folder FJONES)
         set(stage "${stage_root}/${folder}")
@@ -145,7 +151,7 @@ foreach(target IN LISTS targets)
         write_text("${stage}/README.TXT" CRLF
             "Frankie Jones 3D ${version} for MS-DOS"
             ""
-            "Requirements: 486 or better, VGA, a DPMI host (CWSDPMI.EXE is included)."
+            "Requirements: ${cpu} or better, VGA, a DPMI host (CWSDPMI.EXE is included)."
             ""
             "Keep FJONES.EXE, CWSDPMI.EXE and DATA.PAK in the same directory"
             "and run FJONES. Arrows move, Ctrl fires, Space opens doors, Esc opens the menu (Help lists all keys)."
@@ -161,7 +167,7 @@ foreach(target IN LISTS targets)
             "Source code: ${source_url}"
             "Fonts from Freedoom, CWSDPMI by Charles W. Sandmann: see CREDITS.TXT."
         )
-        set(archive "fjones-${version}-dos.zip")
+        set(archive "fjones-${version}-${target}.zip")
         set(format zip)
     else()
         set(folder "fjones-${version}-${target}")

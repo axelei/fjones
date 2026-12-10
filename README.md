@@ -1079,6 +1079,7 @@ SDL3 needs the usual X11/Wayland/audio development packages; see
 | Linux    | `cmake --preset linux`   | `cmake --build --preset linux-release`   | `build/linux/Release/fjones`       |
 | macOS    | `cmake --preset macos`   | `cmake --build --preset macos-release`   | `build/macos/Release/Frankie Jones 3D.app` |
 | DOS      | `cmake --preset dos`     | `cmake --build --preset dos-release`     | `build/dos/Release/FJONES.exe` + `CWSDPMI.EXE` |
+| DOS, Pentium | `cmake --preset dos-pentium` | `cmake --build --preset dos-pentium-release` | `build/dos-pentium/Release/FJONES.exe` + `CWSDPMI.EXE` |
 
 `DATA.PAK` is placed next to each executable (inside the app bundle's
 `Contents/Resources` on macOS, with the SoundFont). The Windows executable
@@ -1091,20 +1092,21 @@ The package scripts do a Release build and create distributable archives in
 `dist/`:
 
 ```bat
-scripts\package.cmd [dos|windows|all]
+scripts\package.cmd [dos|dos-pentium|windows|all]
 ```
 
 ```sh
-scripts/package.sh [dos|windows|linux|macos|all]
+scripts/package.sh [dos|dos-pentium|windows|linux|macos|all]
 ```
 
 Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they
-package the platform you are on, plus DOS if DJGPP is installed. Linux and
+package the platform you are on, plus both DOS builds if DJGPP is installed. Linux and
 macOS packages have to be built on those systems.
 
 | Target  | Archive                         | Contents |
 |---------|---------------------------------|----------|
 | DOS     | `fjones-<ver>-dos.zip`          | `FJONES\` with `FJONES.EXE`, `CWSDPMI.EXE`, `DATA.PAK`, `README.TXT`, `LICENSE.TXT` |
+| DOS, Pentium | `fjones-<ver>-dos-pentium.zip` | the same, compiled for the Pentium |
 | Windows | `fjones-<ver>-windows.zip`      | `fjones.exe`, `DATA.PAK`, `README.txt`, `LICENSE.txt` |
 | Linux   | `fjones-<ver>-linux.tar.gz`     | `fjones`, `DATA.PAK`, `README`, `LICENSE` |
 | macOS   | `fjones-<ver>-macos.tar.gz`     | `Frankie Jones 3D.app`, `README`, `LICENSE` |
@@ -1160,8 +1162,14 @@ On quitting, the DOS version leaves the title in ASCII art on the screen,
 with a thank-you (translated: `bye.thanks`) and the version and author.
 
 On real hardware or another emulator, copy `FJONES.EXE`, `CWSDPMI.EXE` and
-`DATA.PAK` to the same directory and run `FJONES`. It needs VGA and a 486 or later (the
-compiler targets i586 by default).
+`DATA.PAK` to the same directory and run `FJONES`. It needs VGA and a 486DX or
+later (a 486SX has no maths coprocessor, which the game uses).
+
+There are two DOS builds of the same game: `dos`, compiled for the 486
+(`-march=i486`), and `dos-pentium` (`-march=pentium`), which orders its
+instructions for the Pentium's two pipelines and needs one. DOSBox-X counts
+instructions without modelling pipelines, so it can't show what the Pentium
+build gains on real hardware.
 
 ## Third-party
 

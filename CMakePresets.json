@@ -29,9 +29,16 @@
     },
     {
       "name": "dos",
-      "displayName": "MS-DOS (DJGPP cross-compile)",
+      "displayName": "MS-DOS, 486 or better (DJGPP cross-compile)",
       "inherits": "base",
-      "toolchainFile": "${sourceDir}/cmake/djgpp-toolchain.cmake"
+      "toolchainFile": "${sourceDir}/cmake/djgpp-toolchain.cmake",
+      "cacheVariables": { "FJ_DOS_CPU": "i486" }
+    },
+    {
+      "name": "dos-pentium",
+      "displayName": "MS-DOS, Pentium or better (DJGPP cross-compile)",
+      "inherits": "dos",
+      "cacheVariables": { "FJ_DOS_CPU": "pentium" }
     }
   ],
   "buildPresets": [
@@ -42,6 +49,8 @@
     { "name": "macos-debug",     "configurePreset": "macos",   "configuration": "Debug" },
     { "name": "macos-release",   "configurePreset": "macos",   "configuration": "Release" },
     { "name": "dos-debug",       "configurePreset": "dos",     "configuration": "Debug" },
-    { "name": "dos-release",     "configurePreset": "dos",     "configuration": "Release" }
+    { "name": "dos-release",     "configurePreset": "dos",     "configuration": "Release" },
+    { "name": "dos-pentium-debug",   "configurePreset": "dos-pentium", "configuration": "Debug" },
+    { "name": "dos-pentium-release", "configurePreset": "dos-pentium", "configuration": "Release" }
   ]
 }
