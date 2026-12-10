@@ -149,8 +149,8 @@ Up/Down and Enter choose, Esc goes back.
   They are kept in `FJONES.CFG`.
 - **Help** and **Story** are pages of text that scroll (Up/Down,
   PgUp/PgDn, Home/End).
-- **High scores**: on an arcade monitor, the best of each of the 32 levels:
-  points made in it, enemies killed, treasure and secrets found, and the
+- **High scores**: on an arcade monitor, a table for each difficulty
+  (Left/Right) with the best of each of the 32 levels: points made in it, enemies killed, treasure and secrets found, and the
   fastest time. Each is a record of its own, updated whenever a finished
   level beats it (the screen between levels says so). A game where a cheat
   was used sets none. Scrolls with Up/Down, PgUp/PgDn, Home/End.

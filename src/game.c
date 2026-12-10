@@ -853,7 +853,7 @@ static void update_play(void)
                              /* The world ran on for exit_timer - 1 tics after
                                 the exit was reached. */
                              .seconds = (int)((leveltime - (unsigned)(exit_timer - 1)) / GAME_TICK_HZ) };
-            inter_record = !player.stats.cheated && scores_submit(level, &run);
+            inter_record = !player.stats.cheated && scores_submit(p_skill, level, &run);
             carried = player.stats;
             /* A weapon being switched to counts as the one in hand. */
             if (player.pendingweapon != WP_NONE)

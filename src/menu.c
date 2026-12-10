@@ -76,6 +76,7 @@ static const bool *pressed_keys, *down_keys;
 static image skull;
 static image monitor; /* behind the high scores */
 static int score_sel, score_top; /* the level picked there, the first shown */
+static int score_skill;          /* whose table is up */
 #define SCORE_ROWS 9
 /* For the palette showing: darker versions of each color, and the
    skull's colors. */
@@ -181,6 +182,7 @@ static void open_scores(void)
     if (image_load("gfx/scores.img", &monitor))
         return;
     score_sel = score_top = 0;
+    score_skill = p_skill; /* the difficulty last played */
     state = M_SCORES;
 }
 
@@ -735,6 +737,10 @@ static void update_state(const bool *pressed, const bool *down)
             close_scores();
             break;
         }
+        if (hit(KEY_LEFT))
+            score_skill = (score_skill + NUM_SKILLS - 1) % NUM_SKILLS;
+        if (hit(KEY_RIGHT))
+            score_skill = (score_skill + 1) % NUM_SKILLS;
         if (hit(KEY_UP))
             score_sel--;
         if (hit(KEY_DOWN))
@@ -1207,7 +1213,9 @@ static void draw_scores(void)
 {
     /* Where the columns end. */
     enum { C_LEVEL = 68, C_SCORE = 120, C_KILLS = 156, C_TREASURE = 193, C_SECRETS = 229,
-           C_TIME = 270, HEAD_Y = 49, ROW_Y = 62, ROW_H = 10 };
+           C_TIME = 270, TAB_Y = 40, TAB_STEP = 64, HEAD_Y = 52, ROW_Y = 64, ROW_H = 10 };
+    static const text_id skills[NUM_SKILLS] = { TXT_SKILL_EASY, TXT_SKILL_NORMAL,
+                                                TXT_SKILL_HARD };
     static const text_id heads[] = { TXT_SCORES_LEVEL, TXT_SCORES_SCORE, TXT_SCORES_KILLS,
                                      TXT_SCORES_TREASURE, TXT_SCORES_SECRETS, TXT_SCORES_TIME };
     static const int columns[] = { C_LEVEL, C_SCORE, C_KILLS, C_TREASURE, C_SECRETS, C_TIME };
@@ -1215,13 +1223,24 @@ static void draw_scores(void)
     gfx_clear((uint8_t)nearest(monitor.palette, 0, 0, 0));
     gfx_blit((SCREEN_W - monitor.width) / 2, (SCREEN_H - monitor.height) / 2, monitor.width,
              monitor.height, monitor.pixels);
-    font_draw_centered(FONT_MEDIUM, 27, T(TXT_MENU_SCORES), TINT_GOLD);
+    font_draw_centered(FONT_MEDIUM, 22, T(TXT_MENU_SCORES), TINT_GOLD);
+    /* The three tables, the one showing picked out; Left/Right change it. */
+    for (int s = 0; s < NUM_SKILLS; s++) {
+        const char *name = T(skills[s]);
+        int w = font_width(FONT_SMALL, name);
+        int x = SCREEN_W / 2 + (s - 1) * TAB_STEP - w / 2;
+        if (s == score_skill)
+            fill_box(x - 5, TAB_Y - 2, w + 10, ROW_H, col_bar);
+        font_draw(FONT_SMALL, x, TAB_Y, name, s == score_skill ? TINT_GOLD : TINT_GRAY);
+    }
+    font_draw(FONT_SMALL, 52, TAB_Y, "<", TINT_RED);
+    draw_right(268, TAB_Y, ">", TINT_RED);
     for (int c = 0; c < 6; c++)
         draw_right(columns[c], HEAD_Y, T(heads[c]), TINT_RED);
 
     for (int i = 0; i < SCORE_ROWS; i++) {
         int n = score_top + i + 1, y = ROW_Y + i * ROW_H;
-        const record_t *r = scores_get(n);
+        const record_t *r = scores_get(score_skill, n);
         bool sel = n - 1 == score_sel;
         tint_id tint = sel ? TINT_GOLD : r->done ? TINT_CHROME : TINT_GRAY;
         char buf[24];
@@ -1251,10 +1270,11 @@ static void draw_scores(void)
     fill_box(273, ROW_Y - 2 + (track - thumb) * score_top / (NUM_LEVELS - SCORE_ROWS), 3, thumb,
              col_light);
     /* The picked level's name, once it has been finished. */
-    font_draw_centered(FONT_SMALL, 155,
-                       scores_get(score_sel + 1)->done ? game_level_title(score_sel + 1) : "???",
+    font_draw_centered(FONT_SMALL, 156,
+                       scores_get(score_skill, score_sel + 1)->done
+                           ? game_level_title(score_sel + 1) : "???",
                        TINT_GOLD);
-    font_draw_centered(FONT_SMALL, 166, T(TXT_SCORES_HINT), TINT_GRAY);
+    font_draw_centered(FONT_SMALL, 167, T(TXT_SCORES_HINT), TINT_GRAY);
 }
 
 void menu_draw(const gfx_color *palette)
