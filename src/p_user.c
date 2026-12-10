@@ -186,6 +186,13 @@ void p_ticker(const ticcmd_t *cmd)
     }
 
     mo->angle += (angle_t)cmd->turn << 16;
+    if (cmd->center_view)
+        player.pitch = 0;
+    player.pitch += cmd->look;
+    if (player.pitch > MAXPITCH)
+        player.pitch = MAXPITCH;
+    if (player.pitch < -MAXPITCH)
+        player.pitch = -MAXPITCH;
     if (mo->z <= mo->floorz) {
         fixed_t unit = player.berserktics > 0 ? 3072 : 2048; /* berserk: 3/2 */
         if (cmd->forward)

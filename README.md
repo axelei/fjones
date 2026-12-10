@@ -35,9 +35,21 @@ placeholder art first. See *Requirements* below for the tools they need.
 | F5 | detail: high (320 columns), low (160), potato (80); also in Options |
 | F6 / F9 | quick save / quick load, as in Doom: the slot is the one you last saved to or loaded from (F6 with none yet lets you pick one); both ask for Enter first |
 | F12 | frame counter on/off |
+| Page Up / Page Down | look up / down |
+| End | look straight ahead |
+| Mouse | turn, and look up and down; left button fires, right button uses, middle button looks straight ahead |
 | Esc | menu (the game waits); Esc again closes it |
 | Tab | map (the game waits): see below |
 | Alt+Enter / F11 | fullscreen (Windows, Linux, macOS) |
+
+The mouse is held by the window only while playing; the menus and the map
+let it go. On DOS it needs a mouse driver loaded (DOSBox has one built in).
+
+Looking up and down slides the horizon up or down the screen (y-shearing, as
+in Heretic and Duke Nukem 3D), up to about 29 degrees: walls stay upright
+and it costs nothing noticeable on a 486. Looking level, auto-aim works as
+in Doom; looking up or down, it only helps near where you look, and
+otherwise shots go where you point.
 
 ## The map
 
@@ -85,9 +97,12 @@ choose, Esc goes back.
 - **Level start**: entering a level also saves to a hidden slot. Dying
   loads it, so the level starts again with what the player had on
   entering it.
-- **Options**: always run, **Video setup** (below) and **Sound setup**:
-  music device and volume, sound effects on or off, their volume, how many
-  play at once, mixing rate and stereo. They are kept in `FJONES.CFG`.
+- **Options**: **Video setup** (below), **Controls**, language and **Sound
+  setup**: music device and volume, sound effects on or off, their volume,
+  how many play at once, mixing rate and stereo. They are kept in
+  `FJONES.CFG`.
+- **Controls**: always run, mouse on or off, mouse look, sensitivity (1-10),
+  inverted mouse and a crosshair (off to begin with).
 - **Video setup**: resolution, HUD scaling, detail level, full screen (not
   on DOS) and show FPS.
 

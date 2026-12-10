@@ -256,12 +256,20 @@ typedef struct {
     int berserktics;  /* > 0 under the berserker: runs faster, swings the knife faster, red tint */
     bool dead;
     int deadtics;     /* how long the player has been dead */
+    fixed_t pitch;    /* looking up (positive) or down: rise per unit ahead */
 } player_t;
+
+/* As far as the view tilts, about 29 degrees: further and the picture,
+   which only slides its horizon, looks stretched. */
+#define MAXPITCH      (18 * LOOK_KEY_STEP)
+#define LOOK_KEY_STEP (FRACUNIT / 32)
 
 typedef struct {
     int forward;  /* -50..50 */
     int side;     /* -40..40, positive = right */
     int turn;     /* angle delta >> 16, positive = left */
+    fixed_t look; /* added to the pitch */
+    bool center_view; /* look straight ahead again */
     bool use;
     bool attack;
     weapontype_t weapon; /* weapon to switch to, or WP_NONE */

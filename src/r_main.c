@@ -149,6 +149,27 @@ static void init_scale_light(void)
     }
 }
 
+fixed_t r_look;
+static bool horizon_set; /* centery and yslope are right for horizon_rows */
+static int horizon_rows; /* below the middle of the view */
+
+/* Puts the horizon where r_look says, and works out how far away the
+   floor or ceiling is on each row from there. */
+static void set_horizon(void)
+{
+    int rows = fixed_mul(r_look, r_view_w / 2 * FRACUNIT) >> FRACBITS;
+    if (horizon_set && rows == horizon_rows)
+        return;
+    horizon_set = true;
+    horizon_rows = rows;
+    centery = viewheight / 2 + rows;
+    centeryfrac = centery * FRACUNIT;
+    for (int i = 0; i < viewheight; i++) {
+        fixed_t dy = ((i - centery) * FRACUNIT) + FRACUNIT / 2;
+        yslope[i] = fixed_div((viewwidth << detailshift) / 2 * FRACUNIT, abs(dy));
+    }
+}
+
 void r_set_detail(int detail)
 {
     if (detail < 0 || detail >= DETAIL_COUNT)
@@ -162,6 +183,7 @@ void r_set_detail(int detail)
     maxscale = (fixed_t)(((int64_t)64 * FRACUNIT * r_view_w) / BASEWIDTH);
     centerx = viewwidth / 2;
     centery = viewheight / 2;
+    horizon_set = false;
     centerxfrac = centerx * FRACUNIT;
     centeryfrac = centery * FRACUNIT;
     projection = centerxfrac;
@@ -170,10 +192,6 @@ void r_set_detail(int detail)
     init_texture_mapping();
     init_scale_light();
 
-    for (int i = 0; i < viewheight; i++) {
-        fixed_t dy = ((i - viewheight / 2) * FRACUNIT) + FRACUNIT / 2;
-        yslope[i] = fixed_div((viewwidth << detailshift) / 2 * FRACUNIT, abs(dy));
-    }
     for (int i = 0; i < viewwidth; i++) {
         fixed_t cosadj = abs(finecosine[xtoviewangle[i] >> ANGLETOFINESHIFT]);
         distscale[i] = fixed_div(FRACUNIT, cosadj);
@@ -292,6 +310,7 @@ void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
 {
     if (!view_ok)
         return;
+    set_horizon();
     viewx = x;
     viewy = y;
     viewz = z;

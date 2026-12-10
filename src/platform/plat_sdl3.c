@@ -84,6 +84,36 @@ static void init_keymap(void)
     sdl_to_pc[SDL_SCANCODE_RIGHT] = KEY_RIGHT;
 }
 
+static bool mouse_captured;
+static float mouse_dx, mouse_dy; /* gathered since plat_mouse last took it */
+static unsigned mouse_held, mouse_clicked;
+
+static unsigned button_bit(int button)
+{
+    return button == SDL_BUTTON_LEFT ? MOUSE_LEFT : button == SDL_BUTTON_RIGHT ? MOUSE_RIGHT
+         : button == SDL_BUTTON_MIDDLE ? MOUSE_MIDDLE : 0;
+}
+
+void plat_mouse_capture(bool on)
+{
+    if (on == mouse_captured || !window)
+        return;
+    mouse_captured = on;
+    SDL_SetWindowRelativeMouseMode(window, on);
+    mouse_dx = mouse_dy = 0;
+    mouse_held = mouse_clicked = 0;
+}
+
+void plat_mouse(plat_mouse_t *m)
+{
+    m->dx = (int)mouse_dx;
+    m->dy = (int)mouse_dy;
+    mouse_dx -= (float)m->dx; /* keep the fraction for next time */
+    mouse_dy -= (float)m->dy;
+    m->buttons = mouse_held | mouse_clicked;
+    mouse_clicked = 0;
+}
+
 bool plat_init(const char *title)
 {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -253,6 +283,22 @@ void plat_poll(void)
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             /* Key-up events go elsewhere now; don't leave keys stuck. */
             SDL_memset(keys, 0, sizeof keys);
+            mouse_held = mouse_clicked = 0;
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            if (mouse_captured) {
+                mouse_dx += ev.motion.xrel;
+                mouse_dy += ev.motion.yrel;
+            }
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            if (mouse_captured) {
+                mouse_held |= button_bit(ev.button.button);
+                mouse_clicked |= button_bit(ev.button.button);
+            }
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            mouse_held &= ~button_bit(ev.button.button);
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:

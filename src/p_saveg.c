@@ -561,6 +561,7 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
         player.stats.armorheavy = r32() != 0;
         entered->armorheavy = r32() != 0;
     }
+    player.pitch = 0;      /* where you were looking isn't kept */
     player.invulntics = 0; /* only what the save had left, not a new level's */
     if (read_ok && in_end - in >= 8 && memcmp(in, INVULN_TAG, 4) == 0) {
         in += 4;

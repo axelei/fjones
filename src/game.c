@@ -85,7 +85,7 @@ static bool keys_down[KEY_COUNT], keys_pressed[KEY_COUNT];
 static int turnheld;
 
 settings_t settings = { DETAIL_HIGH, false, false, false, MUS_AUTO, 12, true, 12, 4, 11025, true,
-                        RES_320X200, UI_SCALE_INTEGER, "" };
+                        RES_320X200, UI_SCALE_INTEGER, true, true, 5, false, false, "" };
 static int screen_res = -1; /* the resolution set, once the screen is up */
 static int saved_res = -1;  /* written instead of settings.resolution, if set */
 
@@ -415,6 +415,17 @@ static void load_settings(void)
                 settings.resolution = v;
             else if (sscanf(line, "hud_scale = %d", &v) == 1 && v >= 0 && v < UI_SCALE_COUNT)
                 settings.hud_scale = v;
+            else if (sscanf(line, "mouse = %d", &v) == 1)
+                settings.mouse = v != 0;
+            else if (sscanf(line, "mouse_look = %d", &v) == 1)
+                settings.mouse_look = v != 0;
+            else if (sscanf(line, "mouse_sensitivity = %d", &v) == 1 && v >= 1 &&
+                     v <= MOUSE_SENSITIVITY_MAX)
+                settings.mouse_sensitivity = v;
+            else if (sscanf(line, "mouse_invert = %d", &v) == 1)
+                settings.mouse_invert = v != 0;
+            else if (sscanf(line, "crosshair = %d", &v) == 1)
+                settings.crosshair = v != 0;
         }
         fclose(f);
     }
@@ -466,6 +477,10 @@ void game_apply_settings(void)
                 settings.sound_volume, settings.sound_channels, settings.sound_rate,
                 settings.sound_stereo, saved_res >= 0 ? saved_res : settings.resolution,
                 settings.hud_scale);
+        fprintf(f, "mouse = %d\nmouse_look = %d\nmouse_sensitivity = %d\nmouse_invert = %d\n"
+                   "crosshair = %d\n",
+                settings.mouse, settings.mouse_look, settings.mouse_sensitivity,
+                settings.mouse_invert, settings.crosshair);
         if (settings.language[0])
             fprintf(f, "language = %s\n", settings.language);
         fclose(f);
@@ -619,8 +634,15 @@ void game_shutdown(void)
     lang_shutdown();
 }
 
+static plat_mouse_t mouse;     /* this tic's */
+static unsigned mouse_pressed; /* buttons that went down this tic */
+
 static void read_keys(void)
 {
+    static unsigned was;
+    plat_mouse(&mouse);
+    mouse_pressed = mouse.buttons & ~was;
+    was = mouse.buttons;
     for (int k = 0; k < KEY_COUNT; k++) {
         bool down = plat_key_down(k);
         keys_pressed[k] = down && !keys_down[k];
@@ -665,8 +687,20 @@ static void build_ticcmd(ticcmd_t *cmd)
         cmd->side = sidemove[1];
     if (cmd->side < -sidemove[1])
         cmd->side = -sidemove[1];
-    cmd->use = keys_pressed[KEY_SPACE] || keys_pressed[KEY_E];
-    cmd->attack = keys_down[KEY_CTRL];
+    cmd->use = keys_pressed[KEY_SPACE] || keys_pressed[KEY_E] || (mouse_pressed & MOUSE_RIGHT);
+    cmd->attack = keys_down[KEY_CTRL] || (mouse.buttons & MOUSE_LEFT);
+
+    /* Page up and down look up and down; End, or the middle button, ahead. */
+    if (keys_down[KEY_PGUP])
+        cmd->look += LOOK_KEY_STEP;
+    if (keys_down[KEY_PGDN])
+        cmd->look -= LOOK_KEY_STEP;
+    cmd->center_view = keys_pressed[KEY_END] || (mouse_pressed & MOUSE_MIDDLE);
+    /* A count of the mouse turns about a tenth of a degree at the middle
+       sensitivity, and looks up or down by as much. */
+    cmd->turn -= mouse.dx * settings.mouse_sensitivity * 4;
+    if (settings.mouse_look)
+        cmd->look += (settings.mouse_invert ? mouse.dy : -mouse.dy) * settings.mouse_sensitivity * 25;
     cmd->weapon = WP_NONE;
     for (int w = 0; w < NUMWEAPONS; w++)
         if (keys_pressed[KEY_1 + w])
@@ -812,7 +846,7 @@ static void update_play(void)
            entering it. */
         player.message = T(TXT_DEATH);
         player.message_tics = 2;
-        if (confirm_pressed() || keys_pressed[KEY_CTRL]) {
+        if (confirm_pressed() || keys_pressed[KEY_CTRL] || (mouse_pressed & MOUSE_LEFT)) {
             /* Back to the hidden save made on entering the level; if it
                isn't this level's (a saved game was loaded since), the
                level starts again with what the player entered it with. */
@@ -849,6 +883,9 @@ bool game_update(void)
         sound_init(settings.sound_on, settings.sound_rate, settings.sound_stereo,
                    settings.sound_channels, settings.sound_volume);
     }
+    /* The mouse is the game's only while playing: menus and the map let
+       the pointer go. */
+    plat_mouse_capture(settings.mouse && scene == SCENE_PLAY && !menu_active() && !am_active());
     read_keys();
     scene_tick++;
 
@@ -1202,6 +1239,24 @@ static void light_glows(bool on)
     }
 }
 
+/* Four short white strokes round the middle of the view, edged in black
+   to show against anything. */
+static void draw_crosshair(void)
+{
+    uint8_t white = (uint8_t)nearest_color(game_palette, (gfx_color){ 255, 255, 255 });
+    int s = (gfx_width + 160) / 320; /* a stroke's width, 1 at 320 */
+    int cx = (gfx_width - s) / 2, cy = (r_view_h - s) / 2;
+    int gap = 2 * s, len = 3 * s;
+    const struct { int x, y, w, h; } strokes[] = {
+        { cx - gap - len, cy, len, s }, { cx + s + gap, cy, len, s },
+        { cx, cy - gap - len, s, len }, { cx, cy + s + gap, s, len },
+    };
+    for (int i = 0; i < 4; i++)
+        gfx_fill_screen(strokes[i].x - 1, strokes[i].y - 1, strokes[i].w + 2, strokes[i].h + 2, black);
+    for (int i = 0; i < 4; i++)
+        gfx_fill_screen(strokes[i].x, strokes[i].y, strokes[i].w, strokes[i].h, white);
+}
+
 static void draw_play(void)
 {
     const mobj_t *mo = player.mo;
@@ -1209,6 +1264,7 @@ static void draw_play(void)
     static const int flash_light[NUMWEAPONS] = { 0, 1, 2, 1, 2, 2 };
     r_extralight = player.psp.flashtics > 0 ? flash_light[player.stats.readyweapon] : 0;
     light_glows(true);
+    r_look = player.pitch;
     r_render_view(mo->x, mo->y, player.viewz, mo->angle);
 
     fps_frames++;
@@ -1220,6 +1276,8 @@ static void draw_play(void)
     }
     hud_draw(&player, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
     light_glows(false);
+    if (settings.crosshair && !player.dead)
+        draw_crosshair();
 }
 
 /* Back to 320x200, which needs no extra memory. */

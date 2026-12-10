@@ -179,14 +179,22 @@ static int gather(const mobj_t *shooter, angle_t angle, fixed_t range)
 
 /* Auto-aim, as Doom's P_AimLineAttack: the slope to the middle of the
    first shootable thing along the angle that can be seen, through a
-   window that openings narrow, starting 100/160 up and down. False (and
-   a level slope) if there is none. */
+   window that openings narrow, starting 100/160 up and down. A player
+   looking up or down only gets help near where they look: 5/32 either
+   side. False if there is none, with the slope of the look (level, for
+   anyone else). */
 static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *slope)
 {
-    *slope = 0;
+    fixed_t look = shooter == player.mo ? player.pitch : 0;
+    fixed_t reach = 100 * FRACUNIT / 160;
+    if (abs(look) >= LOOK_KEY_STEP)
+        reach = 5 * FRACUNIT / 32;
+    else
+        look = 0; /* as good as level */
+    *slope = look;
     int n = gather(shooter, angle, range);
     fixed_t z0 = shooter->z + SHOOTHEIGHT;
-    fixed_t top = 100 * FRACUNIT / 160, bottom = -top;
+    fixed_t top = look + reach, bottom = look - reach;
     for (int i = 0; i < n; i++) {
         fixed_t d = fixed_mul(intercepts[i].frac, range);
         if (d < FRACUNIT)
@@ -398,10 +406,9 @@ void p_fire_weapon(player_t *pl)
         break;
     }
     case WP_LAUNCHER: {
-        /* Thrown on a Quake arc, tilted towards whatever auto-aim finds. */
-        fixed_t slope;
-        if (!aim(mo, mo->angle, MISSILERANGE, &slope))
-            slope = 0;
+        /* Thrown on a Quake arc, tilted towards whatever auto-aim finds,
+           or else where the player looks. */
+        fixed_t slope = aim_slope(mo, mo->angle, MISSILERANGE);
         p_spawn_grenade(mo, mo->angle, slope);
         sound_start(mo, SFX_GLAUNCHER);
         p_noise_alert();
@@ -409,9 +416,7 @@ void p_fire_weapon(player_t *pl)
     }
     case WP_PLASMA: {
         /* Fast bolts that burst in a small blast where they hit. */
-        fixed_t slope;
-        if (!aim(mo, mo->angle, MISSILERANGE, &slope))
-            slope = 0;
+        fixed_t slope = aim_slope(mo, mo->angle, MISSILERANGE);
         p_spawn_player_missile(mo, mo->angle, slope, p_find_mobjinfo("plasmabolt"),
                                5 * (p_random() % 4 + 1));
         sound_start(mo, SFX_PLASMA);

@@ -8,9 +8,11 @@
  *   main     resume (in a game), new game, load, save, options, help,
  *            story, quit
  *   load     six slots; save: the same, then the slot's name is typed
- *   options  detail, always run, show FPS, full screen, and sound setup:
- *            music device and volume, sound effects on or off, their
- *            volume, how many at once, mixing rate, stereo
+ *   options  video setup (resolution, HUD scaling, detail, full screen,
+ *            show FPS), sound setup (music device and volume, sound effects
+ *            on or off, their volume, how many at once, mixing rate,
+ *            stereo), controls (always run, mouse, mouse look,
+ *            sensitivity, invert, crosshair) and language
  *   help, story   a page of text that scrolls (text/help.txt and
  *            text/story.txt, translatable)
  *
@@ -63,6 +65,8 @@ void game_load(int slot);
 void game_save(int slot, const char *description);
 void game_quit(void);
 
+#define MOUSE_SENSITIVITY_MAX 10
+
 /* Settings, kept in a file by the game. */
 typedef struct {
     int detail;        /* DETAIL_HIGH .. DETAIL_POTATO */
@@ -78,6 +82,11 @@ typedef struct {
     bool sound_stereo;
     int resolution;    /* resolution_t (platform.h) */
     int hud_scale;     /* UI_SCALE_* (gfx.h) */
+    bool mouse;        /* turn and shoot with the mouse */
+    bool mouse_look;   /* and look up and down with it */
+    int mouse_sensitivity; /* 1..MOUSE_SENSITIVITY_MAX */
+    bool mouse_invert; /* mouse forward looks down */
+    bool crosshair;
     char language[8];  /* chosen in the options; "" = the system's */
 } settings_t;
 extern settings_t settings;

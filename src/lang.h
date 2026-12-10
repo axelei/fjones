@@ -122,6 +122,13 @@
     X(TXT_MAP_KEYS,             "map.keys", "") \
     X(TXT_TITLE_VERSION,        "title.version", "s") \
     X(TXT_BYE_THANKS,           "bye.thanks", "") \
+    X(TXT_MENU_CONTROLS,        "menu.controls", "") \
+    X(TXT_OPT_CONTROLS_SETUP,   "options.controls", "") \
+    X(TXT_OPT_MOUSE,            "options.mouse", "") \
+    X(TXT_OPT_MOUSE_LOOK,       "options.mouse_look", "") \
+    X(TXT_OPT_SENSITIVITY,      "options.mouse_sensitivity", "") \
+    X(TXT_OPT_MOUSE_INVERT,     "options.mouse_invert", "") \
+    X(TXT_OPT_CROSSHAIR,        "options.crosshair", "") \
     X(TXT_OPT_LANGUAGE,         "options.language", "") \
     X(TXT_LANGUAGE_NAME,        "language.name", "")
 

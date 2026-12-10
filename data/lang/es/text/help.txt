@@ -7,6 +7,8 @@ ALT + IZQUIERDA / DERECHA: paso lateral
 MAYÚSCULAS (pulsada): correr, o andar si CORRER SIEMPRE está activado
 CTRL: disparar
 ESPACIO o E: abrir puertas, subir a montacargas, usar interruptores y botones
+REPÁG / AVPÁG: mirar arriba y abajo; FIN: mirar al frente
+RATÓN: girar y mirar. El botón IZQUIERDO dispara, el DERECHO abre y usa, el CENTRAL mira al frente
 1 a 6: cuchillo, pistola, escopeta, subfusil, lanzagranadas, bláster de plasma
 ESC: menú (el juego espera)
 TAB: mapa (el juego espera). FLECHAS para moverlo, W / S para el zoom, INICIO te busca, FIN lo enseña entero
@@ -16,13 +18,15 @@ F9: carga rápida
 F12: mostrar u ocultar las imágenes por segundo
 F11 o ALT + ENTER: pantalla completa o ventana (no en DOS)
 
+En OPCIONES, CONTROLES están CORRER SIEMPRE, el ratón (activado o no, mirar arriba y abajo, sensibilidad, invertido) y un punto de mira. En DOS el ratón necesita tener cargado su controlador.
+
 CÓMO SE JUEGA
 
 Encuentra la salida de cada nivel y úsala. Algunas puertas están cerradas: las abre la tarjeta roja, la amarilla o la azul, y las tarjetas solo sirven en el nivel donde las encontraste.
 
 Los interruptores y botones abren puertas y mueven suelos, a veces lejos de donde estás: después de usar uno, ve a ver qué ha cambiado. En algunos sitios pasa algo con solo entrar. Una plataforma con una luz flotando encima es un teletransporte. La lava, el lodo tóxico y la roca al rojo queman a quien los pise. Y todos los niveles esconden cosas: prueba a pulsar ESPACIO en una pared que desentone.
 
-Los zombis pegan fuerte de cerca, y los perros zombi te alcanzan el doble de rápido. Los policías mutantes disparan desde lejos: no te quedes quieto y aprovecha las esquinas. Los ojos flotantes aguantan muchos disparos y escupen bolas de energía que ves venir: apártate. Dejan paquetes de plasma. Los cíborgs son policías más duros, medio máquina: los azules llevan pistola y los rojos, escopeta. La bestia, un oso enorme sobre dos patas, aguanta muchísimo y te despedaza de cerca; desde más lejos escupe ácido en parábola: apártate y no dejes que se acerque. La bestia gris no escupe, pero te alcanza el doble de rápido: dispárale antes de que llegue. Los duendes lanzan granadas de mano desde lejos y retroceden si te acercas; apuntan mal, así que no te quedes quieto y estallarán a tu alrededor. Los verdes también se las tiran a otros monstruos. El embestidor, un bicho con cuernos que anda a cuatro patas, se encabrita y luego carga contra ti en línea recta: apártate y deja que se estrelle contra algo. Las torretas no se mueven, pero ven todo a su alrededor, y algunas disparan granadas: aprovecha las esquinas. Y al final de todo, el demonio: un gigante que llena la sala de bolas de plasma, en abanicos, ráfagas y anillos, y que también escupe ácido. No dejes de moverte, busca los huecos y trae todo el plasma que puedas cargar. Tus disparos apuntan arriba y abajo solos; basta con girar hacia el objetivo.
+Los zombis pegan fuerte de cerca, y los perros zombi te alcanzan el doble de rápido. Los policías mutantes disparan desde lejos: no te quedes quieto y aprovecha las esquinas. Los ojos flotantes aguantan muchos disparos y escupen bolas de energía que ves venir: apártate. Dejan paquetes de plasma. Los cíborgs son policías más duros, medio máquina: los azules llevan pistola y los rojos, escopeta. La bestia, un oso enorme sobre dos patas, aguanta muchísimo y te despedaza de cerca; desde más lejos escupe ácido en parábola: apártate y no dejes que se acerque. La bestia gris no escupe, pero te alcanza el doble de rápido: dispárale antes de que llegue. Los duendes lanzan granadas de mano desde lejos y retroceden si te acercas; apuntan mal, así que no te quedes quieto y estallarán a tu alrededor. Los verdes también se las tiran a otros monstruos. El embestidor, un bicho con cuernos que anda a cuatro patas, se encabrita y luego carga contra ti en línea recta: apártate y deja que se estrelle contra algo. Las torretas no se mueven, pero ven todo a su alrededor, y algunas disparan granadas: aprovecha las esquinas. Y al final de todo, el demonio: un gigante que llena la sala de bolas de plasma, en abanicos, ráfagas y anillos, y que también escupe ácido. No dejes de moverte, busca los huecos y trae todo el plasma que puedas cargar. Tus disparos apuntan arriba y abajo solos; basta con girar hacia el objetivo. Si estás mirando arriba o abajo, solo apuntan cerca de donde miras.
 
 Los barriles explotan si les disparas. La explosión hace daño a todo lo que esté cerca, a ti también, y lanza las cosas por los aires. Un barril puede hacer estallar el siguiente.
 

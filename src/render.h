@@ -82,6 +82,10 @@ void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle);
 /* Light levels added everywhere (a muzzle flash lighting up the room, as
    Doom's extralight); 0 normally. */
 extern int r_extralight;
+/* Looking up (positive) or down, as the rise per unit ahead: the horizon
+   slides down or up the screen (y-shearing, as Heretic did), so walls stay
+   upright and it costs next to nothing. 0 for level. */
+extern fixed_t r_look;
 
 /* Colour swaps for things drawn in other colours with the same sprites
    (mobjinfo_t.translation): one precomputed 256-byte table each (built by

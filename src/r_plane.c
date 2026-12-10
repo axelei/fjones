@@ -208,17 +208,34 @@ static void draw_sky(const visplane_t *pl)
     /* As tall on screen as in a 320 wide view: one texel a pixel there. */
     dc_iscale = r_lightscalemul; /* the same ratio: BASEWIDTH / r_view_w */
     dc_colormap = colormaps;
-    dc_texturemid = 100 * FRACUNIT; /* at the horizon */
+    fixed_t texturemid = 100 * FRACUNIT, iscale = dc_iscale; /* at the horizon */
     dc_mask = textures[skytexture].height - 1;
+    /* Looking up shows rows above the top of the picture: there it is
+       drawn again upside down, rather than wrapping to its bottom. Folded a
+       few rows down: the first ones are dithered unlike the rest. */
+    const fixed_t fold = 4 * FRACUNIT;
+    int split = centery - (texturemid - fold) / iscale;
     for (int x = pl->minx; x <= pl->maxx; x++) {
-        dc_yl = pl->top[x + 1];
-        dc_yh = pl->bottom[x + 1];
-        if (dc_yl == PL_UNUSED || dc_yl > dc_yh)
+        int yl = pl->top[x + 1], yh = pl->bottom[x + 1];
+        if (yl == PL_UNUSED || yl > yh)
             continue;
         angle_t angle = (viewangle + xtoviewangle[x]) >> 22;
         dc_x = x;
         dc_source = r_get_column(skytexture, (int)angle);
-        colfunc();
+        if (yl < split) {
+            dc_yl = yl;
+            dc_yh = yh < split ? yh : split - 1;
+            dc_texturemid = 2 * fold - texturemid;
+            dc_iscale = -iscale;
+            colfunc();
+        }
+        if (yh >= split) {
+            dc_yl = yl > split ? yl : split;
+            dc_yh = yh;
+            dc_texturemid = texturemid;
+            dc_iscale = iscale;
+            colfunc();
+        }
     }
 }
 

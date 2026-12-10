@@ -7,6 +7,8 @@ ALT + LEFT / RIGHT: step sideways
 SHIFT (held): run, or walk if ALWAYS RUN is on
 CTRL: fire
 SPACE or E: open doors, ride lifts, use switches and buttons
+PAGE UP / PAGE DOWN: look up and down; END: look straight ahead
+MOUSE: turn and look around. LEFT button fires, RIGHT button opens and uses, MIDDLE button looks straight ahead
 1 to 6: knife, pistol, shotgun, submachine gun, grenade launcher, plasma blaster
 ESC: menu (the game waits)
 TAB: map (the game waits). ARROWS move it, W / S zoom, HOME finds you, END shows it all
@@ -16,13 +18,15 @@ F9: quick load
 F12: show or hide the frame rate
 F11 or ALT + ENTER: full screen or window (not on DOS)
 
+OPTIONS, CONTROLS has ALWAYS RUN, the mouse (on or off, looking up and down, sensitivity, inverted) and a crosshair. On DOS the mouse needs its driver loaded.
+
 PLAYING
 
 Find the exit of each level and use it. Some doors are locked: the red, yellow or blue keycard opens them, and keycards are only good in the level where you found them.
 
 Switches and buttons open doors and move floors, sometimes far from where you stand: after using one, go and see what changed. Some places do something just by walking into them. A pad with a light floating over it is a teleporter. Lava, sludge and glowing rock burn whoever stands on them. And every level has things tucked away: try SPACE on a wall that looks out of place.
 
-Zombies hit hard up close, and zombie dogs are on you twice as fast. Mutant policemen shoot from far away: keep moving and use the corners. Gazers take a lot of shooting and spit balls of energy that you can see coming: step aside. They leave plasma packs behind. Cyborgs are tougher policemen, half machine: the blue ones carry a pistol, the red ones a shotgun. The beast, a huge bear on two legs, takes a lot of killing and tears you apart up close; from further off it spits acid in an arc: step aside and don't let it near you. The grey beast can't spit, but it runs you down twice as fast: shoot it before it gets to you. Goblins throw hand grenades from a distance and back off if you come close; they aim badly, so keep moving and the grenades go off around you. The green ones throw at other monsters too. The charger, a horned thing crawling on all fours, rears up and then rushes you in a straight line: step aside and let it crash into something. Turrets never move, but they see all around them, and some fire grenades: use the corners. And at the very end, the demon: a giant that fills the room with balls of plasma, in fans, bursts and rings, and spits acid too. Keep moving, look for the gaps, and bring all the plasma you can carry. Your shots aim up and down on their own, so just turn towards your target.
+Zombies hit hard up close, and zombie dogs are on you twice as fast. Mutant policemen shoot from far away: keep moving and use the corners. Gazers take a lot of shooting and spit balls of energy that you can see coming: step aside. They leave plasma packs behind. Cyborgs are tougher policemen, half machine: the blue ones carry a pistol, the red ones a shotgun. The beast, a huge bear on two legs, takes a lot of killing and tears you apart up close; from further off it spits acid in an arc: step aside and don't let it near you. The grey beast can't spit, but it runs you down twice as fast: shoot it before it gets to you. Goblins throw hand grenades from a distance and back off if you come close; they aim badly, so keep moving and the grenades go off around you. The green ones throw at other monsters too. The charger, a horned thing crawling on all fours, rears up and then rushes you in a straight line: step aside and let it crash into something. Turrets never move, but they see all around them, and some fire grenades: use the corners. And at the very end, the demon: a giant that fills the room with balls of plasma, in fans, bursts and rings, and spits acid too. Keep moving, look for the gaps, and bring all the plasma you can carry. Your shots aim up and down on their own, so just turn towards your target. If you are looking up or down, they only aim near where you look.
 
 Barrels explode when shot. The blast hurts everything near it, you included, and throws things around. One barrel can set off the next.
 

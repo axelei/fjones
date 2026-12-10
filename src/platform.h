@@ -82,6 +82,17 @@ void plat_poll(void);
 bool plat_quit_requested(void);
 bool plat_key_down(int key);
 
+/* The mouse, for turning, looking and shooting. While captured the pointer
+   is hidden and held in the window; otherwise it reports nothing. DOS needs
+   a mouse driver loaded. */
+enum { MOUSE_LEFT = 1, MOUSE_RIGHT = 2, MOUSE_MIDDLE = 4 };
+typedef struct {
+    int dx, dy;       /* moved since the last call: right and down positive */
+    unsigned buttons; /* MOUSE_*: held, or clicked since the last call */
+} plat_mouse_t;
+void plat_mouse_capture(bool on);
+void plat_mouse(plat_mouse_t *m);
+
 /* Screen resolutions, in the order the options show them. 320x200 is the
    one the game is made for; the others are best effort. */
 typedef enum {

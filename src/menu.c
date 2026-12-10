@@ -25,7 +25,7 @@
 enum { COL_PANEL = 13 * 16 + 2 };
 
 typedef enum {
-    M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONFIRM_NEW,
+    M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONTROLS, M_CONFIRM_NEW,
     M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD
 } menu_state;
 
@@ -36,7 +36,9 @@ typedef enum {
 typedef enum {
     OPT_DETAIL, OPT_RUN, OPT_FPS, OPT_FULLSCREEN, OPT_SOUND_SETUP,
     OPT_MUSIC, OPT_MUSIC_VOLUME, OPT_SOUND, OPT_SOUND_VOLUME, OPT_SOUND_CHANNELS, OPT_SOUND_RATE,
-    OPT_SOUND_STEREO, OPT_VIDEO_SETUP, OPT_RESOLUTION, OPT_HUD_SCALE, OPT_LANGUAGE, NUM_OPTIONS
+    OPT_SOUND_STEREO, OPT_VIDEO_SETUP, OPT_RESOLUTION, OPT_HUD_SCALE, OPT_LANGUAGE,
+    OPT_CONTROLS_SETUP, OPT_MOUSE, OPT_MOUSE_LOOK, OPT_SENSITIVITY, OPT_MOUSE_INVERT, OPT_CROSSHAIR,
+    NUM_OPTIONS
 } option_id;
 
 static menu_state state;
@@ -333,6 +335,20 @@ static void video_page(void)
     state = M_VIDEO;
 }
 
+/* The controls page. */
+static void controls_page(void)
+{
+    numoptions = 0;
+    options[numoptions++] = OPT_RUN;
+    options[numoptions++] = OPT_MOUSE;
+    options[numoptions++] = OPT_MOUSE_LOOK;
+    options[numoptions++] = OPT_SENSITIVITY;
+    options[numoptions++] = OPT_MOUSE_INVERT;
+    options[numoptions++] = OPT_CROSSHAIR;
+    option = 0;
+    state = M_CONTROLS;
+}
+
 /* Switches to the next resolution this system has; on DOS the new one has
    to be confirmed. */
 static void change_resolution(int dir)
@@ -388,6 +404,28 @@ static void change_option(int dir)
     case OPT_VIDEO_SETUP:
         video_page();
         return;
+    case OPT_CONTROLS_SETUP:
+        controls_page();
+        return;
+    case OPT_MOUSE:
+        settings.mouse = !settings.mouse;
+        break;
+    case OPT_MOUSE_LOOK:
+        settings.mouse_look = !settings.mouse_look;
+        break;
+    case OPT_SENSITIVITY:
+        settings.mouse_sensitivity += dir;
+        if (settings.mouse_sensitivity < 1)
+            settings.mouse_sensitivity = 1;
+        if (settings.mouse_sensitivity > MOUSE_SENSITIVITY_MAX)
+            settings.mouse_sensitivity = MOUSE_SENSITIVITY_MAX;
+        break;
+    case OPT_MOUSE_INVERT:
+        settings.mouse_invert = !settings.mouse_invert;
+        break;
+    case OPT_CROSSHAIR:
+        settings.crosshair = !settings.crosshair;
+        break;
     case OPT_RESOLUTION:
         change_resolution(dir);
         sound_start(NULL, SFX_MENU_CHANGE);
@@ -471,7 +509,7 @@ static void choose_options(void)
     numoptions = 0;
     options[numoptions++] = OPT_VIDEO_SETUP;
     options[numoptions++] = OPT_SOUND_SETUP;
-    options[numoptions++] = OPT_RUN;
+    options[numoptions++] = OPT_CONTROLS_SETUP;
     if (lang_count() > 1)
         options[numoptions++] = OPT_LANGUAGE;
     option = 0;
@@ -536,7 +574,7 @@ void menu_update(const bool *pressed, const bool *down)
     if (state != was)
         sound_start(NULL, pressed[KEY_ESCAPE] ? SFX_MENU_BACK : SFX_MENU_SELECT);
     else if (item != was_item || slot != was_slot || skill_sel != was_skill ||
-               ((state == M_OPTIONS || state == M_SOUND || state == M_VIDEO) &&
+               ((state == M_OPTIONS || state == M_SOUND || state == M_VIDEO || state == M_CONTROLS) &&
                 option != was_option)) {
         sound_start(NULL, SFX_MENU_MOVE);
     }
@@ -594,11 +632,12 @@ static void update_state(const bool *pressed, const bool *down)
         break;
     case M_SOUND:
     case M_VIDEO:
+    case M_CONTROLS:
         if (pressed[KEY_ESCAPE]) {
-            /* Back to the options, on "sound setup" or "video setup". */
-            bool sound = state == M_SOUND;
+            /* Back to the options, on the entry for this page. */
+            int from = state == M_VIDEO ? 0 : state == M_SOUND ? 1 : 2;
             choose_options();
-            option = sound ? 1 : 0;
+            option = from;
             break;
         }
         move_cursor(&option, numoptions);
@@ -862,7 +901,23 @@ static const char *option_value(option_id id)
         on = settings.fullscreen;
         break;
     case OPT_VIDEO_SETUP:
+    case OPT_CONTROLS_SETUP:
         return "";
+    case OPT_MOUSE:
+        on = settings.mouse;
+        break;
+    case OPT_MOUSE_LOOK:
+        on = settings.mouse_look;
+        break;
+    case OPT_SENSITIVITY:
+        snprintf(buf, sizeof buf, "%d", settings.mouse_sensitivity);
+        return buf;
+    case OPT_MOUSE_INVERT:
+        on = settings.mouse_invert;
+        break;
+    case OPT_CROSSHAIR:
+        on = settings.crosshair;
+        break;
     case OPT_RESOLUTION: {
         if (settings.resolution == RES_ADAPTIVE)
             return T(TXT_OPT_RES_ADAPTIVE);
@@ -933,16 +988,19 @@ static void draw_options(void)
         TXT_OPT_DETAIL, TXT_OPT_RUN, TXT_OPT_FPS, TXT_OPT_FULLSCREEN, TXT_OPT_SOUND_SETUP,
         TXT_OPT_MUSIC, TXT_OPT_MUSIC_VOLUME, TXT_OPT_SOUND, TXT_OPT_SOUND_VOLUME,
         TXT_OPT_SOUND_CHANNELS, TXT_OPT_SOUND_RATE, TXT_OPT_SOUND_STEREO, TXT_OPT_VIDEO_SETUP,
-        TXT_OPT_RESOLUTION, TXT_OPT_HUD_SCALE, TXT_OPT_LANGUAGE
+        TXT_OPT_RESOLUTION, TXT_OPT_HUD_SCALE, TXT_OPT_LANGUAGE, TXT_OPT_CONTROLS_SETUP,
+        TXT_OPT_MOUSE, TXT_OPT_MOUSE_LOOK, TXT_OPT_SENSITIVITY, TXT_OPT_MOUSE_INVERT,
+        TXT_OPT_CROSSHAIR
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;
-    /* The sound page has more rows: closer together, so they fit above
-       the status bar. */
-    int step = numoptions > 6 ? 16 : ITEM_STEP;
-    int y = numoptions > 6 ? 52 : 64;
+    /* The sound and controls pages have more rows: closer together, so
+       they fit above the status bar. */
+    int step = numoptions > 5 ? 16 : ITEM_STEP;
+    int y = numoptions > 5 ? 52 : 64;
     draw_heading(24, state == M_SOUND ? TXT_MENU_SOUND
-                     : state == M_VIDEO ? TXT_MENU_VIDEO : TXT_MENU_OPTIONS);
+                     : state == M_VIDEO ? TXT_MENU_VIDEO
+                     : state == M_CONTROLS ? TXT_MENU_CONTROLS : TXT_MENU_OPTIONS);
     dim_box(x - 36, y - 8, right - x + 44, numoptions * step + 12);
     for (int i = 0; i < numoptions; i++) {
         int iy = y + i * step;
@@ -1031,6 +1089,7 @@ void menu_draw(const gfx_color *palette)
     case M_OPTIONS:
     case M_SOUND:
     case M_VIDEO:
+    case M_CONTROLS:
         draw_options();
         break;
     case M_CONFIRM_RES:

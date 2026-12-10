@@ -278,6 +278,51 @@ static void set_video_mode(int mode)
     __dpmi_int(0x10, &r);
 }
 
+/* The mouse, through its driver (INT 33h). */
+static bool mouse_found, mouse_captured;
+
+static void mouse_call(__dpmi_regs *r, int function)
+{
+    memset(r, 0, sizeof *r);
+    r->x.ax = (unsigned short)function;
+    __dpmi_int(0x33, r);
+}
+
+static void mouse_init(void)
+{
+    __dpmi_raddr vector;
+    __dpmi_get_real_mode_interrupt_vector(0x33, &vector);
+    if (!vector.segment && !vector.offset16)
+        return;
+    __dpmi_regs r;
+    mouse_call(&r, 0x0000); /* reset: AX = FFFFh if there is a driver */
+    mouse_found = r.x.ax == 0xFFFF;
+}
+
+void plat_mouse_capture(bool on)
+{
+    if (on == mouse_captured)
+        return;
+    mouse_captured = on;
+    if (on && mouse_found) {
+        __dpmi_regs r;
+        mouse_call(&r, 0x000B); /* forget what it moved meanwhile */
+    }
+}
+
+void plat_mouse(plat_mouse_t *m)
+{
+    memset(m, 0, sizeof *m);
+    if (!mouse_found || !mouse_captured)
+        return;
+    __dpmi_regs r;
+    mouse_call(&r, 0x000B); /* motion counters, since the last call */
+    m->dx = (int16_t)r.x.cx;
+    m->dy = (int16_t)r.x.dx;
+    mouse_call(&r, 0x0003); /* buttons: left, right, middle, as MOUSE_* */
+    m->buttons = r.x.bx & 7;
+}
+
 bool plat_init(const char *title)
 {
     (void)title;
@@ -292,6 +337,7 @@ bool plat_init(const char *title)
 
     set_video_mode(0x13);
     video_set = true;
+    mouse_init();
 
     uclock(); /* the first call reprograms the PIT; do it before timing starts */
     return true;
