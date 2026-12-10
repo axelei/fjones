@@ -51,8 +51,21 @@ add_executable(fjones
     src/p_enemy.c
     src/platform/plat_${FJ_PLATFORM}.c
 )
-# The version shown on the title screen.
-target_compile_definitions(fjones PRIVATE FJ_VERSION="${PROJECT_VERSION}")
+# The version shown on the title screen: $FJ_VERSION if set when configuring
+# (CI sets it to the tag being released; a leading "v" is dropped), else the
+# project's above.
+set(fj_version "${PROJECT_VERSION}")
+if(NOT "$ENV{FJ_VERSION}" STREQUAL "")
+    string(REGEX REPLACE "^[vV]([0-9])" "\\1" fj_version "$ENV{FJ_VERSION}")
+    string(REGEX REPLACE "[^A-Za-z0-9._+-]" "-" fj_version "${fj_version}")
+endif()
+# macOS wants numbers only.
+set(fj_version_number "${PROJECT_VERSION}")
+if(fj_version MATCHES "^[0-9]+(\\.[0-9]+)*")
+    set(fj_version_number "${CMAKE_MATCH_0}")
+endif()
+message(STATUS "Frankie Jones 3D version ${fj_version}")
+target_compile_definitions(fjones PRIVATE FJ_VERSION="${fj_version}")
 
 target_include_directories(fjones PRIVATE src)
 
@@ -107,8 +120,8 @@ else()
             MACOSX_BUNDLE_EXECUTABLE_NAME "Frankie Jones 3D"
             MACOSX_BUNDLE_GUI_IDENTIFIER "com.github.axelei.fjones"
             MACOSX_BUNDLE_ICON_FILE fjones.icns
-            MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
-            MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+            MACOSX_BUNDLE_SHORT_VERSION_STRING "${fj_version_number}"
+            MACOSX_BUNDLE_BUNDLE_VERSION "${fj_version_number}"
             MACOSX_BUNDLE_COPYRIGHT "GNU GPL v3"
         )
     endif()

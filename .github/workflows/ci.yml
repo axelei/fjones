@@ -8,6 +8,7 @@ on:
       - '**'
 
 env:
+  # The tag names the packages and is the version the game shows.
   FJ_VERSION: ${{ github.ref_name }}
 
 jobs:
