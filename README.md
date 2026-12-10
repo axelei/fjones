@@ -1121,7 +1121,10 @@ scripts/run-dos.sh             # --debug, --keep, --no-build, --conf FILE
 By default they use `scripts/dosbox-486.conf`, which approximates a 1993-94
 VLB machine: a 486DX2-66 (fixed 26800 cycles, normal core) with FPU, 8 MB
 RAM and no PCI bus, plus an S3 86C928 VLB card with 1 MB and video memory
-slowed to roughly VLB speed (`vmemdelay`). It replaces your personal
+slowed to roughly VLB speed (`vmemdelay`), and a hard disk limited to the
+1.2 MB a second of an IDE drive of the time (seek times are not emulated):
+starting the game takes about 4 seconds, and loading a level from half a
+second to 2. It replaces your personal
 `dosbox-x.conf` for the run, so settings kept there (language, window
 size, ...) are not applied.
 
