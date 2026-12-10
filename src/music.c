@@ -118,7 +118,9 @@ static uint32_t merge_tracks(const track_t *start, int ntracks, unsigned divisio
     static track_t tr[MAX_TRACKS];
     memcpy(tr, start, (size_t)ntracks * sizeof *tr);
     uint32_t tempo = 500000, n = 0, prev_tick = 0;
-    double us = 0;
+    /* Time so far in microseconds times `division`: whole numbers, exact,
+       and quick on a 386SX, which has no maths coprocessor. */
+    uint64_t t_us = 0;
     for (;;) {
         uint32_t now = 0;
         bool more = false;
@@ -135,13 +137,14 @@ static uint32_t merge_tracks(const track_t *start, int ntracks, unsigned divisio
                     int kind = t.status == 0xFF ? 0 : (t.status & 0xF0) == 0x80 ? 1 : 2;
                     if (kind != pass)
                         continue;
-                    us += (double)(now - prev_tick) * tempo / division;
+                    t_us += (uint64_t)(now - prev_tick) * tempo;
                     prev_tick = now;
                     if (t.status == 0xFF) {
                         tempo = t.tempo ? t.tempo : tempo;
                     } else {
                         if (ev)
-                            ev[n] = (mevent_t){ (uint32_t)us, t.status, t.data1, t.data2, 0 };
+                            ev[n] = (mevent_t){ (uint32_t)(t_us / division), t.status,
+                                                t.data1, t.data2, 0 };
                         n++;
                     }
                 }
@@ -153,8 +156,8 @@ static uint32_t merge_tracks(const track_t *start, int ntracks, unsigned divisio
     for (int i = 0; i < ntracks; i++)
         if (tr[i].tick > last_tick)
             last_tick = tr[i].tick;
-    us += (double)(last_tick - prev_tick) * tempo / division;
-    *length = (uint32_t)us;
+    t_us += (uint64_t)(last_tick - prev_tick) * tempo;
+    *length = (uint32_t)(t_us / division);
     return n;
 }
 

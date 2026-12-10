@@ -132,7 +132,13 @@ int main(int argc, char *argv[])
     } else {
         char credits[96];
         snprintf(credits, sizeof credits, T(TXT_TITLE_VERSION), FJ_VERSION);
+#ifdef FJ_BEST_EFFORT
+        size_t n = strlen(credits);
+        snprintf(credits + n, sizeof credits - n, " (386)");
+        plat_goodbye(T(TXT_TITLE_386), credits);
+#else
         plat_goodbye(T(TXT_BYE_THANKS), credits);
+#endif
     }
     game_shutdown();
     pak_close();

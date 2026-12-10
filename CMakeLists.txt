@@ -90,10 +90,28 @@ if(FJ_PLATFORM STREQUAL "dos")
     include(CWSDPMI)
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_DOS)
     # The processor the code is compiled for: i486 runs on anything from a
-    # 486DX up; pentium (the dos-pentium preset) only on a Pentium or later.
-    set(FJ_DOS_CPU "i486" CACHE STRING "CPU the DOS build is for: i486 or pentium")
-    set_property(CACHE FJ_DOS_CPU PROPERTY STRINGS i486 pentium)
+    # 486DX up; pentium (the dos-pentium preset) only on a Pentium or later;
+    # i386 (the dos-386 preset, for fun more than for playing) on a 386 too.
+    set(FJ_DOS_CPU "i486" CACHE STRING "CPU the DOS build is for: i386, i486 or pentium")
+    set_property(CACHE FJ_DOS_CPU PROPERTY STRINGS i386 i486 pentium)
     target_compile_options(fjones PRIVATE -march=${FJ_DOS_CPU} -mtune=${FJ_DOS_CPU})
+    if(FJ_DOS_CPU STREQUAL "i386")
+        # A 386SX has no maths coprocessor: DJGPP's emulator stands in
+        # (and stays out of the way if there is a 387).
+        target_link_libraries(fjones PRIVATE emu)
+        # Provided as it is: the game says so itself.
+        target_compile_definitions(fjones PRIVATE FJ_BEST_EFFORT)
+        # Emulated, the sine and tangent tables would take minutes to
+        # compute as the game starts: they are computed here instead.
+        set(tables "${CMAKE_CURRENT_BINARY_DIR}/generated/tables_baked.h")
+        add_custom_command(OUTPUT "${tables}"
+            COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/build_tables.py" "${tables}"
+            DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tools/build_tables.py"
+            VERBATIM)
+        target_sources(fjones PRIVATE "${tables}")
+        target_include_directories(fjones PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+        target_compile_definitions(fjones PRIVATE FJ_BAKED_TABLES)
+    endif()
     # DJGPP hides its DOS-specific API (inportb, uclock, ...) in strict ANSI mode.
     # Its linker always writes a lowercase ".exe"; DOS shows it as FJONES.EXE.
     set_target_properties(fjones PROPERTIES

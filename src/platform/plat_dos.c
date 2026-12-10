@@ -38,6 +38,11 @@ int _crt0_startup_flags = _CRT0_FLAG_LOCK_MEMORY;
 #define KBD_IRQ_VECTOR 9
 
 static volatile bool keys[KEY_COUNT];
+/* A key pressed and let go between two looks at the keyboard (easy when a
+   frame takes long) still counts: `tapped` keeps it down until the game has
+   seen it. */
+static volatile bool tapped[KEY_COUNT];
+static bool seen[KEY_COUNT];
 static _go32_dpmi_seginfo old_kbd_handler, new_kbd_handler;
 static bool kbd_installed;
 static bool video_set;
@@ -277,8 +282,12 @@ static void kbd_handler(void)
 {
     uint8_t sc = inportb(KBD_DATA);
     /* 0xE0 prefixes extended keys; ignoring it folds them onto the keypad. */
-    if (sc != 0xE0)
-        keys[sc & 0x7F] = (sc & 0x80) == 0;
+    if (sc != 0xE0) {
+        bool down = (sc & 0x80) == 0;
+        keys[sc & 0x7F] = down;
+        if (down)
+            tapped[sc & 0x7F] = true;
+    }
     outportb(PIC1_COMMAND, PIC_EOI);
 }
 
@@ -563,7 +572,13 @@ void plat_goodbye(const char *thanks, const char *credits)
 
 void plat_poll(void)
 {
-    /* Input arrives asynchronously through kbd_handler. */
+    /* Input arrives asynchronously through kbd_handler: here the taps the
+       game has been told of are forgotten. */
+    for (int k = 0; k < KEY_COUNT; k++)
+        if (seen[k]) {
+            seen[k] = false;
+            tapped[k] = false;
+        }
 }
 
 bool plat_quit_requested(void)
@@ -573,7 +588,11 @@ bool plat_quit_requested(void)
 
 bool plat_key_down(int key)
 {
-    return key > 0 && key < KEY_COUNT && keys[key];
+    if (key <= 0 || key >= KEY_COUNT)
+        return false;
+    if (tapped[key])
+        seen[key] = true;
+    return keys[key] || tapped[key];
 }
 
 void plat_set_palette(const gfx_color palette[256])

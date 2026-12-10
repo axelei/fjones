@@ -1,5 +1,15 @@
 #include "tables.h"
 
+#ifdef FJ_BAKED_TABLES
+/* Computed when the game is built (tools/build_tables.py). */
+#include "tables_baked.h"
+
+fixed_t *const finecosine = &finesine[FINEANGLES / 4];
+
+void tables_init(void)
+{
+}
+#else
 #include <math.h>
 
 fixed_t finesine[5 * FINEANGLES / 4];
@@ -19,6 +29,7 @@ void tables_init(void)
     for (int i = 0; i <= SLOPERANGE; i++)
         tantoangle[i] = (angle_t)(atan((double)i / SLOPERANGE) / (2 * pi) * 4294967296.0);
 }
+#endif
 
 /* num / den scaled to 0..SLOPERANGE, for num <= den. */
 static unsigned slope_div(unsigned num, unsigned den)

@@ -172,6 +172,11 @@ void gfx_star_curtain(int open, int full, uint8_t outside, uint8_t rim)
         gfx_clear(outside);
         return;
     }
+#ifdef FJ_BEST_EFFORT
+    /* No star on a 386: with the coprocessor emulated, each frame of it
+       takes seconds. */
+    return;
+#endif
     float t = (float)open / full;
     /* 320x200 and 640x400 fill a 4:3 screen: their pixels are tall. */
     float squash = gfx_width * 10 == gfx_height * 16 ? 5.0f / 6.0f : 1.0f;

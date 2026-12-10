@@ -1208,6 +1208,20 @@ SDL3 needs the usual X11/Wayland/audio development packages; see
 | macOS    | `cmake --preset macos`   | `cmake --build --preset macos-release`   | `build/macos/Release/Frankie Jones 3D.app` |
 | DOS      | `cmake --preset dos`     | `cmake --build --preset dos-release`     | `build/dos/Release/FJONES.exe` + `CWSDPMI.EXE` |
 | DOS, Pentium | `cmake --preset dos-pentium` | `cmake --build --preset dos-pentium-release` | `build/dos-pentium/Release/FJONES.exe` + `CWSDPMI.EXE` |
+| DOS, 386 (best effort) | `cmake --preset dos-386` | `cmake --build --preset dos-386-release` | `build/dos-386/Release/FJONES.exe` + `CWSDPMI.EXE` |
+
+### The 386 build
+
+There for the fun of it, **on a best effort basis: no guarantees** that it
+works, keeps working or gets fixed. It runs on a 386SX or DX, with or without
+a maths coprocessor (without one, DJGPP's emulator does that work), still
+needs 8 MB, and is **atrociously slow**. On a 386SX at 25 MHz it takes about a
+minute and a half to reach the title screen. The sine and tangent tables are
+computed when it is built, and there is no star transition between screens,
+as both would take minutes on the emulator. It has been tried briefly in 86Box
+(DOSBox-X can't stand in for a machine without a coprocessor: with
+`fpu=false` it shows a black screen). It isn't part of the releases; build it
+yourself with the preset above.
 
 `DATA.PAK` is placed next to each executable (inside the app bundle's
 `Contents/Resources` on macOS, with the SoundFont). The Windows executable

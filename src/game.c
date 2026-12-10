@@ -67,6 +67,10 @@ static gfx_color game_palette[256];
 static image disk;
 static uint8_t disk_map[256], black;
 #define DISK_MARGIN 6 /* from the bottom left corner, page pixels */
+/* Saving and loading a game are over in a blink on most machines, so the
+   diskette stays up at least this long. */
+#define DISK_MIN_MS 1000
+static int disk_tics; /* left to show it over the game, after saving */
 
 static int level;                         /* 1..NUM_LEVELS, the one played */
 static int next_level;                    /* started on entering SCENE_PLAY */
@@ -153,15 +157,22 @@ static const char *load_palette(const char *name, gfx_color palette[256])
 /* Loads are done between fades, on a black screen: this shows the
    diskette in its bottom left corner meanwhile (in the game palette, at
    full brightness). The scene after it fades in as usual. */
+static void draw_disk(void)
+{
+    if (!disk.pixels)
+        return;
+    gfx_ui_anchor(0, 2);
+    gfx_draw(DISK_MARGIN, SCREEN_H - DISK_MARGIN - disk.height, disk.width, disk.height,
+             disk.pixels, disk.width, disk_map, 0);
+    gfx_ui_anchor(1, 1);
+}
+
 static void show_loading(void)
 {
     if (!disk.pixels)
         return;
     gfx_clear(black);
-    gfx_ui_anchor(0, 2);
-    gfx_draw(DISK_MARGIN, SCREEN_H - DISK_MARGIN - disk.height, disk.width, disk.height,
-             disk.pixels, disk.width, disk_map, 0);
-    gfx_ui_anchor(1, 1);
+    draw_disk();
     memcpy(gfx_palette, game_palette, sizeof gfx_palette);
     plat_set_palette(gfx_palette);
     plat_present(gfx_framebuffer, gfx_width, gfx_height);
@@ -342,11 +353,18 @@ static void enter_scene(scene_id id)
         id = SCENE_PLAY; /* no page to show: on with the game */
     else if (id != SCENE_COMIC)
         free_comic();
+    disk_tics = 0;
     if (id == SCENE_PLAY)
         show_loading();
     if (id == SCENE_PLAY && pending_load != NO_LOAD) {
+        /* A saved game, not the restart after dying. */
+        bool chosen = pending_load != AUTO_SLOT;
+        uint32_t since = plat_ticks_ms();
         if (!load_level())
             id = SCENE_TITLE;
+        else if (chosen)
+            while (plat_ticks_ms() - since < DISK_MIN_MS)
+                plat_sleep_ms(10);
     } else if (id == SCENE_PLAY && (fatal_error = start_level()) != NULL) {
         /* Every level loaded at startup, so this only fails if the data
            changed underneath us: fade out and report it. */
@@ -649,6 +667,10 @@ void game_save(int slot, const char *description)
 {
     char path[512];
     game_save_path(slot, path, sizeof path);
+    /* The diskette goes up before writing, for slow disks. */
+    draw_disk();
+    plat_present(gfx_framebuffer, gfx_width, gfx_height);
+    disk_tics = DISK_MIN_MS * GAME_TICK_HZ / 1000;
     bool ok = p_save_game(path, description, level, &carried);
     player.message = T(ok ? TXT_GAME_SAVED : TXT_GAME_SAVE_FAILED);
     player.message_tics = 2 * GAME_TICK_HZ;
@@ -1096,6 +1118,8 @@ bool game_update(void)
                        (settings.mouse && scene == SCENE_PLAY && !menu_active() && !am_active()));
     read_keys();
     scene_tick++;
+    if (disk_tics > 0)
+        disk_tics--;
 
     if (leaving) {
         if (--fade <= 0) {
@@ -1325,6 +1349,10 @@ static void draw_title(void)
     }
     if (title_note && !menu_active())
         font_draw_centered(FONT_SMALL, 170, title_note, TINT_RED);
+#ifdef FJ_BEST_EFFORT
+    else if (!menu_active())
+        font_draw_centered(FONT_SMALL, 170, T(TXT_TITLE_386), TINT_RED);
+#endif
     draw_prompt(182);
     if (!menu_active()) {
         char buf[64];
@@ -1611,6 +1639,8 @@ void game_draw(void)
         break;
     }
     menu_draw(palette);
+    if (disk_tics > 0 && scene == SCENE_PLAY)
+        draw_disk();
 
     /* Hurt: the picture flashes red, more for more damage (out of 256). */
 set_palette:;

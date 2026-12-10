@@ -181,6 +181,7 @@
     X(TXT_MAP_SCORE,            "map.score", "ld") \
     X(TXT_MAP_KEYS,             "map.keys", "") \
     X(TXT_TITLE_VERSION,        "title.version", "s") \
+    X(TXT_TITLE_386,            "title.386", "") \
     X(TXT_BYE_THANKS,           "bye.thanks", "") \
     X(TXT_ERR_MEMORY,           "error.memory", "uu") \
     X(TXT_MENU_CONTROLS,        "menu.controls", "") \
