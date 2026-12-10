@@ -295,7 +295,12 @@ def build_weapons():
     out = {}
 
     R, LR = ("right",), ("left", "right")
-    knife = load("knife")
+    # Empty rows on top, or the thrust (moved up 20) loses the tip.
+    drawn = load("knife")
+    knife = Pic(drawn.w, drawn.h + 20)
+    for y in range(drawn.h):
+        for x in range(drawn.w):
+            knife.set(x, y + 20, drawn.get(x, y))
     out["w_knife"], out["w_knife2"], out["w_knife3"] = fit(LOWER,
         weapon_frame(knife, R),              # ready
         weapon_frame(knife, R, 14, 18),      # drawn back

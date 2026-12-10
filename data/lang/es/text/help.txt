@@ -32,7 +32,7 @@ Los barriles explotan si les disparas. La explosión hace daño a todo lo que es
 
 Los pavos asados devuelven 25 de salud, y las latas de cerveza 1. Los billetes, las monedas de oro, los sacos de dinero y los lingotes de oro solo suman puntos. Los cargadores dan balas y las cajas de cartuchos, cartuchos. Las cajas de granadas dan granadas, y los paquetes de plasma, plasma. La escopeta, el subfusil, el lanzagranadas y el bláster de plasma andan tirados por los niveles. Si te dejas uno, vuelve a aparecer más adelante, y el último nivel te los da todos nada más entrar. El subfusil dispara las balas de la pistola, mucho más rápido. El bláster de plasma dispara rayos rápidos que estallan en una pequeña explosión: no dispares pegado a la pared. Las granadas rebotan y estallan al tocar a alguien o a los 2,5 segundos; no te quedes demasiado cerca.
 
-El orbe rojo flotante es el berserker: durante 20 segundos corres más, das cuchilladas como un loco y recibes la mitad de daño. El orbe verde flotante es la fuerza vital, y te sube la salud hasta 200. Las botas de amianto te dejan pisar suelos que queman durante 40 segundos.
+El orbe rojo flotante es el berserker: durante 20 segundos corres más, das cuchilladas como un loco, que hacen el doble de daño, y recibes la mitad. El orbe verde flotante es la fuerza vital, y te sube la salud hasta 200. Las botas de amianto te dejan pisar suelos que queman durante 40 segundos.
 
 El chaleco se queda con parte de cada golpe hasta que se gasta: el verde con un tercio, el blindaje azul con la mitad. Su icono se queda arriba en la pantalla mientras te quede algo. Al empezar un nivel nada puede hacerte daño durante tres segundos, mientras se vea el escudo.
 

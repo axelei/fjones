@@ -390,8 +390,11 @@ void p_fire_weapon(player_t *pl)
     mobj_t *mo = pl->mo;
     switch (pl->stats.readyweapon) {
     case WP_MELEE: {
+        int damage = (p_random() % 10 + 1) * 2;
+        if (pl->berserktics > 0)
+            damage *= 2; /* the berserker cuts twice as deep */
         int r = shoot(mo, mo->angle + spread(16), aim_slope(mo, mo->angle, MELEERANGE), MELEERANGE,
-                      (p_random() % 10 + 1) * 2, "spark");
+                      damage, "spark");
         sound_start(mo, r > 0 ? SFX_KNIFE_HIT : r == 0 ? SFX_KNIFE_WALL : SFX_KNIFE_SWING);
         break;
     }

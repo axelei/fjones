@@ -32,7 +32,7 @@ Barrels explode when shot. The blast hurts everything near it, you included, and
 
 Roast turkeys give back 25 health, cans of beer 1. Bills, gold coins, sacks of money and gold bars only add to your score. Clips give bullets, shell boxes give shells. Grenade crates give grenades, plasma packs plasma. The shotgun, the submachine gun, the grenade launcher and the plasma blaster are lying around the levels. Miss one and it turns up again later, and the last level hands you all of them as you walk in. The submachine gun fires the pistol's bullets, much faster. The plasma blaster fires fast bolts that burst in a small blast: not too close to walls. Grenades bounce, and blow up when they touch someone or after 2.5 seconds; don't stand too close.
 
-The floating red orb is the berserker: for 20 seconds you run faster, slash like mad with the knife and take half the damage. The floating green orb is the life force, and takes your health up to 200. Asbestos boots let you walk on burning floors for 40 seconds.
+The floating red orb is the berserker: for 20 seconds you run faster, slash like mad with the knife, cutting twice as deep, and take half the damage. The floating green orb is the life force, and takes your health up to 200. Asbestos boots let you walk on burning floors for 40 seconds.
 
 Body armor takes part of every hit until it wears out: the green vest a third, the heavy blue one half. Its icon stays at the top of the screen while you have some left. When a level starts nothing can hurt you for three seconds, while the shield shows.
 
