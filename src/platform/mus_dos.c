@@ -206,6 +206,7 @@ static void mpu_close(void)
 /* --- OPL2 / OPL3 ---------------------------------------------------------------------- */
 
 #define OPL_PORT 0x388
+#define OPL_BOOST_DB 8.0
 
 typedef struct {
     uint8_t tremolo, attack, sustain, waveform, scale, level;
@@ -296,10 +297,13 @@ static void build_opl_tables(void)
         double f = 261.6255653 * pow(2.0, k / 384.0);
         fnum_table[k] = (uint16_t)(f * 65536.0 / 49716.0 + 0.5); /* 2^(20-4) */
     }
-    /* Velocity and volume: 40 log10 (square law), in 0.75 dB steps. */
+    /* Velocity and volume: 40 log10 (square law), in 0.75 dB steps. Played
+       just like that the FM is faint next to the effects and the other
+       music devices, so everything is lifted by 8 dB; only the very
+       loudest notes run into the top. */
     for (int v = 0; v < 128; v++) {
-        double db = v ? -40.0 * log10(v / 127.0) : 96.0;
-        int steps = (int)(db / 0.75 + 0.5);
+        double db = v ? -40.0 * log10(v / 127.0) - OPL_BOOST_DB : 96.0;
+        int steps = db > 0 ? (int)(db / 0.75 + 0.5) : 0;
         atten_table[v] = (uint8_t)(steps > 63 ? 63 : steps);
     }
 }
@@ -490,6 +494,34 @@ static void opl_silence(void)
         }
 }
 
+/* A real SB16 or AWE32 starts with the FM chip turned down in its mixer.
+   While the FM plays the music, its volume there is turned all the way up;
+   the music volume option does the rest. */
+#define MIXER_FM_LEFT 0x34 /* the right one follows */
+#define MIXER_FM_FULL 0xF8
+
+static int fm_before[2] = { -1, -1 };
+
+static void fm_volume(bool loud)
+{
+    /* Only a card that says it is one (T6 and up) has these registers. */
+    if (blaster('T', 0) < 6)
+        return;
+    unsigned port = blaster('A', 0x220) + 4;
+    for (int i = 0; i < 2; i++) {
+        disable();
+        outportb(port, (uint8_t)(MIXER_FM_LEFT + i));
+        if (loud) {
+            fm_before[i] = inportb(port + 1);
+            outportb(port + 1, MIXER_FM_FULL);
+        } else if (fm_before[i] >= 0) {
+            outportb(port + 1, (uint8_t)fm_before[i]);
+            fm_before[i] = -1;
+        }
+        enable();
+    }
+}
+
 static bool opl_open(bool want_opl3)
 {
     bool is3;
@@ -525,9 +557,12 @@ static bool opl_open(bool want_opl3)
         free(data);
         build_opl_tables();
     }
+    /* An OPL3 is put in the mode asked for, whatever it was left in: in
+       OPL3 mode, notes played the OPL2 way come out silent. */
+    opl3 = is3;
+    if (is3)
+        opl_write(0x105, want_opl3 ? 1 : 0);
     opl3 = want_opl3;
-    if (opl3)
-        opl_write(0x105, 1); /* OPL3 mode */
     opl_write(0x01, 0x20);   /* waveform select on */
     opl_write(0x08, 0x40);
     opl_write(0xBD, 0x00);   /* melodic mode */
@@ -540,6 +575,7 @@ static bool opl_open(bool want_opl3)
         ov->slot = (uint8_t)(i % 9);
     }
     opl_silence();
+    fm_volume(true);
     send_fn = opl_send;
     return true;
 }
@@ -549,6 +585,7 @@ static void opl_close(void)
     opl_silence();
     if (opl3)
         opl_write(0x105, 0);
+    fm_volume(false);
 }
 
 /* --- AWE32 / EMU8000 ------------------------------------------------------------------ */
@@ -1209,7 +1246,8 @@ static void awe_close(void)
 
 bool plat_music_available(int d)
 {
-    /* Probed once: probing the AWE32 again would stop it while it plays. */
+    /* Probed once, before anything plays (plat_music_open sees to it):
+       probing would stop an AWE32, and upset the OPL driver. */
     static int awe = -1, opl = -1;
     bool is3 = false;
     if (awe < 0)
@@ -1239,6 +1277,7 @@ static void reset_chans(void)
 bool plat_music_open(int d)
 {
     bool ok = false;
+    plat_music_available(MUS_NONE); /* just the probe */
     reset_chans();
     switch (d) {
     case MUS_AWE32:

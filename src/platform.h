@@ -146,6 +146,10 @@ void plat_set_vsync(bool on);
 /* Gives the time away for about this long. */
 void plat_sleep_ms(uint32_t ms);
 
+/* Memory still free for the game, in KB. Only DOS has so little that it
+   matters: elsewhere, UINT32_MAX. */
+uint32_t plat_free_kb(void);
+
 uint32_t plat_ticks_ms(void);
 
 /* Music output (src/platform/mus_*.c); `device` is a music_device from

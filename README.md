@@ -193,7 +193,7 @@ after 320x200's.
 |------------|-----|-----------------------|
 | 320x200    | VGA mode 13h, always | always |
 | 320x240    | VGA Mode X (square pixels), always | always |
-| 640x400, 640x480, 800x600 | VESA (VBE 2.0) 8-bit modes the card reports, if it has the memory | if the screen can show them 1:1 |
+| 640x400, 640x480, 800x600 | on a Pentium or better only: VESA (VBE 2.0) 8-bit modes the card reports, if it has the memory | if the screen can show them 1:1 |
 | Adaptive   | - | the whole window or screen, at its size |
 
 Only the modes found to work on the machine are listed. The 3D view fills
@@ -1297,6 +1297,13 @@ with a thank-you (translated: `bye.thanks`) and the version and author.
 On real hardware or another emulator, copy `FJONES.EXE`, `CWSDPMI.EXE` and
 `DATA.PAK` to the same directory and run `FJONES`. It needs VGA and a 486DX or
 later (a 486SX has no maths coprocessor, which the game uses).
+
+**Memory:** it needs 5,000 KB free when it starts, which an 8 MB PC has with
+a plain setup (`HIMEM.SYS`, a CD-ROM driver and sound card utilities are
+fine). **Don't load SMARTDRV** or other disk caches on 8 MB: they take up to
+2 MB, and the game then says there isn't enough memory and quits. Under 8 MB
+it won't run. The 640x400 and higher resolutions are only offered on a
+Pentium or better.
 
 There are two DOS builds of the same game: `dos`, compiled for the 486
 (`-march=i486`), and `dos-pentium` (`-march=pentium`), which orders its

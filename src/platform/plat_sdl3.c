@@ -265,6 +265,11 @@ void plat_set_vsync(bool on)
         SDL_SetRenderVSync(renderer, on ? 1 : 0);
 }
 
+uint32_t plat_free_kb(void)
+{
+    return UINT32_MAX;
+}
+
 void plat_sleep_ms(uint32_t ms)
 {
     SDL_Delay(ms);

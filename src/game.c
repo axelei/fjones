@@ -661,6 +661,22 @@ void game_quit(void)
     leave_to(scene);
 }
 
+/* What must be free as the game starts. Played through to the end it takes
+   up to about 4.9 MB more, which is nearly all of an 8 MB PC: with a disk
+   cache or the like taking its share it would crash halfway through, so it
+   says so now instead. */
+#define NEEDED_KB 5000
+
+static const char *check_memory(void)
+{
+    static char msg[240];
+    uint32_t have = plat_free_kb();
+    if (have >= NEEDED_KB)
+        return NULL;
+    snprintf(msg, sizeof msg, T(TXT_ERR_MEMORY), (unsigned)NEEDED_KB, (unsigned)have);
+    return msg;
+}
+
 const char *game_init(const char *lang)
 {
     const char *err;
@@ -668,6 +684,7 @@ const char *game_init(const char *lang)
     /* -lang wins over the options, for this run. */
     load_language_setting();
     if ((err = lang_init(lang ? lang : settings.language)) ||
+        (err = check_memory()) ||
         (err = load_palette("palette.pal", game_palette)) ||
         (err = loading_screen()) ||
         (err = font_init(game_palette)) ||

@@ -13,6 +13,7 @@
 
 #include "platform.h"
 
+#include <cpuid.h>
 #include <crt0.h>
 #include <dpmi.h>
 #include <go32.h>
@@ -219,12 +220,23 @@ static bool set_vesa(int res)
     return true;
 }
 
+/* A 486 or older has no CPUID instruction, or says family 4. */
+static bool pentium_or_better(void)
+{
+    unsigned a, b, c, d;
+    return __get_cpuid(1, &a, &b, &c, &d) && ((a >> 8) & 15) >= 5;
+}
+
 bool plat_res_available(int res)
 {
     if (res == RES_320X200 || res == RES_320X240)
         return true; /* any VGA */
     if (res < RES_640X400 || res > RES_800X600)
         return false; /* adaptive: there's no window */
+    /* The high resolutions are too much for a 486: slow, and on 8 MB it
+       swaps to disk until the game all but stops. */
+    if (!pentium_or_better())
+        return false;
     probe_vesa();
     return vesa[res].found;
 }
@@ -623,6 +635,11 @@ static bool vsync = true;
 void plat_set_vsync(bool on)
 {
     vsync = on;
+}
+
+uint32_t plat_free_kb(void)
+{
+    return (uint32_t)(_go32_dpmi_remaining_physical_memory() / 1024);
 }
 
 void plat_sleep_ms(uint32_t ms)
