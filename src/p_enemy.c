@@ -55,6 +55,7 @@
 #define SLAM_DAMAGE  25  /* what it does to itself and to what it hits (a wall: breakable ones fall) */
 #define REACH        (MELEERANGE - 20 * FRACUNIT) /* plus the target's radius */
 #define GRAVITY      ((800 << FRACBITS) / (35 * 35)) /* grenades and lobbed missiles */
+#define LOB_ARC_SPEED 17 /* a lobbed missile's arc is a grenade's, thrown this fast */
 #define RIVALRANGE   (160 * FRACUNIT) /* picks a fight only this close */
 /* The chance of picking one, each walking step, is RIVALCHANCE in 65536:
    two monsters hunting side by side fall out about every 100 seconds. */
@@ -98,7 +99,7 @@ monsterinfo_t dog_info = {
 /* The gazer: a floating head with tentacles. It fights like the cop, but
    spits energy balls that fly at their own speed and can be dodged. */
 monsterinfo_t gazer_info = {
-    .health = 100, .speed = 8, .attack_frame = 2, .damage_min = 5, .damage_max = 20,
+    .health = 200, .speed = 8, .attack_frame = 2, .damage_min = 5, .damage_max = 20,
     .ranged = true, .missile = "energyball", .drop = "plasmapack", .floats = true,
     .idle   = { "gaz_idle",   4, 10, true },
     .walk   = { "gaz_walk",   4, 5,  true },
@@ -1179,6 +1180,13 @@ void p_spawn_missile_turned(mobj_t *source, const mobj_t *target, const mobjinfo
     mo->tics = info->anim_tics;
 }
 
+/* A lobbed missile slower than that falls more gently too, so it follows
+   the same arc, only later: it never flies higher into the ceiling. */
+static fixed_t lob_gravity(const mobjinfo_t *info)
+{
+    return GRAVITY * info->speed * info->speed / (LOB_ARC_SPEED * LOB_ARC_SPEED);
+}
+
 /* A missile that falls as it flies (MF_LOBBED), at its speed across the
    ground and thrown up just enough to come down on the target's middle
    where it is now. */
@@ -1197,10 +1205,10 @@ void p_spawn_lob(mobj_t *source, const mobj_t *target, const mobjinfo_t *info, i
     int tics = approx_distance(target->x - source->x, target->y - source->y) / speed;
     if (tics < 1)
         tics = 1;
-    /* Falling by GRAVITY more each tic before moving, after t tics it has
-       risen t * momz - GRAVITY * t * (t + 1) / 2. */
+    /* Falling by g more each tic before moving, after t tics it has
+       risen t * momz - g * t * (t + 1) / 2. */
     fixed_t dz = target->z + target->height / 2 - (mo->z + mo->height / 2);
-    mo->momz = dz / tics + GRAVITY * (tics + 1) / 2;
+    mo->momz = dz / tics + lob_gravity(info) * (tics + 1) / 2;
     mo->target = source;
     mo->health = damage;
     mo->tics = info->anim_tics;
@@ -1261,7 +1269,7 @@ void p_run_missiles(void)
             mo->tics = mo->info->anim_tics;
         }
         if (mo->flags & MF_LOBBED)
-            mo->momz -= GRAVITY;
+            mo->momz -= lob_gravity(mo->info);
         /* In steps no longer than its width, so it can't pass through a
            thin thing. */
         fixed_t big = abs(mo->momx) > abs(mo->momy) ? abs(mo->momx) : abs(mo->momy);

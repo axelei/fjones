@@ -1,6 +1,6 @@
 """Validation of a level: ammo viability and geometry sanity."""
 
-HEALTH = {"zombie": 20, "cop": 20, "dog": 20, "gazer": 100, "cyborg": 60, "cyborgred": 60, "beast": 250,
+HEALTH = {"zombie": 20, "cop": 20, "dog": 20, "gazer": 200, "cyborg": 60, "cyborgred": 60, "beast": 250,
           "beastgrey": 250, "goblin": 40, "goblinred": 40, "charger": 90, "turret": 80, "turretsmg": 100,
           "turretgren": 120, "demon": 8000}
 

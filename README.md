@@ -816,7 +816,8 @@ blaster.
 Light sources light up the sector they are in by some light levels, and
 the sectors next to it by half as much, while they last (`light_glows` in
 `src/game.c`, the `glow` of each thing type): fireballs 5, fading as they
-burn out, plasma blasts 3, flying plasma bolts and the gazer's energy balls
+burn out, plasma blasts 3, flying plasma bolts, grenades (the player's and
+the goblins') and the gazer's energy balls
 2, and, all the time, lamps and fire barrels 4 and candles 3.
 
 Shots are traced from gun height (`src/p_shoot.c`) to the first wall,
@@ -899,8 +900,8 @@ attacking or dead:
 - The beast claws when within reach (the blow lands on the fourth of its
   swipe's six frames), and from mid range, 160 to 448 units away,
   it may spit acid instead, about every two seconds while it sees the
-  player. The glob is lobbed like a grenade: 17 units a tic across the
-  ground (a grenade's speed), falling under a grenade's gravity, thrown up
+  player. The glob is lobbed along a grenade's arc but slower, 11 units
+  a tic across the ground, thrown up
   just enough to come down on the middle of the player where they stood.
   Unlike a grenade it doesn't bounce: it bursts on the first wall, floor,
   ceiling or thing it touches, hurting what it hits by 4-9 and splashing
@@ -926,7 +927,7 @@ attacking or dead:
 | Zombie | `zombie` | 20 | melee | 3-15 | 100 | - |
 | Mutant policeman | `cop` | 20 | pistol, any range | 3-15 | 150 | `clip` |
 | Zombie dog | `dog` | 20 | melee (bite) | 3-15 | 100 | - |
-| Gazer | `gazer` | 100 | energy ball, any range | 5-20 | 150 | `plasmapack` |
+| Gazer | `gazer` | 200 | energy ball, any range | 5-20 | 150 | `plasmapack` |
 | Cyborg | `cyborg` | 60 | pistol, any range | 3-15 | 200 | `clip` |
 | Red cyborg | `cyborgred` | 60 | shotgun, any range: 3 pellets | 2-10 each | 250 | `shells` |
 | Beast | `beast` | 250 | claws; acid lobbed from 160-448 units | 7-20; acid 4-9 + splash up to 24 | 400 | - |
@@ -952,8 +953,8 @@ way through `translations/grey.lmp` (`data/translations/grey.trans`): its
 brown fur turned a grizzled slate grey of the same brightness, its eyes,
 wounds and drool kept.
 
-20 health is a shotgun blast or two to four pistol shots; the gazer's 100
-is about five blasts, ten pistol shots or seven plasma bolts; the cyborgs'
+20 health is a shotgun blast or two to four pistol shots; the gazer's 200
+is about ten blasts, twenty pistol shots or fourteen plasma bolts; the cyborgs'
 60 about three blasts or six pistol shots; the beast's 250 about twelve
 blasts or twenty-five pistol shots. The beast is bigger, too (radius 24,
 64 tall), walks 9 units a step and claws every 30 tics or so: up close it

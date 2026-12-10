@@ -1180,7 +1180,7 @@ static void light_glows(bool on)
         if (!info->glow || !t->subsector)
             continue;
         int glow = info->glow;
-        if (!(t->flags & MF_MISSILE) && info->numanim > 1) /* an effect: fades */
+        if (!(t->flags & (MF_MISSILE | MF_GRENADE)) && info->numanim > 1) /* an effect: fades */
             glow = (glow * (info->numanim - t->frame) + info->numanim - 1) / info->numanim;
         int light = glow * 16; /* light levels are 16 apart */
         if (info->pulse) /* throbs between a third and the whole, out of step with its neighbours */

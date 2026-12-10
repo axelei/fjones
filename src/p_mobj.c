@@ -162,8 +162,9 @@ static const mobjinfo_t mobjinfo[] = {
       .flags = MF_SOLID | MF_SHOOTABLE, .score = 5000, .message = TXT_NONE,
       .monster = &demon_info },
     /* Missiles: not placed in maps, fired by monsters. */
-    { .name = "grenade", .sprite = "gren1", .radius = 4, .height = 8, .flags = MF_GRENADE,
-      .message = TXT_NONE, .anim = gren_anim, .numanim = 4, .anim_tics = 2 },
+    { .name = "grenade", .sprite = "gren1", .radius = 4, .height = 8,
+      .flags = MF_GRENADE | MF_FULLBRIGHT, .message = TXT_NONE,
+      .anim = gren_anim, .numanim = 4, .anim_tics = 2, .glow = 2 },
     { .name = "energyball", .sprite = "ball1", .radius = 6, .height = 12,
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = ball_anim, .numanim = 3, .anim_tics = 3,
@@ -178,12 +179,12 @@ static const mobjinfo_t mobjinfo[] = {
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = dball_anim, .numanim = 4, .anim_tics = 2,
       .speed = 13, .burst = "demonboom", .burst_sound = SFX_PLASMA_HIT, .glow = 3 },
-    /* The beast's acid: lobbed like a grenade, at a grenade's speed, but
+    /* The beast's acid: lobbed like a grenade, but slower, and
        it bursts on whatever it touches, wall and floor included. */
     { .name = "acid", .sprite = "acid1", .radius = 6, .height = 10,
       .flags = MF_MISSILE | MF_LOBBED | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = acid_anim, .numanim = 4, .anim_tics = 3,
-      .speed = 17, .burst = "acidsplash", .burst_sound = SFX_ACID_HIT, .splash = 24 },
+      .speed = 11, .burst = "acidsplash", .burst_sound = SFX_ACID_HIT, .splash = 24 },
     /* Effects: not placed in maps, spawned by shots. */
     { .name = "puff", .sprite = "puff1", .message = TXT_NONE,
       .anim = puff_anim, .numanim = 4, .anim_tics = 4, .rise = FRACUNIT / 2 },
