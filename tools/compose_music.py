@@ -16,6 +16,10 @@ are written by hand; 16-31 are built by `song_wing` from a style per wing
 (TV studio, dot-com office, rave, drive-in, bunker), the level number
 seeding the progression, the tempo and the melody.
 
+Each file says what it is, in the text fields MIDI players show: the
+song's title (a level's song has the level's name), the game, the composer,
+the copyright and where the source is. The game itself ignores them.
+
 The instruments are limited to a small set (INSTRUMENTS) so that the
 AWE32 bank (tools/build_awe_bank.py) only needs those samples.
 
@@ -43,6 +47,33 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "music"
+
+GAME = "Frankie Jones 3D"
+AUTHOR = "Krusher"
+COPYRIGHT = "(c) 2026 Krusher. GNU GPL v3."
+WEBSITE = "https://github.com/axelei/fjones"
+# The songs that aren't a level's; those are named after their level.
+TITLES = {"title": "Hard Boiled", "inter": "Between Levels", "ending": "Sunrise"}
+
+
+def song_info(name):
+    """(title, where it plays) for the song `name`."""
+    if name in TITLES:
+        where = {"title": "Title theme", "inter": "Intermission", "ending": "Ending"}[name]
+        return TITLES[name], where
+    number = int(name[len("level"):])
+    key = "level.%02d.name" % number
+    for line in (ROOT / "data" / "lang" / "en.ini").read_text(encoding="utf-8").splitlines():
+        k, sep, v = line.partition("=")
+        if sep and k.strip() == key:
+            return v.strip(), "Level %d" % number
+    raise SystemExit("no %s in data/lang/en.ini" % key)
+
+
+def meta(kind, text):
+    """A text meta event: 1 text, 2 copyright, 3 name of the song or track."""
+    data = text.encode("ascii")
+    return bytes([0xFF, kind]) + varlen(len(data)) + data
 
 PPQ = 480
 SIXTEENTH = PPQ // 4
@@ -164,8 +195,14 @@ class Song:
 
     def save(self):
         end = self.bar * BAR * SIXTEENTH
-        tempo = Track(self, self.name, 0)
+        title, where = song_info(self.name)
+        # The first track's name is the title of the whole file.
+        tempo = Track(self, title, 0)
         tempo.events = []
+        tempo.add(0, meta(2, COPYRIGHT), 0)
+        for line in ("Title: " + title, "Game: %s (%s)" % (GAME, where),
+                     "Music: " + AUTHOR, WEBSITE):
+            tempo.add(0, meta(1, line), 0)
         tempo.add(0, b"\xFF\x51\x03" + (60_000_000 // self.bpm).to_bytes(3, "big"))
         tempo.add(0, b"\xFF\x58\x04\x04\x02\x18\x08")
         chunks = [tempo.chunk(end)] + [t.chunk(end) for t in self.tracks]
