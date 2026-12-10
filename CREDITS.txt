@@ -110,7 +110,8 @@ lifts, triggers, teleporters, exits and the places of monsters, keys, barrels an
 are kept; textures, flats and decoration are this game's own, monsters and items are
 swapped for this game's, their numbers are reduced, Boom-only effects were mostly
 dropped, and where a converted map could not be finished or left the player trapped it
-was repaired by tools/levelgen/populate.py (steps, switches, doors). No music, textures
+was repaired by tools/levelgen/populate.py (steps, switches, doors). Wall pictures and
+more scenery were then added (tools/levelgen/decorate.py). No music, textures
 or graphics of the WADs are used. Level 32 is generated.
 
 Where the license is Creative Commons, the changes above are the "indicated changes" the

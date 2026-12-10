@@ -23,6 +23,7 @@ sys.path.insert(0, HERE)
 
 import build  # noqa: E402
 import check  # noqa: E402
+import decorate  # noqa: E402
 
 
 def main():
@@ -39,6 +40,7 @@ def main():
         t0 = time.time()
         b = build.Builder(n, args.seed)
         level = b.run()
+        decorate.decorate(level, n)
         req, sup = check.ammo_check(level)
         problems = check.geometry_check(level) + b.problems
         mons = sum(1 for t in level["things"] if t["type"] in build.MONSTERS)
