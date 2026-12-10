@@ -587,7 +587,8 @@ the generator below.
 Two more passes keep converted levels fair. `levelgen/telecheck.py` takes out any
 teleporter that would not land the player inside the map, with room to stand and a way on
 to the exit. `levelgen/fit.py` moves monsters that don't fit where the original had them,
-and any that could see the player's start to the nearest spot out of sight.
+and any that could see the player's start to the nearest spot out of sight. It also adds
+any weapon met by that level which the map would otherwise lack.
 
 All 32 are made by `tools/levelgen/` (`python tools/levelgen/generate.py`
 writes `data/maps/level01.json` .. `level32.json`; give level numbers to
@@ -722,7 +723,7 @@ to the end of the level, kept in saves) turn the damage away, and show an
 icon at the top right of the view, blinking for the last 5 seconds. The
 hazard hurts the monsters too, each a hit a second on its own beat (they don't avoid it, and a kill counts as yours): only the gazer, which hovers, is safe. The boots are the player's only. Converted maps keep their pickups where the original WAD had them (health bonus and armour shard: beer; stimpack and medikit: turkey; armour: armour, at most two green and one blue a level), thinned: health is scarce (at most one turkey per 220 points of monster health, 24 a level, and 20 beers). Level rule: boots are only placed near a hazard, within 512 units of a damaging floor (the generators follow it and `check.py` reports any that don't).
 
-Armour works as in Doom, without the shards: it wears out as it takes its share of the damage, you only pick one up if it has more points than you have left, and what is left goes with you to the next level. How much is left is not shown: its icon stays at the top right of the view while there is any, and blinks below 25 points. Level 32 has a heavy armour in the room before the boss. For three seconds after a level starts (or restarts after dying) nothing can hurt you, shown by a shield icon that blinks in the last second.
+Armour works as in Doom, without the shards: it wears out as it takes its share of the damage, you only pick one up if it has more points than you have left, and what is left goes with you to the next level. How much is left is not shown: its icon stays at the top right of the view while there is any, and blinks below 25 points. Level 32 has a heavy armour in the room before the boss, and every weapon, with ammo, waiting at its start. Every other level also holds each weapon met so far, so one you missed turns up again. For three seconds after a level starts (or restarts after dying) nothing can hurt you, shown by a shield icon that blinks in the last second.
 
 Any sector can have a pulsing light: `"pulse": 40` makes its light swing 40
 levels up and down (light levels run 0-255; 16 is one step of the shading),

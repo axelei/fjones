@@ -8,6 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import reach
+import themes
 
 STEP = 24           # what the engine lets anything step up
 CELL = 128
@@ -258,3 +259,53 @@ def calm_start(level, monsters):
         # either way it starts with its back to the player
         t["angle"] = round(math.degrees(math.atan2(t["y"] - py, t["x"] - px)) / 45) * 45 % 360
     return moved, turned
+
+
+def ensure_weapons(level, n):
+    """Every weapon met by level n lies somewhere in it, in the open, so one missed earlier
+    can be picked up later. One the level lacks goes in the room nearest the start with
+    space for it. Returns the names added."""
+    walls = Walls(level)
+    M = walls.map
+    secs = level["sectors"]
+    player = next(t for t in level["things"] if t["type"] == "player")
+    start = M.sector_at(player["x"], player["y"])
+    keys = {}
+    for t in level["things"]:
+        if t["type"].endswith("card"):
+            keys.setdefault(t["type"][:-4], []).append(M.sector_at(t["x"], t["y"]))
+    seen = M.solve(start, keys)[0]
+    steps, queue = {start: 0}, [start]
+    for a in queue:
+        for b in list(M.neigh[a]) + list(M.tele_links.get(a, ())):
+            if b in seen and b not in steps:
+                steps[b] = steps[a] + 1
+                queue.append(b)
+
+    def spot():
+        for si in queue[1:] + queue[:1]:             # the start's own room only as a last resort
+            s = secs[si]
+            if s.get("type") or s.get("secret") or s.get("damage") or s.get("floortex") == "telepad":
+                continue
+            x0, y0, x1, y1 = M.bbox[si]
+            cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+            grid = [(x, y) for x in range(x0 + 24, x1 - 23, 16) for y in range(y0 + 24, y1 - 23, 16)]
+            for x, y in sorted(grid, key=lambda p: (p[0] - cx) ** 2 + (p[1] - cy) ** 2):
+                if walls.clear(x, y, 24, 56) != si:
+                    continue
+                if all(abs(x - t["x"]) >= 48 or abs(y - t["y"]) >= 48 for t in level["things"]):
+                    return x, y
+        return None
+
+    added = []
+    for weapon, first in themes.WEAPON_LEVEL.items():
+        if weapon == "pistol" or n < first:
+            continue
+        have = (M.sector_at(t["x"], t["y"]) for t in level["things"] if t["type"] == weapon)
+        if any(si in seen and not secs[si].get("secret") for si in have):
+            continue
+        at = spot()
+        if at:
+            level["things"].append({"type": weapon, "x": at[0], "y": at[1]})
+            added.append(weapon)
+    return added

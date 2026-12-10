@@ -255,6 +255,23 @@ def flash(like, x, y, r, colours=FIRE):
     return out
 
 
+def burst(like, x, y, size):
+    """The pistol's and submachine gun's muzzle flash: the drawn burst
+    (art/weapons/muzzleflash.png), `size` pixels across, centred on (x, y)
+    of the source picture."""
+    src = Pic.load(ART / "weapons" / "muzzleflash.png")
+    left, top, right, bottom = src.bbox()
+    w, h = right - left + 1, bottom - top + 1
+    out = Pic(like.w, like.h)
+    cx, cy = PAD + RIGHT + x, y
+    for yy in range(size):
+        for xx in range(size):
+            c = src.get(left + (2 * xx + 1) * w // (2 * size), top + (2 * yy + 1) * h // (2 * size))
+            if c[3] >= 128:
+                out.set(cx - size // 2 + xx, cy - size // 2 + yy, c[:3] + (255,))
+    return out
+
+
 def fit(lower, *pics):
     """Drops the empty rows above all the frames of a weapon (they share a
     height) and the bottom `lower` rows, which puts the weapon that much
@@ -287,7 +304,7 @@ def build_weapons():
     pistol = load("pistol")
     ready, recoil = weapon_frame(pistol, R), weapon_frame(pistol, R, 2, -7)
     out["w_pistol"], out["w_pistol2"], out["w_pflash"] = fit(LOWER,
-        ready, recoil, flash(recoil, 36 + 2, 25 - 7, 9))
+        ready, recoil, burst(recoil, 36 + 2, 25 - 7, 34))
 
     shotgun = load("shotgun")
     recoil = weapon_frame(shotgun, R, 3, -8)
@@ -304,7 +321,7 @@ def build_weapons():
     recoil = weapon_frame(aimed, (), C - 80, -4)
     out["w_smg"], out["w_smg2"], out["w_smg3"], out["w_smgflash"] = fit(LOWER,
         weapon_frame(smg, ()), recoil, weapon_frame(aimed, (), C - 80),
-        flash(recoil, C, 30 - 4, 8))
+        burst(recoil, C, 30 - 4, 30))
 
     # The grenade launcher, held pointing up and left like the shotgun; it
     # kicks up on firing, then breaks open to take the next grenade.

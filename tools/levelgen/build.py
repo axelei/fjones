@@ -827,6 +827,27 @@ class Builder:
         self.place_secret_contents()
         if self.n == themes.NUM_LEVELS:
             self.put_boss_armor(d_start)
+            self.put_start_arsenal()
+
+    def put_start_arsenal(self):
+        """The last level opens with every weapon, and ammo for each, around the start:
+        whatever was missed on the way there."""
+        a = self.start
+        sx, sy = a.centroid_tile()
+        player = next(t for t in self.things if t["type"] == "player")
+        px, py = player["x"] // TILE, player["y"] // TILE
+        # any empty floor will do: pickups block nobody, so doorways needn't be kept clear
+        taken = {(t["x"] // TILE, t["y"] // TILE) for t in self.things}
+        floor = [t for t in a.tiles if t not in taken and t not in a.pillars and t not in a.pool
+                 and (not a.region.chamfer or self.fits(a, t))]
+        near = sorted((t for t in floor if max(abs(t[0] - px), abs(t[1] - py)) >= 2),
+                      key=lambda t: ((t[0] - px) ** 2 + (t[1] - py) ** 2, (t[0] - sx) ** 2 + (t[1] - sy) ** 2, t))
+        kit = ["shotgun", "smg", "plasmagun", "glauncher",
+               "shells", "clip", "plasmapack", "grenades", "shells", "clip", "plasmapack", "grenades"]
+        for kind in kit:
+            if not near:
+                break
+            self.put(kind, a, tile=near.pop(0))
 
     def put_boss_armor(self, d_start):
         """Heavy armour in the last room before the demon's (placed after everything

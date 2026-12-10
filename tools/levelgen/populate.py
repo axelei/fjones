@@ -890,6 +890,7 @@ class Populator:
         self.moved, self.dropped, stuck = fit.unstick(lv, MONSTERS)
         self.problems += stuck
         self.calmed = fit.calm_start(lv, MONSTERS)
+        fit.ensure_weapons(lv, self.n)
         # tags only the engine needs
         for t in lv["things"]:
             if t.get("_secret"):
