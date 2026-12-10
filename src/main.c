@@ -5,6 +5,7 @@
 #include "game.h"
 #include "gfx.h"
 #include "lang.h"
+#include "menu.h"
 #include "pak.h"
 #include "platform.h"
 
@@ -95,8 +96,18 @@ int main(int argc, char *argv[])
     uint32_t prev = plat_ticks_ms();
     uint32_t acc = 0;
     bool running = true;
+    uint32_t next_us = plat_ticks_ms() * 1000u; /* with a frame cap, when the
+                                                    next frame is due */
 
     while (running && !plat_quit_requested()) {
+        if (settings.fps_cap > 0) {
+            uint32_t step = 1000000u / (uint32_t)settings.fps_cap;
+            while ((int32_t)(next_us - plat_ticks_ms() * 1000u) > 0)
+                plat_sleep_ms(1);
+            /* Keep the rhythm, unless it has fallen well behind. */
+            uint32_t now_us = plat_ticks_ms() * 1000u;
+            next_us = (int32_t)(now_us - next_us) < (int32_t)step ? next_us + step : now_us + step;
+        }
         plat_poll();
 
         uint32_t now = plat_ticks_ms();

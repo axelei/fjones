@@ -471,6 +471,9 @@ const char *p_init_weapons(void);
 player_stats_t p_new_game_stats(void);
 void p_bring_up_weapon(player_t *pl);
 void p_tick_weapon(player_t *pl, const ticcmd_t *cmd);
+/* The next (dir 1) or previous (-1) weapon carried that has ammo, from the
+   one in hand or being switched to; WP_NONE if there is no other. */
+weapontype_t p_cycle_weapon(const player_t *pl, int dir);
 /* Sprite numbers to draw for the weapon and its flash (-1 = none). */
 int p_weapon_sprite(const player_t *pl);
 int p_flash_sprite(const player_t *pl);

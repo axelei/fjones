@@ -638,6 +638,54 @@ def build_ending():
     write_indexed(DATA / "gfx" / "win.png", pic.w, 200, palette, indices)
 
 
+# Where the three panels of a comic page go: the picture of each, x and y.
+COMIC_PANELS = (("a", 4, 4), ("b", 200, 4), ("c", 200, 72))
+COMIC_PAGES = 3
+
+
+def build_comics():
+    """The pages shown after levels 8, 16 and 24: art/comic/<page><panel>.png
+    (from PixelLab: a 188x132 panel of the hero, and two of 116x64 of what
+    surrounds him) put together as gfx/comic<page>.png, 320x200 with a
+    palette of its own, each panel in a white frame. The game scrolls the
+    page's text under them, as on the ending, so the palette starts with
+    the exact shades the text is drawn in."""
+    text_colors = []
+    # As in src/font.c: 16 shades from black through `mid` (at 70%) to `top`,
+    # for the white, red, gold and gray text.
+    for mid, top in (((179, 179, 179), (255, 255, 255)), ((179, 0, 0), (255, 0, 0)),
+                     ((200, 150, 30), (255, 240, 140)), ((110, 110, 110), (150, 150, 150))):
+        for shade in range(1, 16):
+            t = shade / 15
+            a, b, k = ((0, 0, 0), mid, t / 0.7) if t <= 0.7 else (mid, top, (t - 0.7) / 0.3)
+            text_colors.append(tuple(round(a[i] + (b[i] - a[i]) * k) for i in range(3)))
+    for page in range(1, COMIC_PAGES + 1):
+        colors = [(0, 0, 0)] * (320 * 200)
+
+        def put(x, y, c):
+            colors[y * 320 + x] = c
+
+        for panel, left, top in COMIC_PANELS:
+            pic = Pic.load(ART / "comic" / f"{page}{panel}.png")
+            for y in range(-1, pic.h + 1):
+                for x in range(-1, pic.w + 1):
+                    inside = 0 <= x < pic.w and 0 <= y < pic.h
+                    put(left + x, top + y, pic.get(x, y)[:3] if inside else (230, 226, 214))
+        palette = [(0, 0, 0)] + text_colors + median_cut(colors, 255 - len(text_colors))
+        cache = {}
+
+        def nearest(c):
+            if c not in cache:
+                cache[c] = min(range(len(palette)), key=lambda i: (
+                    2 * (palette[i][0] - c[0]) ** 2 + 4 * (palette[i][1] - c[1]) ** 2
+                    + 3 * (palette[i][2] - c[2]) ** 2))
+            return cache[c]
+
+        write_indexed(DATA / "gfx" / f"comic{page}.png", 320, 200, palette,
+                      [nearest(c) for c in colors])
+    return COMIC_PAGES
+
+
 # The glass of the arcade monitor in art/scores/crt.png, which gets scanlines.
 CRT_GLASS = (42, 18, 278, 181)
 
@@ -942,6 +990,7 @@ def main():
     logos = build_title()
     build_ending()
     build_scores()
+    build_comics()
     skies = build_skies()
     switches = build_switches()
     decals = build_decals()

@@ -6,7 +6,7 @@
 
 #include "pak.h"
 
-#define FIELDOFVIEW 2048 /* fine angles: 90 degrees */
+static int fieldofview = FINEANGLES / 4; /* fine angles: 90 degrees */
 
 fixed_t viewx, viewy, viewz;
 angle_t viewangle;
@@ -79,7 +79,7 @@ fixed_t r_scale_from_global_angle(angle_t visangle)
 
 static void init_texture_mapping(void)
 {
-    fixed_t focallength = fixed_div(centerxfrac, finetangent[FINEANGLES / 4 + FIELDOFVIEW / 2]);
+    fixed_t focallength = fixed_div(centerxfrac, finetangent[FINEANGLES / 4 + fieldofview / 2]);
 
     for (int i = 0; i < FINEANGLES / 2; i++) {
         int t;
@@ -157,7 +157,8 @@ static int horizon_rows; /* below the middle of the view */
    floor or ceiling is on each row from there. */
 static void set_horizon(void)
 {
-    int rows = fixed_mul(r_look, r_view_w / 2 * FRACUNIT) >> FRACBITS;
+    fixed_t focal = projection << detailshift; /* in pixels of the full width */
+    int rows = fixed_mul(r_look, focal) >> FRACBITS;
     if (horizon_set && rows == horizon_rows)
         return;
     horizon_set = true;
@@ -166,7 +167,7 @@ static void set_horizon(void)
     centeryfrac = centery * FRACUNIT;
     for (int i = 0; i < viewheight; i++) {
         fixed_t dy = ((i - centery) * FRACUNIT) + FRACUNIT / 2;
-        yslope[i] = fixed_div((viewwidth << detailshift) / 2 * FRACUNIT, abs(dy));
+        yslope[i] = fixed_div(focal, abs(dy));
     }
 }
 
@@ -186,7 +187,11 @@ void r_set_detail(int detail)
     horizon_set = false;
     centerxfrac = centerx * FRACUNIT;
     centeryfrac = centery * FRACUNIT;
-    projection = centerxfrac;
+    /* How far away the screen is, in its own pixels: half its width at 90
+       degrees, less for a wider view. */
+    projection = fieldofview == FINEANGLES / 4
+                     ? centerxfrac
+                     : fixed_div(centerxfrac, finetangent[FINEANGLES / 4 + fieldofview / 2]);
 
     r_init_draw();
     init_texture_mapping();
@@ -200,6 +205,15 @@ void r_set_detail(int detail)
         screenheightarray[i] = (int16_t)viewheight;
         negonearray[i] = -1;
     }
+}
+
+void r_set_fov(int degrees)
+{
+    int fine = degrees * FINEANGLES / 360;
+    if (fine == fieldofview)
+        return;
+    fieldofview = fine;
+    r_set_detail(detailshift);
 }
 
 bool r_set_view(int w, int h)

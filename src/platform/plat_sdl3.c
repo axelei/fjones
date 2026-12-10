@@ -82,11 +82,31 @@ static void init_keymap(void)
     sdl_to_pc[SDL_SCANCODE_DOWN] = KEY_DOWN;
     sdl_to_pc[SDL_SCANCODE_LEFT] = KEY_LEFT;
     sdl_to_pc[SDL_SCANCODE_RIGHT] = KEY_RIGHT;
+    /* The rest, so they can be bound to something. */
+    static const struct { SDL_Scancode sc; uint8_t pc; } more[] = {
+        { SDL_SCANCODE_LEFTBRACKET, 0x1A }, { SDL_SCANCODE_SEMICOLON, 0x27 },
+        { SDL_SCANCODE_APOSTROPHE, 0x28 }, { SDL_SCANCODE_GRAVE, 0x29 },
+        { SDL_SCANCODE_BACKSLASH, 0x2B }, { SDL_SCANCODE_KP_MULTIPLY, 0x37 },
+        { SDL_SCANCODE_CAPSLOCK, 0x3A }, { SDL_SCANCODE_NUMLOCKCLEAR, 0x45 },
+        { SDL_SCANCODE_SCROLLLOCK, 0x46 }, { SDL_SCANCODE_KP_5, 0x4C },
+        { SDL_SCANCODE_INSERT, 0x52 }, { SDL_SCANCODE_DELETE, KEY_DELETE },
+        { SDL_SCANCODE_NONUSBACKSLASH, 0x56 },
+        /* The keypad is the arrows and their neighbours, as on a PC. */
+        { SDL_SCANCODE_KP_7, KEY_HOME }, { SDL_SCANCODE_KP_8, KEY_UP },
+        { SDL_SCANCODE_KP_9, KEY_PGUP }, { SDL_SCANCODE_KP_4, KEY_LEFT },
+        { SDL_SCANCODE_KP_6, KEY_RIGHT }, { SDL_SCANCODE_KP_1, KEY_END },
+        { SDL_SCANCODE_KP_2, KEY_DOWN }, { SDL_SCANCODE_KP_3, KEY_PGDN },
+        { SDL_SCANCODE_KP_0, 0x52 }, { SDL_SCANCODE_KP_PERIOD, KEY_DELETE },
+    };
+    for (size_t i = 0; i < SDL_arraysize(more); i++)
+        sdl_to_pc[more[i].sc] = more[i].pc;
 }
 
 static bool mouse_captured;
 static float mouse_dx, mouse_dy; /* gathered since plat_mouse last took it */
 static unsigned mouse_held, mouse_clicked;
+static float mouse_wheel;
+static SDL_Gamepad *gamepad; /* the first one plugged in */
 
 static unsigned button_bit(int button)
 {
@@ -100,7 +120,7 @@ void plat_mouse_capture(bool on)
         return;
     mouse_captured = on;
     SDL_SetWindowRelativeMouseMode(window, on);
-    mouse_dx = mouse_dy = 0;
+    mouse_dx = mouse_dy = mouse_wheel = 0;
     mouse_held = mouse_clicked = 0;
 }
 
@@ -112,6 +132,41 @@ void plat_mouse(plat_mouse_t *m)
     mouse_dy -= (float)m->dy;
     m->buttons = mouse_held | mouse_clicked;
     mouse_clicked = 0;
+    m->wheel = (int)mouse_wheel;
+    mouse_wheel -= (float)m->wheel;
+}
+
+bool plat_pad(plat_pad_t *p)
+{
+    static const SDL_GamepadButton buttons[] = {
+        [PAD_A] = SDL_GAMEPAD_BUTTON_SOUTH, [PAD_B] = SDL_GAMEPAD_BUTTON_EAST,
+        [PAD_X] = SDL_GAMEPAD_BUTTON_WEST, [PAD_Y] = SDL_GAMEPAD_BUTTON_NORTH,
+        [PAD_BACK] = SDL_GAMEPAD_BUTTON_BACK, [PAD_START] = SDL_GAMEPAD_BUTTON_START,
+        [PAD_LSTICK] = SDL_GAMEPAD_BUTTON_LEFT_STICK,
+        [PAD_RSTICK] = SDL_GAMEPAD_BUTTON_RIGHT_STICK,
+        [PAD_LB] = SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
+        [PAD_RB] = SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
+        [PAD_UP] = SDL_GAMEPAD_BUTTON_DPAD_UP, [PAD_DOWN] = SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+        [PAD_LEFT] = SDL_GAMEPAD_BUTTON_DPAD_LEFT, [PAD_RIGHT] = SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+    };
+    SDL_memset(p, 0, sizeof *p);
+    /* Nothing while another window has the keyboard. */
+    if (!gamepad || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS))
+        return false;
+    p->two_sticks = true;
+    p->lx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
+    p->ly = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY);
+    p->rx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);
+    p->ry = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTY);
+    for (int b = 0; b <= PAD_RIGHT; b++)
+        if (SDL_GetGamepadButton(gamepad, buttons[b]))
+            p->buttons |= 1u << b;
+    /* The triggers count as buttons once pulled a quarter of the way. */
+    if (SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > PAD_AXIS_MAX / 4)
+        p->buttons |= 1u << PAD_LT;
+    if (SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > PAD_AXIS_MAX / 4)
+        p->buttons |= 1u << PAD_RT;
+    return true;
 }
 
 bool plat_init(const char *title)
@@ -130,6 +185,10 @@ bool plat_init(const char *title)
     }
     SDL_SetWindowMinimumSize(window, SCREEN_W, ASPECT_H);
     SDL_SetRenderVSync(renderer, 1);
+    /* Without it the game just has no gamepad. Pads already plugged in
+       arrive as events. */
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
+        SDL_Log("No gamepad support: %s", SDL_GetError());
     init_keymap();
     return true;
 }
@@ -200,8 +259,22 @@ void plat_screen_size(int *w, int *h)
         *h = SCREEN_H;
 }
 
+void plat_set_vsync(bool on)
+{
+    if (renderer)
+        SDL_SetRenderVSync(renderer, on ? 1 : 0);
+}
+
+void plat_sleep_ms(uint32_t ms)
+{
+    SDL_Delay(ms);
+}
+
 void plat_shutdown(void)
 {
+    if (gamepad)
+        SDL_CloseGamepad(gamepad);
+    gamepad = NULL;
     if (scaled_tex) SDL_DestroyTexture(scaled_tex);
     if (screen_tex) SDL_DestroyTexture(screen_tex);
     SDL_free(pixels);
@@ -284,6 +357,27 @@ void plat_poll(void)
             /* Key-up events go elsewhere now; don't leave keys stuck. */
             SDL_memset(keys, 0, sizeof keys);
             mouse_held = mouse_clicked = 0;
+            break;
+        case SDL_EVENT_GAMEPAD_ADDED:
+            if (!gamepad)
+                gamepad = SDL_OpenGamepad(ev.gdevice.which);
+            break;
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            if (gamepad && SDL_GetGamepadID(gamepad) == ev.gdevice.which) {
+                SDL_CloseGamepad(gamepad);
+                gamepad = NULL;
+                /* Another one may be waiting. */
+                int n = 0;
+                SDL_JoystickID *ids = SDL_GetGamepads(&n);
+                if (ids && n > 0)
+                    gamepad = SDL_OpenGamepad(ids[0]);
+                SDL_free(ids);
+            }
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            if (mouse_captured)
+                mouse_wheel += ev.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -ev.wheel.y
+                                                                            : ev.wheel.y;
             break;
         case SDL_EVENT_MOUSE_MOTION:
             if (mouse_captured) {

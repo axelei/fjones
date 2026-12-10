@@ -10,6 +10,7 @@
  * products fit in 64 bits.
  */
 
+#include "menu.h"
 #include "play.h"
 #include "sound.h"
 
@@ -193,6 +194,12 @@ static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *sl
     else
         look = 0; /* as good as level */
     *slope = look;
+    /* Without auto-aim the player's shots go where they look. (The knife
+       still finds what is within reach.) */
+    if (shooter == player.mo && !settings.auto_aim && range > MELEERANGE) {
+        *slope = player.pitch;
+        return false;
+    }
     int n = gather(shooter, angle, range);
     fixed_t z0 = shooter->z + SHOOTHEIGHT;
     fixed_t top = look + reach, bottom = look - reach;
@@ -375,7 +382,7 @@ static int shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
     }
     /* Monsters and the player bleed; a barrel just takes the hit. */
     bool bleeds = hit == HIT_THING && (thing->info->monster || thing == player.mo);
-    p_spawn_effect(x, y, z, p_find_mobjinfo(bleeds ? "blood" : effect));
+    p_spawn_effect(x, y, z, p_find_mobjinfo(!bleeds ? effect : settings.blood ? "blood" : "puff"));
     if (hit == HIT_THING && (thing->flags & MF_SHOOTABLE))
         p_damage_mobj(thing, shooter, damage);
     return bleeds ? 1 : 0;

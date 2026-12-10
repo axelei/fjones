@@ -8,7 +8,9 @@
 #include "frankie.h"
 
 #include <stdio.h>
+#include <string.h>
 
+#include "lang.h"
 #include "menu.h"
 #include "platform.h"
 #include "play.h"
@@ -47,6 +49,8 @@ static int delay;              /* tics left until then */
 static unsigned silence;       /* tics since his last line */
 static int kills, kill_tics;   /* the spree so far */
 static unsigned said[NUM_VOICES]; /* times, to go through the lines in turn */
+static char subtitle[160];        /* the line being said, if they are wanted */
+static uint32_t subtitle_until;   /* plat_ticks_ms when it goes */
 
 /* Says the next of the lines for `what`. */
 static void speak(int what)
@@ -67,6 +71,15 @@ static void speak(int what)
         snprintf(line, sizeof line, "%s", voices[what].name);
     said[what]++;
     sound_say(line);
+    subtitle[0] = '\0';
+    char key[32];
+    snprintf(key, sizeof key, "voice.%s", line);
+    const char *text = lang_get(key);
+    if (settings.subtitles && text) {
+        snprintf(subtitle, sizeof subtitle, "%s", text);
+        /* Long enough to read: a longer line stays longer. */
+        subtitle_until = plat_ticks_ms() + 1500 + 55 * (uint32_t)strlen(subtitle);
+    }
     silence = 0;
 }
 
@@ -80,6 +93,13 @@ void frankie_say(voice_t what)
         return;
     pending = what;
     delay = voices[what].delay;
+}
+
+const char *frankie_subtitle(void)
+{
+    if (!subtitle[0] || (int32_t)(subtitle_until - plat_ticks_ms()) <= 0)
+        return NULL;
+    return subtitle;
 }
 
 void frankie_level_done(void)
@@ -114,6 +134,7 @@ void frankie_tick(void)
 void frankie_reset(void)
 {
     pending = -1;
+    subtitle[0] = '\0';
     kills = kill_tics = 0;
     silence = 60 * 35;
 }

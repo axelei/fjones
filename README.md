@@ -69,6 +69,11 @@ placeholder art first. See *Requirements* below for the tools they need.
 
 ## Controls
 
+These are the controls to begin with. Options > Controls > Key bindings
+changes any of them: up to three keys or mouse buttons for each action, and a
+gamepad button. Enter on an action adds the next key or button pressed,
+Delete clears it. (Esc, F5, F6, F9, F11 and F12 keep their jobs.)
+
 | Key | Action |
 |-----|--------|
 | Up / W, Down / S | move forward / back |
@@ -78,6 +83,7 @@ placeholder art first. See *Requirements* below for the tools they need.
 | Space / E | use (open doors, call lifts, press the exit) |
 | Ctrl | fire (hold to keep firing) |
 | 1-6 | select weapon: 1 knife, 2 pistol, 3 double-barrel shotgun, 4 submachine gun, 5 grenade launcher, 6 plasma blaster |
+| Mouse wheel | next / previous weapon |
 | F5 | detail: high (320 columns), low (160), potato (80); also in Options |
 | F6 / F9 | quick save / quick load, as in Doom: the slot is the one you last saved to or loaded from (F6 with none yet lets you pick one); both ask for Enter first |
 | F12 | frame counter on/off |
@@ -87,6 +93,13 @@ placeholder art first. See *Requirements* below for the tools they need.
 | Esc | menu (the game waits); Esc again closes it |
 | Tab | map (the game waits): see below |
 | Alt+Enter / F11 | fullscreen (Windows, Linux, macOS) |
+
+**Gamepad**: the left stick moves and strafes, the right one turns and
+looks. RT fires, A uses, LT runs, LB / RB change weapon, clicking the right
+stick looks ahead, Back shows the map, Start opens the menu; in the menus the
+stick or d-pad moves, A chooses and B goes back. On DOS, a joystick on the
+game port works once *Gamepad* is turned on: its stick moves and turns, and
+buttons 1-4 are fire, use, previous and next weapon.
 
 The mouse is held by the window only while playing; the menus and the map
 let it go. On DOS it needs a mouse driver loaded (DOSBox has one built in).
@@ -143,9 +156,10 @@ Up/Down and Enter choose, Esc goes back.
 - **Level start**: entering a level also saves to a hidden slot. Dying
   loads it, so the level starts again with what the player had on
   entering it.
-- **Options**: **Video setup** (below), **Controls**, language and **Sound
-  setup**: music device and volume, sound effects on or off, their volume,
-  how many play at once, mixing rate, stereo, and whether Frankie talks.
+- **Options**: **Video setup** (below), **Controls**, **Game setup**,
+  language and **Sound setup**: music device and volume, sound effects on or
+  off, their volume, how many play at once, mixing rate, stereo, whether
+  Frankie talks, the volume of his voice and subtitles for what he says.
   They are kept in `FJONES.CFG`.
 - **Help** and **Story** are pages of text that scroll (Up/Down,
   PgUp/PgDn, Home/End).
@@ -156,10 +170,17 @@ Up/Down and Enter choose, Esc goes back.
   was used sets none. Scrolls with Up/Down, PgUp/PgDn, Home/End.
 - **Quit** asks with one of 16 taunts, as Doom did (`quit.01`-`quit.16`
   in the language files); Enter quits, Esc stays.
-- **Controls**: always run, mouse on or off, mouse look, sensitivity (1-10),
-  inverted mouse and a crosshair (off to begin with).
+- **Controls**: key bindings, always run, mouse on or off, mouse look,
+  sensitivity (1-10), inverted mouse, gamepad on or off and how fast its
+  stick turns.
+- **Game setup**: auto-aim (off: shots go exactly where you look; the knife
+  still finds what is in reach), auto-switch to a weapon just picked up,
+  crosshair (off to begin with; a cross, a dot, a ring or an X, in five
+  colors) and blood.
 - **Video setup**: resolution, HUD scaling, detail level, full screen (not
-  on DOS) and show FPS.
+  on DOS), show FPS, field of view (60-110 degrees; 90 is what the game is
+  made for), gamma correction (brighter dark tones), v-sync and a frame rate
+  limit. The game itself runs at 35 tics a second whatever the frame rate.
 
 ### Resolutions
 
@@ -274,6 +295,8 @@ On a 486, 11 kHz and a few channels leave the most time for drawing.
 
 ## Frankie's remarks
 
+After levels 8, 16 and 24 a page of comic tells how the day is going.
+
 Frankie has something to say at the start of every level and when he
 finishes one (ten lines for each, taken in turn), and now and then in
 between: on picking up a weapon for the first time or a power-up, finding a
@@ -314,6 +337,7 @@ src/
                   settings, the saves behind the menu
   menu.c          main menu, load/save slots, options, help and story pages,
                   high scores
+  input.c         keys, mouse, gamepad and what they are bound to
   scores.c        the best of each level, kept in a file
   gfx.c           320x200 8-bit framebuffer + 256-color palette, 8x8 text
   font.c          small and medium fonts: UTF-8/Latin-1 text, tints, wrapping

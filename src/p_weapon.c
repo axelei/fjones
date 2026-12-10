@@ -5,6 +5,7 @@
  */
 
 #include "frankie.h"
+#include "menu.h"
 #include "play.h"
 #include "sound.h"
 
@@ -147,8 +148,9 @@ void p_tick_weapon(player_t *pl, const ticcmd_t *cmd)
     psprite_t *psp = &pl->psp;
 
     weapontype_t want = cmd->weapon;
+    /* (Asking for the one in hand takes back a change under way.) */
     if (want >= 0 && want < NUMWEAPONS && weaponinfo[want].name && s->weaponowned[want] &&
-        want != s->readyweapon)
+        (want != s->readyweapon || pl->pendingweapon != WP_NONE))
         pl->pendingweapon = want;
 
     pl->attacktics = cmd->attack ? pl->attacktics + 1 : 0;
@@ -226,6 +228,25 @@ static bool give_ammo(player_stats_t *s, ammotype_t type, int amount)
     return true;
 }
 
+/* To a weapon just picked up, if the options want that. */
+static void switch_to(player_t *pl, weapontype_t w)
+{
+    if (settings.auto_switch)
+        pl->pendingweapon = w;
+}
+
+weapontype_t p_cycle_weapon(const player_t *pl, int dir)
+{
+    const player_stats_t *s = &pl->stats;
+    int from = pl->pendingweapon != WP_NONE ? pl->pendingweapon : s->readyweapon;
+    for (int i = 1; i < NUMWEAPONS; i++) {
+        int w = (from + (dir > 0 ? i : NUMWEAPONS - i)) % NUMWEAPONS;
+        if (weaponinfo[w].name && s->weaponowned[w] && has_ammo(s, (weapontype_t)w))
+            return (weapontype_t)w;
+    }
+    return WP_NONE;
+}
+
 bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
 {
     player_stats_t *s = &pl->stats;
@@ -247,7 +268,7 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         s->weaponowned[WP_SHOTGUN] = true;
         frankie_say(VOICE_SHOTGUN);
         give_ammo(s, AM_SHELLS, info->amount);
-        pl->pendingweapon = WP_SHOTGUN; /* a new weapon is switched to */
+        switch_to(pl, WP_SHOTGUN);
         pl->bonustics = BONUSTICS;
         return true;
     case PICKUP_GRENADES:
@@ -260,7 +281,7 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         s->weaponowned[WP_SMG] = true;
         frankie_say(VOICE_SMG);
         give_ammo(s, AM_BULLETS, info->amount);
-        pl->pendingweapon = WP_SMG;
+        switch_to(pl, WP_SMG);
         pl->bonustics = BONUSTICS;
         return true;
     case PICKUP_PLASMA:
@@ -271,7 +292,7 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         s->weaponowned[WP_PLASMA] = true;
         frankie_say(VOICE_PLASMA);
         give_ammo(s, AM_PLASMA, info->amount);
-        pl->pendingweapon = WP_PLASMA;
+        switch_to(pl, WP_PLASMA);
         pl->bonustics = BONUSTICS;
         return true;
     case PICKUP_LAUNCHER:
@@ -280,7 +301,7 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         s->weaponowned[WP_LAUNCHER] = true;
         frankie_say(VOICE_LAUNCHER);
         give_ammo(s, AM_GRENADES, info->amount);
-        pl->pendingweapon = WP_LAUNCHER;
+        switch_to(pl, WP_LAUNCHER);
         pl->bonustics = BONUSTICS;
         return true;
     case PICKUP_LIFEFORCE:
@@ -302,7 +323,7 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         pl->berserktics = BERSERK_TICS; /* taking another starts it over */
         frankie_say(VOICE_BERSERK);
         if (s->readyweapon != WP_MELEE)
-            pl->pendingweapon = WP_MELEE; /* and the knife is drawn */
+            switch_to(pl, WP_MELEE); /* and the knife is drawn */
         return true;
     case PICKUP_REDCARD:
     case PICKUP_YELLOWCARD:

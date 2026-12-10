@@ -47,6 +47,7 @@ enum {
     KEY_END    = 0x4F,
     KEY_DOWN   = 0x50,
     KEY_PGDN   = 0x51,
+    KEY_DELETE = 0x53,
     KEY_F11    = 0x57,
     KEY_F12    = 0x58,
     KEY_COUNT  = 0x80
@@ -89,9 +90,27 @@ enum { MOUSE_LEFT = 1, MOUSE_RIGHT = 2, MOUSE_MIDDLE = 4 };
 typedef struct {
     int dx, dy;       /* moved since the last call: right and down positive */
     unsigned buttons; /* MOUSE_*: held, or clicked since the last call */
+    int wheel;        /* notches turned since the last call, up positive */
 } plat_mouse_t;
 void plat_mouse_capture(bool on);
 void plat_mouse(plat_mouse_t *m);
+
+/* A gamepad (on DOS, a joystick on the game port, which has one stick and
+   up to four buttons). */
+enum {
+    PAD_A, PAD_B, PAD_X, PAD_Y, PAD_BACK, PAD_START, PAD_LSTICK, PAD_RSTICK, PAD_LB, PAD_RB,
+    PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_LT, PAD_RT,
+    PAD_BUTTONS
+};
+#define PAD_AXIS_MAX 32767
+typedef struct {
+    bool two_sticks;  /* else the one stick moves and turns */
+    int lx, ly;       /* -PAD_AXIS_MAX..PAD_AXIS_MAX, right and down positive */
+    int rx, ry;
+    unsigned buttons; /* bit PAD_*: held */
+} plat_pad_t;
+/* Reads it; false (and all zero) if there is none. */
+bool plat_pad(plat_pad_t *p);
 
 /* Screen resolutions, in the order the options show them. 320x200 is the
    one the game is made for; the others are best effort. */
@@ -121,8 +140,11 @@ void plat_screen_size(int *w, int *h);
 
 void plat_set_palette(const gfx_color palette[256]);
 /* Shows a w x h indexed framebuffer, waiting for vertical retrace where
-   the backend supports it. */
+   the backend supports it and plat_set_vsync hasn't said not to. */
 void plat_present(const uint8_t *framebuffer, int w, int h);
+void plat_set_vsync(bool on);
+/* Gives the time away for about this long. */
+void plat_sleep_ms(uint32_t ms);
 
 uint32_t plat_ticks_ms(void);
 

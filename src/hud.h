@@ -21,5 +21,8 @@ void hud_draw(const player_t *pl, int fps);
 void hud_draw_inventory(const player_t *pl, int x, int y);
 /* Screen rows above the status bar: the 3D view's height. */
 int hud_view_height(void);
+/* A spoken line, centred, on one or two rows ending at page row `bottom`
+   (the UI anchor is the caller's). */
+void hud_subtitle(const char *text, int bottom);
 
 #endif

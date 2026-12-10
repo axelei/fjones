@@ -143,6 +143,7 @@ static sample_t samples[NUM_SFX];
 static channel_t channels[SOUND_CHANNELS_MAX];
 static int num_channels = 4;
 static int master = 12;        /* 0..SOUND_VOLUME_MAX */
+static int voice_master = 12;
 static bool want_stereo = true;
 static bool open_now;
 static int open_rate;
@@ -327,6 +328,11 @@ static void load_samples(void)
 }
 #endif
 
+void sound_set_voice_volume(int volume)
+{
+    voice_master = volume < 0 ? 0 : volume > SOUND_VOLUME_MAX ? SOUND_VOLUME_MAX : volume;
+}
+
 void sound_configure(bool on, int rate, bool stereo, int channels_wanted, int volume)
 {
     master = volume < 0 ? 0 : volume > SOUND_VOLUME_MAX ? SOUND_VOLUME_MAX : volume;
@@ -435,7 +441,7 @@ static bool spatialize(int base, fixed_t x, fixed_t y, int *vl, int *vr)
 
 static int base_volume(sfx_id id)
 {
-    return defs[id].volume * 2 * master / SOUND_VOLUME_MAX;
+    return defs[id].volume * 2 * (id == SFX_VOICE ? voice_master : master) / SOUND_VOLUME_MAX;
 }
 
 static void start(const void *key, const mobj_t *origin, bool positional, fixed_t x, fixed_t y,
@@ -515,7 +521,7 @@ void sound_start_at(const void *key, fixed_t x, fixed_t y, sfx_id id)
 
 void sound_say(const char *line)
 {
-    if (!open_now || !voice_buf || master == 0)
+    if (!open_now || !voice_buf || voice_master == 0)
         return;
     char name[48];
     snprintf(name, sizeof name, "sounds/vo_%s.snd", line);

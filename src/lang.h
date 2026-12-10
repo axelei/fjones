@@ -74,6 +74,56 @@
     X(TXT_SCORES_SECRETS,     "scores.secrets",           "")  \
     X(TXT_SCORES_TIME,        "scores.time",              "")  \
     X(TXT_SCORES_HINT,        "scores.hint",              "")  \
+    X(TXT_MENU_GAME,            "menu.game",                "")  \
+    X(TXT_MENU_KEYS,            "menu.keys",                "")  \
+    X(TXT_OPT_GAME_SETUP,       "options.game_setup",       "")  \
+    X(TXT_OPT_KEYS,             "options.keys",             "")  \
+    X(TXT_OPT_GAMEPAD,          "options.gamepad",          "")  \
+    X(TXT_OPT_PAD_SENSITIVITY,  "options.pad_sensitivity",  "")  \
+    X(TXT_OPT_AUTO_AIM,         "options.auto_aim",         "")  \
+    X(TXT_OPT_AUTO_SWITCH,      "options.auto_switch",      "")  \
+    X(TXT_OPT_CROSSHAIR_COLOR,  "options.crosshair_color",  "")  \
+    X(TXT_OPT_BLOOD,            "options.blood",            "")  \
+    X(TXT_OPT_GAMMA,            "options.gamma",            "")  \
+    X(TXT_OPT_FOV,              "options.fov",              "")  \
+    X(TXT_OPT_VSYNC,            "options.vsync",            "")  \
+    X(TXT_OPT_FPS_CAP,          "options.fps_cap",          "")  \
+    X(TXT_OPT_VOICE_VOLUME,     "options.voice_volume",     "")  \
+    X(TXT_OPT_SUBTITLES,        "options.subtitles",        "")  \
+    X(TXT_CROSSHAIR_CROSS,      "options.crosshair.cross",  "")  \
+    X(TXT_CROSSHAIR_DOT,        "options.crosshair.dot",    "")  \
+    X(TXT_CROSSHAIR_RING,       "options.crosshair.ring",   "")  \
+    X(TXT_CROSSHAIR_X,          "options.crosshair.x",      "")  \
+    X(TXT_COLOR_WHITE,          "options.color.white",      "")  \
+    X(TXT_COLOR_GREEN,          "options.color.green",      "")  \
+    X(TXT_COLOR_RED,            "options.color.red",        "")  \
+    X(TXT_COLOR_YELLOW,         "options.color.yellow",     "")  \
+    X(TXT_COLOR_CYAN,           "options.color.cyan",       "")  \
+    X(TXT_KEYS_RESET,           "keys.reset",               "")  \
+    X(TXT_KEYS_PRESS,           "keys.press",               "")  \
+    X(TXT_KEYS_HINT,            "keys.hint",                "")  \
+    X(TXT_ACT_FORWARD,          "action.forward",           "")  \
+    X(TXT_ACT_BACK,             "action.back",              "")  \
+    X(TXT_ACT_STRAFE_LEFT,      "action.strafe_left",       "")  \
+    X(TXT_ACT_STRAFE_RIGHT,     "action.strafe_right",      "")  \
+    X(TXT_ACT_TURN_LEFT,        "action.turn_left",         "")  \
+    X(TXT_ACT_TURN_RIGHT,       "action.turn_right",        "")  \
+    X(TXT_ACT_STRAFE,           "action.strafe",            "")  \
+    X(TXT_ACT_RUN,              "action.run",               "")  \
+    X(TXT_ACT_FIRE,             "action.fire",              "")  \
+    X(TXT_ACT_USE,              "action.use",               "")  \
+    X(TXT_ACT_NEXT_WEAPON,      "action.next_weapon",       "")  \
+    X(TXT_ACT_PREV_WEAPON,      "action.prev_weapon",       "")  \
+    X(TXT_ACT_WEAPON1,          "action.weapon1",           "")  \
+    X(TXT_ACT_WEAPON2,          "action.weapon2",           "")  \
+    X(TXT_ACT_WEAPON3,          "action.weapon3",           "")  \
+    X(TXT_ACT_WEAPON4,          "action.weapon4",           "")  \
+    X(TXT_ACT_WEAPON5,          "action.weapon5",           "")  \
+    X(TXT_ACT_WEAPON6,          "action.weapon6",           "")  \
+    X(TXT_ACT_LOOK_UP,          "action.look_up",           "")  \
+    X(TXT_ACT_LOOK_DOWN,        "action.look_down",         "")  \
+    X(TXT_ACT_LOOK_AHEAD,       "action.look_ahead",        "")  \
+    X(TXT_ACT_MAP,              "action.map",               "")  \
     X(TXT_INTER_RECORD,       "intermission.record",      "")  \
     X(TXT_MENU_QUIT,          "menu.quit",                "")  \
     X(TXT_MENU_EMPTY,         "menu.empty_slot",          "")  \

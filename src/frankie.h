@@ -31,6 +31,8 @@ void frankie_say(voice_t what);
 /* The level is over: says something right away (the game's tics, which
    say the other lines, have stopped). */
 void frankie_level_done(void);
+/* What he is saying, to be written on screen, or NULL. */
+const char *frankie_subtitle(void);
 /* The player killed something. */
 void frankie_kill(void);
 /* Once per tic in a level. */

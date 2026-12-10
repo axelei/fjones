@@ -9,10 +9,12 @@
  *            story, quit
  *   load     six slots; save: the same, then the slot's name is typed
  *   options  video setup (resolution, HUD scaling, detail, full screen,
- *            show FPS), sound setup (music device and volume, sound effects
- *            on or off, their volume, how many at once, mixing rate,
- *            stereo), controls (always run, mouse, mouse look,
- *            sensitivity, invert, crosshair) and language
+ *            show FPS, field of view, gamma, v-sync, frame cap), sound
+ *            setup (music device and volume, sound effects on or off, their
+ *            volume, how many at once, mixing rate, stereo, Frankie's
+ *            voice and subtitles), controls (key bindings, always run,
+ *            mouse, gamepad), game (auto-aim, auto-switch, crosshair,
+ *            blood) and language
  *   help, story   a page of text that scrolls (text/help.txt and
  *            text/story.txt, translatable)
  *   high scores   the best of each level (scores.h), on an arcade monitor
@@ -41,6 +43,8 @@ void menu_close(void);
 void menu_quick_save(void);
 bool menu_quick_load(void);
 bool menu_active(void);
+/* The key bindings are waiting for a key or button to be pressed. */
+bool menu_capturing(void);
 /* A page of text or the high scores are up: they cover the whole screen,
    in menu_palette(). */
 bool menu_fullscreen(void);
@@ -73,6 +77,12 @@ void game_save(int slot, const char *description);
 void game_quit(void);
 
 #define MOUSE_SENSITIVITY_MAX 10
+#define GAMMA_MAX 4
+#define FOV_MIN   60
+#define FOV_MAX   110
+#define FOV_STEP  5
+enum { CROSSHAIR_OFF, CROSSHAIR_CROSS, CROSSHAIR_DOT, CROSSHAIR_RING, CROSSHAIR_X, NUM_CROSSHAIRS };
+#define NUM_CROSSHAIR_COLORS 5
 
 /* Settings, kept in a file by the game. */
 typedef struct {
@@ -94,7 +104,19 @@ typedef struct {
     bool mouse_look;   /* and look up and down with it */
     int mouse_sensitivity; /* 1..MOUSE_SENSITIVITY_MAX */
     bool mouse_invert; /* mouse forward looks down */
-    bool crosshair;
+    int crosshair;     /* CROSSHAIR_*: its shape, or off */
+    int crosshair_color; /* an index into the colours the options offer */
+    bool auto_aim;     /* shots find their height by themselves */
+    bool auto_switch;  /* to a weapon just picked up */
+    bool blood;
+    int gamma;         /* 0 (none) .. GAMMA_MAX: brighter */
+    int fov;           /* field of view, degrees: FOV_MIN..FOV_MAX */
+    bool vsync;
+    int fps_cap;       /* frames a second at most; 0: no limit */
+    int voice_volume;  /* Frankie's, 0..SOUND_VOLUME_MAX */
+    bool subtitles;    /* what he says, written too */
+    bool gamepad;      /* read a gamepad or joystick */
+    int pad_sensitivity; /* how fast its stick turns, 1..MOUSE_SENSITIVITY_MAX */
     char language[8];  /* chosen in the options; "" = the system's */
 } settings_t;
 extern settings_t settings;

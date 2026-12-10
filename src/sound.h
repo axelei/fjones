@@ -55,6 +55,8 @@ void sound_init(bool on, int rate, bool stereo, int channels, int volume);
 void sound_shutdown(void);
 /* Changes the settings; reopens the output if needed. */
 void sound_configure(bool on, int rate, bool stereo, int channels, int volume);
+/* Spoken lines have a volume of their own, 0..SOUND_VOLUME_MAX. */
+void sound_set_voice_volume(int volume);
 
 /* The device found ("SB PRO", ...; "" if it has no name), or NULL if none. */
 const char *sound_device_name(void);

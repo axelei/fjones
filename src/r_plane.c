@@ -69,8 +69,8 @@ void r_clear_planes(void)
     memset(cachedheight, 0, sizeof *cachedheight * (size_t)viewheight);
 
     angle_t angle = (viewangle - ANG90) >> ANGLETOFINESHIFT;
-    basexscale = fixed_div(finecosine[angle], centerxfrac);
-    baseyscale = -fixed_div(finesine[angle], centerxfrac);
+    basexscale = fixed_div(finecosine[angle], projection);
+    baseyscale = -fixed_div(finesine[angle], projection);
 }
 
 static visplane_t *new_plane(fixed_t height, int picnum, int lightlevel, fixed_t sx, fixed_t sy)

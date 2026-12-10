@@ -36,6 +36,8 @@ typedef struct {
 const char *r_init(void);
 void r_shutdown(void);
 void r_set_detail(int detail);
+/* The field of view, across, in degrees (90 is what the game is made for). */
+void r_set_fov(int degrees);
 /* Sizes the view: the top h rows of the screen, all w = gfx_width columns
    (a multiple of 4). False if out of memory (the view is then unusable
    until a size that fits is set). */

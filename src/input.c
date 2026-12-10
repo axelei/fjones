@@ -1,0 +1,236 @@
+/*
+ * Input and key bindings (see input.h).
+ */
+
+#include "input.h"
+
+#include <string.h>
+
+static bool down[IN_COUNT], pressed[IN_COUNT];
+static plat_mouse_t mouse;
+static plat_pad_t pad;
+static int wheel; /* notches not yet handed out, up positive */
+
+static unsigned char binds[NUM_ACTIONS][BIND_SLOTS];
+
+/* Names the settings file knows the actions by. */
+static const char *const action_ids[NUM_ACTIONS] = {
+    "forward", "back", "strafe_left", "strafe_right", "turn_left", "turn_right", "strafe", "run",
+    "fire", "use", "next_weapon", "prev_weapon", "weapon1", "weapon2", "weapon3", "weapon4",
+    "weapon5", "weapon6", "look_up", "look_down", "look_ahead", "map",
+};
+
+void input_update(bool use_pad)
+{
+    bool now[IN_COUNT] = { false };
+    for (int k = 1; k < KEY_COUNT; k++)
+        now[k] = plat_key_down(k);
+
+    plat_mouse(&mouse);
+    now[IN_MOUSE_LEFT] = (mouse.buttons & MOUSE_LEFT) != 0;
+    now[IN_MOUSE_RIGHT] = (mouse.buttons & MOUSE_RIGHT) != 0;
+    now[IN_MOUSE_MIDDLE] = (mouse.buttons & MOUSE_MIDDLE) != 0;
+    /* A notch of the wheel is a press and a release: one a tic, with a tic
+       between two the same way. */
+    wheel += mouse.wheel;
+    if (wheel > 4)
+        wheel = 4;
+    if (wheel < -4)
+        wheel = -4;
+    if (wheel > 0 && !down[IN_WHEEL_UP]) {
+        now[IN_WHEEL_UP] = true;
+        wheel--;
+    } else if (wheel < 0 && !down[IN_WHEEL_DOWN]) {
+        now[IN_WHEEL_DOWN] = true;
+        wheel++;
+    }
+
+    memset(&pad, 0, sizeof pad);
+    if (use_pad)
+        plat_pad(&pad);
+    for (int b = 0; b < PAD_BUTTONS; b++)
+        now[IN_PAD + b] = (pad.buttons >> b & 1) != 0;
+
+    for (int i = 0; i < IN_COUNT; i++) {
+        pressed[i] = now[i] && !down[i];
+        down[i] = now[i];
+    }
+}
+
+const plat_mouse_t *input_mouse(void)
+{
+    return &mouse;
+}
+
+const plat_pad_t *input_pad(void)
+{
+    return &pad;
+}
+
+bool input_down(int code)
+{
+    return code > 0 && code < IN_COUNT && down[code];
+}
+
+bool input_pressed(int code)
+{
+    return code > 0 && code < IN_COUNT && pressed[code];
+}
+
+bool action_down(action_t a)
+{
+    for (int s = 0; s < BIND_SLOTS; s++)
+        if (input_down(binds[a][s]))
+            return true;
+    return false;
+}
+
+bool action_pressed(action_t a)
+{
+    for (int s = 0; s < BIND_SLOTS; s++)
+        if (input_pressed(binds[a][s]))
+            return true;
+    return false;
+}
+
+/* Keys the game keeps for itself: the menu, quick save and load, detail,
+   full screen and the frame counter. So does the pad's Start. */
+static bool reserved(int code)
+{
+    return code == KEY_ESCAPE || code == KEY_F1 + 4 || code == KEY_F1 + 5 || code == KEY_F1 + 8 ||
+           code == KEY_F11 || code == KEY_F12 || code == IN_PAD + PAD_START;
+}
+
+int input_any_pressed(void)
+{
+    for (int i = 1; i < IN_COUNT; i++)
+        if (pressed[i] && !reserved(i))
+            return i;
+    return 0;
+}
+
+void input_default_bindings(void)
+{
+    static const unsigned char keys[NUM_ACTIONS][BIND_KEYS] = {
+        [ACT_FORWARD] = { KEY_UP, KEY_W },
+        [ACT_BACK] = { KEY_DOWN, KEY_S },
+        [ACT_STRAFE_LEFT] = { KEY_A, KEY_COMMA },
+        [ACT_STRAFE_RIGHT] = { KEY_D, KEY_PERIOD },
+        [ACT_TURN_LEFT] = { KEY_LEFT },
+        [ACT_TURN_RIGHT] = { KEY_RIGHT },
+        [ACT_STRAFE] = { KEY_ALT },
+        [ACT_RUN] = { KEY_LSHIFT, KEY_RSHIFT },
+        [ACT_FIRE] = { KEY_CTRL, IN_MOUSE_LEFT },
+        [ACT_USE] = { KEY_SPACE, KEY_E, IN_MOUSE_RIGHT },
+        [ACT_NEXT_WEAPON] = { IN_WHEEL_DOWN },
+        [ACT_PREV_WEAPON] = { IN_WHEEL_UP },
+        [ACT_WEAPON1] = { KEY_1 },
+        [ACT_WEAPON2] = { KEY_1 + 1 },
+        [ACT_WEAPON3] = { KEY_1 + 2 },
+        [ACT_WEAPON4] = { KEY_1 + 3 },
+        [ACT_WEAPON5] = { KEY_1 + 4 },
+        [ACT_WEAPON6] = { KEY_1 + 5 },
+        [ACT_LOOK_UP] = { KEY_PGUP },
+        [ACT_LOOK_DOWN] = { KEY_PGDN },
+        [ACT_LOOK_AHEAD] = { KEY_END, IN_MOUSE_MIDDLE },
+        [ACT_MAP] = { KEY_TAB },
+    };
+    memset(binds, 0, sizeof binds);
+    for (int a = 0; a < NUM_ACTIONS; a++)
+        memcpy(binds[a], keys[a], BIND_KEYS);
+#ifdef FJ_PLATFORM_DOS
+    /* A PC joystick has two to four buttons. */
+    binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_A;
+    binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_B;
+    binds[ACT_PREV_WEAPON][BIND_PAD] = IN_PAD + PAD_X;
+    binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_Y;
+#else
+    binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_RT;
+    binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_A;
+    binds[ACT_RUN][BIND_PAD] = IN_PAD + PAD_LT;
+    binds[ACT_PREV_WEAPON][BIND_PAD] = IN_PAD + PAD_LB;
+    binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_RB;
+    binds[ACT_LOOK_AHEAD][BIND_PAD] = IN_PAD + PAD_RSTICK;
+    binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_BACK;
+#endif
+}
+
+void input_bind(action_t a, int code)
+{
+    if (code <= 0 || code >= IN_COUNT || reserved(code))
+        return;
+    for (int i = 0; i < NUM_ACTIONS; i++)
+        for (int s = 0; s < BIND_SLOTS; s++)
+            if (binds[i][s] == code)
+                binds[i][s] = 0;
+    if (code >= IN_PAD) {
+        binds[a][BIND_PAD] = (unsigned char)code;
+        return;
+    }
+    /* The newest goes first; with all taken, the oldest is dropped. */
+    unsigned char keep[BIND_KEYS] = { (unsigned char)code };
+    int n = 1;
+    for (int s = 0; s < BIND_KEYS && n < BIND_KEYS; s++)
+        if (binds[a][s])
+            keep[n++] = binds[a][s];
+    memcpy(binds[a], keep, BIND_KEYS);
+}
+
+void input_unbind(action_t a)
+{
+    memset(binds[a], 0, BIND_SLOTS);
+}
+
+int input_binding(action_t a, int slot)
+{
+    return binds[a][slot];
+}
+
+const char *input_name(int code)
+{
+    static const char *const keys[] = {
+        "", "ESC", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "BKSP", "TAB",
+        "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "ENTER", "CTRL", "A", "S",
+        "D", "F", "G", "H", "J", "K", "L", ";", "'", "`", "SHIFT", "\\", "Z", "X", "C", "V",
+        "B", "N", "M", ",", ".", "/", "R.SHIFT", "KP *", "ALT", "SPACE", "CAPS", "F1", "F2",
+        "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "NUMLOCK", "SCRLOCK", "HOME", "UP",
+        "PGUP", "KP -", "LEFT", "KP 5", "RIGHT", "KP +", "END", "DOWN", "PGDN", "INS", "DEL",
+        "", "", "<", "F11", "F12",
+    };
+    static const char *const others[] = { "MOUSE 1", "MOUSE 2", "MOUSE 3", "WHEEL UP",
+                                          "WHEEL DOWN" };
+    static const char *const buttons[PAD_BUTTONS] = {
+        "PAD A", "PAD B", "PAD X", "PAD Y", "BACK", "START", "L3", "R3", "LB", "RB",
+        "D-UP", "D-DOWN", "D-LEFT", "D-RIGHT", "LT", "RT",
+    };
+    if (code > 0 && code < (int)(sizeof keys / sizeof keys[0]) && keys[code][0])
+        return keys[code];
+    if (code >= IN_MOUSE_LEFT && code <= IN_WHEEL_DOWN)
+        return others[code - IN_MOUSE_LEFT];
+    if (code >= IN_PAD && code < IN_COUNT)
+        return buttons[code - IN_PAD];
+    return "?";
+}
+
+bool input_load_line(const char *line)
+{
+    char id[24];
+    int c[BIND_SLOTS];
+    if (sscanf(line, "bind.%23[a-z0-9_] = %d %d %d %d", id, &c[0], &c[1], &c[2], &c[3]) != 5)
+        return false;
+    for (int a = 0; a < NUM_ACTIONS; a++)
+        if (strcmp(id, action_ids[a]) == 0) {
+            for (int s = 0; s < BIND_SLOTS; s++)
+                binds[a][s] = (unsigned char)(c[s] > 0 && c[s] < IN_COUNT && !reserved(c[s])
+                                                  ? c[s] : 0);
+            return true;
+        }
+    return true;
+}
+
+void input_save(FILE *f)
+{
+    for (int a = 0; a < NUM_ACTIONS; a++)
+        fprintf(f, "bind.%s = %d %d %d %d\n", action_ids[a], binds[a][0], binds[a][1],
+                binds[a][2], binds[a][3]);
+}

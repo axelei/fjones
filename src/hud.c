@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "font.h"
 #include "gfx.h"
@@ -339,6 +340,38 @@ void hud_draw(const player_t *pl, int fps)
     }
     draw_status_bar(pl);
     gfx_ui_anchor(1, 1);
+}
+
+/* A row of a subtitle, on black so it reads over anything. */
+static void subtitle_row(int y, const char *text)
+{
+    int w = font_width(FONT_SMALL, text);
+    gfx_fill_rect((SCREEN_W - w) / 2 - 3, y - 2, w + 6, font_line_height(FONT_SMALL), COL_BLACK);
+    font_draw_centered(FONT_SMALL, y, text, TINT_GOLD);
+}
+
+void hud_subtitle(const char *text, int bottom)
+{
+    int line = font_line_height(FONT_SMALL);
+    if (font_width(FONT_SMALL, text) <= R_VIEW_W - 16) {
+        subtitle_row(bottom - line, text);
+        return;
+    }
+    /* Two rows, broken at the space nearest the middle. */
+    char first[160];
+    size_t len = strlen(text), best = 0;
+    for (size_t i = 1; i < len; i++)
+        if (text[i] == ' ' && (!best || (i > len / 2 ? i - len / 2 : len / 2 - i) <
+                                            (best > len / 2 ? best - len / 2 : len / 2 - best)))
+            best = i;
+    if (!best || best >= sizeof first) {
+        subtitle_row(bottom - line, text);
+        return;
+    }
+    memcpy(first, text, best);
+    first[best] = '\0';
+    subtitle_row(bottom - 2 * line, first);
+    subtitle_row(bottom - line, text + best + 1);
 }
 
 int hud_view_height(void)

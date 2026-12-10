@@ -280,6 +280,7 @@ static void set_video_mode(int mode)
 
 /* The mouse, through its driver (INT 33h). */
 static bool mouse_found, mouse_captured;
+static bool mouse_has_wheel; /* the driver reports one (CuteMouse's way) */
 
 static void mouse_call(__dpmi_regs *r, int function)
 {
@@ -297,6 +298,10 @@ static void mouse_init(void)
     __dpmi_regs r;
     mouse_call(&r, 0x0000); /* reset: AX = FFFFh if there is a driver */
     mouse_found = r.x.ax == 0xFFFF;
+    if (mouse_found) {
+        mouse_call(&r, 0x0011); /* AX = 574Dh and CX bit 0: a wheel */
+        mouse_has_wheel = r.x.ax == 0x574D && (r.x.cx & 1);
+    }
 }
 
 void plat_mouse_capture(bool on)
@@ -321,6 +326,59 @@ void plat_mouse(plat_mouse_t *m)
     m->dy = (int16_t)r.x.dx;
     mouse_call(&r, 0x0003); /* buttons: left, right, middle, as MOUSE_* */
     m->buttons = r.x.bx & 7;
+    if (mouse_has_wheel)
+        m->wheel = -(int8_t)r.h.bh; /* it counts towards the user as positive */
+}
+
+/* The joystick, through the BIOS (INT 15h, AH=84h). Its axes are raw
+   timings that differ from one stick to another: where it rests the first
+   time is the middle, and the farthest it has gone, the ends. */
+static bool joystick_read(int what, __dpmi_regs *r)
+{
+    memset(r, 0, sizeof *r);
+    r->h.ah = 0x84;
+    r->x.dx = (unsigned short)what;
+    __dpmi_int(0x15, r);
+    return !(r->x.flags & 1);
+}
+
+static int joystick_axis(int raw, int centre, int *reach)
+{
+    int off = raw - centre;
+    if (abs(off) > *reach)
+        *reach = abs(off);
+    int v = off * PAD_AXIS_MAX / *reach;
+    return v < -PAD_AXIS_MAX ? -PAD_AXIS_MAX : v > PAD_AXIS_MAX ? PAD_AXIS_MAX : v;
+}
+
+bool plat_pad(plat_pad_t *p)
+{
+    static int state; /* 0 not looked for, 1 found, -1 none */
+    static int cx, cy, reach_x, reach_y;
+    memset(p, 0, sizeof *p);
+    if (state < 0)
+        return false;
+    __dpmi_regs r;
+    if (!joystick_read(1, &r) || (!r.x.ax && !r.x.bx)) {
+        if (!state)
+            state = -1; /* no joystick: don't spend time asking again */
+        return false;
+    }
+    int x = r.x.ax, y = r.x.bx;
+    if (!state) {
+        state = 1;
+        cx = x;
+        cy = y;
+        reach_x = x / 2 + 1;
+        reach_y = y / 2 + 1;
+    }
+    p->lx = joystick_axis(x, cx, &reach_x);
+    p->ly = joystick_axis(y, cy, &reach_y);
+    if (joystick_read(0, &r))
+        for (int b = 0; b < 4; b++)
+            if (!(r.h.al & (0x10 << b))) /* a pressed button reads 0 */
+                p->buttons |= 1u << (PAD_A + b);
+    return true;
 }
 
 bool plat_init(const char *title)
@@ -560,9 +618,23 @@ static void present_mode_x(const uint8_t *fb, int w, int h)
     }
 }
 
+static bool vsync = true;
+
+void plat_set_vsync(bool on)
+{
+    vsync = on;
+}
+
+void plat_sleep_ms(uint32_t ms)
+{
+    (void)ms; /* nobody else wants the time: the caller keeps asking */
+}
+
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
-    wait_vretrace();
+    /* A new palette still waits for the retrace, or it would flicker. */
+    if (vsync || palette_dirty)
+        wait_vretrace();
 
     if (palette_dirty) {
         outportb(VGA_DAC_WRITE, 0);

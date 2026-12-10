@@ -2,6 +2,7 @@
 #include "frankie.h"
 #include "game.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +16,7 @@
 #include "gfx.h"
 #include "hud.h"
 #include "image.h"
+#include "input.h"
 #include "lang.h"
 #include "menu.h"
 #include "automap.h"
@@ -44,7 +46,10 @@ enum { COL_BLACK = 0 };
 /* Game palette only (see tools/gen_placeholder_art.py). */
 enum { COL_PANEL = 13 * 16 + 2 };
 
-typedef enum { SCENE_TITLE, SCENE_PLAY, SCENE_INTERMISSION, SCENE_WIN } scene_id;
+typedef enum { SCENE_TITLE, SCENE_PLAY, SCENE_INTERMISSION, SCENE_COMIC, SCENE_WIN } scene_id;
+
+/* After every so many levels, a page of comic tells how it is going. */
+#define COMIC_EVERY 8
 
 static scene_id scene, next_scene;
 static unsigned scene_tick;
@@ -87,8 +92,35 @@ static const char *title_note;      /* shown on the title for a while */
 static bool keys_down[KEY_COUNT], keys_pressed[KEY_COUNT];
 static int turnheld;
 
-settings_t settings = { DETAIL_HIGH, false, false, false, MUS_AUTO, 12, true, 12, 4, 11025, true, true,
-                        RES_320X200, UI_SCALE_INTEGER, true, true, 5, false, false, "" };
+settings_t settings = {
+    .detail = DETAIL_HIGH,
+    .music_device = MUS_AUTO,
+    .music_volume = 12,
+    .sound_on = true,
+    .sound_volume = 12,
+    .sound_channels = 4,
+    .sound_rate = 11025,
+    .sound_stereo = true,
+    .frankie = true,
+    .voice_volume = 12,
+    .resolution = RES_320X200,
+    .hud_scale = UI_SCALE_INTEGER,
+    .fov = 90,
+    .vsync = true,
+    .mouse = true,
+    .mouse_look = true,
+    .mouse_sensitivity = 5,
+#ifndef FJ_PLATFORM_DOS
+    /* On DOS the game port is only read if asked to. */
+    .gamepad = true,
+#endif
+    .pad_sensitivity = 5,
+    .auto_aim = true,
+    .auto_switch = true,
+    .blood = true,
+};
+static image comic; /* the page showing, only while it does */
+static char *comic_text;
 static int screen_res = -1; /* the resolution set, once the screen is up */
 static int saved_res = -1;  /* written instead of settings.resolution, if set */
 
@@ -243,6 +275,7 @@ static void play_scene_music(void)
         music_play(name);
         break;
     case SCENE_INTERMISSION:
+    case SCENE_COMIC:
         music_play("inter");
         break;
     case SCENE_WIN:
@@ -278,9 +311,37 @@ static const char *load_ending(void)
     return ending_text ? NULL : pak_error();
 }
 
+static void free_comic(void)
+{
+    image_free(&comic);
+    free(comic_text);
+    comic_text = NULL;
+}
+
+/* The page that follows level n: gfx/comicN.img and text/comicN.txt. */
+static bool load_comic(int n)
+{
+    char picture[32], words[32];
+    snprintf(picture, sizeof picture, "gfx/comic%d.img", n / COMIC_EVERY);
+    snprintf(words, sizeof words, "text/comic%d.txt", n / COMIC_EVERY);
+    free_comic();
+    if (image_load(picture, &comic))
+        return false;
+    comic_text = load_text(words);
+    if (!comic_text) {
+        free_comic();
+        return false;
+    }
+    return true;
+}
+
 static void enter_scene(scene_id id)
 {
     am_close();
+    if (id == SCENE_COMIC && !load_comic(level))
+        id = SCENE_PLAY; /* no page to show: on with the game */
+    else if (id != SCENE_COMIC)
+        free_comic();
     if (id == SCENE_PLAY)
         show_loading();
     if (id == SCENE_PLAY && pending_load != NO_LOAD) {
@@ -388,6 +449,7 @@ static void load_language_setting(void)
 static void load_settings(void)
 {
     char path[512], line[64];
+    input_default_bindings();
     settings_path(path, sizeof path);
     FILE *f = fopen(path, "r");
     if (f) {
@@ -431,12 +493,43 @@ static void load_settings(void)
                 settings.mouse_sensitivity = v;
             else if (sscanf(line, "mouse_invert = %d", &v) == 1)
                 settings.mouse_invert = v != 0;
-            else if (sscanf(line, "crosshair = %d", &v) == 1)
-                settings.crosshair = v != 0;
+            else if (sscanf(line, "crosshair = %d", &v) == 1 && v >= 0 && v < NUM_CROSSHAIRS)
+                settings.crosshair = v;
+            else if (sscanf(line, "crosshair_color = %d", &v) == 1 && v >= 0 &&
+                     v < NUM_CROSSHAIR_COLORS)
+                settings.crosshair_color = v;
+            else if (sscanf(line, "auto_aim = %d", &v) == 1)
+                settings.auto_aim = v != 0;
+            else if (sscanf(line, "auto_switch = %d", &v) == 1)
+                settings.auto_switch = v != 0;
+            else if (sscanf(line, "blood = %d", &v) == 1)
+                settings.blood = v != 0;
+            else if (sscanf(line, "gamma = %d", &v) == 1 && v >= 0 && v <= GAMMA_MAX)
+                settings.gamma = v;
+            else if (sscanf(line, "fov = %d", &v) == 1 && v >= FOV_MIN && v <= FOV_MAX)
+                settings.fov = v;
+            else if (sscanf(line, "vsync = %d", &v) == 1)
+                settings.vsync = v != 0;
+            else if (sscanf(line, "fps_cap = %d", &v) == 1 && v >= 0 && v <= 1000)
+                settings.fps_cap = v;
+            else if (sscanf(line, "voice_volume = %d", &v) == 1 && v >= 0 && v <= SOUND_VOLUME_MAX)
+                settings.voice_volume = v;
+            else if (sscanf(line, "subtitles = %d", &v) == 1)
+                settings.subtitles = v != 0;
+            else if (sscanf(line, "gamepad = %d", &v) == 1)
+                settings.gamepad = v != 0;
+            else if (sscanf(line, "pad_sensitivity = %d", &v) == 1 && v >= 1 &&
+                     v <= MOUSE_SENSITIVITY_MAX)
+                settings.pad_sensitivity = v;
+            else
+                input_load_line(line);
         }
         fclose(f);
     }
     r_set_detail(settings.detail);
+    r_set_fov(settings.fov);
+    plat_set_vsync(settings.vsync);
+    sound_set_voice_volume(settings.voice_volume);
     gfx_set_ui_scaling(settings.hud_scale);
     /* Full screen and the resolution are set on the first update: the
        window isn't open yet. */
@@ -461,6 +554,9 @@ static void set_resolution(void)
 void game_apply_settings(void)
 {
     r_set_detail(settings.detail);
+    r_set_fov(settings.fov);
+    plat_set_vsync(settings.vsync);
+    sound_set_voice_volume(settings.voice_volume);
     gfx_set_ui_scaling(settings.hud_scale);
     if (screen_res >= 0)
         set_resolution();
@@ -488,6 +584,14 @@ void game_apply_settings(void)
                    "crosshair = %d\nfrankie = %d\n",
                 settings.mouse, settings.mouse_look, settings.mouse_sensitivity,
                 settings.mouse_invert, settings.crosshair, settings.frankie);
+        fprintf(f, "crosshair_color = %d\nauto_aim = %d\nauto_switch = %d\nblood = %d\n"
+                   "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\n",
+                settings.crosshair_color, settings.auto_aim, settings.auto_switch, settings.blood,
+                settings.gamma, settings.fov, settings.vsync, settings.fps_cap);
+        fprintf(f, "voice_volume = %d\nsubtitles = %d\ngamepad = %d\npad_sensitivity = %d\n",
+                settings.voice_volume, settings.subtitles, settings.gamepad,
+                settings.pad_sensitivity);
+        input_save(f);
         if (settings.language[0])
             fprintf(f, "language = %s\n", settings.language);
         fclose(f);
@@ -607,6 +711,8 @@ void game_set_language(const char *code)
     reload_image("gfx/title.img", &title);
     reload_image("gfx/logo.img", &logo);
     reload_image("gfx/win.img", &win);
+    if (scene == SCENE_COMIC)
+        load_comic(level);
     char *ending = load_text("text/ending.txt");
     if (ending) {
         free(ending_text);
@@ -639,6 +745,7 @@ void game_shutdown(void)
     image_free(&title);
     image_free(&logo);
     image_free(&win);
+    free_comic();
     free(ending_text);
     ending_text = NULL;
     image_free(&disk);
@@ -646,20 +753,58 @@ void game_shutdown(void)
     lang_shutdown();
 }
 
-static plat_mouse_t mouse;     /* this tic's */
-static unsigned mouse_pressed; /* buttons that went down this tic */
+/* The gamepad in the menus and between levels, where it stands in for the
+   keys: the stick or the d-pad for the arrows, A for Enter, B for Escape.
+   Start is Escape everywhere. */
+static void pad_keys(bool *held)
+{
+    if (input_down(IN_PAD + PAD_START))
+        held[KEY_ESCAPE] = true;
+    /* While playing, and while a binding waits, the buttons are the pad's. */
+    if (menu_capturing() ||
+        (scene == SCENE_PLAY && !menu_active() && !am_active() && !player.dead))
+        return;
+    const plat_pad_t *p = input_pad();
+    const int far = PAD_AXIS_MAX / 2;
+    if (input_down(IN_PAD + PAD_UP) || p->ly < -far)
+        held[KEY_UP] = true;
+    if (input_down(IN_PAD + PAD_DOWN) || p->ly > far)
+        held[KEY_DOWN] = true;
+    if (input_down(IN_PAD + PAD_LEFT) || p->lx < -far)
+        held[KEY_LEFT] = true;
+    if (input_down(IN_PAD + PAD_RIGHT) || p->lx > far)
+        held[KEY_RIGHT] = true;
+    if (input_down(IN_PAD + PAD_A))
+        held[KEY_ENTER] = true;
+    if (input_down(IN_PAD + PAD_B))
+        held[KEY_ESCAPE] = true;
+}
 
 static void read_keys(void)
 {
-    static unsigned was;
-    plat_mouse(&mouse);
-    mouse_pressed = mouse.buttons & ~was;
-    was = mouse.buttons;
+    input_update(settings.gamepad);
+    bool held[KEY_COUNT];
+    for (int k = 0; k < KEY_COUNT; k++)
+        held[k] = plat_key_down(k);
+    pad_keys(held);
     for (int k = 0; k < KEY_COUNT; k++) {
-        bool down = plat_key_down(k);
-        keys_pressed[k] = down && !keys_down[k];
-        keys_down[k] = down;
+        keys_pressed[k] = held[k] && !keys_down[k];
+        keys_down[k] = held[k];
     }
+}
+
+/* A stick's deflection, past the dead zone round the middle and gentler
+   near it: -PAD_AXIS_MAX..PAD_AXIS_MAX. */
+static int stick(int v)
+{
+    const int dead = PAD_AXIS_MAX / 5;
+    int a = v < 0 ? -v : v;
+    if (a <= dead)
+        return 0;
+    a = (a - dead) * PAD_AXIS_MAX / (PAD_AXIS_MAX - dead);
+    if (a > PAD_AXIS_MAX)
+        a = PAD_AXIS_MAX;
+    return v < 0 ? -a : a;
 }
 
 static void build_ticcmd(ticcmd_t *cmd)
@@ -669,13 +814,13 @@ static void build_ticcmd(ticcmd_t *cmd)
     static const int angleturn[3] = { 640, 1280, 320 }; /* normal, run, slow start */
 
     /* Shift runs, or walks with "always run" on. */
-    int speed = (keys_down[KEY_LSHIFT] || keys_down[KEY_RSHIFT]) != settings.always_run;
-    bool left = keys_down[KEY_LEFT], right = keys_down[KEY_RIGHT];
+    int speed = action_down(ACT_RUN) != settings.always_run;
+    bool left = action_down(ACT_TURN_LEFT), right = action_down(ACT_TURN_RIGHT);
     memset(cmd, 0, sizeof *cmd);
 
     turnheld = (left || right) ? turnheld + 1 : 0;
-    if (keys_down[KEY_ALT]) {
-        /* Alt turns the arrow keys into strafing. */
+    if (action_down(ACT_STRAFE)) {
+        /* Turns the turning keys into strafing. */
         if (right)
             cmd->side += sidemove[speed];
         if (left)
@@ -687,35 +832,57 @@ static void build_ticcmd(ticcmd_t *cmd)
         if (left)
             cmd->turn += turn;
     }
-    if (keys_down[KEY_UP] || keys_down[KEY_W])
-        cmd->forward += forwardmove[speed];
-    if (keys_down[KEY_DOWN] || keys_down[KEY_S])
-        cmd->forward -= forwardmove[speed];
-    if (keys_down[KEY_D] || keys_down[KEY_PERIOD])
+    int forward = 0;
+    if (action_down(ACT_FORWARD))
+        forward += forwardmove[speed];
+    if (action_down(ACT_BACK))
+        forward -= forwardmove[speed];
+    if (action_down(ACT_STRAFE_RIGHT))
         cmd->side += sidemove[speed];
-    if (keys_down[KEY_A] || keys_down[KEY_COMMA])
+    if (action_down(ACT_STRAFE_LEFT))
         cmd->side -= sidemove[speed];
+
+    /* The sticks: how far they are pushed is how fast. With one (a PC
+       joystick) it moves and turns; with two, the left one moves and
+       strafes, the right one turns and looks. */
+    const plat_pad_t *pad = input_pad();
+    int move_y = stick(pad->ly), turn_x = stick(pad->two_sticks ? pad->rx : pad->lx);
+    forward -= move_y * forwardmove[1] / PAD_AXIS_MAX;
+    if (pad->two_sticks)
+        cmd->side += stick(pad->lx) * sidemove[1] / PAD_AXIS_MAX;
+    cmd->turn -= turn_x * (settings.pad_sensitivity * 256) / PAD_AXIS_MAX;
+    if (pad->two_sticks) {
+        int look = stick(pad->ry) * LOOK_KEY_STEP / PAD_AXIS_MAX;
+        cmd->look += settings.mouse_invert ? look : -look;
+    }
+    cmd->forward = forward > forwardmove[1] ? forwardmove[1]
+                 : forward < -forwardmove[1] ? -forwardmove[1] : forward;
     if (cmd->side > sidemove[1])
         cmd->side = sidemove[1];
     if (cmd->side < -sidemove[1])
         cmd->side = -sidemove[1];
-    cmd->use = keys_pressed[KEY_SPACE] || keys_pressed[KEY_E] || (mouse_pressed & MOUSE_RIGHT);
-    cmd->attack = keys_down[KEY_CTRL] || (mouse.buttons & MOUSE_LEFT);
+    cmd->use = action_pressed(ACT_USE);
+    cmd->attack = action_down(ACT_FIRE);
 
-    /* Page up and down look up and down; End, or the middle button, ahead. */
-    if (keys_down[KEY_PGUP])
+    if (action_down(ACT_LOOK_UP))
         cmd->look += LOOK_KEY_STEP;
-    if (keys_down[KEY_PGDN])
+    if (action_down(ACT_LOOK_DOWN))
         cmd->look -= LOOK_KEY_STEP;
-    cmd->center_view = keys_pressed[KEY_END] || (mouse_pressed & MOUSE_MIDDLE);
+    cmd->center_view = action_pressed(ACT_LOOK_AHEAD);
     /* A count of the mouse turns about a tenth of a degree at the middle
        sensitivity, and looks up or down by as much. */
-    cmd->turn -= mouse.dx * settings.mouse_sensitivity * 4;
+    const plat_mouse_t *mouse = input_mouse();
+    cmd->turn -= mouse->dx * settings.mouse_sensitivity * 4;
     if (settings.mouse_look)
-        cmd->look += (settings.mouse_invert ? mouse.dy : -mouse.dy) * settings.mouse_sensitivity * 25;
+        cmd->look += (settings.mouse_invert ? mouse->dy : -mouse->dy) *
+                     settings.mouse_sensitivity * 25;
     cmd->weapon = WP_NONE;
-    for (int w = 0; w < NUMWEAPONS; w++)
-        if (keys_pressed[KEY_1 + w])
+    if (action_pressed(ACT_NEXT_WEAPON))
+        cmd->weapon = p_cycle_weapon(&player, 1);
+    if (action_pressed(ACT_PREV_WEAPON))
+        cmd->weapon = p_cycle_weapon(&player, -1);
+    for (int w = 0; w < NUMWEAPONS && ACT_WEAPON1 + w <= ACT_WEAPON6; w++)
+        if (action_pressed((action_t)(ACT_WEAPON1 + w)))
             cmd->weapon = (weapontype_t)w;
 }
 
@@ -869,7 +1036,7 @@ static void update_play(void)
            entering it. */
         player.message = T(TXT_DEATH);
         player.message_tics = 2;
-        if (confirm_pressed() || keys_pressed[KEY_CTRL] || (mouse_pressed & MOUSE_LEFT)) {
+        if (confirm_pressed() || action_pressed(ACT_FIRE) || action_pressed(ACT_USE)) {
             /* Back to the hidden save made on entering the level; if it
                isn't this level's (a saved game was loaded since), the
                level starts again with what the player entered it with. */
@@ -908,7 +1075,8 @@ bool game_update(void)
     }
     /* The mouse is the game's only while playing: menus and the map let
        the pointer go. */
-    plat_mouse_capture(settings.mouse && scene == SCENE_PLAY && !menu_active() && !am_active());
+    plat_mouse_capture(menu_capturing() || /* a mouse button may be bound */
+                       (settings.mouse && scene == SCENE_PLAY && !menu_active() && !am_active()));
     read_keys();
     scene_tick++;
 
@@ -938,10 +1106,13 @@ bool game_update(void)
     case SCENE_PLAY:
         if (am_active()) {
             /* The map: the game waits. */
-            am_update(keys_pressed, keys_down);
+            if (action_pressed(ACT_MAP))
+                am_close();
+            else
+                am_update(keys_pressed, keys_down);
         } else if (keys_pressed[KEY_ESCAPE]) {
             menu_open();
-        } else if (keys_pressed[KEY_TAB] && !player.dead && !exit_timer) {
+        } else if (action_pressed(ACT_MAP) && !player.dead && !exit_timer) {
             am_open();
         } else {
             update_play();
@@ -953,8 +1124,14 @@ bool game_update(void)
         } else if (confirm_pressed()) {
             /* `level` stays as it is while this screen fades out. */
             next_level = level + 1;
-            leave_to(SCENE_PLAY);
+            leave_to(level % COMIC_EVERY == 0 ? SCENE_COMIC : SCENE_PLAY);
         }
+        break;
+    case SCENE_COMIC:
+        if (keys_pressed[KEY_ESCAPE])
+            menu_open();
+        else if (confirm_pressed())
+            leave_to(SCENE_PLAY);
         break;
     case SCENE_WIN:
         if (keys_pressed[KEY_ESCAPE])
@@ -1159,7 +1336,10 @@ static void draw_intermission(void)
     draw_heading(140, level_names[level], TINT_CHROME);
     if (inter_record && scene_tick / 12 % 2 == 0)
         font_draw_centered(FONT_SMALL, 163, T(TXT_INTER_RECORD), TINT_GOLD);
-    draw_prompt(176);
+    draw_prompt(174);
+    const char *said = menu_active() ? NULL : frankie_subtitle();
+    if (said)
+        hud_subtitle(said, SCREEN_H - 1);
 }
 
 /* The ending: the picture (the hero shaking hands with the President) and
@@ -1169,16 +1349,11 @@ static void draw_intermission(void)
 #define WIN_BOTTOM 184
 #define WIN_SPEED  12
 
-static void draw_win(void)
+/* A picture with a dark band under it, and in the band the text scrolling
+   up, from below the window to where it all shows at once. */
+static void draw_story_page(const image *picture, const char *text)
 {
-    char text[4096], buf[64];
-    draw_image(&win);
-    snprintf(buf, sizeof buf, T(TXT_WIN_CLEARED), NUM_LEVELS);
-    size_t n = (size_t)snprintf(text, sizeof text, "%s\n%s\n", ending_text ? ending_text : "", buf);
-    snprintf(buf, sizeof buf, T(TXT_WIN_SCORE), carried.score);
-    if (n < sizeof text)
-        snprintf(text + n, sizeof text - n, "%s", buf);
-
+    draw_image(picture);
     const int x = 16, width = SCREEN_W - 32;
     int line = font_line_height(FONT_SMALL);
     /* (Nothing is drawn for the first measurement: the window is empty.) */
@@ -1190,6 +1365,18 @@ static void draw_win(void)
     font_draw_wrapped_clipped(FONT_SMALL, x, WIN_BOTTOM - scrolled, width, text, TINT_CHROME,
                               WIN_TOP, WIN_BOTTOM);
     draw_prompt(190);
+}
+
+static void draw_win(void)
+{
+    char text[4096], buf[64];
+    snprintf(buf, sizeof buf, T(TXT_WIN_CLEARED), NUM_LEVELS);
+    size_t n = (size_t)snprintf(text, sizeof text, "%s\n%s\n", ending_text ? ending_text : "", buf);
+    snprintf(buf, sizeof buf, T(TXT_WIN_SCORE), carried.score);
+    if (n < sizeof text)
+        snprintf(text + n, sizeof text - n, "%s", buf);
+
+    draw_story_page(&win, text);
 }
 
 /* Where a throbbing light is in its two-second cycle, as a fine angle;
@@ -1264,22 +1451,40 @@ static void light_glows(bool on)
     }
 }
 
-/* Four short white strokes round the middle of the view, edged in black
-   to show against anything. */
+/* The crosshair, in squares the size of a pixel at 320 wide, round the
+   middle of the view and edged in black to show against anything. */
 static void draw_crosshair(void)
 {
-    uint8_t white = (uint8_t)nearest_color(game_palette, (gfx_color){ 255, 255, 255 });
-    int s = (gfx_width + 160) / 320; /* a stroke's width, 1 at 320 */
-    int cx = (gfx_width - s) / 2, cy = (r_view_h - s) / 2;
-    int gap = 2 * s, len = 3 * s;
-    const struct { int x, y, w, h; } strokes[] = {
-        { cx - gap - len, cy, len, s }, { cx + s + gap, cy, len, s },
-        { cx, cy - gap - len, s, len }, { cx, cy + s + gap, s, len },
+    /* White, green, red, yellow, cyan. */
+    static const gfx_color colors[NUM_CROSSHAIR_COLORS] = {
+        { 255, 255, 255 }, { 60, 255, 60 }, { 255, 50, 40 }, { 255, 230, 40 }, { 40, 230, 255 },
     };
-    for (int i = 0; i < 4; i++)
-        gfx_fill_screen(strokes[i].x - 1, strokes[i].y - 1, strokes[i].w + 2, strokes[i].h + 2, black);
-    for (int i = 0; i < 4; i++)
-        gfx_fill_screen(strokes[i].x, strokes[i].y, strokes[i].w, strokes[i].h, white);
+    static const signed char cross[][2] = {
+        { -5, 0 }, { -4, 0 }, { -3, 0 }, { 3, 0 }, { 4, 0 }, { 5, 0 },
+        { 0, -5 }, { 0, -4 }, { 0, -3 }, { 0, 3 }, { 0, 4 }, { 0, 5 },
+    };
+    static const signed char dot[][2] = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } };
+    static const signed char ring[][2] = {
+        { -1, -4 }, { 0, -4 }, { 1, -4 }, { -1, 4 }, { 0, 4 }, { 1, 4 },
+        { -4, -1 }, { -4, 0 }, { -4, 1 }, { 4, -1 }, { 4, 0 }, { 4, 1 },
+        { -3, -3 }, { 3, -3 }, { -3, 3 }, { 3, 3 }, { 0, 0 },
+    };
+    static const signed char diagonal[][2] = {
+        { -4, -4 }, { -3, -3 }, { -2, -2 }, { 4, -4 }, { 3, -3 }, { 2, -2 },
+        { -4, 4 }, { -3, 3 }, { -2, 2 }, { 4, 4 }, { 3, 3 }, { 2, 2 },
+    };
+    static const struct { const signed char (*at)[2]; int n; } shapes[NUM_CROSSHAIRS] = {
+        { NULL, 0 }, { cross, 12 }, { dot, 4 }, { ring, 17 }, { diagonal, 12 },
+    };
+    uint8_t color = (uint8_t)nearest_color(game_palette, colors[settings.crosshair_color]);
+    int s = (gfx_width + 160) / 320; /* a square's side, 1 at 320 */
+    int cx = (gfx_width - s) / 2, cy = (r_view_h - s) / 2;
+    const signed char (*at)[2] = shapes[settings.crosshair].at;
+    int n = shapes[settings.crosshair].n;
+    for (int i = 0; i < n; i++)
+        gfx_fill_screen(cx + at[i][0] * s - 1, cy + at[i][1] * s - 1, s + 2, s + 2, black);
+    for (int i = 0; i < n; i++)
+        gfx_fill_screen(cx + at[i][0] * s, cy + at[i][1] * s, s, s, color);
 }
 
 static void draw_play(void)
@@ -1301,8 +1506,14 @@ static void draw_play(void)
     }
     hud_draw(&player, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
     light_glows(false);
-    if (settings.crosshair && !player.dead)
+    if (settings.crosshair != CROSSHAIR_OFF && !player.dead)
         draw_crosshair();
+    const char *said = menu_active() ? NULL : frankie_subtitle();
+    if (said) {
+        gfx_ui_anchor(1, 2); /* just over the status bar */
+        hud_subtitle(said, R_VIEW_H - 3);
+        gfx_ui_anchor(1, 1);
+    }
 }
 
 /* Back to 320x200, which needs no extra memory. */
@@ -1334,12 +1545,28 @@ static void layout(void)
     gfx_ui_anchor(1, 1);
 }
 
+/* What each level of a colour becomes with the gamma correction chosen,
+   which lifts the dark and middle tones and leaves black and white. */
+static const uint8_t *gamma_table(void)
+{
+    static const float gammas[GAMMA_MAX + 1] = { 1.0f, 1.15f, 1.3f, 1.5f, 1.75f };
+    static uint8_t table[256];
+    static int made = -1;
+    if (made != settings.gamma) {
+        made = settings.gamma;
+        for (int i = 0; i < 256; i++)
+            table[i] = (uint8_t)(pow(i / 255.0, 1.0 / gammas[made]) * 255.0 + 0.5);
+    }
+    return table;
+}
+
 void game_draw(void)
 {
     layout();
     const gfx_color *palette = menu_fullscreen()    ? menu_palette(game_palette)
                              : scene == SCENE_TITLE ? title.palette
                              : scene == SCENE_WIN   ? win.palette
+                             : scene == SCENE_COMIC ? comic.palette
                                                     : game_palette;
     font_set_palette(palette);
     if (menu_fullscreen()) {
@@ -1358,6 +1585,9 @@ void game_draw(void)
         break;
     case SCENE_INTERMISSION:
         draw_intermission();
+        break;
+    case SCENE_COMIC:
+        draw_story_page(&comic, comic_text);
         break;
     case SCENE_WIN:
         draw_win();
@@ -1381,13 +1611,14 @@ set_palette:;
         if (tint > red)
             red = tint;
     }
+    const uint8_t *bright = gamma_table();
     for (int i = 0; i < 256; i++) {
         int r = palette[i].r + (255 - palette[i].r) * red / 256;
         int g = palette[i].g * (256 - red) / 256;
         int b = palette[i].b * (256 - red) / 256;
-        gfx_palette[i].r = (uint8_t)r;
-        gfx_palette[i].g = (uint8_t)g;
-        gfx_palette[i].b = (uint8_t)b;
+        gfx_palette[i].r = bright[r];
+        gfx_palette[i].g = bright[g];
+        gfx_palette[i].b = bright[b];
     }
     plat_set_palette(gfx_palette);
 }

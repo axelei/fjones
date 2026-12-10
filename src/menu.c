@@ -11,6 +11,7 @@
 #include "font.h"
 #include "gfx.h"
 #include "image.h"
+#include "input.h"
 #include "lang.h"
 #include "pak.h"
 #include "platform.h"
@@ -28,7 +29,8 @@ enum { COL_PANEL = 13 * 16 + 2 };
 
 typedef enum {
     M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONTROLS, M_CONFIRM_NEW,
-    M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD, M_SCORES
+    M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD, M_SCORES,
+    M_GAME, M_KEYS
 } menu_state;
 
 typedef enum {
@@ -40,9 +42,14 @@ typedef enum {
     OPT_MUSIC, OPT_MUSIC_VOLUME, OPT_SOUND, OPT_SOUND_VOLUME, OPT_SOUND_CHANNELS, OPT_SOUND_RATE,
     OPT_SOUND_STEREO, OPT_VIDEO_SETUP, OPT_RESOLUTION, OPT_HUD_SCALE, OPT_LANGUAGE,
     OPT_CONTROLS_SETUP, OPT_MOUSE, OPT_MOUSE_LOOK, OPT_SENSITIVITY, OPT_MOUSE_INVERT, OPT_CROSSHAIR,
-    OPT_FRANKIE,
+    OPT_FRANKIE, OPT_GAME_SETUP, OPT_KEYS, OPT_GAMEPAD, OPT_PAD_SENSITIVITY, OPT_AUTO_AIM,
+    OPT_AUTO_SWITCH, OPT_CROSSHAIR_COLOR, OPT_BLOOD, OPT_GAMMA, OPT_FOV, OPT_VSYNC, OPT_FPS_CAP,
+    OPT_VOICE_VOLUME, OPT_SUBTITLES,
     NUM_OPTIONS
 } option_id;
+
+#define OPTION_ROWS 8 /* of a long page, shown at once */
+#define KEY_ROWS    12
 
 static menu_state state;
 static item_id items[9];
@@ -77,6 +84,8 @@ static image skull;
 static image monitor; /* behind the high scores */
 static int score_sel, score_top; /* the level picked there, the first shown */
 static int score_skill;          /* whose table is up */
+static int key_sel, key_top;     /* the action picked in the key bindings */
+static bool key_waiting;         /* for what to bind to it */
 #define SCORE_ROWS 9
 /* For the palette showing: darker versions of each color, and the
    skull's colors. */
@@ -148,7 +157,12 @@ bool menu_active(void)
 
 bool menu_fullscreen(void)
 {
-    return state == M_TEXT || state == M_SCORES;
+    return state == M_TEXT || state == M_SCORES || state == M_KEYS;
+}
+
+bool menu_capturing(void)
+{
+    return state == M_KEYS && key_waiting;
 }
 
 const gfx_color *menu_palette(const gfx_color *game)
@@ -196,6 +210,7 @@ void menu_close(void)
 {
     if (state == M_SCORES)
         close_scores();
+    key_waiting = false;
     state = M_CLOSED;
 }
 
@@ -352,8 +367,11 @@ static void sound_page(void)
         options[numoptions++] = OPT_SOUND_RATE;
         if (sound_can_stereo())
             options[numoptions++] = OPT_SOUND_STEREO;
-        options[numoptions++] = OPT_FRANKIE;
     }
+    options[numoptions++] = OPT_FRANKIE;
+    if (sound_device_name())
+        options[numoptions++] = OPT_VOICE_VOLUME;
+    options[numoptions++] = OPT_SUBTITLES;
     option = 0;
     state = M_SOUND;
 }
@@ -370,6 +388,10 @@ static void video_page(void)
         settings.fullscreen = plat_fullscreen() == 1; /* F11 may have changed it */
     }
     options[numoptions++] = OPT_FPS;
+    options[numoptions++] = OPT_FOV;
+    options[numoptions++] = OPT_GAMMA;
+    options[numoptions++] = OPT_VSYNC;
+    options[numoptions++] = OPT_FPS_CAP;
     option = 0;
     state = M_VIDEO;
 }
@@ -378,14 +400,29 @@ static void video_page(void)
 static void controls_page(void)
 {
     numoptions = 0;
+    options[numoptions++] = OPT_KEYS;
     options[numoptions++] = OPT_RUN;
     options[numoptions++] = OPT_MOUSE;
     options[numoptions++] = OPT_MOUSE_LOOK;
     options[numoptions++] = OPT_SENSITIVITY;
     options[numoptions++] = OPT_MOUSE_INVERT;
-    options[numoptions++] = OPT_CROSSHAIR;
+    options[numoptions++] = OPT_GAMEPAD;
+    options[numoptions++] = OPT_PAD_SENSITIVITY;
     option = 0;
     state = M_CONTROLS;
+}
+
+/* How the game plays and shows it. */
+static void game_page(void)
+{
+    numoptions = 0;
+    options[numoptions++] = OPT_AUTO_AIM;
+    options[numoptions++] = OPT_AUTO_SWITCH;
+    options[numoptions++] = OPT_CROSSHAIR;
+    options[numoptions++] = OPT_CROSSHAIR_COLOR;
+    options[numoptions++] = OPT_BLOOD;
+    option = 0;
+    state = M_GAME;
 }
 
 /* Switches to the next resolution this system has; on DOS the new one has
@@ -434,6 +471,14 @@ static int next_rate(int rate, int dir)
     return rate;
 }
 
+static const int fps_caps[] = { 0, 35, 60, 70, 120, 144 };
+#define NUM_FPS_CAPS ((int)(sizeof fps_caps / sizeof fps_caps[0]))
+
+static int clamp(int v, int lo, int hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
+}
+
 static void change_option(int dir)
 {
     switch (options[option]) {
@@ -446,6 +491,55 @@ static void change_option(int dir)
     case OPT_CONTROLS_SETUP:
         controls_page();
         return;
+    case OPT_GAME_SETUP:
+        game_page();
+        return;
+    case OPT_KEYS:
+        key_sel = key_top = 0;
+        key_waiting = false;
+        state = M_KEYS;
+        return;
+    case OPT_GAMEPAD:
+        settings.gamepad = !settings.gamepad;
+        break;
+    case OPT_PAD_SENSITIVITY:
+        settings.pad_sensitivity = clamp(settings.pad_sensitivity + dir, 1, MOUSE_SENSITIVITY_MAX);
+        break;
+    case OPT_AUTO_AIM:
+        settings.auto_aim = !settings.auto_aim;
+        break;
+    case OPT_AUTO_SWITCH:
+        settings.auto_switch = !settings.auto_switch;
+        break;
+    case OPT_BLOOD:
+        settings.blood = !settings.blood;
+        break;
+    case OPT_CROSSHAIR_COLOR:
+        settings.crosshair_color =
+            (settings.crosshair_color + NUM_CROSSHAIR_COLORS + dir) % NUM_CROSSHAIR_COLORS;
+        break;
+    case OPT_GAMMA:
+        settings.gamma = clamp(settings.gamma + dir, 0, GAMMA_MAX);
+        break;
+    case OPT_FOV:
+        settings.fov = clamp(settings.fov + dir * FOV_STEP, FOV_MIN, FOV_MAX);
+        break;
+    case OPT_VSYNC:
+        settings.vsync = !settings.vsync;
+        break;
+    case OPT_FPS_CAP: {
+        int i = 0;
+        while (i < NUM_FPS_CAPS - 1 && fps_caps[i] != settings.fps_cap)
+            i++;
+        settings.fps_cap = fps_caps[(i + NUM_FPS_CAPS + dir) % NUM_FPS_CAPS];
+        break;
+    }
+    case OPT_VOICE_VOLUME:
+        settings.voice_volume = clamp(settings.voice_volume + dir, 0, SOUND_VOLUME_MAX);
+        break;
+    case OPT_SUBTITLES:
+        settings.subtitles = !settings.subtitles;
+        break;
     case OPT_MOUSE:
         settings.mouse = !settings.mouse;
         break;
@@ -463,7 +557,7 @@ static void change_option(int dir)
         settings.mouse_invert = !settings.mouse_invert;
         break;
     case OPT_CROSSHAIR:
-        settings.crosshair = !settings.crosshair;
+        settings.crosshair = (settings.crosshair + NUM_CROSSHAIRS + dir) % NUM_CROSSHAIRS;
         break;
     case OPT_FRANKIE:
         settings.frankie = !settings.frankie;
@@ -552,6 +646,7 @@ static void choose_options(void)
     options[numoptions++] = OPT_VIDEO_SETUP;
     options[numoptions++] = OPT_SOUND_SETUP;
     options[numoptions++] = OPT_CONTROLS_SETUP;
+    options[numoptions++] = OPT_GAME_SETUP;
     if (lang_count() > 1)
         options[numoptions++] = OPT_LANGUAGE;
     option = 0;
@@ -617,12 +712,14 @@ void menu_update(const bool *pressed, const bool *down)
        back. (Changing an option sounds in change_option.) */
     menu_state was = state;
     int was_item = item, was_slot = slot, was_option = option, was_skill = skill_sel;
+    int was_key = key_sel;
     update_state(pressed, down);
     if (state != was)
         sound_start(NULL, pressed[KEY_ESCAPE] ? SFX_MENU_BACK : SFX_MENU_SELECT);
-    else if (item != was_item || slot != was_slot || skill_sel != was_skill ||
-               ((state == M_OPTIONS || state == M_SOUND || state == M_VIDEO || state == M_CONTROLS) &&
-                option != was_option)) {
+    else if (item != was_item || slot != was_slot || skill_sel != was_skill || key_sel != was_key ||
+             ((state == M_OPTIONS || state == M_SOUND || state == M_VIDEO || state == M_CONTROLS ||
+               state == M_GAME) &&
+              option != was_option)) {
         sound_start(NULL, SFX_MENU_MOVE);
     }
 }
@@ -680,9 +777,10 @@ static void update_state(const bool *pressed, const bool *down)
     case M_SOUND:
     case M_VIDEO:
     case M_CONTROLS:
+    case M_GAME:
         if (pressed[KEY_ESCAPE]) {
             /* Back to the options, on the entry for this page. */
-            int from = state == M_VIDEO ? 0 : state == M_SOUND ? 1 : 2;
+            int from = state == M_VIDEO ? 0 : state == M_SOUND ? 1 : state == M_CONTROLS ? 2 : 3;
             choose_options();
             option = from;
             break;
@@ -692,6 +790,43 @@ static void update_state(const bool *pressed, const bool *down)
             change_option(-1);
         else if (hit(KEY_RIGHT) || accept())
             change_option(1);
+        break;
+    case M_KEYS:
+        if (key_waiting) {
+            int code = input_any_pressed();
+            if (pressed[KEY_ESCAPE]) {
+                key_waiting = false;
+            } else if (code) {
+                input_bind((action_t)key_sel, code);
+                key_waiting = false;
+                game_apply_settings();
+                sound_start(NULL, SFX_MENU_CHANGE);
+            }
+            break;
+        }
+        if (pressed[KEY_ESCAPE]) {
+            controls_page();
+            break;
+        }
+        /* The actions, and after them "back to the defaults". */
+        move_cursor(&key_sel, NUM_ACTIONS + 1);
+        if (key_sel < key_top)
+            key_top = key_sel;
+        if (key_sel >= key_top + KEY_ROWS)
+            key_top = key_sel - KEY_ROWS + 1;
+        if (pressed[KEY_ENTER]) {
+            if (key_sel < NUM_ACTIONS) {
+                key_waiting = true;
+            } else {
+                input_default_bindings();
+                game_apply_settings();
+            }
+            sound_start(NULL, SFX_MENU_CHANGE);
+        } else if ((pressed[KEY_DELETE] || pressed[KEY_BACKSPACE]) && key_sel < NUM_ACTIONS) {
+            input_unbind((action_t)key_sel);
+            game_apply_settings();
+            sound_start(NULL, SFX_MENU_CHANGE);
+        }
         break;
     case M_CONFIRM_RES:
         if (pressed[KEY_ENTER])
@@ -979,7 +1114,52 @@ static const char *option_value(option_id id)
         break;
     case OPT_VIDEO_SETUP:
     case OPT_CONTROLS_SETUP:
+    case OPT_GAME_SETUP:
+    case OPT_KEYS:
         return "";
+    case OPT_GAMEPAD:
+        on = settings.gamepad;
+        break;
+    case OPT_PAD_SENSITIVITY:
+        snprintf(buf, sizeof buf, "%d", settings.pad_sensitivity);
+        return buf;
+    case OPT_AUTO_AIM:
+        on = settings.auto_aim;
+        break;
+    case OPT_AUTO_SWITCH:
+        on = settings.auto_switch;
+        break;
+    case OPT_BLOOD:
+        on = settings.blood;
+        break;
+    case OPT_CROSSHAIR_COLOR: {
+        static const text_id names[NUM_CROSSHAIR_COLORS] = {
+            TXT_COLOR_WHITE, TXT_COLOR_GREEN, TXT_COLOR_RED, TXT_COLOR_YELLOW, TXT_COLOR_CYAN
+        };
+        return T(names[settings.crosshair_color]);
+    }
+    case OPT_GAMMA:
+        if (!settings.gamma)
+            return T(TXT_OPT_OFF);
+        snprintf(buf, sizeof buf, "%d", settings.gamma);
+        return buf;
+    case OPT_FOV:
+        snprintf(buf, sizeof buf, "%d", settings.fov);
+        return buf;
+    case OPT_VSYNC:
+        on = settings.vsync;
+        break;
+    case OPT_FPS_CAP:
+        if (!settings.fps_cap)
+            return T(TXT_OPT_OFF);
+        snprintf(buf, sizeof buf, "%d", settings.fps_cap);
+        return buf;
+    case OPT_VOICE_VOLUME:
+        snprintf(buf, sizeof buf, "%d", settings.voice_volume);
+        return buf;
+    case OPT_SUBTITLES:
+        on = settings.subtitles;
+        break;
     case OPT_MOUSE:
         on = settings.mouse;
         break;
@@ -992,9 +1172,13 @@ static const char *option_value(option_id id)
     case OPT_MOUSE_INVERT:
         on = settings.mouse_invert;
         break;
-    case OPT_CROSSHAIR:
-        on = settings.crosshair;
-        break;
+    case OPT_CROSSHAIR: {
+        static const text_id names[NUM_CROSSHAIRS] = {
+            TXT_OPT_OFF, TXT_CROSSHAIR_CROSS, TXT_CROSSHAIR_DOT, TXT_CROSSHAIR_RING,
+            TXT_CROSSHAIR_X
+        };
+        return T(names[settings.crosshair]);
+    }
     case OPT_RESOLUTION: {
         if (settings.resolution == RES_ADAPTIVE)
             return T(TXT_OPT_RES_ADAPTIVE);
@@ -1070,20 +1254,33 @@ static void draw_options(void)
         TXT_OPT_SOUND_CHANNELS, TXT_OPT_SOUND_RATE, TXT_OPT_SOUND_STEREO, TXT_OPT_VIDEO_SETUP,
         TXT_OPT_RESOLUTION, TXT_OPT_HUD_SCALE, TXT_OPT_LANGUAGE, TXT_OPT_CONTROLS_SETUP,
         TXT_OPT_MOUSE, TXT_OPT_MOUSE_LOOK, TXT_OPT_SENSITIVITY, TXT_OPT_MOUSE_INVERT,
-        TXT_OPT_CROSSHAIR, TXT_OPT_FRANKIE
+        TXT_OPT_CROSSHAIR, TXT_OPT_FRANKIE, TXT_OPT_GAME_SETUP, TXT_OPT_KEYS, TXT_OPT_GAMEPAD,
+        TXT_OPT_PAD_SENSITIVITY, TXT_OPT_AUTO_AIM, TXT_OPT_AUTO_SWITCH, TXT_OPT_CROSSHAIR_COLOR,
+        TXT_OPT_BLOOD, TXT_OPT_GAMMA, TXT_OPT_FOV, TXT_OPT_VSYNC, TXT_OPT_FPS_CAP,
+        TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;
-    /* The sound and controls pages have more rows: closer together, so
-       they fit above the status bar. */
-    int step = numoptions > 7 ? 15 : numoptions > 5 ? 16 : ITEM_STEP;
-    int y = numoptions > 7 ? 47 : numoptions > 5 ? 52 : 64;
+    /* The longer pages have their rows closer together, so they fit above
+       the status bar, and the longest scroll. */
+    int rows = numoptions > OPTION_ROWS ? OPTION_ROWS : numoptions;
+    int top = option >= rows ? option - rows + 1 : 0;
+    int step = rows > 7 ? 15 : rows > 5 ? 16 : ITEM_STEP;
+    int y = rows > 7 ? 47 : rows > 5 ? 52 : 64;
     draw_heading(24, state == M_SOUND ? TXT_MENU_SOUND
                      : state == M_VIDEO ? TXT_MENU_VIDEO
-                     : state == M_CONTROLS ? TXT_MENU_CONTROLS : TXT_MENU_OPTIONS);
-    dim_box(x - 36, y - 8, right - x + 44, numoptions * step + 12);
-    for (int i = 0; i < numoptions; i++) {
-        int iy = y + i * step;
+                     : state == M_CONTROLS ? TXT_MENU_CONTROLS
+                     : state == M_GAME ? TXT_MENU_GAME : TXT_MENU_OPTIONS);
+    dim_box(x - 36, y - 8, right - x + 44, rows * step + 12);
+    if (numoptions > rows) {
+        int track = rows * step;
+        fill_box(right + 3, y - 2, 3, track, col_dark);
+        fill_box(right + 3, y - 2 + track * top / numoptions, 3, track * rows / numoptions,
+                 col_light);
+    }
+    for (int row = 0; row < rows; row++) {
+        int i = top + row;
+        int iy = y + row * step;
         const char *value = option_value(options[i]);
         font_draw(FONT_MEDIUM, x, iy, T(labels[options[i]]), i == option ? TINT_GOLD : TINT_CHROME);
         font_draw(FONT_MEDIUM, right - font_width(FONT_MEDIUM, value), iy, value, TINT_RED);
@@ -1277,6 +1474,52 @@ static void draw_scores(void)
     font_draw_centered(FONT_SMALL, 167, T(TXT_SCORES_HINT), TINT_GRAY);
 }
 
+/* Every action and what it is bound to. */
+static void draw_keys(void)
+{
+    static const text_id names[NUM_ACTIONS] = {
+        TXT_ACT_FORWARD, TXT_ACT_BACK, TXT_ACT_STRAFE_LEFT, TXT_ACT_STRAFE_RIGHT,
+        TXT_ACT_TURN_LEFT, TXT_ACT_TURN_RIGHT, TXT_ACT_STRAFE, TXT_ACT_RUN, TXT_ACT_FIRE,
+        TXT_ACT_USE, TXT_ACT_NEXT_WEAPON, TXT_ACT_PREV_WEAPON, TXT_ACT_WEAPON1, TXT_ACT_WEAPON2,
+        TXT_ACT_WEAPON3, TXT_ACT_WEAPON4, TXT_ACT_WEAPON5, TXT_ACT_WEAPON6, TXT_ACT_LOOK_UP,
+        TXT_ACT_LOOK_DOWN, TXT_ACT_LOOK_AHEAD, TXT_ACT_MAP
+    };
+    const int y0 = 30, step = 12;
+    gfx_clear(COL_PANEL);
+    font_draw_centered(FONT_MEDIUM, 8, T(TXT_MENU_KEYS), TINT_GOLD);
+    for (int row = 0; row < KEY_ROWS; row++) {
+        int a = key_top + row, y = y0 + row * step;
+        bool sel = a == key_sel;
+        if (sel)
+            fill_box(6, y - 2, SCREEN_W - 20, step, col_dark);
+        if (a == NUM_ACTIONS) {
+            font_draw(FONT_SMALL, 10, y, T(TXT_KEYS_RESET), sel ? TINT_GOLD : TINT_RED);
+            continue;
+        }
+        font_draw(FONT_SMALL, 10, y, T(names[a]), sel ? TINT_GOLD : TINT_CHROME);
+        if (sel && key_waiting) {
+            if (tics / BLINK % 2 == 0)
+                font_draw(FONT_SMALL, 136, y, "???", TINT_GOLD);
+            continue;
+        }
+        char keys[96] = "";
+        for (int s = 0; s < BIND_SLOTS; s++) {
+            int code = input_binding((action_t)a, s);
+            if (!code)
+                continue;
+            size_t n = strlen(keys);
+            snprintf(keys + n, sizeof keys - n, "%s%s", n ? ", " : "", input_name(code));
+        }
+        font_draw(FONT_SMALL, 136, y, keys[0] ? keys : "-", sel ? TINT_GOLD : TINT_GRAY);
+    }
+    /* Scroll bar. */
+    int track = KEY_ROWS * step, all = NUM_ACTIONS + 1;
+    fill_box(SCREEN_W - 10, y0 - 2, 4, track, col_dark);
+    fill_box(SCREEN_W - 10, y0 - 2 + track * key_top / all, 4, track * KEY_ROWS / all, col_light);
+    font_draw_centered(FONT_SMALL, 183, T(key_waiting ? TXT_KEYS_PRESS : TXT_KEYS_HINT),
+                       key_waiting ? TINT_GOLD : TINT_GRAY);
+}
+
 void menu_draw(const gfx_color *palette)
 {
     if (state == M_CLOSED)
@@ -1295,7 +1538,11 @@ void menu_draw(const gfx_color *palette)
     case M_SOUND:
     case M_VIDEO:
     case M_CONTROLS:
+    case M_GAME:
         draw_options();
+        break;
+    case M_KEYS:
+        draw_keys();
         break;
     case M_CONFIRM_RES:
         draw_confirm_res();
