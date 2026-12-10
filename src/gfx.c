@@ -1,5 +1,6 @@
 #include "gfx.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -120,6 +121,96 @@ static bool screen_rect(int x, int y, int w, int h, int *x0, int *y0, int *x1, i
 void gfx_clear(uint8_t color)
 {
     memset(gfx_framebuffer, color, (size_t)gfx_width * gfx_height);
+}
+
+#define STAR_POINTS 10 /* five tips and the five corners between them */
+#define STAR_WAIST  0.5f /* the corners' distance from the middle, of the tips' */
+
+typedef struct {
+    float x[STAR_POINTS], y[STAR_POINTS], slope[STAR_POINTS];
+} star_t;
+
+static void make_star(star_t *s, float radius, float turn, float squash)
+{
+    for (int i = 0; i < STAR_POINTS; i++) {
+        float a = turn + (float)i * (6.2831853f / STAR_POINTS);
+        float r = i & 1 ? radius * STAR_WAIST : radius;
+        s->x[i] = gfx_width * 0.5f + r * (float)sin(a);
+        s->y[i] = gfx_height * 0.5f - r * (float)cos(a) * squash;
+    }
+    for (int i = 0; i < STAR_POINTS; i++) {
+        int j = (i + 1) % STAR_POINTS;
+        float dy = s->y[j] - s->y[i];
+        s->slope[i] = dy != 0 ? (s->x[j] - s->x[i]) / dy : 0;
+    }
+}
+
+/* The stretches of row y inside the star, left to right, as pairs of
+   columns (from, to); how many columns that is. */
+static int star_row(const star_t *s, float y, int *cut)
+{
+    int n = 0;
+    for (int i = 0; i < STAR_POINTS; i++) {
+        int j = (i + 1) % STAR_POINTS;
+        if ((s->y[i] <= y) == (s->y[j] <= y))
+            continue;
+        float x = s->x[i] + (y - s->y[i]) * s->slope[i];
+        int c = x < 0 ? 0 : x > gfx_width ? gfx_width : (int)x;
+        int k = n++;
+        for (; k > 0 && cut[k - 1] > c; k--)
+            cut[k] = cut[k - 1];
+        cut[k] = c;
+    }
+    return n;
+}
+
+void gfx_star_curtain(int open, int full, uint8_t outside, uint8_t rim)
+{
+    if (open >= full)
+        return;
+    if (open <= 0) {
+        gfx_clear(outside);
+        return;
+    }
+    float t = (float)open / full;
+    /* 320x200 and 640x400 fill a 4:3 screen: their pixels are tall. */
+    float squash = gfx_width * 10 == gfx_height * 16 ? 5.0f / 6.0f : 1.0f;
+    float w = gfx_width * 0.5f, h = gfx_height * 0.5f / squash;
+    /* Wide open, even the star's corners are past the screen's. It grows
+       slowly at first, while it is small enough to be seen whole. */
+    float radius = (float)sqrt(w * w + h * h) / STAR_WAIST * 1.15f * t * t;
+    float band = 2.0f + gfx_width / 80.0f;
+    float turn = (1.0f - t) * 2.5f;
+    star_t inner, outer;
+    make_star(&inner, radius, turn, squash);
+    make_star(&outer, radius + band / STAR_WAIST, turn, squash);
+
+    uint8_t *row = gfx_framebuffer;
+    for (int y = 0; y < gfx_height; y++, row += gfx_width) {
+        int in[STAR_POINTS], out[STAR_POINTS];
+        int ni = star_row(&inner, y + 0.5f, in);
+        int no = star_row(&outer, y + 0.5f, out);
+        /* Black outside the outer star... */
+        int x = 0;
+        for (int k = 0; k + 1 < no; k += 2) {
+            memset(row + x, outside, (size_t)(out[k] - x));
+            x = out[k + 1];
+        }
+        memset(row + x, outside, (size_t)(gfx_width - x));
+        /* ...and the rim between the two. */
+        for (int k = 0; k + 1 < no; k += 2) {
+            int from = out[k];
+            for (int m = 0; m + 1 < ni; m += 2) {
+                if (in[m + 1] <= from || in[m] >= out[k + 1])
+                    continue;
+                if (in[m] > from)
+                    memset(row + from, rim, (size_t)(in[m] - from));
+                from = in[m + 1];
+            }
+            if (out[k + 1] > from)
+                memset(row + from, rim, (size_t)(out[k + 1] - from));
+        }
+    }
 }
 
 void gfx_fill_screen(int x, int y, int w, int h, uint8_t color)

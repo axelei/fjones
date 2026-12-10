@@ -438,7 +438,7 @@ Art that needs arranging has its sources in `art/`, and
 - `art/ui/disk.png`: a red 3.5" diskette (PixelLab), shown in the bottom
   left corner while the game loads: at startup (the screen comes up first,
   before the sprites and the level names load behind it) and on entering a
-  level, new or loaded (the screen is black then, between the fades). It
+  level, new or loaded (the screen is black then: scenes change behind a star-shaped curtain that closes and opens again). It
   is cropped to its 26 pixels and kept with its own colors like the menu
   cursor, scaled with the HUD on larger screens.
 - `art/skies/`: the four skies (day, afternoon, sunset, night), sky and

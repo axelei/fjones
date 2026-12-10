@@ -30,7 +30,7 @@
 #define FJ_VERSION "dev"
 #endif
 
-#define FADE_TICKS     (GAME_TICK_HZ / 2)
+#define FADE_TICKS     (GAME_TICK_HZ * 3 / 5) /* each way of a change of scene */
 #define BLINK_TICKS    (GAME_TICK_HZ / 2)
 #define SLOW_TURN_TICS 6
 #define EXIT_DELAY     (GAME_TICK_HZ / 2) /* "level complete" shows this long */
@@ -46,7 +46,7 @@ typedef enum { SCENE_TITLE, SCENE_PLAY, SCENE_INTERMISSION, SCENE_WIN } scene_id
 
 static scene_id scene, next_scene;
 static unsigned scene_tick;
-static int fade;        /* 0 = black .. FADE_TICKS = full brightness */
+static int fade;        /* the star curtain: 0 = shut .. FADE_TICKS = open */
 static bool leaving;    /* fading out towards next_scene */
 static bool quitting;   /* ...or towards exiting */
 
@@ -1284,6 +1284,10 @@ void game_draw(void)
 
     /* Hurt: the picture flashes red, more for more damage (out of 256). */
 set_palette:;
+    if (fade < FADE_TICKS)
+        gfx_star_curtain(fade, FADE_TICKS, (uint8_t)nearest_color(palette, (gfx_color){ 0, 0, 0 }),
+                         (uint8_t)nearest_color(palette, (gfx_color){ 255, 200, 40 }));
+
     int red = 0;
     if (scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && player.damagecount > 0)
         red = player.damagecount * 8 > 200 ? 200 : player.damagecount * 8;
@@ -1298,9 +1302,9 @@ set_palette:;
         int r = palette[i].r + (255 - palette[i].r) * red / 256;
         int g = palette[i].g * (256 - red) / 256;
         int b = palette[i].b * (256 - red) / 256;
-        gfx_palette[i].r = (uint8_t)(r * fade / FADE_TICKS);
-        gfx_palette[i].g = (uint8_t)(g * fade / FADE_TICKS);
-        gfx_palette[i].b = (uint8_t)(b * fade / FADE_TICKS);
+        gfx_palette[i].r = (uint8_t)r;
+        gfx_palette[i].g = (uint8_t)g;
+        gfx_palette[i].b = (uint8_t)b;
     }
     plat_set_palette(gfx_palette);
 }

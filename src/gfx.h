@@ -54,6 +54,11 @@ int gfx_ui_y(int y);
 void gfx_clear(uint8_t color);
 /* Fills a rectangle given in screen pixels. */
 void gfx_fill_screen(int x, int y, int w, int h, uint8_t color);
+/* The curtain between scenes: paints everything outside a five-pointed
+   star in the middle of the screen with `outside`, with a band of `rim`
+   round the star. open goes from 0 (all covered) to full (all showing);
+   the star turns as it grows. */
+void gfx_star_curtain(int open, int full, uint8_t outside, uint8_t rim);
 
 /* The rest take page coordinates. */
 void gfx_pixel(int x, int y, uint8_t color);
