@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "pak.h"
+#include "zone.h"
 #include "render.h"
 
 #define MAP_VERSION 8
@@ -36,19 +37,37 @@ static uint16_t *block_lines;          /* line numbers, cell after cell */
 static uint32_t *block_start;          /* where each cell's lines start (+1 for the end) */
 static char error[96];
 
+/* A map is read from the pack a piece at a time: the biggest are over half a
+   megabyte, too much to hold on top of what is built from them. */
 typedef struct {
-    const uint8_t *p, *end;
+    int index;            /* in the pack */
+    uint32_t next, size;  /* what is still to be read from it */
+    uint32_t at, have;    /* what is in buf */
     bool bad;
+    uint8_t buf[4096];
 } reader;
 
+/* The next n bytes (at most the buffer's size); good until the next call. */
 static const uint8_t *take(reader *r, size_t n)
 {
-    if (r->bad || (size_t)(r->end - r->p) < n) {
+    if (!r->bad && n > r->have - r->at) {
+        uint32_t left = r->have - r->at;
+        memmove(r->buf, r->buf + r->at, left);
+        uint32_t more = (uint32_t)sizeof r->buf - left;
+        if (more > r->size - r->next)
+            more = r->size - r->next;
+        if (!pak_read_part(r->index, r->next, more, r->buf + left))
+            r->bad = true;
+        r->next += more;
+        r->at = 0;
+        r->have = left + more;
+    }
+    if (r->bad || n > r->have - r->at) {
         r->bad = true;
         return NULL;
     }
-    const uint8_t *p = r->p;
-    r->p += n;
+    const uint8_t *p = r->buf + r->at;
+    r->at += (uint32_t)n;
     return p;
 }
 
@@ -125,7 +144,7 @@ static bool link_sector_lines(void)
             total++;
         }
     }
-    sector_line_buf = malloc((size_t)(total ? total : 1) * sizeof *sector_line_buf);
+    sector_line_buf = z_malloc((size_t)(total ? total : 1) * sizeof *sector_line_buf);
     if (!sector_line_buf)
         return false;
     line_t **next = sector_line_buf;
@@ -183,8 +202,8 @@ static bool build_blockmap(void)
         blockheight = (((maxy - miny) >> FRACBITS) >> BLOCKBITS) + 1;
     }
     size_t cells = (size_t)blockwidth * blockheight;
-    block_start = calloc(cells + 1, sizeof *block_start);
-    blockthings = calloc(cells, sizeof *blockthings);
+    block_start = z_calloc(cells + 1, sizeof *block_start);
+    blockthings = z_calloc(cells, sizeof *blockthings);
     if (!block_start || !blockthings)
         return false;
     for (int pass = 0; pass < 2; pass++) {
@@ -195,11 +214,11 @@ static bool build_blockmap(void)
                 block_start[c] = total;
                 total += n;
             }
-            block_lines = malloc((total ? total : 1) * sizeof *block_lines);
+            block_lines = z_malloc((total ? total : 1) * sizeof *block_lines);
             if (!block_lines)
                 return false;
             /* Fill with a running position per cell, then restore the starts. */
-            uint32_t *fill = malloc((cells + 1) * sizeof *fill);
+            uint32_t *fill = z_malloc((cells + 1) * sizeof *fill);
             if (!fill)
                 return false;
             memcpy(fill, block_start, (cells + 1) * sizeof *fill);
@@ -211,7 +230,7 @@ static bool build_blockmap(void)
                     for (int x = x0; x <= x1; x++)
                         block_lines[fill[y * blockwidth + x]++] = (uint16_t)i;
             }
-            free(fill);
+            z_free(fill);
             break;
         }
         for (int i = 0; i < numlines; i++) {
@@ -283,15 +302,16 @@ const char *level_load(const char *name)
 {
     level_free();
 
-    uint32_t size;
-    uint8_t *data = pak_load(name, &size);
-    if (!data)
-        return pak_error();
-
-    reader r = { data, data + size, false };
+    static reader r;
+    int index = pak_find(name);
+    if (index < 0)
+        return fail("%s not found in DATA.PAK", name);
+    r.index = index;
+    r.size = pak_entry_size(index);
+    r.next = r.at = r.have = 0;
+    r.bad = false;
     const uint8_t *magic = take(&r, 4);
     if (!magic || memcmp(magic, "FJMP", 4) != 0 || rd_u32(&r) != MAP_VERSION) {
-        free(data);
         return fail("%s is not a supported map", name);
     }
     unsigned numnames = rd_u32(&r);
@@ -310,25 +330,35 @@ const char *level_load(const char *name)
         memcpy(level_name, name_field, 31);
         level_name[31] = '\0';
     }
-    const char (*names)[32] = (const char (*)[32])take(&r, (size_t)numnames * 32);
-    if (r.bad || numvertices > 0xFFFF || numsectors > 0xFFFF || numsides > 0xFFFF ||
+    if (r.bad || numnames > 0xFFFF || numvertices > 0xFFFF || numsectors > 0xFFFF || numsides > 0xFFFF ||
         numlines > 0xFFFF || numsegs > 0xFFFF || numsubsectors < 1 || numsubsectors > 0x7FFF ||
         numnodes > 0x7FFF || nummapthings > 0xFFFF || numdecals > 0xFFFF) {
-        free(data);
         return fail("%s is damaged", name);
     }
+    char (*names)[32] = z_malloc(((size_t)numnames + 1) * 32);
+    if (!names)
+        return fail("out of memory loading %s", name);
+    for (unsigned i = 0; i < numnames; i++) {
+        const uint8_t *p = take(&r, 32);
+        if (!p) {
+            z_free(names);
+            return fail("%s is damaged", name);
+        }
+        memcpy(names[i], p, 32);
+        names[i][31] = '\0';
+    }
 
-    vertices = calloc((size_t)numvertices + 1, sizeof *vertices);
-    sectors = calloc((size_t)numsectors + 1, sizeof *sectors);
-    sides = calloc((size_t)numsides + 1, sizeof *sides);
-    lines = calloc((size_t)numlines + 1, sizeof *lines);
-    segs = calloc((size_t)numsegs + 1, sizeof *segs);
-    subsectors = calloc((size_t)numsubsectors, sizeof *subsectors);
-    nodes = calloc((size_t)numnodes + 1, sizeof *nodes);
-    mapthings = calloc((size_t)nummapthings + 1, sizeof *mapthings);
-    decals = calloc((size_t)numdecals + 1, sizeof *decals);
+    vertices = z_calloc((size_t)numvertices + 1, sizeof *vertices);
+    sectors = z_calloc((size_t)numsectors + 1, sizeof *sectors);
+    sides = z_calloc((size_t)numsides + 1, sizeof *sides);
+    lines = z_calloc((size_t)numlines + 1, sizeof *lines);
+    segs = z_calloc((size_t)numsegs + 1, sizeof *segs);
+    subsectors = z_calloc((size_t)numsubsectors, sizeof *subsectors);
+    nodes = z_calloc((size_t)numnodes + 1, sizeof *nodes);
+    mapthings = z_calloc((size_t)nummapthings + 1, sizeof *mapthings);
+    decals = z_calloc((size_t)numdecals + 1, sizeof *decals);
     if (!vertices || !sectors || !sides || !lines || !segs || !subsectors || !nodes || !mapthings || !decals) {
-        free(data);
+        z_free(names);
         return fail("out of memory loading %s", name);
     }
 
@@ -357,9 +387,9 @@ const char *level_load(const char *name)
         if (s->lock > LOCK_BLUE || s->type > SECTOR_CEILING)
             bad = true;
         s->baseheight = s->type == SECTOR_CEILING ? s->ceilingheight : s->floorheight;
-        if (!resolve(names, numnames, fpic, true, &s->floorpic) ||
-            !resolve(names, numnames, cpic, true, &s->ceilingpic)) {
-            free(data);
+        if (!resolve((const char (*)[32])names, numnames, fpic, true, &s->floorpic) ||
+            !resolve((const char (*)[32])names, numnames, cpic, true, &s->ceilingpic)) {
+            z_free(names);
             return fail("%s", r_error());
         }
     }
@@ -381,15 +411,15 @@ const char *level_load(const char *name)
         if (mid != NONE16 && mid < numnames && strncmp(names[mid], "mid_", 4) == 0) {
             sd->maskedpic = r_sprite_num(names[mid]);
             if (sd->maskedpic < 0) {
-                free(data);
+                z_free(names);
                 return fail("%s", r_error());
             }
             mid = NONE16;
         }
-        if (!resolve(names, numnames, top, false, &sd->toptexture) ||
-            !resolve(names, numnames, bottom, false, &sd->bottomtexture) ||
-            !resolve(names, numnames, mid, false, &sd->midtexture)) {
-            free(data);
+        if (!resolve((const char (*)[32])names, numnames, top, false, &sd->toptexture) ||
+            !resolve((const char (*)[32])names, numnames, bottom, false, &sd->bottomtexture) ||
+            !resolve((const char (*)[32])names, numnames, mid, false, &sd->midtexture)) {
+            z_free(names);
             return fail("%s", r_error());
         }
     }
@@ -413,8 +443,8 @@ const char *level_load(const char *name)
         }
         ld->offtexture = ld->ontexture = sides[s0].midtexture;
         /* A switch drawn as a decal keeps its wall texture. */
-        if (ld->special && on != NONE16 && !resolve(names, numnames, on, false, &ld->ontexture)) {
-            free(data);
+        if (ld->special && on != NONE16 && !resolve((const char (*)[32])names, numnames, on, false, &ld->ontexture)) {
+            z_free(names);
             return fail("%s", r_error());
         }
         ld->v1 = &vertices[v1];
@@ -500,7 +530,7 @@ const char *level_load(const char *name)
         d->onpic = -1;
         if ((d->pic = r_sprite_num(names[pic])) < 0 ||
             (on != NONE16 && (d->onpic = r_sprite_num(names[on])) < 0)) {
-            free(data);
+            z_free(names);
             return fail("%s", r_error());
         }
         side_t *sd = &sides[side];
@@ -510,11 +540,11 @@ const char *level_load(const char *name)
     }
     if (!bad && sky != 0xFFFFFFFFu) {
         if (sky >= numnames || (skytexture = r_texture_num(names[sky])) < 0) {
-            free(data);
+            z_free(names);
             return fail("%s", r_error());
         }
     }
-    free(data);
+    z_free(names);
     if (bad || r.bad)
         return fail("%s is damaged", name);
     if (!link_sector_lines() || !build_blockmap())
@@ -524,19 +554,19 @@ const char *level_load(const char *name)
 
 void level_free(void)
 {
-    free(vertices);
-    free(sectors);
-    free(sides);
-    free(lines);
-    free(segs);
-    free(subsectors);
-    free(nodes);
-    free(mapthings);
-    free(decals);
-    free(sector_line_buf);
-    free(block_lines);
-    free(block_start);
-    free(blockthings);
+    z_free(vertices);
+    z_free(sectors);
+    z_free(sides);
+    z_free(lines);
+    z_free(segs);
+    z_free(subsectors);
+    z_free(nodes);
+    z_free(mapthings);
+    z_free(decals);
+    z_free(sector_line_buf);
+    z_free(block_lines);
+    z_free(block_start);
+    z_free(blockthings);
     block_lines = NULL;
     block_start = NULL;
     blockthings = NULL;

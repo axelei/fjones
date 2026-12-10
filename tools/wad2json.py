@@ -78,7 +78,7 @@ THINGS = {
     2046: "grenades", 8: "clip",
     # health and powerups
     2011: "turkey", 2012: "turkey", 2013: "lifeforce", 83: "lifeforce", 2014: "beer", 2015: "beer",
-    2023: "berserker", 2025: "boots",
+    2023: "berserker", 2025: "boots", 2018: "armor", 2019: "megaarmor",
     # keys
     5: "bluecard", 13: "redcard", 6: "yellowcard", 38: "redcard", 39: "yellowcard", 40: "bluecard",
     # decoration
@@ -89,12 +89,12 @@ THINGS = {
     29: "skullpole", 53: "skeleton", 54: "oak", 43: "deadtree", 42: "deadtree2", 41: "trashcan",
 }
 # Doom's pickups and ours that stand where they lay (level["_items"], when converting
-# bare): health bonus a beer, stimpack and medikit a turkey; there is no armour, so it
-# becomes treasure, as do the gadgets.
+# bare): health bonus and armour bonus (the shard) a beer, stimpack and medikit a turkey,
+# the two armours our two; the gadgets become treasure.
 ITEMS = {
     2014: "beer", 2011: "turkey", 2012: "turkey", 2013: "lifeforce", 83: "lifeforce", 2023: "berserker",
     2025: "boots",
-    2015: "coins", 2018: "moneybag", 2019: "goldbar", 2022: "bills", 2024: "bills", 2026: "bills", 2045: "bills",
+    2015: "beer", 2018: "armor", 2019: "megaarmor", 2022: "bills", 2024: "bills", 2026: "bills", 2045: "bills",
     2007: "clip", 2048: "clip", 8: "clip", 2008: "shells", 2049: "shells", 2010: "grenades", 2046: "grenades",
     2047: "plasmapack", 17: "plasmapack",
     2001: "shotgun", 82: "shotgun", 2002: "smg", 2003: "glauncher", 2004: "plasmagun", 2006: "plasmagun",
@@ -163,7 +163,7 @@ TRIGGERED.update(CRUSHERS)
 TRIGGERED.update({n: "shoot" for n in SHOOT_DOORS})
 TRIGGERED.update(PLATFORMS)
 TRIGGER_KEYS = ("switch", "button", "walk", "rewalk", "shoot")
-TELEPORT = {39, 97, 125, 126}
+TELEPORT = {39, 97}       # 125 and 126 move monsters only: never the player
 EXIT_LINE = {11, 51}
 EXIT_WALK = {52, 124}
 SCROLL_LEFT = {48}
@@ -548,8 +548,9 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                 if flags & 0x10:
                     attrs["unpeg_lower"] = True
                 if lspecial in TELEPORT and ltag:
-                    attrs["teleport"] = ltag
-                    tags_in_use.add(ltag)
+                    if not flipped:                  # it works from the front side only
+                        attrs["teleport"] = ltag
+                        tags_in_use.add(ltag)
                 elif lspecial in SCROLL_LEFT:
                     attrs["scroll"] = [8, 0]
                 elif lspecial in TRIGGERED and ltag and not flipped:

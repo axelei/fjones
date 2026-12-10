@@ -11,7 +11,9 @@ import random
 from collections import Counter, defaultdict
 
 import check
+import fit
 import reach
+import telecheck
 import themes
 
 MONSTERS = {"zombie", "cop", "dog", "gazer", "cyborg", "cyborgred", "beast", "beastgrey", "goblin",
@@ -20,6 +22,8 @@ MONSTERS = {"zombie", "cop", "dog", "gazer", "cyborg", "cyborgred", "beast", "be
 HEALTH_PER_TURKEY = 220
 MAX_TURKEYS = 24
 MAX_BEERS = 20
+# armour, where the map had it
+MAX_ARMOR = {"armor": 2, "megaarmor": 1}
 KEY_THING = {"red": "redcard", "yellow": "yellowcard", "blue": "bluecard"}
 
 
@@ -305,10 +309,13 @@ class Populator:
                 for room, (x, y), kind in ((a, pa[0], "pad"), (b, pb[0], "arrival")):
                     r = secs[room]
                     ring = [[x - 32, y - 32], [x + 32, y - 32], [x + 32, y + 32], [x - 32, y + 32]]
-                    r.setdefault("holes", []).append([list(p) for p in ring])
+                    # the lines work from the side that names them: the room's, going in
+                    # (the hole runs the other way round from the pad: that is what joins them)
+                    r.setdefault("holes", []).append(
+                        [list(p) + ([{"teleport": tag}] if kind == "pad" else []) for p in ring[::-1]])
                     pad = {"floor": r["floor"], "ceil": r["ceil"], "floortex": "telepad", "ceiltex": r["ceiltex"],
                            "light": 255, "pulse": 16, "wall": r.get("wall", "tech1"),
-                           "poly": [list(p) + ([{"teleport": tag}] if kind == "pad" else []) for p in ring]}
+                           "poly": [list(p) for p in ring]}
                     if kind == "arrival":
                         pad["tag"] = tag
                         lv["things"].append({"type": "teleportdest", "x": x, "y": y, "angle": rng.choice((0, 90, 180, 270))})
@@ -592,6 +599,8 @@ class Populator:
             treasure -= self.use_spots(k, max(0, treasure))
         for _ in range(max(0, treasure)):
             self.put(rng.choice(("bills", "coins", "bills", "coins", "moneybag")), rng.choice(rooms), margin=20)
+        for kind, most in MAX_ARMOR.items():
+            self.use_spots(kind, most)
         boots = [t for t in self.spots["boots"] if check.hazard_distance(
             [secs[si] for si in seen], t["x"], t["y"]) <= check.BOOTS_RANGE]
         if boots:
@@ -856,9 +865,11 @@ class Populator:
         lv = self.level
         self.mark_actions()
         self.prune()
+        removed, bad = telecheck.fix(lv)     # on the map as it will be
+        self.log += removed
+        self.problems += bad
         for t in lv["things"]:
             t.pop("_sector", None)
-        # monsters shouldn't share a spot with decoration
         solids = {"lamp", "lamppulse", "column", "barrel", "firebarrel", "candles", "skeleton", "skullpole", "oak",
                   "deadtree", "deadtree2", "trashcan", "plant", "crate", "cone", "hydrant", "tires", "newsbox", "flamingo",
                   "cooler"}
@@ -875,13 +886,10 @@ class Populator:
                         continue
             kept.append(t)
         lv["things"] = kept
-        props = [t for t in lv["things"] if t["type"] in solids]
-        keep = []
-        for t in lv["things"]:
-            if t["type"] in MONSTERS and any(abs(t["x"] - p["x"]) < 36 and abs(t["y"] - p["y"]) < 36 for p in props):
-                continue
-            keep.append(t)
-        lv["things"] = keep
+        # monsters must have room to move: out of walls, props and each other
+        self.moved, self.dropped, stuck = fit.unstick(lv, MONSTERS)
+        self.problems += stuck
+        self.calmed = fit.calm_start(lv, MONSTERS)
         # tags only the engine needs
         for t in lv["things"]:
             if t.get("_secret"):

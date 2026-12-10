@@ -26,6 +26,8 @@ Los barriles explotan si les disparas. La explosión hace daño a todo lo que es
 
 Los pavos asados devuelven 25 de salud, y las latas de cerveza 1. Los billetes, las monedas de oro, los sacos de dinero y los lingotes de oro solo suman puntos. Los cargadores dan balas y las cajas de cartuchos, cartuchos. Las cajas de granadas dan granadas, y los paquetes de plasma, plasma. La escopeta, el subfusil, el lanzagranadas y el bláster de plasma están escondidos en algún nivel. El subfusil dispara las balas de la pistola, mucho más rápido. El bláster de plasma dispara rayos rápidos que estallan en una pequeña explosión: no dispares pegado a la pared. Las granadas rebotan y estallan al tocar a alguien o a los 2,5 segundos; no te quedes demasiado cerca.
 
+El chaleco se queda con parte de cada golpe hasta que se gasta: el verde con un tercio, el blindaje azul con la mitad. Su icono se queda arriba en la pantalla mientras te quede algo. Al empezar un nivel nada puede hacerte daño durante tres segundos, mientras se vea el escudo.
+
 Lo que llevas te acompaña de un nivel al siguiente. Si mueres, empiezas el nivel otra vez con lo que tenías al entrar.
 
 GUARDAR

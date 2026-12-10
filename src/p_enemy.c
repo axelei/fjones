@@ -1036,12 +1036,19 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
     if (!(target->flags & MF_SHOOTABLE))
         return;
     if (target == player.mo) {
-        if (player.dead || (p_cheats & CHEAT_GOD))
+        if (player.dead || player.invulntics > 0 || (p_cheats & CHEAT_GOD))
             return;
         if (source && source != player.mo) /* what monsters do (their blasts and shots too) */
             damage = p_skill_damage(damage);
         if (player.berserktics > 0) /* the berserker feels half of it */
             damage = damage > 1 ? damage / 2 : damage;
+        if (player.stats.armor > 0) { /* it takes its share, and wears out */
+            int saved = damage / (player.stats.armorheavy ? 2 : 3);
+            if (saved > player.stats.armor)
+                saved = player.stats.armor;
+            player.stats.armor -= saved;
+            damage -= saved;
+        }
         player.stats.health -= damage;
         player.damagecount += damage;
         if (player.damagecount > 100)
@@ -1085,11 +1092,18 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
 
 /* --- explosions ------------------------------------------------------------------- */
 
+/* A goblin's grenade does this fraction (1/n) of what other blasts do. */
+#define GOBLIN_GRENADE_PART 4
+
 /* Hurts every shootable thing that the blast can see, by `damage` at the
-   centre and one point less per unit of distance (Doom's P_RadiusAttack). */
+   centre and one point less per unit of distance (Doom's P_RadiusAttack),
+   though goblins' grenades hurt less. */
 static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
 {
     p_blast_walls(bomb->x, bomb->y, damage);
+    int part = (bomb->flags & MF_GRENADE) && source &&
+               (source->info->monster == &goblin_info || source->info->monster == &goblinred_info)
+                   ? GOBLIN_GRENADE_PART : 1;
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
         if (mo == bomb || !(mo->flags & MF_SHOOTABLE))
             continue;
@@ -1108,7 +1122,7 @@ static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
             mo->momx += fixed_mul(thrust, finecosine[an >> ANGLETOFINESHIFT]);
             mo->momy += fixed_mul(thrust, finesine[an >> ANGLETOFINESHIFT]);
         }
-        p_damage_mobj(mo, source, damage - d);
+        p_damage_mobj(mo, source, (damage - d + part - 1) / part);
     }
 }
 

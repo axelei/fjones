@@ -5,8 +5,8 @@ into account. Used on converted maps, which have no grid behind them.
 The model: sectors are nodes; two sectors that share an edge are joined if the
 step between their floors is at most 24 and the opening is at least 56 high; doors
 need their keycard (or their switch, if remote), lifts and moving floors count as
-passable when they would be at one of their two heights, teleporter lines join the
-sectors on their sides to the sector holding the destination.
+passable when they would be at one of their two heights, teleporter lines send
+whoever crosses them from their own sector to the sector holding the destination.
 """
 
 import math
@@ -93,7 +93,8 @@ class Map:
         self.split = split
         directed = {}
         self.switch_sectors = defaultdict(set)   # tag -> sectors with such a switch
-        self.teleport_edges = []                 # (sector, tag)
+        self.teleport_edges = []                 # (sector, tag, from, to)
+        teleporting = set()                      # edge pieces that send you off instead
         walk_edges = []                          # (tag, sector, from, to)
         blocked = set()                          # edge pieces nobody walks across
         for si, s in enumerate(secs):
@@ -113,6 +114,7 @@ class Map:
                             walk_edges.append((at[kind], si, p, q))
                     if "teleport" in at:
                         self.teleport_edges.append((si, at["teleport"], p, q))
+                        teleporting.update(zip(pts, pts[1:]))
                     if at.get("block"):
                         blocked.update(zip(pts, pts[1:]))
         self.directed = directed
@@ -145,7 +147,8 @@ class Map:
             if sj is not None and sj != si and (a, b) not in blocked and (b, a) not in blocked:
                 self.neigh[si].add(sj)
                 self.neigh[sj].add(si)
-                self.width[(si, sj)] += math.hypot(b[0] - a[0], b[1] - a[1])
+                if (a, b) not in teleporting:
+                    self.width[(si, sj)] += math.hypot(b[0] - a[0], b[1] - a[1])
         # teleport destinations
         self.dest_by_tag = defaultdict(set)
         for t in self.level["things"]:
@@ -156,11 +159,8 @@ class Map:
         self.tele_links = defaultdict(set)
         for si, tag, p, q in self.teleport_edges:
             targets = self.dest_by_tag.get(tag, set())
-            if not targets:
-                continue
-            across = directed.get((q, p))
-            for src in {si, across} - {None}:
-                self.tele_links[src] |= targets
+            if targets:
+                self.tele_links[si] |= targets
 
     # --- passability -----------------------------------------------------------------------
 

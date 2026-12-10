@@ -395,6 +395,8 @@ PROPS = {"lamp": None, "column": None, "barrel": 36,
          "p_berserk": 24, "p_lifeforce": 24,
          # asbestos boots: negate damaging floors for a while
          "p_boots": 22,
+         # body armour, green and heavy blue; the invulnerability icon (HUD only)
+         "p_armor": 20, "p_megaarm": 24, "i_invuln": 20,
          # treasure (score only)
          "bills": 10, "coins": 12, "moneybag": 22, "goldbar": 10}
 

@@ -82,7 +82,8 @@ Scrolling and teleporters: an edge attribute "scroll": [x, y] makes the wall's
 texture slide, in eighths of a unit a tic (the texture moves along the wall for x, up
 or down for y); a sector's "scroll": [x, y] slides its floor texture and carries
 whatever stands on it along (a conveyor), the same units. "teleport": TAG on an edge
-(solid or two-sided) sends whoever crosses it to the "teleportdest" thing in the
+(solid or two-sided) sends whoever crosses it, from the side of the sector whose edge
+names it, to the "teleportdest" thing in the
 sector with that tag, facing the way the thing does.
 
 Illusory walls: an edge attribute "illusory": true (on either side of an edge shared by two
@@ -514,6 +515,10 @@ class Builder:
         neighbours = [set() for _ in self.sectors]
         sides, out_lines, segs, decals = [], [], [], []
         for li, (a, b, fe, be) in enumerate(lines):
+            # a teleporter works from a line's front side: the side that names it
+            if (be is not None and edges[be][3].get("teleport") is not None
+                    and edges[fe][3].get("teleport") is None):
+                a, b, fe, be = b, a, be, fe
             front_sector = edges[fe][2]
             back_sector = edges[be][2] if be is not None else None
             flags = 0

@@ -217,6 +217,8 @@ void p_ticker(const ticcmd_t *cmd)
         player.berserktics--;
     if (player.bootstics > 0)
         player.bootstics--;
+    if (player.invulntics > 0)
+        player.invulntics--;
     if (player.message_tics > 0 && --player.message_tics == 0)
         player.message = NULL;
     if (player.stats.cheated)

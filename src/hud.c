@@ -289,19 +289,35 @@ static void draw_cards(const player_t *pl, int x, int y)
             blit(&cards, c * CARD_W, CARD_W, CARD_H, x, y + c * CARD_STEP, NULL);
 }
 
-/* The boots' icon, top right of the view, blinking while they run out. */
-static void draw_boots_icon(const player_t *pl)
+/* One of the icons along the top right of the view, ending at *right,
+   which moves left past it. */
+static void draw_status_icon(const char *name, int *right)
 {
-    static int num = -2;
-    if (pl->bootstics <= 0 || (pl->bootstics < 5 * 35 && (pl->bootstics / 6) % 2))
-        return;
-    if (num == -2)
-        num = r_sprite_num("p_boots");
+    int num = r_sprite_num(name);
     if (num < 0)
         return;
     const sprite_t *spr = r_sprite(num);
     int w = (int)(((int64_t)spr->width * gfx_ui_scale) >> FRACBITS);
-    draw_sprite_scaled(spr, r_view_w - w - gfx_ui_x(4), gfx_ui_y(14), r_colormap(0));
+    *right -= w;
+    draw_sprite_scaled(spr, *right, gfx_ui_y(14), r_colormap(0));
+    *right -= gfx_ui_x(4);
+}
+
+/* Below this many points the armour's icon blinks: it is nearly gone. */
+#define ARMOR_LOW 25
+
+/* What is protecting the player: invulnerability (blinking in its last
+   second), armour while any is left (blinking when little is), the boots
+   (blinking as they run out). */
+static void draw_status_icons(const player_t *pl)
+{
+    int right = r_view_w - gfx_ui_x(4);
+    if (pl->invulntics > 35 || (pl->invulntics > 0 && (pl->invulntics / 4) % 2 == 0))
+        draw_status_icon("i_invuln", &right);
+    if (pl->stats.armor >= ARMOR_LOW || (pl->stats.armor > 0 && (leveltime / 6) % 2 == 0))
+        draw_status_icon(pl->stats.armorheavy ? "p_megaarm" : "p_armor", &right);
+    if (pl->bootstics > 0 && (pl->bootstics >= 5 * 35 || (pl->bootstics / 6) % 2 == 0))
+        draw_status_icon("p_boots", &right);
 }
 
 void hud_draw(const player_t *pl, int fps)
@@ -309,7 +325,7 @@ void hud_draw(const player_t *pl, int fps)
     char buf[32];
 
     draw_weapon(pl);
-    draw_boots_icon(pl);
+    draw_status_icons(pl);
     gfx_ui_anchor(0, 0); /* top left */
     if (pl->message)
         font_draw_wrapped(FONT_SMALL, 2, 4, R_VIEW_W - 60, pl->message, TINT_DEFAULT);

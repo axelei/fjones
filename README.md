@@ -584,6 +584,11 @@ could not climb out of are raised into stairs, switches out of reach get a new o
 `check.playability_check` verifies the result). Level 32 (the boss arena) is still made by
 the generator below.
 
+Two more passes keep converted levels fair. `levelgen/telecheck.py` takes out any
+teleporter that would not land the player inside the map, with room to stand and a way on
+to the exit. `levelgen/fit.py` moves monsters that don't fit where the original had them,
+and any that could see the player's start to the nearest spot out of sight.
+
 All 32 are made by `tools/levelgen/` (`python tools/levelgen/generate.py`
 writes `data/maps/level01.json` .. `level32.json`; give level numbers to
 make only those, `--preview` to draw their plans too). Each level comes from
@@ -701,7 +706,8 @@ positive x moves it to the left as seen from the room (as Doom's scrolling
 walls do), positive y moves it up. A sector's `"scroll": [x, y]` slides its
 floor and carries whatever stands on it (the player, monsters, barrels: a
 conveyor); east is +x and north +y, 8 is one unit a tic. `"teleport": TAG` on an edge
-(solid or two-sided) sends whoever walks across it, the player or a monster, to the
+(solid or two-sided) sends whoever walks across it from that side (the sector whose
+edge names it, so stepping back off a pad does nothing), the player or a monster, to the
 `teleportdest` thing (not drawn; its angle is the way you face) standing in the sector
 whose `"tag"` is TAG, with a flash at both ends.
 
@@ -714,7 +720,9 @@ lava), `sludge1` (toxic sludge) and `hotrock1` (cracked, glowing rock) were
 drawn for it, but any floor will do. Asbestos boots (`boots`, 40 seconds or
 to the end of the level, kept in saves) turn the damage away, and show an
 icon at the top right of the view, blinking for the last 5 seconds. The
-hazard hurts the monsters too, each a hit a second on its own beat (they don't avoid it, and a kill counts as yours): only the gazer, which hovers, is safe. The boots are the player's only. Converted maps keep their pickups where the original WAD had them (health bonus: beer; stimpack and medikit: turkey; armour: treasure), thinned: health is scarce (at most one turkey per 220 points of monster health, 24 a level, and 20 beers). Level rule: boots are only placed near a hazard, within 512 units of a damaging floor (the generators follow it and `check.py` reports any that don't).
+hazard hurts the monsters too, each a hit a second on its own beat (they don't avoid it, and a kill counts as yours): only the gazer, which hovers, is safe. The boots are the player's only. Converted maps keep their pickups where the original WAD had them (health bonus and armour shard: beer; stimpack and medikit: turkey; armour: armour, at most two green and one blue a level), thinned: health is scarce (at most one turkey per 220 points of monster health, 24 a level, and 20 beers). Level rule: boots are only placed near a hazard, within 512 units of a damaging floor (the generators follow it and `check.py` reports any that don't).
+
+Armour works as in Doom, without the shards: it wears out as it takes its share of the damage, you only pick one up if it has more points than you have left, and what is left goes with you to the next level. How much is left is not shown: its icon stays at the top right of the view while there is any, and blinks below 25 points. Level 32 has a heavy armour in the room before the boss. For three seconds after a level starts (or restarts after dying) nothing can hurt you, shown by a shield icon that blinks in the last second.
 
 Any sector can have a pulsing light: `"pulse": 40` makes its light swing 40
 levels up and down (light levels run 0-255; 16 is one step of the shading),
@@ -766,7 +774,7 @@ shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `smg` (the submachine gun plus 20 bullets, or just the bullets),
 `glauncher` (the grenade launcher plus 5 grenades, or just the
 grenades), `grenades` (5), `plasmagun` (the plasma blaster plus 40 plasma,
-or just the plasma), `plasmapack` (20 plasma), `boots` (asbestos boots, 50 points: floors that hurt do no harm for 40 seconds), `lifeforce` (a floating green orb, rare: health to 200%, the only way above 100; 250 points), `berserker` (a floating red orb: for 20 seconds, or to the end of the level, you run half as fast again, swing the knife three times as fast and take half the damage, the picture is tinted red, and the knife is drawn; 50 points), `redcard`, `yellowcard`, `bluecard`. See `data/maps/level01.json` and the
+or just the plasma), `plasmapack` (20 plasma), `boots` (asbestos boots, 50 points: floors that hurt do no harm for 40 seconds), `armor` (green body armour, 50 points: 100 points of armour that take a third of each hit) and `megaarmor` (blue heavy armour, 100 points: 200 points that take half), `lifeforce` (a floating green orb, rare: health to 200%, the only way above 100; 250 points), `berserker` (a floating red orb: for 20 seconds, or to the end of the level, you run half as fast again, swing the knife three times as fast and take half the damage, the picture is tinted red, and the knife is drawn; 50 points), `redcard`, `yellowcard`, `bluecard`. See `data/maps/level01.json` and the
 docstring of `tools/mapbuild.py` for all options.
 
 `sky` picks the sky shown over sectors whose ceiling is `"sky"`: any

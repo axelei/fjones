@@ -17,6 +17,7 @@
 #include "menu.h"
 #include "automap.h"
 #include "music.h"
+#include "zone.h"
 #include "sound.h"
 #include "pak.h"
 #include "platform.h"
@@ -915,6 +916,10 @@ static void bench_memory(const char *path, const char *when)
         fprintf(f, "  memory %s: heap top %lu KB, %lu KB physical free\n", when,
                 (unsigned long)((unsigned long)sbrk(0) / 1024),
                 (unsigned long)(_go32_dpmi_remaining_physical_memory() / 1024));
+        size_t size, spilled;
+        zone_stats(&size, &spilled);
+        fprintf(f, "  level zone: %lu KB, %lu KB asked for outside it\n", (unsigned long)(size / 1024),
+                (unsigned long)(spilled / 1024));
         fclose(f);
     }
 #else

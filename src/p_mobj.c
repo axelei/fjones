@@ -1,6 +1,7 @@
 /* Things ("map objects"): spawning, sector links and level setup. */
 
 #include "play.h"
+#include "zone.h"
 #include "sound.h"
 
 #include <stdio.h>
@@ -57,6 +58,10 @@ static const mobjinfo_t mobjinfo[] = {
     { "lamppulse", "lamp", 12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 4, 0, true, false },
     { .name = "firebarrelpulse", .sprite = "firebarrel", .radius = 9, .height = 44, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 4, .pulse = true },
     { .name = "candlespulse", .sprite = "candles", .radius = 11, .height = 52, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 3, .pulse = true },
+    { .name = "armor", .sprite = "p_armor", .radius = 14, .height = 20, .flags = MF_SPECIAL,
+      .pickup = PICKUP_ARMOR, .amount = ARMOR_LIGHT, .score = 50, .message = TXT_PICKUP_ARMOR },
+    { .name = "megaarmor", .sprite = "p_megaarm", .radius = 14, .height = 24, .flags = MF_SPECIAL,
+      .pickup = PICKUP_ARMOR, .amount = ARMOR_HEAVY, .score = 100, .message = TXT_PICKUP_MEGAARMOR },
     { .name = "boots", .sprite = "p_boots", .radius = 12, .height = 16, .flags = MF_SPECIAL,
       .pickup = PICKUP_BOOTS, .score = 50, .message = TXT_PICKUP_BOOTS },
     { .name = "lifeforce", .sprite = "p_lifeforce", .radius = 12, .height = 24,
@@ -287,7 +292,7 @@ mobj_t *p_spawn_mobj(fixed_t x, fixed_t y, const mobjinfo_t *info)
     int sprite = -1;
     if (info->sprite && (sprite = r_sprite_num(info->sprite)) < 0)
         return NULL;
-    mobj_t *mo = calloc(1, sizeof *mo);
+    mobj_t *mo = z_calloc(1, sizeof *mo);
     if (!mo)
         return NULL;
     mo->x = x;
@@ -442,7 +447,7 @@ void p_remove_mobj(mobj_t *mo)
         mobjs = mo->next;
     if (mo->next)
         mo->next->prev = mo->prev;
-    free(mo);
+    z_free(mo);
 }
 
 void p_free_level(void)
@@ -451,7 +456,7 @@ void p_free_level(void)
     p_free_movers();
     while (mobjs) {
         mobj_t *next = mobjs->next;
-        free(mobjs);
+        z_free(mobjs);
         mobjs = next;
     }
     memset(&player, 0, sizeof player);
@@ -651,6 +656,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     level_exited = false;
     player.stats = carry ? *carry : p_new_game_stats();
     memset(player.cards, 0, sizeof player.cards); /* keycards don't carry over */
+    player.invulntics = INVULN_TICS;
     p_bring_up_weapon(&player);
     player.viewheight = VIEWHEIGHT;
     player.viewz = player.mo->z + VIEWHEIGHT;

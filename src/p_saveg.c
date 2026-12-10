@@ -33,6 +33,8 @@
 #define WALL_TAG     "WAL1" /* optional, after it: breakable walls still standing */
 #define BERSERK_TAG  "BRK1" /* optional, after it: tics of berserker left */
 #define BOOTS_TAG    "BTS1" /* optional, after it: tics of asbestos boots left */
+#define ARMOR_TAG    "ARM1" /* optional: is the armour the heavy one, now and as the level was entered */
+#define INVULN_TAG   "INV1" /* optional: tics of invulnerability left */
 
 /* --- writing ----------------------------------------------------------------- */
 
@@ -213,6 +215,11 @@ bool p_save_game(const char *path, const char *description, int level,
     w32(player.berserktics);
     wbytes(BOOTS_TAG, 4);
     w32(player.bootstics);
+    wbytes(ARMOR_TAG, 4);
+    w32(player.stats.armorheavy);
+    w32(entered->armorheavy);
+    wbytes(INVULN_TAG, 4);
+    w32(player.invulntics);
 
     if (fclose(out) != 0)
         write_ok = false;
@@ -265,6 +272,9 @@ static void read_stats(player_stats_t *s)
 {
     s->health = r32();
     s->armor = r32();
+    if (s->armor < 0 || s->armor > ARMOR_HEAVY)
+        s->armor = 0;
+    s->armorheavy = false; /* said further on (ARMOR_TAG) */
     for (int i = 0; i < NUMAMMO; i++)
         s->ammo[i] = version >= 3 || i < AM_PLASMA ? r32() : 0;
     bool owned[NUMWEAPONS];
@@ -545,6 +555,18 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
         player.bootstics = r32();
         if (player.bootstics < 0 || player.bootstics > BOOTS_TICS)
             player.bootstics = 0;
+    }
+    if (read_ok && in_end - in >= 12 && memcmp(in, ARMOR_TAG, 4) == 0) {
+        in += 4;
+        player.stats.armorheavy = r32() != 0;
+        entered->armorheavy = r32() != 0;
+    }
+    player.invulntics = 0; /* only what the save had left, not a new level's */
+    if (read_ok && in_end - in >= 8 && memcmp(in, INVULN_TAG, 4) == 0) {
+        in += 4;
+        player.invulntics = r32();
+        if (player.invulntics < 0 || player.invulntics > INVULN_TICS)
+            player.invulntics = 0;
     }
     player.message = NULL;
     player.message_tics = 0;

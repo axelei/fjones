@@ -2,6 +2,7 @@
    and the use key. */
 
 #include "play.h"
+#include "zone.h"
 #include "sound.h"
 
 #include <math.h>
@@ -72,7 +73,7 @@ static void remove_mover(mover_t *m, mover_t **link)
 {
     *link = m->next;
     m->sector->mover = NULL;
-    free(m);
+    z_free(m);
 }
 
 /* The first tic of a level: self-moving floors and ceilings not already
@@ -136,7 +137,10 @@ bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
     lineiter_t it;
     lineiter_segment(&it, oldx, oldy, mo->x, mo->y);
     for (line_t *ld; (ld = lineiter_next(&it));) {
-        if (ld->special != SPECIAL_TELEPORT || !crosses_line(ld, oldx, oldy, mo->x, mo->y))
+        /* Only from the front, as in Doom: whoever arrives on a pad can step
+           off it without being sent away again. */
+        if (ld->special != SPECIAL_TELEPORT || point_on_line_side(oldx, oldy, ld) != 0 ||
+            !crosses_line(ld, oldx, oldy, mo->x, mo->y))
             continue;
         const mobj_t *dest = NULL;
         for (const mobj_t *t = mobjs; t; t = t->next)
@@ -154,7 +158,7 @@ bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
         mo->angle = dest->angle;
         mo->momx = mo->momy = 0;
         p_set_thing_position(mo);
-        mo->z = mo->floorz;
+        p_stand(mo); /* the floor here, not the one left behind */
         if (mo == player.mo) {
             player.viewz = mo->z + player.viewheight;
             player.deltaviewheight = 0;
@@ -296,7 +300,7 @@ void p_free_movers(void)
     while (movers) {
         mover_t *next = movers->next;
         movers->sector->mover = NULL;
-        free(movers);
+        z_free(movers);
         movers = next;
     }
 }
@@ -325,7 +329,7 @@ bool p_add_mover(int sector, int state, int wait, fixed_t top)
     sector_t *sec = &sectors[sector];
     if (sec->mover || state < MOVE_OPENING || state > MOVE_CLOSING)
         return false;
-    mover_t *m = calloc(1, sizeof *m);
+    mover_t *m = z_calloc(1, sizeof *m);
     if (!m)
         return false;
     *m = (mover_t){ sec, (move_state_t)state, wait, top, NULL };
@@ -340,7 +344,7 @@ bool p_add_mover(int sector, int state, int wait, fixed_t top)
 
 static mover_t *new_mover(sector_t *sec, int wait, fixed_t top)
 {
-    mover_t *m = calloc(1, sizeof *m);
+    mover_t *m = z_calloc(1, sizeof *m);
     if (!m)
         return NULL;
     m->sector = sec;

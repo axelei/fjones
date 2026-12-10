@@ -44,7 +44,8 @@ typedef enum {
     PICKUP_SMG, PICKUP_PLASMA, PICKUP_PLASMAGUN,
     PICKUP_BERSERK, /* a timed power-up: see BERSERK_TICS */
     PICKUP_LIFEFORCE, /* health to 200 (above the usual 100 cap) */
-    PICKUP_BOOTS /* asbestos boots: a timed power-up, see BOOTS_TICS */
+    PICKUP_BOOTS, /* asbestos boots: a timed power-up, see BOOTS_TICS */
+    PICKUP_ARMOR  /* body armour, `amount` points of it: see ARMOR_LIGHT */
 } pickup_t;
 
 /* A monster animation: sprites/<prefix><frame>_<rotation>.spr, frames from
@@ -185,6 +186,7 @@ mobj_t *thingiter_next(thingiter_t *it);
 /* What the player carries from one level to the next. */
 typedef struct {
     int health, armor;
+    bool armorheavy; /* the armour is the blue, heavy kind */
     int ammo[NUMAMMO];
     bool weaponowned[NUMWEAPONS];
     weapontype_t readyweapon;
@@ -215,6 +217,15 @@ extern int p_cheats;
 /* The asbestos boots last this long (to the end of the level at most). */
 #define BOOTS_TICS (40 * 35)
 
+/* Armour, as in Doom: the green vest gives ARMOR_LIGHT points and takes a
+   third of each hit, the blue one ARMOR_HEAVY and takes half; what it takes
+   comes off its points. One is only picked up if it has more than you have. */
+#define ARMOR_LIGHT 100
+#define ARMOR_HEAVY 200
+
+/* Nothing can hurt the player for this long after a level starts. */
+#define INVULN_TICS (3 * 35)
+
 /* The life force sets health to this, twice the usual top. */
 #define LIFEFORCE_HEALTH 200
 
@@ -241,6 +252,7 @@ typedef struct {
     int message_tics;
     int damagecount;  /* > 0 after being hurt: the screen flashes red */
     int bootstics;    /* > 0 in asbestos boots: damaging floors do no harm */
+    int invulntics;   /* > 0 just after a level starts: nothing hurts */
     int berserktics;  /* > 0 under the berserker: runs faster, swings the knife faster, red tint */
     bool dead;
     int deadtics;     /* how long the player has been dead */
@@ -299,6 +311,8 @@ const mobjinfo_t *p_find_mobjinfo(const char *name);
 /* p_map.c */
 bool p_check_position(mobj_t *mo, fixed_t x, fixed_t y);
 bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y);
+/* Puts a thing just placed somewhere new on the floor there. */
+void p_stand(mobj_t *mo);
 /* Moves a missile to (x, y) at its z. False if it hits a wall, the floor,
    the ceiling or a solid or shootable thing (not the one that fired it)
    there, with *thing set to that thing or NULL. */

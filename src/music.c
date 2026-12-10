@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "pak.h"
+#include "zone.h"
 #include "platform.h"
 
 typedef struct {
@@ -29,13 +30,17 @@ static music_device chosen = MUS_AUTO, opened = MUS_NONE;
 
 /* --- parsing ------------------------------------------------------------------------- */
 
+/* A track being read: its next event, decoded. */
 typedef struct {
-    uint32_t tick;
-    uint16_t track; /* events at the same tick keep their track order */
-    uint32_t order;
+    const uint8_t *q, *end;
+    uint32_t tick;   /* when the next event happens; at the end, where the track ends */
+    uint8_t running;
+    bool done;
     uint8_t status, data1, data2;
-    uint32_t tempo; /* for tempo events (status 0xFF) */
-} raw_t;
+    uint32_t tempo;  /* for tempo events (status 0xFF) */
+} track_t;
+
+#define MAX_TRACKS 64
 
 static uint32_t read_var(const uint8_t **p, const uint8_t *end)
 {
@@ -49,19 +54,108 @@ static uint32_t read_var(const uint8_t **p, const uint8_t *end)
     return v;
 }
 
-static int cmp_raw(const void *a, const void *b)
+/* Reads on to the track's next event that matters; sets done if there is none. */
+static void next_event(track_t *t)
 {
-    const raw_t *x = a, *y = b;
-    if (x->tick != y->tick)
-        return x->tick < y->tick ? -1 : 1;
-    /* Tempo first, then note-offs before anything else at the same time. */
-    int px = x->status == 0xFF ? 0 : (x->status & 0xF0) == 0x80 ? 1 : 2;
-    int py = y->status == 0xFF ? 0 : (y->status & 0xF0) == 0x80 ? 1 : 2;
-    if (px != py)
-        return px - py;
-    if (x->track != y->track)
-        return x->track - y->track;
-    return x->order < y->order ? -1 : x->order > y->order;
+    while (t->q < t->end) {
+        t->tick += read_var(&t->q, t->end);
+        if (t->q >= t->end)
+            break;
+        uint8_t st = *t->q;
+        if (st & 0x80)
+            t->q++;
+        else
+            st = t->running;
+        t->status = st;
+        t->data1 = t->data2 = 0;
+        t->tempo = 0;
+        if (st == 0xFF) {
+            if (t->q >= t->end)
+                break;
+            uint8_t type = *t->q++;
+            uint32_t n = read_var(&t->q, t->end);
+            if (n > (uint32_t)(t->end - t->q))
+                break;
+            const uint8_t *body = t->q;
+            t->q += n;
+            if (type == 0x2F)
+                break;
+            if (type == 0x51 && n == 3) {
+                t->tempo = (uint32_t)(body[0] << 16 | body[1] << 8 | body[2]);
+                return;
+            }
+        } else if (st == 0xF0 || st == 0xF7) {
+            uint32_t n = read_var(&t->q, t->end);
+            t->q += n <= (uint32_t)(t->end - t->q) ? n : (uint32_t)(t->end - t->q);
+        } else if (st >= 0x80) {
+            t->running = st;
+            unsigned kind = st & 0xF0;
+            int n = (kind == 0xC0 || kind == 0xD0) ? 1 : 2;
+            if (t->end - t->q < n)
+                break;
+            t->data1 = t->q[0] & 0x7F;
+            t->data2 = n == 2 ? t->q[1] & 0x7F : 0;
+            t->q += n;
+            if (kind == 0xA0 || kind == 0xD0)
+                continue; /* aftertouch: not used */
+            if (kind == 0x90 && t->data2 == 0)
+                t->status = (uint8_t)(0x80 | (st & 15)); /* note-on 0 = note-off */
+            return;
+        } else {
+            break; /* running status without a status: broken */
+        }
+    }
+    t->done = true;
+}
+
+/* Goes through the tracks' events in the order they are played: by time, and
+   at the same time tempo changes first, then note-offs, then the rest, each in
+   track order. Writes them to ev (if not NULL) and returns how many there are;
+   *length is the song's, in microseconds. */
+static uint32_t merge_tracks(const track_t *start, int ntracks, unsigned division, mevent_t *ev,
+                             uint32_t *length)
+{
+    static track_t tr[MAX_TRACKS];
+    memcpy(tr, start, (size_t)ntracks * sizeof *tr);
+    uint32_t tempo = 500000, n = 0, prev_tick = 0;
+    double us = 0;
+    for (;;) {
+        uint32_t now = 0;
+        bool more = false;
+        for (int i = 0; i < ntracks; i++)
+            if (!tr[i].done && (!more || tr[i].tick < now)) {
+                now = tr[i].tick;
+                more = true;
+            }
+        if (!more)
+            break;
+        for (int pass = 0; pass < 3; pass++)
+            for (int i = 0; i < ntracks; i++)
+                for (track_t t = tr[i]; !t.done && t.tick == now; next_event(&t)) {
+                    int kind = t.status == 0xFF ? 0 : (t.status & 0xF0) == 0x80 ? 1 : 2;
+                    if (kind != pass)
+                        continue;
+                    us += (double)(now - prev_tick) * tempo / division;
+                    prev_tick = now;
+                    if (t.status == 0xFF) {
+                        tempo = t.tempo ? t.tempo : tempo;
+                    } else {
+                        if (ev)
+                            ev[n] = (mevent_t){ (uint32_t)us, t.status, t.data1, t.data2, 0 };
+                        n++;
+                    }
+                }
+        for (int i = 0; i < ntracks; i++)
+            while (!tr[i].done && tr[i].tick == now)
+                next_event(&tr[i]);
+    }
+    uint32_t last_tick = prev_tick;
+    for (int i = 0; i < ntracks; i++)
+        if (tr[i].tick > last_tick)
+            last_tick = tr[i].tick;
+    us += (double)(last_tick - prev_tick) * tempo / division;
+    *length = (uint32_t)us;
+    return n;
 }
 
 /* Parses a Standard MIDI File (format 0 or 1) into events with times in
@@ -78,108 +172,29 @@ static bool parse_midi(const uint8_t *data, uint32_t size, mevent_t **out, uint3
         return false; /* SMPTE time isn't used by any song here */
     p += 8 + (p[4] << 24 | p[5] << 16 | p[6] << 8 | p[7]);
 
-    raw_t *raw = NULL;
-    uint32_t nraw = 0, cap = 0, last_tick = 0;
-    for (unsigned t = 0; t < ntracks && end - p >= 8; t++) {
+    static track_t tr[MAX_TRACKS];
+    int used = 0;
+    for (unsigned t = 0; t < ntracks && used < MAX_TRACKS && end - p >= 8; t++) {
         uint32_t len = (uint32_t)(p[4] << 24 | p[5] << 16 | p[6] << 8 | p[7]);
         bool is_track = memcmp(p, "MTrk", 4) == 0;
         p += 8;
         if (len > (uint32_t)(end - p))
             len = (uint32_t)(end - p);
-        const uint8_t *q = p, *tend = p + len;
+        if (is_track) {
+            tr[used] = (track_t){ .q = p, .end = p + len };
+            next_event(&tr[used++]);
+        }
         p += len;
-        if (!is_track)
-            continue;
-        uint32_t tick = 0;
-        uint8_t running = 0;
-        while (q < tend) {
-            tick += read_var(&q, tend);
-            if (q >= tend)
-                break;
-            uint8_t st = *q;
-            if (st & 0x80)
-                q++;
-            else
-                st = running;
-            raw_t ev = { tick, (uint16_t)t, nraw, st, 0, 0, 0 };
-            if (st == 0xFF) {
-                if (q >= tend)
-                    break;
-                uint8_t type = *q++;
-                uint32_t n = read_var(&q, tend);
-                if (n > (uint32_t)(tend - q))
-                    break;
-                if (type == 0x51 && n == 3)
-                    ev.tempo = (uint32_t)(q[0] << 16 | q[1] << 8 | q[2]);
-                else
-                    st = 0; /* other meta events are dropped */
-                q += n;
-                if (type == 0x2F)
-                    break;
-            } else if (st == 0xF0 || st == 0xF7) {
-                uint32_t n = read_var(&q, tend);
-                q += n <= (uint32_t)(tend - q) ? n : (uint32_t)(tend - q);
-                st = 0;
-            } else if (st >= 0x80) {
-                running = st;
-                unsigned kind = st & 0xF0;
-                int n = (kind == 0xC0 || kind == 0xD0) ? 1 : 2;
-                if (tend - q < n)
-                    break;
-                ev.data1 = q[0] & 0x7F;
-                ev.data2 = n == 2 ? q[1] & 0x7F : 0;
-                q += n;
-                if (kind == 0xA0 || kind == 0xD0)
-                    st = 0; /* aftertouch: not used */
-                else if (kind == 0x90 && ev.data2 == 0) {
-                    ev.status = (uint8_t)(0x80 | (st & 15)); /* note-on 0 = note-off */
-                    st = ev.status;
-                }
-            } else {
-                break; /* running status without a status: broken */
-            }
-            if (!st)
-                continue;
-            ev.status = st;
-            if (nraw == cap) {
-                cap = cap ? cap * 2 : 1024;
-                raw_t *grown = realloc(raw, cap * sizeof *raw);
-                if (!grown) {
-                    free(raw);
-                    return false;
-                }
-                raw = grown;
-            }
-            raw[nraw++] = ev;
-        }
-        if (tick > last_tick)
-            last_tick = tick;
     }
-    if (nraw)
-        qsort(raw, nraw, sizeof *raw, cmp_raw);
 
-    mevent_t *ev = malloc((nraw ? nraw : 1) * sizeof *ev);
-    if (!ev) {
-        free(raw);
+    /* Once to count them, then into an array of just that size. */
+    uint32_t n = merge_tracks(tr, used, division, NULL, length);
+    mevent_t *ev = z_malloc((n ? n : 1) * sizeof *ev);
+    if (!ev)
         return false;
-    }
-    /* Ticks to microseconds, following the tempo changes. */
-    uint32_t tempo = 500000, n = 0, prev_tick = 0;
-    double us = 0;
-    for (uint32_t i = 0; i < nraw; i++) {
-        us += (double)(raw[i].tick - prev_tick) * tempo / division;
-        prev_tick = raw[i].tick;
-        if (raw[i].status == 0xFF) {
-            tempo = raw[i].tempo ? raw[i].tempo : tempo;
-            continue;
-        }
-        ev[n++] = (mevent_t){ (uint32_t)us, raw[i].status, raw[i].data1, raw[i].data2, 0 };
-    }
-    us += (double)(last_tick - prev_tick) * tempo / division;
-    free(raw);
+    merge_tracks(tr, used, division, ev, length);
     *out = ev;
     *count = n;
-    *length = (uint32_t)us;
     return true;
 }
 
@@ -287,7 +302,7 @@ static void free_song(void)
     numevents = 0;
     playing = false;
     plat_music_unlock();
-    free(old);
+    z_free(old);
 }
 
 void music_shutdown(void)

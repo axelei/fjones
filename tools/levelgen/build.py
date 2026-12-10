@@ -825,6 +825,17 @@ class Builder:
         self.place_pickups(monsters, d_start)
         self.place_decor()
         self.place_secret_contents()
+        if self.n == themes.NUM_LEVELS:
+            self.put_boss_armor(d_start)
+
+    def put_boss_armor(self, d_start):
+        """Heavy armour in the last room before the demon's (placed after everything
+        else, so it doesn't move anything)."""
+        before = sorted((other(e, self.boss_area) for e in self.boss_area.edges),
+                        key=lambda a: d_start.get(a, 99))
+        for a in before + [self.boss_area]:
+            if self.put("megaarmor", a, margin=1):
+                return
 
     def place_boss(self):
         """The demon waits in the middle of the arena. Killing it ends the game."""

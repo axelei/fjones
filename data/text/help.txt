@@ -26,6 +26,8 @@ Barrels explode when shot. The blast hurts everything near it, you included, and
 
 Roast turkeys give back 25 health, cans of beer 1. Bills, gold coins, sacks of money and gold bars only add to your score. Clips give bullets, shell boxes give shells. Grenade crates give grenades, plasma packs plasma. The shotgun, the submachine gun, the grenade launcher and the plasma blaster are hidden somewhere in the levels. The submachine gun fires the pistol's bullets, much faster. The plasma blaster fires fast bolts that burst in a small blast: not too close to walls. Grenades bounce, and blow up when they touch someone or after 2.5 seconds; don't stand too close.
 
+Body armor takes part of every hit until it wears out: the green vest a third, the heavy blue one half. Its icon stays at the top of the screen while you have some left. When a level starts nothing can hurt you for three seconds, while the shield shows.
+
 What you carry stays with you from one level to the next. If you die, you start the level again with what you had when you entered it.
 
 SAVING

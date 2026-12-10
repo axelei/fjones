@@ -113,6 +113,14 @@ static void touch_special(mobj_t *special)
     p_remove_mobj(special);
 }
 
+void p_stand(mobj_t *mo)
+{
+    p_check_position(mo, mo->x, mo->y);
+    mo->floorz = tmfloorz;
+    mo->ceilingz = tmceilingz;
+    mo->z = mo->floorz;
+}
+
 bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
 {
     /* No-clip: the player goes through walls and things, standing on the

@@ -286,6 +286,12 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
     case PICKUP_BOOTS:
         pl->bootstics = BOOTS_TICS; /* a second pair starts it over */
         return true;
+    case PICKUP_ARMOR:
+        if (s->armor >= info->amount)
+            return false;
+        s->armor = info->amount;
+        s->armorheavy = info->amount > ARMOR_LIGHT;
+        return true;
     case PICKUP_BERSERK:
         pl->berserktics = BERSERK_TICS; /* taking another starts it over */
         if (s->readyweapon != WP_MELEE)

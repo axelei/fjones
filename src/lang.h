@@ -30,6 +30,8 @@
     X(TXT_PICKUP_BERSERK,     "pickup.berserk",           "")    \
     X(TXT_PICKUP_LIFEFORCE,   "pickup.lifeforce",         "")    \
     X(TXT_PICKUP_BOOTS,       "pickup.boots",             "")    \
+    X(TXT_PICKUP_ARMOR,       "pickup.armor",             "")    \
+    X(TXT_PICKUP_MEGAARMOR,   "pickup.megaarmor",         "")    \
     X(TXT_PICKUP_CLIP,        "pickup.clip",              "")    \
     X(TXT_PICKUP_SHELLS,      "pickup.shells",            "")    \
     X(TXT_PICKUP_SHOTGUN,     "pickup.shotgun",           "")    \
