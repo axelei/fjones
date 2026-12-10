@@ -66,6 +66,15 @@
     X(TXT_MENU_OPTIONS,       "menu.options",             "")  \
     X(TXT_MENU_HELP,          "menu.help",                "")  \
     X(TXT_MENU_STORY,         "menu.story",               "")  \
+    X(TXT_MENU_SCORES,        "menu.scores",              "")  \
+    X(TXT_SCORES_LEVEL,       "scores.level",             "")  \
+    X(TXT_SCORES_SCORE,       "scores.score",             "")  \
+    X(TXT_SCORES_KILLS,       "scores.kills",             "")  \
+    X(TXT_SCORES_TREASURE,    "scores.treasure",          "")  \
+    X(TXT_SCORES_SECRETS,     "scores.secrets",           "")  \
+    X(TXT_SCORES_TIME,        "scores.time",              "")  \
+    X(TXT_SCORES_HINT,        "scores.hint",              "")  \
+    X(TXT_INTER_RECORD,       "intermission.record",      "")  \
     X(TXT_MENU_QUIT,          "menu.quit",                "")  \
     X(TXT_MENU_EMPTY,         "menu.empty_slot",          "")  \
     X(TXT_MENU_SLOT_LEVEL,    "menu.slot_level",          "d") \

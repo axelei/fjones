@@ -1,3 +1,4 @@
+#include "scores.h"
 #include "frankie.h"
 #include "game.h"
 
@@ -70,6 +71,7 @@ static player_stats_t carried;            /* kept from the previous level */
 static bool new_game;
 /* The level just finished, for the intermission: percentages. */
 static int inter_kills, inter_treasure, inter_secrets;
+static bool inter_record; /* the level just finished beat a high score */
 /* A cheat was used in this game: kept apart from the player's stats so
    that dying (which goes back to the save made on entering the level)
    doesn't undo it. */
@@ -515,6 +517,11 @@ const char *game_level_name(void)
     return level >= 1 ? level_names[level - 1] : "";
 }
 
+const char *game_level_title(int n)
+{
+    return n >= 1 && n <= NUM_LEVELS ? level_names[n - 1] : "";
+}
+
 void game_new_game(int skill)
 {
     menu_close();
@@ -836,6 +843,17 @@ static void update_play(void)
             inter_secrets = ts ? s * 100 / ts : 100;
             inter_kills = tk ? k * 100 / tk : 100; /* nothing to find: all of it */
             inter_treasure = tf ? f * 100 / tf : 100;
+            /* `carried` still has what the player came in with. A cheated
+               game sets no records. */
+            record_t run = { .done = true,
+                             .score = player.stats.score - carried.score,
+                             .kills = inter_kills,
+                             .treasure = inter_treasure,
+                             .secrets = inter_secrets,
+                             /* The world ran on for exit_timer - 1 tics after
+                                the exit was reached. */
+                             .seconds = (int)((leveltime - (unsigned)(exit_timer - 1)) / GAME_TICK_HZ) };
+            inter_record = !player.stats.cheated && scores_submit(level, &run);
             carried = player.stats;
             /* A weapon being switched to counts as the one in hand. */
             if (player.pendingweapon != WP_NONE)
@@ -1139,6 +1157,8 @@ static void draw_intermission(void)
     snprintf(buf, sizeof buf, T(TXT_INTER_NEXT), level + 1);
     font_draw_centered(FONT_SMALL, 128, buf, TINT_DEFAULT);
     draw_heading(140, level_names[level], TINT_CHROME);
+    if (inter_record && scene_tick / 12 % 2 == 0)
+        font_draw_centered(FONT_SMALL, 163, T(TXT_INTER_RECORD), TINT_GOLD);
     draw_prompt(176);
 }
 
@@ -1317,7 +1337,7 @@ static void layout(void)
 void game_draw(void)
 {
     layout();
-    const gfx_color *palette = menu_fullscreen()    ? game_palette
+    const gfx_color *palette = menu_fullscreen()    ? menu_palette(game_palette)
                              : scene == SCENE_TITLE ? title.palette
                              : scene == SCENE_WIN   ? win.palette
                                                     : game_palette;

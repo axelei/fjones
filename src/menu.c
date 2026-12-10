@@ -1,3 +1,5 @@
+#include "game.h"
+#include "scores.h"
 #include "menu.h"
 #include "music.h"
 #include "sound.h"
@@ -26,11 +28,11 @@ enum { COL_PANEL = 13 * 16 + 2 };
 
 typedef enum {
     M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONTROLS, M_CONFIRM_NEW,
-    M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD
+    M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD, M_SCORES
 } menu_state;
 
 typedef enum {
-    ITEM_RESUME, ITEM_NEW, ITEM_LOAD, ITEM_SAVE, ITEM_OPTIONS, ITEM_HELP, ITEM_STORY, ITEM_QUIT
+    ITEM_RESUME, ITEM_NEW, ITEM_LOAD, ITEM_SAVE, ITEM_OPTIONS, ITEM_HELP, ITEM_STORY, ITEM_SCORES, ITEM_QUIT
 } item_id;
 
 typedef enum {
@@ -43,7 +45,7 @@ typedef enum {
 } option_id;
 
 static menu_state state;
-static item_id items[8];
+static item_id items[9];
 static int numitems, item;
 static option_id options[NUM_OPTIONS];
 static int numoptions, option;
@@ -72,12 +74,16 @@ static int held[KEY_COUNT];
 static const bool *pressed_keys, *down_keys;
 
 static image skull;
+static image monitor; /* behind the high scores */
+static int score_sel, score_top; /* the level picked there, the first shown */
+#define SCORE_ROWS 9
 /* For the palette showing: darker versions of each color, and the
    skull's colors. */
 static gfx_color mapped_palette[256];
 static bool mapped;
 static uint8_t dim[256], skull_map[256];
 static uint8_t col_light, col_dark;
+static uint8_t col_bar; /* behind the picked row of the high scores */
 
 /* --- text files -------------------------------------------------------------------- */
 
@@ -126,6 +132,7 @@ void menu_reload_texts(void)
 void menu_shutdown(void)
 {
     image_free(&skull);
+    image_free(&monitor);
     free(story);
     free(help);
     story = help = NULL;
@@ -140,7 +147,12 @@ bool menu_active(void)
 
 bool menu_fullscreen(void)
 {
-    return state == M_TEXT;
+    return state == M_TEXT || state == M_SCORES;
+}
+
+const gfx_color *menu_palette(const gfx_color *game)
+{
+    return state == M_SCORES ? monitor.palette : game;
 }
 
 void menu_open(void)
@@ -155,14 +167,33 @@ void menu_open(void)
     items[numitems++] = ITEM_OPTIONS;
     items[numitems++] = ITEM_HELP;
     items[numitems++] = ITEM_STORY;
+    items[numitems++] = ITEM_SCORES;
     items[numitems++] = ITEM_QUIT;
     item = 0;
     state = M_MAIN;
     memset(held, 0, sizeof held);
 }
 
+/* The monitor's picture is only in memory while the high scores are up
+   (the DOS build has little to spare in the bigger levels). */
+static void open_scores(void)
+{
+    if (image_load("gfx/scores.img", &monitor))
+        return;
+    score_sel = score_top = 0;
+    state = M_SCORES;
+}
+
+static void close_scores(void)
+{
+    image_free(&monitor);
+    state = M_MAIN;
+}
+
 void menu_close(void)
 {
+    if (state == M_SCORES)
+        close_scores();
     state = M_CLOSED;
 }
 
@@ -556,6 +587,9 @@ static void choose_item(void)
     case ITEM_STORY:
         open_page(TXT_MENU_STORY, story);
         break;
+    case ITEM_SCORES:
+        open_scores();
+        break;
     case ITEM_QUIT:
         /* Any of the others, by the clock: never the same twice running. */
         quit_message = (quit_message + 1 + (int)(plat_ticks_ms() % (QUIT_MESSAGES - 1))) % QUIT_MESSAGES;
@@ -696,6 +730,29 @@ static void update_state(const bool *pressed, const bool *down)
         if (accept())
             game_new_game(skill_sel);
         break;
+    case M_SCORES:
+        if (pressed[KEY_ESCAPE] || pressed[KEY_ENTER]) {
+            close_scores();
+            break;
+        }
+        if (hit(KEY_UP))
+            score_sel--;
+        if (hit(KEY_DOWN))
+            score_sel++;
+        if (hit(KEY_PGUP))
+            score_sel -= SCORE_ROWS;
+        if (hit(KEY_PGDN) || pressed[KEY_SPACE])
+            score_sel += SCORE_ROWS;
+        if (pressed[KEY_HOME])
+            score_sel = 0;
+        if (pressed[KEY_END])
+            score_sel = NUM_LEVELS - 1;
+        score_sel = score_sel < 0 ? 0 : score_sel >= NUM_LEVELS ? NUM_LEVELS - 1 : score_sel;
+        if (score_top > score_sel)
+            score_top = score_sel;
+        if (score_top < score_sel - SCORE_ROWS + 1)
+            score_top = score_sel - SCORE_ROWS + 1;
+        break;
     case M_TEXT: {
         int line = font_line_height(FONT_SMALL);
         int page = 10 * line;
@@ -755,6 +812,7 @@ static void map_palette(const gfx_color *pal)
         skull_map[i] = (uint8_t)nearest(pal, skull.palette[i].r, skull.palette[i].g,
                                         skull.palette[i].b);
     col_light = (uint8_t)nearest(pal, 200, 200, 200);
+    col_bar = (uint8_t)nearest(pal, 40, 70, 96);
     col_dark = (uint8_t)nearest(pal, 60, 60, 60);
 }
 
@@ -780,7 +838,7 @@ static text_id item_text(item_id id)
 {
     static const text_id texts[] = {
         TXT_MENU_RESUME, TXT_MENU_NEW, TXT_MENU_LOAD, TXT_MENU_SAVE,
-        TXT_MENU_OPTIONS, TXT_MENU_HELP, TXT_MENU_STORY, TXT_MENU_QUIT
+        TXT_MENU_OPTIONS, TXT_MENU_HELP, TXT_MENU_STORY, TXT_MENU_SCORES, TXT_MENU_QUIT
     };
     return texts[id];
 }
@@ -801,12 +859,14 @@ static void draw_main(void)
             width = w;
     }
     int cap = font_cap_height(FONT_MEDIUM);
-    int height = numitems * ITEM_STEP;
+    /* A long list closes up, to stay under the logo. */
+    int step = numitems > 7 ? ITEM_STEP - 2 : ITEM_STEP;
+    int height = numitems * step;
     int x = (SCREEN_W - width) / 2 + 12;
     int y = SCREEN_H - height - 12; /* low, under the logo on the title */
     dim_box(x - 36, y - 8, width + 52, height + 12);
     for (int i = 0; i < numitems; i++) {
-        int iy = y + i * ITEM_STEP;
+        int iy = y + i * step;
         bool off = items[i] == ITEM_SAVE && !game_can_save();
         tint_id tint = off ? TINT_GRAY : i == item ? TINT_GOLD : TINT_CHROME;
         font_draw(FONT_MEDIUM, x, iy, T(item_text(items[i])), tint);
@@ -1135,6 +1195,68 @@ static void draw_page(void)
     font_draw_centered(FONT_SMALL, 189, T(TXT_MENU_TEXT_HINT), TINT_GRAY);
 }
 
+/* Text ending at x. */
+static void draw_right(int x, int y, const char *text, tint_id tint)
+{
+    font_draw(FONT_SMALL, x - font_width(FONT_SMALL, text), y, text, tint);
+}
+
+/* The high scores, on the glass of the arcade monitor: a row for each
+   level, SCORE_ROWS at a time. */
+static void draw_scores(void)
+{
+    /* Where the columns end. */
+    enum { C_LEVEL = 68, C_SCORE = 120, C_KILLS = 156, C_TREASURE = 193, C_SECRETS = 229,
+           C_TIME = 270, HEAD_Y = 49, ROW_Y = 62, ROW_H = 10 };
+    static const text_id heads[] = { TXT_SCORES_LEVEL, TXT_SCORES_SCORE, TXT_SCORES_KILLS,
+                                     TXT_SCORES_TREASURE, TXT_SCORES_SECRETS, TXT_SCORES_TIME };
+    static const int columns[] = { C_LEVEL, C_SCORE, C_KILLS, C_TREASURE, C_SECRETS, C_TIME };
+
+    gfx_clear((uint8_t)nearest(monitor.palette, 0, 0, 0));
+    gfx_blit((SCREEN_W - monitor.width) / 2, (SCREEN_H - monitor.height) / 2, monitor.width,
+             monitor.height, monitor.pixels);
+    font_draw_centered(FONT_MEDIUM, 27, T(TXT_MENU_SCORES), TINT_GOLD);
+    for (int c = 0; c < 6; c++)
+        draw_right(columns[c], HEAD_Y, T(heads[c]), TINT_RED);
+
+    for (int i = 0; i < SCORE_ROWS; i++) {
+        int n = score_top + i + 1, y = ROW_Y + i * ROW_H;
+        const record_t *r = scores_get(n);
+        bool sel = n - 1 == score_sel;
+        tint_id tint = sel ? TINT_GOLD : r->done ? TINT_CHROME : TINT_GRAY;
+        char buf[24];
+        if (sel)
+            fill_box(48, y - 2, 224, ROW_H, col_bar);
+        snprintf(buf, sizeof buf, "%02d", n);
+        draw_right(C_LEVEL, y, buf, tint);
+        if (!r->done) {
+            for (int c = 1; c < 6; c++)
+                draw_right(columns[c], y, "-", tint);
+            continue;
+        }
+        snprintf(buf, sizeof buf, "%ld", r->score);
+        draw_right(C_SCORE, y, buf, tint);
+        const int percent[] = { r->kills, r->treasure, r->secrets };
+        for (int c = 0; c < 3; c++) {
+            snprintf(buf, sizeof buf, "%d%%", percent[c]);
+            draw_right(columns[2 + c], y, buf, tint);
+        }
+        snprintf(buf, sizeof buf, "%d:%02d", r->seconds / 60, r->seconds % 60);
+        draw_right(C_TIME, y, buf, tint);
+    }
+    /* Scroll bar: which of the levels these are. */
+    int track = SCORE_ROWS * ROW_H;
+    int thumb = track * SCORE_ROWS / NUM_LEVELS;
+    fill_box(273, ROW_Y - 2, 3, track, col_dark);
+    fill_box(273, ROW_Y - 2 + (track - thumb) * score_top / (NUM_LEVELS - SCORE_ROWS), 3, thumb,
+             col_light);
+    /* The picked level's name, once it has been finished. */
+    font_draw_centered(FONT_SMALL, 155,
+                       scores_get(score_sel + 1)->done ? game_level_title(score_sel + 1) : "???",
+                       TINT_GOLD);
+    font_draw_centered(FONT_SMALL, 166, T(TXT_SCORES_HINT), TINT_GRAY);
+}
+
 void menu_draw(const gfx_color *palette)
 {
     if (state == M_CLOSED)
@@ -1169,6 +1291,9 @@ void menu_draw(const gfx_color *palette)
         break;
     case M_TEXT:
         draw_page();
+        break;
+    case M_SCORES:
+        draw_scores();
         break;
     case M_CLOSED:
         break;

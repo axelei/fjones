@@ -26,6 +26,7 @@ add_executable(fjones
     src/platform/mus_${FJ_PLATFORM}.c
     src/sound.c
     src/frankie.c
+    src/scores.c
     src/platform/snd_${FJ_PLATFORM}.c
     src/font8x8.c
     src/pak.c

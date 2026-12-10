@@ -15,6 +15,7 @@
  *            sensitivity, invert, crosshair) and language
  *   help, story   a page of text that scrolls (text/help.txt and
  *            text/story.txt, translatable)
+ *   high scores   the best of each level (scores.h), on an arcade monitor
  *
  * The menu calls back into the game (game.c) for what it can't do itself.
  */
@@ -40,8 +41,12 @@ void menu_close(void);
 void menu_quick_save(void);
 bool menu_quick_load(void);
 bool menu_active(void);
-/* A page of text is up: it covers the whole screen, in the game palette. */
+/* A page of text or the high scores are up: they cover the whole screen,
+   in menu_palette(). */
 bool menu_fullscreen(void);
+/* The palette of that screen: the high scores have their picture's own,
+   the rest use `game`. */
+const gfx_color *menu_palette(const gfx_color *game);
 /* One tic of input: keys pressed this tic and keys held. */
 void menu_update(const bool *pressed, const bool *down);
 /* Draws the menu over the screen, which shows `palette`. */
@@ -56,6 +61,8 @@ bool game_in_level(void);
 bool game_can_save(void);
 /* The current level's name, the suggested name of a save. */
 const char *game_level_name(void);
+/* The name of level n (1..NUM_LEVELS). */
+const char *game_level_title(int n);
 /* File of a save slot (0..SAVE_SLOTS-1, or AUTO_SLOT). */
 void game_save_path(int slot, char *buf, size_t size);
 /* Starts a new game at this difficulty (skill_t, play.h). */

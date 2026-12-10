@@ -121,8 +121,8 @@ score, and the weapons and keycards carried.
 ## Menus and saved games
 
 Esc (or Enter on the title screen) opens the menu: Resume (in a game), New
-game, Load game, Save game, Options, Help, Story, Quit. Up/Down and Enter
-choose, Esc goes back.
+game, Load game, Save game, Options, Help, Story, High scores, Quit.
+Up/Down and Enter choose, Esc goes back.
 
 - **New game**: asks for a **difficulty** first, with a few lines on what
   each does. A saved game remembers it. Against normal (every monster, as
@@ -149,6 +149,11 @@ choose, Esc goes back.
   They are kept in `FJONES.CFG`.
 - **Help** and **Story** are pages of text that scroll (Up/Down,
   PgUp/PgDn, Home/End).
+- **High scores**: on an arcade monitor, the best of each of the 32 levels:
+  points made in it, enemies killed, treasure and secrets found, and the
+  fastest time. Each is a record of its own, updated whenever a finished
+  level beats it (the screen between levels says so). A game where a cheat
+  was used sets none. Scrolls with Up/Down, PgUp/PgDn, Home/End.
 - **Quit** asks with one of 16 taunts, as Doom did (`quit.01`-`quit.16`
   in the language files); Enter quits, Esc stays.
 - **Controls**: always run, mouse on or off, mouse look, sensitivity (1-10),
@@ -190,7 +195,8 @@ VESA modes use the linear framebuffer when the card offers one, otherwise
 
 ### Saved games and settings
 
-Saves (`FJSAVE0.SAV`..`FJSAVE5.SAV`, `FJAUTO.SAV`) and `FJONES.CFG` go in
+Saves (`FJSAVE0.SAV`..`FJSAVE5.SAV`, `FJAUTO.SAV`), the high scores
+(`FJSCORES.DAT`) and `FJONES.CFG` go in
 the user's data folder (`%APPDATA%\Frankie Jones 3D` on Windows,
 `~/.local/share/Frankie Jones 3D` on Linux,
 `~/Library/Application Support/Frankie Jones 3D` on macOS), and next to
@@ -306,7 +312,9 @@ src/
   frankie.c       when Frankie speaks, and which line
   game.c          title, levels, intermission and win screens, input,
                   settings, the saves behind the menu
-  menu.c          main menu, load/save slots, options, help and story pages
+  menu.c          main menu, load/save slots, options, help and story pages,
+                  high scores
+  scores.c        the best of each level, kept in a file
   gfx.c           320x200 8-bit framebuffer + 256-color palette, 8x8 text
   font.c          small and medium fonts: UTF-8/Latin-1 text, tints, wrapping
   font8x8.c       public-domain 8x8 font (debug output only)

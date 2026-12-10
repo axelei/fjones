@@ -638,6 +638,39 @@ def build_ending():
     write_indexed(DATA / "gfx" / "win.png", pic.w, 200, palette, indices)
 
 
+# The glass of the arcade monitor in art/scores/crt.png, which gets scanlines.
+CRT_GLASS = (42, 18, 278, 181)
+
+
+def build_scores():
+    """art/scores/crt.png (320x200, an arcade monitor from PixelLab) becomes
+    the high score screen's background, gfx/scores.png, with scanlines across
+    its glass and a palette of its own: half the picture's colors, half
+    taken from the game's, so the text over it has its golds and reds."""
+    pic = Pic.load(ART / "scores" / "crt.png")
+    x0, y0, x1, y1 = CRT_GLASS
+    colors = []
+    for y in range(pic.h):
+        for x in range(pic.w):
+            c = pic.get(x, y)[:3]
+            if y % 2 and x0 <= x < x1 and y0 <= y < y1:
+                c = tuple(v * 3 // 4 for v in c)
+            colors.append(c)
+    game = (DATA / "palette.pal").read_bytes()
+    palette = ([(0, 0, 0)] + median_cut(colors, 127)
+               + median_cut([tuple(game[i:i + 3]) for i in range(0, 768, 3)], 128))
+    cache = {}
+
+    def nearest(c):
+        if c not in cache:
+            cache[c] = min(range(len(palette)), key=lambda i: (
+                2 * (palette[i][0] - c[0]) ** 2 + 4 * (palette[i][1] - c[1]) ** 2
+                + 3 * (palette[i][2] - c[2]) ** 2))
+        return cache[c]
+
+    write_indexed(DATA / "gfx" / "scores.png", pic.w, pic.h, palette, [nearest(c) for c in colors])
+
+
 # --- skies ------------------------------------------------------------------------
 
 SKY_W, SKY_H = 256, 128  # 256 texels are a quarter turn: it repeats 4 times
@@ -908,6 +941,7 @@ def main():
     monsters = build_monsters()
     logos = build_title()
     build_ending()
+    build_scores()
     skies = build_skies()
     switches = build_switches()
     decals = build_decals()
