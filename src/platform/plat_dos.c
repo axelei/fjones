@@ -23,6 +23,7 @@
 #include <string.h>
 #include <sys/movedata.h>
 #include <time.h>
+#include <unistd.h>
 
 /* Lock all program memory so the interrupt handler can never page fault. */
 int _crt0_startup_flags = _CRT0_FLAG_LOCK_MEMORY;
@@ -469,6 +470,17 @@ bool plat_init(const char *title)
 
     uclock(); /* the first call reprograms the PIT; do it before timing starts */
     return true;
+}
+
+bool plat_has_keyboard(void)
+{
+    return true;
+}
+
+void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
+{
+    *used_kb = (unsigned long)sbrk(0) / 1024; /* the heap's top: it only grows */
+    *free_kb = (unsigned long)(_go32_dpmi_remaining_physical_memory() / 1024);
 }
 
 void plat_shutdown(void)

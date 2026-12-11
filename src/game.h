@@ -27,6 +27,10 @@ const char *game_error(void);
    frames, and appends the time per frame to the file at `path`. Call
    instead of the game loop, after plat_init. */
 void game_bench(int res, int detail, int skill, int frames, const char *path);
+/* Plays through every level for the tests (tools/test_game.py): loads each, draws it from
+   `positions` places, runs `tics` tics asleep and awake, saves and loads it, and logs
+   one line each to `path` (and "testlevels: PASS" or "FAIL ..." last). 0 if all passed. */
+int game_test_levels(int res, int detail, int skill, int positions, int tics, const char *path);
 /* A line about what the game is doing, for a crash report. */
 void game_describe(char *buf, size_t size);
 /* Loads every level, to see that they are all sound: NULL, or what is wrong. */

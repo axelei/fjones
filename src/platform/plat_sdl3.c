@@ -873,6 +873,12 @@ const char *plat_save_dir(void)
 #endif
     static char dir[512];
     if (!dir[0]) {
+        /* FJ_SAVE_DIR: the tests keep their saves and logs apart from the player's. */
+        const char *own = SDL_getenv("FJ_SAVE_DIR");
+        if (own && own[0]) {
+            SDL_snprintf(dir, sizeof dir, "%s%s", own, own[SDL_strlen(own) - 1] == '/' || own[SDL_strlen(own) - 1] == '\\' ? "" : "/");
+            return dir;
+        }
         char *pref = SDL_GetPrefPath(NULL, "Frankie Jones 3D");
         SDL_strlcpy(dir, pref ? pref : plat_base_dir(), sizeof dir);
         SDL_free(pref);
@@ -895,7 +901,30 @@ const char *plat_language(void)
 void plat_error(const char *message)
 {
     SDL_Log("%s", message);
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Frankie Jones 3D", message, NULL);
+    /* A test run (tools/test_game.py) has no one to click the box away. */
+    if (!SDL_getenv("FJ_TEST"))
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Frankie Jones 3D", message, NULL);
+}
+
+#ifdef _WIN32
+unsigned long mem_win_private_kb(void); /* mem_win.c: windows.h stays out of this file */
+#endif
+
+bool plat_has_keyboard(void)
+{
+#if defined(__PSP__) || defined(__vita__) || defined(__3DS__) || defined(__ANDROID__)
+    return false;
+#else
+    return true;
+#endif
+}
+
+void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
+{
+    *used_kb = *free_kb = 0;
+#ifdef _WIN32
+    *used_kb = mem_win_private_kb();
+#endif
 }
 
 void plat_goodbye(const char *thanks, const char *credits)

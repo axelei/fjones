@@ -120,8 +120,10 @@ static void report(const EXCEPTION_POINTERS *e)
     ReleaseCapture();
     while (ShowCursor(TRUE) < 0)
         ;
-    MessageBoxW(NULL, message, L"Frankie Jones 3D",
-                MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
+    /* A test run (tools/test_game.py) has no one to click the box away. */
+    if (!GetEnvironmentVariableW(L"FJ_TEST", NULL, 0))
+        MessageBoxW(NULL, message, L"Frankie Jones 3D",
+                    MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
 }
 
 static LONG WINAPI on_unhandled(EXCEPTION_POINTERS *e)

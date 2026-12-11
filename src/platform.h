@@ -167,8 +167,14 @@ void plat_set_palette(const gfx_color palette[256]);
    the backend supports it and plat_set_vsync hasn't said not to. */
 void plat_present(const uint8_t *framebuffer, int w, int h);
 void plat_set_vsync(bool on);
+/* The memory the program holds (KB; for the tests) and, where it is known, the
+   memory the machine has left (else 0). */
+void plat_memory(unsigned long *used_kb, unsigned long *free_kb);
 /* A second screen (the 3DS's lower one): its size, if there is one. */
 bool plat_second_screen(int *w, int *h);
+/* A keyboard to type with (not on the handhelds and phones): else a save gets
+   its name without asking. */
+bool plat_has_keyboard(void);
 /* Shows a w x h indexed picture on it, through a palette. */
 void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_color palette[256]);
 /* Gives the time away for about this long. */

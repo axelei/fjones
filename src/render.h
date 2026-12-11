@@ -85,6 +85,8 @@ extern bool r_hide_blood;
    (the picture then glitches a little instead of failing): the benchmark
    reports them, and a level should keep them at 0. */
 extern int r_overflow_planes, r_overflow_segs, r_overflow_sprites;
+/* The most visplanes and drawsegs a frame has used (the tests look at them). */
+extern int r_peak_planes, r_peak_segs;
 /* Frees textures, flats and sprites (e.g. between levels). */
 void r_free_resources(void);
 

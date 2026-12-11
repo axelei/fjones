@@ -12,7 +12,11 @@ extern unsigned leveltime;
 #include <stdlib.h>
 #include <string.h>
 
-#define MAXVISPLANES 192
+/* The planes' column arrays (a plane's top and bottom for each screen column) are
+   made when a view first needs that many planes, so a level that never sees a
+   view with a lot of them doesn't pay for them (on DOS the 320 planes would
+   take 500 KB). If memory runs out, the extra planes overflow as above. */
+#define MAXVISPLANES 384
 
 visplane_t *floorplane, *ceilingplane;
 VIEW_TABLE(int16_t, floorclip, R_MAX_W);
@@ -21,8 +25,8 @@ int16_t *openings, *lastopening;
 int maxopenings;
 
 int r_overflow_planes, r_overflow_segs, r_overflow_sprites;
+int r_peak_planes, r_peak_segs;
 static visplane_t visplanes[MAXVISPLANES], *lastvisplane;
-static uint16_t *plane_rows; /* the visplanes' top and bottom arrays */
 static VIEW_TABLE(int, spanstart, R_MAX_H);
 
 /* Per-row cache: rows at the same plane height share distance and steps. */
@@ -37,19 +41,17 @@ bool r_plane_resize(int w, int h)
     /* The big ones (planes, openings) are allocated everywhere: 800 wide
        they would take over 500 KB that 320x200 doesn't need. */
     free(openings);
-    free(plane_rows);
+    for (int i = 0; i < MAXVISPLANES; i++) {
+        free(visplanes[i].top); /* top and bottom are one block */
+        visplanes[i].top = visplanes[i].bottom = NULL;
+    }
     planewidth = w + 2;
     maxopenings = w * 64;
     openings = calloc((size_t)maxopenings, sizeof *openings);
-    plane_rows = calloc((size_t)2 * planewidth * MAXVISPLANES, sizeof *plane_rows);
-    if (!openings || !plane_rows || !TABLE_SIZE(floorclip, w) || !TABLE_SIZE(ceilingclip, w) ||
+    if (!openings || !TABLE_SIZE(floorclip, w) || !TABLE_SIZE(ceilingclip, w) ||
         !TABLE_SIZE(spanstart, h) || !TABLE_SIZE(cachedheight, h) ||
         !TABLE_SIZE(cacheddistance, h) || !TABLE_SIZE(cachedxstep, h) || !TABLE_SIZE(cachedystep, h))
         return false;
-    for (int i = 0; i < MAXVISPLANES; i++) {
-        visplanes[i].top = plane_rows + (size_t)2 * i * planewidth;
-        visplanes[i].bottom = visplanes[i].top + planewidth;
-    }
     return true;
 }
 
@@ -80,7 +82,18 @@ static visplane_t *new_plane(fixed_t height, int picnum, int lightlevel, fixed_t
         r_overflow_planes++;
         return lastvisplane - 1; /* out of planes: reuse the last (glitches, no crash) */
     }
-    visplane_t *pl = lastvisplane++;
+    visplane_t *pl = lastvisplane;
+    if (!pl->top) {
+        pl->top = calloc((size_t)2 * planewidth, sizeof *pl->top); /* zeros, as before */
+        if (!pl->top) {
+            r_overflow_planes++;
+            return lastvisplane - 1;
+        }
+        pl->bottom = pl->top + planewidth;
+    }
+    lastvisplane++;
+    if (lastvisplane - visplanes > r_peak_planes)
+        r_peak_planes = (int)(lastvisplane - visplanes);
     pl->height = height;
     pl->picnum = picnum;
     pl->lightlevel = lightlevel;

@@ -239,6 +239,8 @@ void r_store_wall_range(int start, int stop)
         return;
     }
 
+    if (ds_p - drawsegs + 1 > r_peak_segs)
+        r_peak_segs = (int)(ds_p - drawsegs + 1);
     const side_t *sidedef = curline->sidedef;
     const line_t *linedef = curline->linedef;
     curline->linedef->flags |= ML_MAPPED; /* on screen: now on the map */

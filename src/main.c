@@ -110,6 +110,7 @@ int main(int argc, char *argv[])
        for it; -skill N the difficulty (0 easy, 1 normal, 2 hard). */
     int bench = 0, res = -1, detail = -1, skill = 1;
     bool checkmaps = false;
+    int testlevels = 0, positions = 40, tics = 350; /* -testlevels [places [tics]] */
 #ifdef FJ_ASM
     /* -noasm draws with the C loops; -drawtest compares them with the
        assembly ones and quits. */
@@ -127,7 +128,13 @@ int main(int argc, char *argv[])
         else if (strcmp(argv[i], "-drawtest") == 0)
             drawtest = true;
 #endif
-        else if (strcmp(argv[i], "-bench") == 0)
+        else if (strcmp(argv[i], "-testlevels") == 0) {
+            testlevels = 1;
+            if (next && atoi(next) > 0)
+                positions = atoi(next);
+            if (next && i + 2 < argc && atoi(argv[i + 2]) > 0)
+                tics = atoi(argv[i + 2]);
+        } else if (strcmp(argv[i], "-bench") == 0)
             bench = next && atoi(next) > 0 ? atoi(next) : 140;
         else if (strcmp(argv[i], "-res") == 0 && next)
             res = atoi(next);
@@ -168,7 +175,7 @@ int main(int argc, char *argv[])
     /* The developer runs play their music with TinySoundFont, never the
        system's MIDI synth: it goes through SDL's audio, so a test that sets
        SDL_AUDIO_DRIVER=dummy is silent. Not saved to the settings. */
-    bool developer_run = bench || checkmaps;
+    bool developer_run = bench || checkmaps || testlevels;
 #ifdef FJ_ASM
     developer_run = developer_run || drawtest;
 #endif
@@ -206,6 +213,16 @@ int main(int argc, char *argv[])
         game_shutdown();
         pak_close();
         return bad ? 1 : 0;
+    }
+
+    if (testlevels) {
+        char path[512];
+        snprintf(path, sizeof path, "%sFJTEST.TXT", plat_save_dir());
+        int bad = game_test_levels(res, detail, skill, positions, tics, path);
+        plat_shutdown();
+        game_shutdown();
+        pak_close();
+        return bad;
     }
 
     if (bench) {

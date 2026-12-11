@@ -123,7 +123,13 @@ typedef struct {
 #define MASKED_DONE INT16_MIN
 #define SIL_BOTTOM 1
 #define SIL_TOP    2
-#define MAXDRAWSEGS 512
+/* Level 27 seen across its open water needs 700 at 320 wide and more at 640. DOS has
+   no memory to spare and mostly runs small. */
+#ifdef __DJGPP__
+#define MAXDRAWSEGS 768
+#else
+#define MAXDRAWSEGS 1280
+#endif
 extern drawseg_t drawsegs[MAXDRAWSEGS], *ds_p;
 extern seg_t *curline;
 extern sector_t *frontsector, *backsector;

@@ -4,6 +4,7 @@
 #include "padicons.h"
 
 #include <math.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -689,6 +690,11 @@ bool game_can_save(void)
     return scene == SCENE_PLAY && !player.dead && !exit_timer;
 }
 
+int game_level_number(void)
+{
+    return level >= 1 ? level : 0;
+}
+
 const char *game_level_name(void)
 {
     return level >= 1 ? level_names[level - 1] : "";
@@ -1370,6 +1376,165 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
     }
 }
 
+/* One line of the tests' log, written at once so a crash leaves what came before. */
+static void test_log(const char *path, const char *format, ...)
+{
+    FILE *f = fopen(path, "a");
+    if (!f)
+        return;
+    va_list args;
+    va_start(args, format);
+    vfprintf(f, format, args);
+    va_end(args);
+    fclose(f);
+}
+
+/* Moves the player to the middle of subsector i, looking at `angle`. */
+static void test_place(int i, angle_t angle)
+{
+    const subsector_t *ss = &subsectors[i];
+    long long x = 0, y = 0;
+    for (int k = 0; k < ss->numlines; k++) {
+        x += segs[ss->firstline + k].v1->x;
+        y += segs[ss->firstline + k].v1->y;
+    }
+    if (ss->numlines > 0) {
+        x /= ss->numlines;
+        y /= ss->numlines;
+    }
+    p_unset_thing_position(player.mo);
+    player.mo->x = (fixed_t)x;
+    player.mo->y = (fixed_t)y;
+    player.mo->angle = angle;
+    p_set_thing_position(player.mo);
+    player.mo->z = ss->sector->floorheight;
+    player.viewz = player.mo->z + 41 * FRACUNIT;
+}
+
+int game_test_levels(int res, int detail, int skill, int positions, int tics, const char *path)
+{
+    if (res >= 0 && res < NUM_RES)
+        settings.resolution = res;
+    if (detail >= 0 && detail < DETAIL_COUNT)
+        settings.detail = detail;
+    r_set_detail(settings.detail);
+    settings.show_fps = false;
+    settings.music_volume = 0; /* a test makes no sound */
+    settings.sound_on = false;
+    game_update(); /* sets up the screen */
+    p_skill = skill >= 0 && skill < NUM_SKILLS ? skill : SKILL_NORMAL;
+
+    int failures = 0, first_used = 0;
+    unsigned long used, spare, last_used = 0, min_spare = 0;
+    char save[512];
+    game_save_path(SAVE_SLOTS - 1, save, sizeof save); /* the last slot: in the test's own folder */
+    plat_memory(&used, &spare);
+    test_log(path, "testlevels: start, %dx%d detail %d, %d positions, %d tics, memory %lu KB (%lu KB free)\n",
+             gfx_width, gfx_height, (int)settings.detail, positions, tics, used, spare);
+    min_spare = spare;
+
+    for (int n = 1; n <= NUM_LEVELS; n++) {
+        const char *problem = NULL;
+        scene = SCENE_PLAY;
+        leaving = false;
+        fade = FADE_TICKS;
+        next_level = n;
+        new_game = true;
+        if ((problem = start_level()) != NULL) {
+            test_log(path, "level %02d: FAIL loading: %s\n", n, problem);
+            failures++;
+            continue;
+        }
+        player.stats.health = 1000000;
+        plat_memory(&used, &spare);
+        size_t zone_size, zone_spilled;
+        zone_stats(&zone_size, &zone_spilled);
+        test_log(path, "level %02d: %d sectors, %d lines, %d subsectors, %d things; loaded, memory %lu KB (%lu KB free), "
+                       "zone %lu KB, %lu KB outside it\n",
+                 n, numsectors, numlines, numsubsectors, count_things(), used, spare,
+                 (unsigned long)(zone_size / 1024), (unsigned long)(zone_spilled / 1024));
+        if (spare && (!min_spare || spare < min_spare))
+            min_spare = spare;
+
+        /* Drawn from places all over the level, two ways round each. */
+        int planes = r_overflow_planes, segs_over = r_overflow_segs, sprites = r_overflow_sprites;
+        int frames = 0, bad_views = 0;
+        for (int p = 0; p < positions && numsubsectors > 0; p++) {
+            int i = (int)((long long)p * numsubsectors / positions);
+            for (int turn = 0; turn < 2; turn++) {
+                test_place(i, (angle_t)((unsigned)p * 0x13579BDFu + (unsigned)turn * 0x80000000u));
+                int before = r_overflow_planes + r_overflow_segs + r_overflow_sprites;
+                game_draw();
+                plat_present(gfx_framebuffer, gfx_width, gfx_height);
+                frames++;
+                if (r_overflow_planes + r_overflow_segs + r_overflow_sprites != before && bad_views++ < 5)
+                    test_log(path, "level %02d:   overflow seen from subsector %d at %d,%d facing %u (sector %d)\n", n, i,
+                             (int)(player.mo->x >> FRACBITS), (int)(player.mo->y >> FRACBITS),
+                             (unsigned)(player.mo->angle >> 24), (int)(subsectors[i].sector - sectors));
+            }
+        }
+        test_log(path, "level %02d:   drew %d frames, overflows (planes/segs/sprites) %d/%d/%d, at most %d planes and %d segs in a frame\n", n,
+                 frames, r_overflow_planes - planes, r_overflow_segs - segs_over,
+                 r_overflow_sprites - sprites, r_peak_planes, r_peak_segs);
+        r_peak_planes = r_peak_segs = 0;
+
+        /* The world running: first as it starts, then with every monster after the player. */
+        ticcmd_t idle;
+        memset(&idle, 0, sizeof idle);
+        for (int t = 0; t < tics; t++) {
+            player.stats.health = 1000000;
+            p_ticker(&idle);
+        }
+        p_wake_all();
+        for (int t = 0; t < tics; t++) {
+            player.stats.health = 1000000;
+            p_ticker(&idle);
+        }
+        if (!player.mo) {
+            test_log(path, "level %02d: FAIL the player is gone after %d tics\n", n, 2 * tics);
+            failures++;
+            continue;
+        }
+        int things = count_things();
+        fixed_t px = player.mo->x, py = player.mo->y;
+        int health = player.stats.health;
+        test_log(path, "level %02d:   ran %d tics, %d things\n", n, 2 * tics, things);
+
+        /* Saved and loaded again: the same level, the same things, the same player. */
+        int saved_level;
+        player_stats_t entered;
+        if (!p_save_game(save, "test", n, &carried)) {
+            test_log(path, "level %02d: FAIL the game could not be saved\n", n);
+            failures++;
+        } else if ((problem = p_load_game(save, &saved_level, &entered)) != NULL) {
+            test_log(path, "level %02d: FAIL loading the save: %s\n", n, problem);
+            failures++;
+        } else if (saved_level != n || count_things() != things || player.mo->x != px ||
+                   player.mo->y != py || player.stats.health != health) {
+            test_log(path, "level %02d: FAIL the loaded game differs (level %d, %d things instead of %d)\n",
+                     n, saved_level, count_things(), things);
+            failures++;
+        } else {
+            test_log(path, "level %02d:   saved and loaded, the same\n", n);
+        }
+
+        /* Everything the level held, given back. */
+        p_free_level();
+        r_purge_level();
+        plat_memory(&used, &spare);
+        if (spare && (!min_spare || spare < min_spare))
+            min_spare = spare;
+        if (!first_used)
+            first_used = (int)used;
+        last_used = used;
+        test_log(path, "level %02d: freed, memory %lu KB (%lu KB free)\n", n, used, spare);
+    }
+    test_log(path, "testlevels: memory after freeing: %d KB after the first level, %lu KB after the last, "
+                   "least free %lu KB\n", first_used, last_used, min_spare);
+    test_log(path, failures ? "testlevels: FAIL (%d)\n" : "testlevels: PASS\n", failures);
+    return failures ? 1 : 0;
+}
+
 const char *game_error(void)
 {
     return fatal_error;
@@ -1714,7 +1879,8 @@ static const uint8_t *gamma_table(void)
    while playing, and the upper one the whole view. It is drawn twice a second:
    the map hardly changes, and the 3DS has little to spare. */
 #define SECOND_REFRESH_MS 500
-static uint8_t second_fb[SCREEN_W * 240];
+#define SECOND_MAX (SCREEN_W * 240)
+static uint8_t *second_fb; /* only where there is a second screen: DOS can't spare 75 KB */
 static int second_w, second_h;
 static bool second_blank;
 static uint32_t second_drawn;
@@ -1724,8 +1890,11 @@ static bool has_second(void)
     static int known = -1;
     if (known < 0) {
         int w = 0, h = 0;
-        known = plat_second_screen(&w, &h) && w > 0 && w <= SCREEN_W && h > 0 &&
-                w * h <= (int)sizeof second_fb;
+        known = plat_second_screen(&w, &h) && w > 0 && w <= SCREEN_W && h > 0 && w * h <= SECOND_MAX;
+        if (known) {
+            second_fb = calloc(1, SECOND_MAX);
+            known = second_fb != NULL;
+        }
         if (known) {
             second_w = w;
             second_h = h;
@@ -1740,7 +1909,7 @@ static void update_second(void)
         return;
     if (scene != SCENE_PLAY || !player.mo) {
         if (!second_blank) {
-            memset(second_fb, 0, sizeof second_fb);
+            memset(second_fb, 0, SECOND_MAX);
             plat_present_second(second_fb, second_w, second_h, game_palette);
             second_blank = true;
         }

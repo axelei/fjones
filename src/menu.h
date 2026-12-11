@@ -65,6 +65,7 @@ bool game_in_level(void);
 bool game_can_save(void);
 /* The current level's name, the suggested name of a save. */
 const char *game_level_name(void);
+int game_level_number(void); /* 0 when not playing */
 /* The name of level n (1..NUM_LEVELS). */
 const char *game_level_title(int n);
 /* File of a save slot (0..SAVE_SLOTS-1, or AUTO_SLOT). */

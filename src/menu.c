@@ -339,20 +339,36 @@ static void update_edit(void)
     }
 }
 
+/* The name a save is given: the level's number and name, and the time spent
+   on it ("27 Cave of Echoes 12:34"). The name is cut short if it doesn't fit. */
+static void default_desc(char *out)
+{
+    unsigned secs = leveltime / GAME_TICK_HZ;
+    char head[12], tail[16];
+    snprintf(head, sizeof head, "%d ", game_level_number());
+    snprintf(tail, sizeof tail, " %u:%02u", secs / 60, secs % 60);
+    const char *name = game_level_name();
+    size_t n = strlen(name);
+    for (;;) {
+        snprintf(out, SAVE_DESC_LEN, "%s%.*s%s", head, (int)n, name, tail);
+        if ((strlen(out) == strlen(head) + n + strlen(tail) && font_width(FONT_SMALL, out) <= 170) || n == 0)
+            break;
+        /* One character less, not half of a UTF-8 one. */
+        do
+            n--;
+        while (n > 0 && ((unsigned char)name[n] & 0xC0) == 0x80);
+    }
+}
+
 static void start_edit(void)
 {
-    const char *src = slot_used[slot] ? slot_desc[slot] : game_level_name();
-    snprintf(edit, sizeof edit, "%s", src);
-    /* Don't leave half a UTF-8 character at the end. */
-    size_t len = strlen(edit);
-    size_t i = len;
-    while (i > 0 && ((unsigned char)edit[i - 1] & 0xC0) == 0x80)
-        i--;
-    if (i > 0 && ((unsigned char)edit[i - 1] & 0x80)) {
-        unsigned char lead = (unsigned char)edit[i - 1];
-        size_t need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2;
-        if (len - (i - 1) < need)
-            edit[i - 1] = '\0';
+    default_desc(edit);
+    if (!plat_has_keyboard()) {
+        /* Nothing to type with: it is saved as it is. */
+        menu_close();
+        quick_slot = slot;
+        game_save(slot, edit);
+        return;
     }
     state = M_EDIT;
 }

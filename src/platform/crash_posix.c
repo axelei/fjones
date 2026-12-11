@@ -21,6 +21,7 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -129,7 +130,8 @@ static void on_signal(int sig, siginfo_t *info, void *context)
              logged ? "Sorry, the game has crashed (%s).\n\nThe details were written to:\n%s"
                     : "Sorry, the game has crashed (%s).\n\nThe details could not be written to:\n%s",
              signal_name(sig), log_path);
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Frankie Jones 3D", message, NULL);
+    if (!getenv("FJ_TEST")) /* a test run (tools/test_game.py) has no one to click it away */
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Frankie Jones 3D", message, NULL);
 #endif
     /* The handler was set to be used once: when it returns, the signal comes
        again and ends the program as it would have been ended (a core dump,
