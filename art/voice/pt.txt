@@ -1,0 +1,59 @@
+# O que o Frankie diz, em português do Brasil. Uma frase por linha: id: texto
+# (see en.txt for how this works)
+
+# Picking up a weapon for the first time
+shotgun: Diga olá para os dois canos.
+smg: Agora sim, estamos conversando. Rapidinho.
+launcher: Granadas. Minha linguagem do amor.
+plasma: Ai, mamãe. Vem pro Frankie.
+
+# Picking up a power-up
+berserk: Agora eu fiquei bravo de verdade!
+lifeforce: Me sinto novinho em folha.
+
+# Finding a secret
+secret1: Achou que ia esconder isso de mim?
+secret2: Na mosca.
+secret3: Safadinho. Gostei.
+
+# Three or more kills in quick succession
+spree1: Quem é o próximo?
+spree2: Limpeza no corredor três.
+spree3: Eu devia cobrar por cabeça.
+
+# Smashing the scenery
+smash1: Nunca fui com a cara dessa coisa.
+smash2: Põe na minha conta.
+smash3: Não aceito devolução.
+
+# Badly hurt
+hurt1: Já tive segundas-feiras piores.
+hurt2: Só um arranhão. Um bem grande.
+
+# Starting a level
+start1: Vamos acabar logo com isso. Tenho um encontro.
+start2: O Frankie chegou. Escondam os demônios.
+start3: Mais um dia, mais um pesadelo.
+start4: Toc, toc. É a dedetização.
+start5: Estou sentindo cheiro de encrenca. E de pizza velha.
+start6: Beleza, quem pediu a surra?
+start7: Esse lugar precisa de um decorador. Ou de uma bomba.
+start8: Não estou perdido. Estou explorando.
+start9: Sorriam, rapazes. O papai chegou.
+start10: Cinco minutinhos, no máximo. Depois, churrasco.
+
+# Finishing a level
+done1: Fácil demais.
+done2: É assim que se faz.
+done3: Próximo!
+done4: Eu deixaria gorjeta, mas o atendimento foi horrível.
+done5: Alguém aí que limpe essa bagunça.
+done6: Foi divertido. Nunca mais vamos repetir.
+done7: Um a menos. Meus pés estão me matando.
+done8: De nada.
+done9: Frankie um, demônios zero.
+done10: Agora, cadê o meu pagamento?
+
+# The final boss: seeing it, and killing it
+boss: Você é ainda mais feio do que eu imaginava.
+bossdead: E fica no chão.

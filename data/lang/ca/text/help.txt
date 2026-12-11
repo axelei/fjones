@@ -1,0 +1,48 @@
+TECLES
+
+Aquestes són les tecles amb què comences: OPCIONS, CONTROLS, TECLES les canvia.
+
+AMUNT / AVALL o W / S: caminar endavant i endarrere
+ESQUERRA / DRETA: girar
+A / D o , / .: passos laterals
+ALT + ESQUERRA / DRETA: passos laterals
+MAJÚS (mantenir): córrer, o caminar si CORRER SEMPRE és actiu
+CTRL: disparar
+ESPAI o E: obrir portes, agafar ascensors, usar interruptors i botons
+REPÀG / AVPÀG: mirar amunt i avall; FI: mirar endavant
+RATOLÍ: girar i mirar al voltant. El botó ESQUERRE dispara, el DRET obre i usa, el del MIG mira endavant
+1 a 6: ganivet, pistola, escopeta, subfusell, llançagranades, blàster de plasma
+RODETA DEL RATOLÍ: arma següent o anterior
+ESC: menú (el joc fa pausa)
+TAB: mapa (el joc fa pausa). LES FLETXES el mouen, W / S fan zoom, INICI et troba, FI ho mostra tot
+F5: canviar el nivell de detall
+F6: desar ràpid (la primera vegada tries una ranura)
+F9: carregar ràpid
+F12: mostrar o amagar la velocitat de imatges
+F11 o ALT + ENTER: pantalla completa o finestra (no a DOS)
+
+COMANDAMENT: la palanca esquerra mou, la dreta gira i mira. RT dispara, A obre i usa, LT corre, LB i RB canvien d'arma, BACK mostra el mapa i START obre el menú. Una palanca de joc en un PC amb DOS també funciona, quan COMANDAMENT està actiu a les opcions.
+
+OPCIONS, CONTROLS també té CORRER SEMPRE, el ratolí (actiu o no, mirar amunt i avall, sensibilitat, invertit) i el comandament. OPCIONS, JOC té l'autoapuntat, el canvi a una arma recollida, el punt de mira i la sang. A DOS el ratolí necessita el seu controlador.
+
+JUGAR
+
+Troba la sortida de cada nivell i usa-la. Algunes portes són tancades amb clau: la targeta vermella, groga o blava les obre, i les targetes només valen al nivell on les has trobat.
+
+Els interruptors i botons obren portes i mouen terres, de vegades lluny d'on ets: després d'usar-ne un, mira què ha canviat. Alguns llocs fan alguna cosa només de passar-hi. Una placa amb una llum que flota al damunt és un teletransportador. La lava, el fang i la roca roent cremen qui hi trepitja. I cada nivell té coses amagades: prova ESPAI en una paret que et sembli fora de lloc.
+
+Els zombis peguen fort de prop, i els gossos zombi arriben el doble de ràpid. Els agents mutants disparen de lluny: no paris i fes servir les cantonades. Els gazers aguanten molt i escupen boles d'energia que veus venir: fes un pas al costat. Deixen paquets de plasma. Els cíborgs són agents més durs, mig màquina: els blaus porten pistola, els vermells escopeta. La bèstia, un os enorme sobre dues potes, costa de matar i et fa trossos de prop; de més lluny escup àcid en arc: fes un pas al costat i no la deixis acostar. La bèstia grisa no escup, però t'atropella el doble de ràpid: dispara abans que t'arribi. Els duends llancen granades de mà de lluny i retrocedeixen si t'hi acostes; apunten malament, així que no paris i les granades esclataran al teu voltant. Els verds també ataquen altres monstres. L'ariet, una cosa amb banyes que va a quatre grapes, s'incorpora i carrega en línia recta contra tu: fes un pas al costat i deixa que s'estavelli. Les torretes mai no es mouen, però ho veuen tot al seu voltant, i algunes llancen granades: usa les cantonades. I al final de tot, el dimoni: un gegant que omple la sala de boles de plasma, en ventalls, ràfegues i anells, i també escup àcid. No paris, busca els forats i porta tot el plasma que puguis carregar. Els teus trets apunten sols amunt i avall, així que només cal girar-se cap a l'objectiu. Si mires amunt o avall, apunten només a prop d'on mires. (Amb AUTOAPUNTAT desactivat van just on mires.)
+
+Els barrils exploten si els dispares. L'explosió toca tot el que és a prop, tu també, i llança coses per l'aire. Un barril pot fer explotar el següent.
+
+Els gall dindis rostits retornen 25 de salut, les llaunes de cervesa 1. Els bitllets, les monedes d'or, els sacs de diners i els lingots d'or només compten per a la puntuació. Els carregadors donen bales, les caixes de cartutxos donen cartutxos. Les caixes de granades donen granades, els paquets de plasma plasma. L'escopeta, el subfusell, el llançagranades i el blàster de plasma són escampats pels nivells. Si te'n deixes un, torna a aparèixer més endavant, i l'últim nivell te'ls dona tots en entrar. El subfusell dispara les bales de la pistola, molt més de pressa. El blàster de plasma dispara llamps ràpids que esclaten en una petita explosió: no massa a prop de les parets. Les granades reboten i exploten si toquen algú o als 2,5 segons; no hi siguis massa a prop.
+
+L'esfera vermella que flota és el berserker: durant 20 segons corres més, talles com un boig amb el ganivet, el doble de fons, i reps la meitat del mal. L'esfera verda que flota és la força vital i et porta la salut a 200. Les botes d'amiant et deixen caminar 40 segons per terres en flames.
+
+La vesta atura una part de cada cop fins que es gasta: la verda un terç, el pesat blau la meitat. La icona es queda a dalt de la pantalla mentre et quedi alguna cosa. Quan comença un nivell, res no et pot fer mal durant tres segons, mentre es vegi l'escut.
+
+Tot el que portes es queda amb tu de nivell en nivell. Si mors, tornes a començar el nivell amb el que tenies en entrar.
+
+DESAR
+
+DESAR PARTIDA al menú guarda el joc tal com és, en una de sis ranures. Escriu un nom i prem ENTER. CARREGAR PARTIDA et porta de nou allà.

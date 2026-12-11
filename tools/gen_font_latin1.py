@@ -157,6 +157,8 @@ SMALL_MARKS = {
     "ring": ["###", "#.#", "###"],
     "macron": ["####"],
     "cedilla": [".#", "#."],
+    "ogonek": ["#.", ".#"],
+    "dotabove": ["#"],
 }
 MEDIUM_MARKS = {
     "grave": ["##..", ".###"],
@@ -167,10 +169,13 @@ MEDIUM_MARKS = {
     "ring": [".##.", "#..#", ".##."],
     "macron": ["######"],
     "cedilla": [".##", "##."],
+    "ogonek": ["##.", ".##"],
+    "dotabove": ["##", "##"],
 }
 COMBINING = {
     "0300": "grave", "0301": "acute", "0302": "circumflex", "0303": "tilde",
     "0308": "diaeresis", "030A": "ring", "0304": "macron", "0327": "cedilla",
+    "0328": "ogonek", "0307": "dotabove",
 }
 
 
@@ -191,7 +196,13 @@ def add_mark(font, meta, base, name):
     g = base.widen(left, right)
     mx = round(cx + left - mark.w / 2)
     cap_bottom = meta["ascent"] + meta["cap"] - 1
-    if name == "cedilla":
+    if name == "ogonek":
+        # Under the bottom right of the letter, curling out to the right.
+        mx = box[2] + left - mark.w + 1
+        my = box[3] + (1 if font == "small" else 0)
+        if my + mark.h > g.h:
+            my = g.h - mark.h
+    elif name == "cedilla":
         my = box[3] + (1 if font == "small" else 0)
         if my + mark.h > g.h:
             my = g.h - mark.h
@@ -302,6 +313,23 @@ def slashed(font, meta, base):
     return g
 
 
+def stroked(font, meta, base):
+    """Adds a slanted bar across the stem (Polish L-stroke and l-stroke)."""
+    x0, y0, x1, y1 = base.ink_box()
+    g = base.widen(2, 1)
+    mid = (y0 + y1) // 2 if font == "small" else (y0 + y1) // 2 - 1
+    if font == "small":
+        for dx, dy in ((0, 1), (1, 1), (2, 0), (3, 0), (4, -1)):
+            g.px[mid + dy][x0 + dx] = 12
+    else:
+        for dx, dy in ((0, 1), (1, 1), (2, 0), (3, 0), (4, -1), (5, -1)):
+            for ddy, v in ((-1, 0), (0, 15), (1, 11)):
+                y = mid + dy + ddy
+                if 0 <= y < g.h and 0 <= x0 + dx < g.w and (ddy == 0 or g.px[y][x0 + dx] is None):
+                    g.px[y][x0 + dx] = v
+    return g
+
+
 def barred(font, meta, base):
     """Adds a bar across the left stem (D-stroke, eth)."""
     x0, y0, x1, y1 = base.ink_box()
@@ -353,11 +381,14 @@ def build(font, force):
     made[0xB8] = lambda: spacing_mark(font, meta, "cedilla")
     made[0xD8] = lambda: slashed(font, meta, get(0x4F))
     made[0xD0] = lambda: barred(font, meta, get(0x44))
+    made[0x141] = lambda: stroked(font, meta, get(0x4C))
+    if font == "medium":
+        made[0x142] = lambda: stroked(font, meta, get(0x6C))
     if font == "medium":
         made[0xF8] = lambda: slashed(font, meta, get(0x6F))
         made[0xF0] = lambda: barred(font, meta, get(0x64))
 
-    for code in range(0xC0, 0x100):
+    for code in list(range(0xC0, 0x100)) + mkpak.EXTRA_LETTERS:
         decomp = unicodedata.decomposition(chr(code)).split()
         if len(decomp) != 2 or decomp[1] not in COMBINING:
             continue
@@ -366,7 +397,7 @@ def build(font, force):
             # The small font has no lowercase: skip, it falls back to the
             # accented capital, unless that capital is not in Latin-1.
             upper = chr(code).upper()
-            if len(upper) == 1 and ord(upper) <= 0xFF:
+            if len(upper) == 1 and (ord(upper) <= 0xFF or ord(upper) in mkpak.EXTRA_LETTERS):
                 continue
             base = ord(chr(base).upper())
         made[code] = lambda base=base, mark=COMBINING[decomp[1]]: add_mark(font, meta, get(base), mark)

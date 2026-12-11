@@ -1,0 +1,48 @@
+TOETSEN
+
+Dit zijn de toetsen waarmee je begint: OPTIES, BESTURING, TOETSENBORD verandert ze.
+
+OMHOOG / OMLAAG of W / S: vooruit en achteruit lopen
+LINKS / RECHTS: draaien
+A / D of , / .: zijwaarts stappen
+ALT + LINKS / RECHTS: zijwaarts stappen
+SHIFT (ingehouden): rennen, of lopen als ALTIJD RENNEN aan staat
+CTRL: vuren
+SPATIE of E: deuren openen, liften nemen, schakelaars en knoppen gebruiken
+PAGE UP / PAGE DOWN: omhoog en omlaag kijken; END: recht vooruit kijken
+MUIS: draaien en rondkijken. LINKER knop vuurt, RECHTER knop opent en gebruikt, MIDDELSTE knop kijkt recht vooruit
+1 tot 6: mes, pistool, hagelgeweer, pistoolmitrailleur, granaatwerper, plasmablaster
+MUISWIEL: volgend of vorig wapen
+ESC: menu (het spel wacht)
+TAB: kaart (het spel wacht). PIJLEN verplaatsen hem, W / S zoomen, HOME vindt jou, END toont alles
+F5: detailniveau wijzigen
+F6: snel opslaan (de eerste keer kies je een slot)
+F9: snel laden
+F12: beeldsnelheid tonen of verbergen
+F11 of ALT + ENTER: volledig scherm of venster (niet op DOS)
+
+GAMEPAD: de linkerstick beweegt, de rechter draait en kijkt. RT vuurt, A opent en gebruikt, LT rent, LB en RB wisselen van wapen, BACK toont de kaart en START opent het menu. Een joystick op een DOS-pc werkt ook, zodra GAMEPAD aan staat in de opties.
+
+OPTIES, BESTURING bevat ook ALTIJD RENNEN, de muis (aan of uit, omhoog en omlaag kijken, gevoeligheid, omgekeerd) en het gamepad. OPTIES, SPELINSTELLING bevat automatisch richten, wisselen naar een wapen dat je oppakt, het richtkruis en bloed. Op DOS heeft de muis zijn stuurprogramma nodig.
+
+SPELEN
+
+Zoek de uitgang van elk level en gebruik hem. Sommige deuren zijn op slot: de rode, gele of blauwe passeerkaart opent ze, en passeerkaarten gelden alleen in het level waar je ze vond.
+
+Schakelaars en knoppen openen deuren en verplaatsen vloeren, soms ver van waar je staat: ga na het gebruik van een kijken wat er veranderd is. Sommige plekken doen iets door er gewoon in te lopen. Een plaat met een zwevend licht erboven is een teleporter. Lava, slib en gloeiend gesteente verbranden wie erop staat. En elk level heeft verborgen dingen: probeer SPATIE op een muur die misplaatst lijkt.
+
+Zombies slaan van dichtbij hard, en zombiehonden zijn twee keer zo snel bij je. Mutantenagenten schieten van veraf: blijf in beweging en gebruik de hoeken. Gazers kunnen veel hebben en spuwen energiebollen die je aan ziet komen: stap opzij. Ze laten plasmapakken achter. Cyborgs zijn taaiere agenten, half machine: de blauwe dragen een pistool, de rode een hagelgeweer. Het beest, een enorme beer op twee poten, gaat moeilijk dood en scheurt je van dichtbij aan stukken; van verder weg spuwt het zuur in een boog: stap opzij en laat het niet dichtbij komen. Het grijze beest kan niet spuwen, maar rent je twee keer zo snel omver: schiet voordat het bij je is. Kobolden gooien van veraf handgranaten en deinzen terug als je dichterbij komt; ze richten slecht, dus blijf in beweging en de granaten ontploffen om je heen. De groene gooien ook naar andere monsters. De stormram, een gehoornd wezen dat op handen en voeten kruipt, richt zich op en stormt dan in een rechte lijn op je af: stap opzij en laat hem ergens tegenaan knallen. Geschutstorens bewegen nooit, maar zien alles om zich heen, en sommige schieten granaten: gebruik de hoeken. En helemaal aan het eind de demon: een reus die de zaal vult met plasmabollen, in waaiers, salvo's en ringen, en ook zuur spuwt. Blijf in beweging, zoek de openingen en neem zoveel plasma mee als je kunt dragen. Je schoten richten vanzelf omhoog en omlaag, dus draai je gewoon naar je doel. Kijk je omhoog of omlaag, dan richten ze alleen in de buurt van waar je kijkt. (Met AUTOMATISCH RICHTEN uit gaan ze precies waarheen je kijkt.)
+
+Vaten ontploffen als je erop schiet. De explosie raakt alles in de buurt, jou ook, en slingert dingen rond. Eén vat kan het volgende laten ontploffen.
+
+Gebraden kalkoenen geven 25 gezondheid terug, blikjes bier 1. Biljetten, gouden munten, geldzakken en goudstaven tellen alleen mee voor je score. Magazijnen geven kogels, dozen patronen geven patronen. Granatenkisten geven granaten, plasmapakken plasma. Het hagelgeweer, het pistoolmitrailleur, de granaatwerper en de plasmablaster liggen verspreid door de levels. Mis je er een, dan duikt hij later weer op, en het laatste level geeft je ze allemaal zodra je binnenkomt. Het pistoolmitrailleur schiet de kogels van het pistool, veel sneller. De plasmablaster schiet snelle bliksems die in een kleine explosie uiteenspatten: niet te dicht bij muren. Granaten stuiteren en ontploffen als ze iemand raken of na 2,5 seconden; sta er niet te dichtbij.
+
+De zwevende rode bol is de berserker: 20 seconden ren je sneller, hak je als een gek met het mes, twee keer zo diep, en krijg je de helft van de schade. De zwevende groene bol is de levenskracht en brengt je gezondheid op 200. Asbestlaarzen laten je 40 seconden over brandende vloeren lopen.
+
+Het vest vangt een deel van elke klap op tot het versleten is: het groene een derde, het zware blauwe de helft. Het pictogram blijft boven in het scherm zolang er nog iets over is. Als een level begint, kan niets je drie seconden deren, zolang het schild te zien is.
+
+Wat je draagt, blijft bij je van level tot level. Als je sterft, begin je het level opnieuw met wat je had toen je binnenkwam.
+
+OPSLAAN
+
+SPEL OPSLAAN in het menu bewaart het spel precies zoals het is, in een van zes slots. Typ een naam en druk op ENTER. SPEL LADEN brengt je daar terug.

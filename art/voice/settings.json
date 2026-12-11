@@ -1,0 +1,18 @@
+{
+  "_about": "How Frankie's voice lines are generated with ElevenLabs. No API key is stored here: the generation goes through the ElevenLabs MCP connector (or the web app), which holds the account. tools/split_voice.py cuts and processes the result.",
+  "model_id": "eleven_v4",
+  "takes": 1,
+  "prefix_tag": "[cocky action hero]",
+  "separator": " [long pause] ",
+  "how": "One generation per language: prefix_tag + every line of art/voice/<code>.txt in file order, joined by separator. Download the mp3 and run: python tools/split_voice.py <code> <file.mp3> (add --install to write data/lang/<code>/sounds/). Never regenerate by reflex: each run costs about 1.7 credits per character.",
+  "voices": {
+    "en": {"voice_id": "g7S4FQ2DWsoSDG2djJf4", "name": "Jacob L. - Action Hero & Adventure"},
+    "es": {"voice_id": "YKrm0N1EAM9Bw27j8kuD", "name": "Leonidas - Legendary Spartan Warrior", "prefix_tag": "[chulo, héroe de acción]"},
+    "pt": {"voice_id": "tfbqYyWycmojzdNwIN4L", "name": "Martins - Confident and Energetic (Brazilian)"},
+    "fr": {"voice_id": "gB0Duqd3Vbi345DAfyN9", "name": "Vincent - Assured and Polished"},
+    "de": {"voice_id": "2OcnG4mH3jIMtWz3vKus", "name": "Wolf Spencer (Peter Hartlapp)"},
+    "it": {"voice_id": "4W8fSCDzySFWZZDHotZN", "name": "Paolo - Pro, Warm, Authoritative & Clear"}
+  },
+  "cut": {"silence_db": -35, "min_silence_s": 0.18, "split_gap_s": 0.75},
+  "process": {"highpass_hz": 60, "sample_rate": 22050, "bits": 16, "soft_clip": "tanh(1.8x)", "peak": 0.9, "fade_in_ms": 5, "fade_out_ms": 20}
+}

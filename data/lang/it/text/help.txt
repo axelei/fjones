@@ -1,0 +1,48 @@
+TASTI
+
+Questi sono i tasti iniziali: OPZIONI, COMANDI, ASSEGNA TASTI li cambia.
+
+SU / GIÙ oppure W / S: avanti e indietro
+SINISTRA / DESTRA: girare
+A / D oppure , / .: passo laterale
+ALT + SINISTRA / DESTRA: passo laterale
+MAIUSC (tenuto): correre, o camminare se CORRI SEMPRE è attivo
+CTRL: sparare
+SPAZIO oppure E: aprire porte, usare ascensori, interruttori e pulsanti
+PAG SU / PAG GIÙ: guardare in alto e in basso; FINE: guardare avanti
+MOUSE: girare e guardarsi intorno. Il tasto SINISTRO spara, il DESTRO apre e usa, quello CENTRALE guarda avanti
+da 1 a 6: coltello, pistola, fucile a pompa, mitra, lanciagranate, blaster al plasma
+ROTELLINA DEL MOUSE: arma successiva o precedente
+ESC: menu (il gioco aspetta)
+TAB: mappa (il gioco aspetta). FRECCE la spostano, W / S fanno lo zoom, HOME ti trova, FINE la mostra tutta
+F5: cambiare il livello di dettaglio
+F6: salvataggio rapido (la prima volta, scegli uno slot)
+F9: caricamento rapido
+F12: mostrare o nascondere i fotogrammi al secondo
+F11 oppure ALT + INVIO: schermo intero o finestra (non su DOS)
+
+GAMEPAD: la levetta sinistra muove, la destra gira e guarda. RT spara, A apre e usa, LT corre, LB e RB cambiano arma, BACK mostra la mappa e START apre il menu. Funziona anche un joystick su un PC DOS, una volta attivato GAMEPAD nelle opzioni.
+
+OPZIONI, COMANDI contiene anche CORRI SEMPRE, il mouse (attivo o no, guardare su e giù, sensibilità, invertito) e il gamepad. OPZIONI, IMPOSTAZIONI GIOCO contiene la mira automatica, il cambio all'arma raccolta, il mirino e il sangue. Su DOS il mouse ha bisogno del suo driver.
+
+COME SI GIOCA
+
+Trova l'uscita di ogni livello e usala. Alcune porte sono chiuse a chiave: la tessera rossa, gialla o blu le apre, e le tessere valgono solo nel livello in cui le hai trovate.
+
+Interruttori e pulsanti aprono porte e muovono pavimenti, a volte lontano da dove sei: dopo averne usato uno, vai a vedere cosa è cambiato. Alcuni posti fanno qualcosa solo entrandoci. Una piastra con una luce che fluttua sopra è un teletrasporto. Lava, fanghiglia e roccia incandescente bruciano chi ci sta sopra. E ogni livello ha cose nascoste: prova SPAZIO su un muro che sembra fuori posto.
+
+Gli zombi colpiscono forte da vicino, e i cani zombi ti raggiungono il doppio più in fretta. I poliziotti mutanti sparano da lontano: continua a muoverti e usa gli angoli. I gazer reggono molti colpi e sputano sfere di energia che si vedono arrivare: spostati. Lasciano cariche di plasma. I cyborg sono poliziotti più duri, mezzi macchina: quelli blu portano una pistola, quelli rossi un fucile a pompa. La bestia, un orso enorme che cammina su due zampe, è dura da uccidere e ti fa a pezzi da vicino; da più lontano sputa acido ad arco: spostati e non lasciarla avvicinare. La bestia grigia non sputa, ma ti raggiunge il doppio più in fretta: spara prima che arrivi. I goblin lanciano bombe a mano da lontano e arretrano se ti avvicini; mirano male, quindi continua a muoverti e le granate esplodono intorno a te. Quelli verdi le lanciano anche contro gli altri mostri. Il toro, una cosa cornuta che striscia a quattro zampe, si impenna e poi ti carica in linea retta: spostati e lascia che si schianti contro qualcosa. Le torrette non si muovono mai, ma vedono tutto intorno, e alcune sparano granate: usa gli angoli. E alla fine di tutto, il demone: un gigante che riempie la stanza di sfere di plasma, a ventaglio, a raffica e ad anello, e sputa anche acido. Continua a muoverti, cerca i varchi e porta tutto il plasma che riesci a portare. I tuoi colpi mirano da soli in alto e in basso, quindi basta voltarsi verso il bersaglio. Se guardi in alto o in basso, mirano solo vicino a dove guardi. (Con MIRA AUTOMATICA disattivata, vanno esattamente dove guardi.)
+
+I barili esplodono se colpiti. L'esplosione ferisce tutto ciò che è vicino, te compreso, e scaraventa le cose in giro. Un barile può innescare il successivo.
+
+I tacchini arrosto restituiscono 25 di salute, le lattine di birra 1. Banconote, monete d'oro, sacchi di soldi e lingotti d'oro aumentano solo il punteggio. I caricatori danno proiettili, le scatole di cartucce danno cartucce. Le casse di granate danno granate, le cariche di plasma danno plasma. Il fucile a pompa, il mitra, il lanciagranate e il blaster al plasma sono sparsi nei livelli. Se ne perdi uno, riappare più avanti, e l'ultimo livello te li dà tutti appena entri. Il mitra spara i proiettili della pistola, molto più in fretta. Il blaster al plasma spara dardi veloci che scoppiano in una piccola esplosione: non troppo vicino ai muri. Le granate rimbalzano ed esplodono quando toccano qualcuno o dopo 2,5 secondi; non stare troppo vicino.
+
+La sfera rossa fluttuante è il berserker: per 20 secondi corri più veloce, colpisci come un pazzo col coltello, tagliando il doppio più a fondo, e subisci metà dei danni. La sfera verde fluttuante è la forza vitale, e porta la tua salute a 200. Gli stivali di amianto ti permettono di camminare su pavimenti roventi per 40 secondi.
+
+Il giubbotto assorbe parte di ogni colpo finché non si consuma: quello verde un terzo, quello blu pesante metà. La sua icona resta in alto sullo schermo finché ne rimane un po'. Quando un livello inizia, niente può farti male per tre secondi, mentre lo scudo è visibile.
+
+Quello che porti resta con te da un livello all'altro. Se muori, ricominci il livello con quello che avevi quando sei entrato.
+
+SALVATAGGIO
+
+SALVA PARTITA nel menu conserva il gioco esattamente com'è, in uno di sei slot. Scrivi un nome e premi INVIO. CARICA PARTITA ti riporta lì.

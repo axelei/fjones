@@ -1,0 +1,48 @@
+KLAWISZE
+
+To klawisze, od których zaczynasz: OPCJE, STEROWANIE, KLAWISZE je zmienia.
+
+GÓRA / DÓŁ lub W / S: chodzenie do przodu i do tyłu
+LEWO / PRAWO: obrót
+A / D lub , / .: kroki w bok
+ALT + LEWO / PRAWO: kroki w bok
+SHIFT (przytrzymany): bieg, albo marsz, gdy ZAWSZE BIEGAJ jest włączone
+CTRL: ogień
+SPACJA lub E: otwieranie drzwi, windy, przełączniki i przyciski
+PAGE UP / PAGE DOWN: patrzenie w górę i w dół; END: patrzenie prosto
+MYSZ: obracanie i rozglądanie się. LEWY przycisk strzela, PRAWY otwiera i używa, ŚRODKOWY patrzy prosto
+1 do 6: nóż, pistolet, strzelba, pistolet maszynowy, granatnik, blaster plazmowy
+KÓŁKO MYSZY: następna lub poprzednia broń
+ESC: menu (gra czeka)
+TAB: mapa (gra czeka). STRZAŁKI ją przesuwają, W / S powiększają, HOME znajduje ciebie, END pokazuje wszystko
+F5: zmiana poziomu szczegółów
+F6: szybki zapis (za pierwszym razem wybierasz slot)
+F9: szybkie wczytanie
+F12: pokaż lub ukryj liczbę klatek na sekundę
+F11 lub ALT + ENTER: pełny ekran lub okno (nie w DOS)
+
+GAMEPAD: lewa gałka porusza, prawa obraca i rozgląda się. RT strzela, A otwiera i używa, LT biegnie, LB i RB zmieniają broń, BACK pokazuje mapę, a START otwiera menu. Joystick na komputerze z DOS też działa, gdy GAMEPAD jest włączony w opcjach.
+
+OPCJE, STEROWANIE zawiera też ZAWSZE BIEGAJ, mysz (włączona lub nie, patrzenie w górę i w dół, czułość, odwrócenie) i gamepad. OPCJE, USTAWIENIA GRY zawierają autocelowanie, zmianę na podniesioną broń, celownik i krew. W DOS mysz potrzebuje własnego sterownika.
+
+GRA
+
+Znajdź wyjście z każdego poziomu i go użyj. Niektóre drzwi są zamknięte: otwiera je czerwona, żółta lub niebieska karta, a karty działają tylko na poziomie, na którym je znalazłeś.
+
+Przełączniki i przyciski otwierają drzwi i przesuwają podłogi, czasem daleko od miejsca, w którym stoisz: po użyciu któregoś sprawdź, co się zmieniło. Niektóre miejsca coś robią, gdy się w nie wejdzie. Płyta z unoszącym się nad nią światłem to teleporter. Lawa, szlam i rozżarzona skała parzą tych, którzy na nich stoją. A każdy poziom ma ukryte rzeczy: spróbuj SPACJI przy ścianie, która wygląda nie na miejscu.
+
+Zombie biją mocno z bliska, a psy zombie dopadają cię dwa razy szybciej. Zmutowani agenci strzelają z daleka: nie stój w miejscu i korzystaj z rogów. Gazery wytrzymują dużo i pluną kulami energii, które widać nadlatujące: zrób krok w bok. Zostawiają paczki plazmy. Cyborgi to twardsi agenci, w połowie maszyny: niebieskie noszą pistolet, czerwone strzelbę. Bestia, ogromny niedźwiedź na dwóch łapach, trudno ginie i rozrywa cię z bliska; z daleka pluje kwasem po łuku: zrób krok w bok i nie dopuść jej blisko. Szara bestia nie pluje, ale taranuje dwa razy szybciej: strzelaj, zanim cię dopadnie. Gobliny rzucają z daleka granaty ręczne i cofają się, gdy się zbliżysz; celują słabo, więc nie stój w miejscu, a granaty wybuchną wokół ciebie. Zielone atakują też inne potwory. Taran, rogate stworzenie biegające na czworakach, wstaje i szarżuje na ciebie po prostej: zrób krok w bok i pozwól mu w coś uderzyć. Wieżyczki nigdy się nie ruszają, ale widzą wszystko wokół siebie, a niektóre strzelają granatami: korzystaj z rogów. A na samym końcu demon: olbrzym wypełniający salę kulami plazmy, wachlarzami, seriami i pierścieniami, który też pluje kwasem. Nie stój w miejscu, szukaj luk i zabierz tyle plazmy, ile uniesiesz. Twoje strzały same celują w górę i w dół, więc wystarczy obrócić się do celu. Gdy patrzysz w górę lub w dół, celują tylko w pobliże miejsca, w które patrzysz. (Przy wyłączonym AUTOCELOWANIU lecą dokładnie tam, gdzie patrzysz.)
+
+Beczki wybuchają, gdy do nich strzelisz. Wybuch trafia wszystko w pobliżu, ciebie też, i rozrzuca przedmioty. Jedna beczka może zdetonować następną.
+
+Pieczone indyki przywracają 25 zdrowia, puszki piwa 1. Banknoty, złote monety, worki pieniędzy i sztabki złota liczą się tylko do wyniku. Magazynki dają kule, pudełka nabojów dają naboje. Skrzynki granatów dają granaty, paczki plazmy plazmę. Strzelba, pistolet maszynowy, granatnik i blaster plazmowy leżą rozrzucone po poziomach. Jeśli któryś ominiesz, pojawi się później, a ostatni poziom daje ci wszystkie od wejścia. Pistolet maszynowy strzela kulami pistoletu, znacznie szybciej. Blaster plazmowy strzela szybkimi błyskawicami, które rozpryskują się w małym wybuchu: nie za blisko ścian. Granaty odbijają się i wybuchają, gdy kogoś trafią lub po 2,5 sekundy; nie stój zbyt blisko.
+
+Unosząca się czerwona kula to berserker: przez 20 sekund biegasz szybciej, tniesz nożem jak szalony, dwa razy głębiej, i dostajesz połowę obrażeń. Unosząca się zielona kula to siła życia i podnosi zdrowie do 200. Azbestowe buty pozwalają chodzić 40 sekund po płonących podłogach.
+
+Kamizelka przyjmuje część każdego ciosu, aż się zużyje: zielona jedną trzecią, ciężka niebieska połowę. Ikona zostaje u góry ekranu, dopóki coś zostało. Gdy zaczyna się poziom, nic nie może ci zaszkodzić przez trzy sekundy, dopóki widać tarczę.
+
+Wszystko, co niesiesz, zostaje z tobą z poziomu na poziom. Gdy zginiesz, zaczynasz poziom od nowa z tym, co miałeś przy wejściu.
+
+ZAPIS
+
+ZAPISZ GRĘ w menu zachowuje grę dokładnie taką, jaka jest, w jednym z sześciu slotów. Wpisz nazwę i naciśnij ENTER. WCZYTAJ GRĘ przenosi cię z powrotem.

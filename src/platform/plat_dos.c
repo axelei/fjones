@@ -520,6 +520,15 @@ const char *plat_language(void)
     for (size_t i = 0; i < sizeof spanish_countries / sizeof spanish_countries[0]; i++)
         if (r.x.bx == spanish_countries[i])
             return "es";
+    /* The other languages with a translation; a country with several
+     * (Belgium, Switzerland) is left to LANG and the menu. */
+    static const struct { unsigned short country; const char *lang; } others[] = {
+        { 55, "pt" }, { 351, "pt" }, { 33, "fr" }, { 352, "fr" }, { 2, "fr" },
+        { 49, "de" }, { 43, "de" }, { 39, "it" }, { 31, "nl" }, { 48, "pl" }
+    };
+    for (size_t i = 0; i < sizeof others / sizeof others[0]; i++)
+        if (r.x.bx == others[i].country)
+            return others[i].lang;
     return "en";
 }
 

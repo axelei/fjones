@@ -1,0 +1,59 @@
+# Ce que dit Frankie, en français. Une phrase par ligne : id: texte
+# (see en.txt for how this works)
+
+# Picking up a weapon for the first time
+shotgun: Dis bonjour aux deux canons.
+smg: Là, on parle. Et vite.
+launcher: Des grenades. Mon langage de l'amour.
+plasma: Oh là là. Viens voir Frankie.
+
+# Picking up a power-up
+berserk: Là, je suis vraiment furieux !
+lifeforce: Je me sens comme neuf.
+
+# Finding a secret
+secret1: Tu croyais me cacher ça ?
+secret2: Jackpot.
+secret3: Rusé. J'aime ça.
+
+# Three or more kills in quick succession
+spree1: Au suivant !
+spree2: Nettoyage au rayon trois.
+spree3: Je devrais facturer à la tête.
+
+# Smashing the scenery
+smash1: Je n'ai jamais aimé ce truc.
+smash2: Mettez-le sur mon ardoise.
+smash3: Ni repris, ni échangé.
+
+# Badly hurt
+hurt1: J'ai connu de pires lundis.
+hurt2: Une simple égratignure. Une grosse.
+
+# Starting a level
+start1: Finissons-en vite. J'ai un rencard.
+start2: Frankie est là. Cachez vos démons.
+start3: Un autre jour, un autre cauchemar.
+start4: Toc, toc. C'est la dératisation.
+start5: Ça sent les ennuis. Et la pizza froide.
+start6: Bon, qui a commandé la raclée ?
+start7: Cet endroit a besoin d'un décorateur. Ou d'une bombe.
+start8: Je ne suis pas perdu. J'explore.
+start9: Souriez, les gars. Papa est rentré.
+start10: Cinq minutes, maximum. Ensuite, des tacos.
+
+# Finishing a level
+done1: Trop facile.
+done2: Et voilà comment on fait.
+done3: Suivant !
+done4: Je laisserais un pourboire, mais le service était nul.
+done5: Quelqu'un d'autre passera la serpillière.
+done6: C'était sympa. Ne recommençons jamais.
+done7: Un de fait. Mes pieds me tuent.
+done8: De rien.
+done9: Frankie un, démons zéro.
+done10: Alors, elle est où, ma paie ?
+
+# The final boss: seeing it, and killing it
+boss: Tu es encore plus moche que je l'imaginais.
+bossdead: Et reste couché.

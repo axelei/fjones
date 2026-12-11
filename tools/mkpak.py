@@ -479,6 +479,10 @@ def convert_trans(path, ctx):
 # Tint names in the order of tint_id in src/font.h.
 FONT_TINTS = ["chrome", "red", "gold", "green", "blue", "gray"]
 FONT_HEADER = struct.Struct("<4sBBBbBBH")
+# Polish letters beyond Latin-1, kept in the font's slots 0x80-0x8F in this order
+# (the table in src/font.c is the same).
+EXTRA_LETTERS = [0x104, 0x105, 0x106, 0x107, 0x118, 0x119, 0x141, 0x142,
+                 0x143, 0x144, 0x15A, 0x15B, 0x179, 0x17A, 0x17B, 0x17C]
 
 
 def convert_fnt(folder, ctx):
@@ -504,8 +508,8 @@ def convert_fnt(folder, ctx):
         if path.suffix.lower() != ".png" or len(stem) != 5 or stem[0] != "u":
             fail(f"{path}: font folders hold only font.json and uXXXX.png glyphs")
         code = int(stem[1:], 16)
-        if code > 0xFF:
-            fail(f"{path}: only Latin-1 characters (u0000-u00ff) are supported")
+        if code > 0xFF and code not in EXTRA_LETTERS:
+            fail(f"{path}: only Latin-1 characters (u0000-u00ff) and the Polish letters are supported")
         png = read_png(path)
         if png.height != height or not 0 < png.width <= 255:
             fail(f"{path}: glyphs must be {height} pixels high (ascent + cap + descent)"
@@ -517,10 +521,12 @@ def convert_fnt(folder, ctx):
     # to uppercase (the small font has capitals only), soft hyphen to '-'.
     for code in (0x20, 0xA0):
         glyphs.setdefault(code, (space, b"\xff" * (space * height)))
-    for code in range(256):
+    for code in list(range(256)) + EXTRA_LETTERS:
         upper = chr(code).upper()
         if code not in glyphs and len(upper) == 1 and ord(upper) in glyphs:
             glyphs[code] = glyphs[ord(upper)]
+    # The Polish letters go in the font's slots 0x80-0x8F (src/font.c has the same table).
+    glyphs = {EXTRA_LETTERS.index(c) + 0x80 if c > 0xFF else c: g for c, g in glyphs.items()}
     if 0xAD not in glyphs and 0x2D in glyphs:
         glyphs[0xAD] = glyphs[0x2D]
 
@@ -561,9 +567,9 @@ def read_lang(path):
             fail(f"{path}:{n}: expected key = value")
         if key in entries:
             fail(f"{path}:{n}: {key} appears twice")
-        bad = [c for c in value if ord(c) > 0xFF or ord(c) < 0x20]
+        bad = [c for c in value if (ord(c) > 0xFF and ord(c) not in EXTRA_LETTERS) or ord(c) < 0x20]
         if bad:
-            fail(f"{path}:{n}: {bad[0]!r} is not a Latin-1 character (the fonts have no others)")
+            fail(f"{path}:{n}: {bad[0]!r} is not a character the fonts have (Latin-1 and the Polish letters)")
         entries[key] = value
     return entries
 

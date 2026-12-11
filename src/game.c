@@ -1603,6 +1603,100 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
     return failures ? 1 : 0;
 }
 
+int game_test_languages(int res, int detail, int skill, const char *path)
+{
+    static const char *const codes[] = { "en", "es", "pt", "fr", "de", "it", "nl", "pl", "ca" };
+    static const int levels[] = { NUM_LEVELS - 1, NUM_LEVELS };
+    if (res >= 0 && res < NUM_RES)
+        settings.resolution = res;
+    if (detail >= 0 && detail < DETAIL_COUNT)
+        settings.detail = detail;
+    r_set_detail(settings.detail);
+    settings.show_fps = false;
+    settings.music_volume = 0;
+    settings.sound_on = false;
+    game_update();
+    p_skill = skill >= 0 && skill < NUM_SKILLS ? skill : SKILL_NORMAL;
+
+    int failures = 0;
+    unsigned long used, spare, peak_used = 0, min_spare = 0;
+    ticcmd_t idle;
+    memset(&idle, 0, sizeof idle);
+    char save[512];
+    game_save_path(SAVE_SLOTS - 1, save, sizeof save);
+    plat_memory(&used, &spare);
+    test_log(path, "testlang: start, memory %lu KB (%lu KB free)\n", used, spare);
+    min_spare = spare;
+
+    for (size_t li = 0; li < sizeof levels / sizeof levels[0]; li++) {
+        int n = levels[li];
+        const char *problem;
+        scene = SCENE_PLAY;
+        leaving = false;
+        fade = FADE_TICKS;
+        next_level = n;
+        new_game = true;
+        if ((problem = start_level()) != NULL) {
+            test_log(path, "level %02d: FAIL loading: %s\n", n, problem);
+            failures++;
+            continue;
+        }
+        player.stats.health = 1000000;
+        plat_memory(&used, &spare);
+        test_log(path, "level %02d: loaded, %d sectors, %d things, memory %lu KB (%lu KB free)\n",
+                 n, numsectors, count_things(), used, spare);
+        for (int round = 0; round < 2; round++) {
+            for (size_t c = 0; c < sizeof codes / sizeof codes[0]; c++) {
+                game_set_language(codes[c]);
+                if (strcmp(lang_code(), codes[c]) != 0) {
+                    test_log(path, "level %02d: FAIL language %s did not load\n", n, codes[c]);
+                    failures++;
+                }
+                for (int p = 0; p < 6 && numsubsectors > 0; p++) {
+                    test_place((int)((long long)p * numsubsectors / 6), (angle_t)((unsigned)p * 0x2AAAAAABu));
+                    game_draw();
+                    plat_present(gfx_framebuffer, gfx_width, gfx_height);
+                }
+                menu_open(); /* the menu's texts and pictures in this language */
+                game_draw();
+                plat_present(gfx_framebuffer, gfx_width, gfx_height);
+                menu_close();
+                for (int t = 0; t < 70; t++) {
+                    player.stats.health = 1000000;
+                    p_ticker(&idle);
+                }
+                if (round == 0 && c == 3)
+                    p_wake_all();
+                plat_memory(&used, &spare);
+                if (used > peak_used)
+                    peak_used = used;
+                if (spare && (!min_spare || spare < min_spare))
+                    min_spare = spare;
+                test_log(path, "level %02d: round %d, language %s: memory %lu KB (%lu KB free)\n",
+                         n, round + 1, codes[c], used, spare);
+            }
+        }
+        int saved_level;
+        player_stats_t entered;
+        int things = count_things();
+        if (!p_save_game(save, "test", n, &carried) || (problem = p_load_game(save, &saved_level, &entered)) != NULL ||
+            saved_level != n || count_things() != things) {
+            test_log(path, "level %02d: FAIL save and load\n", n);
+            failures++;
+        } else {
+            test_log(path, "level %02d: saved and loaded, the same\n", n);
+        }
+        p_free_level();
+        r_purge_level();
+        plat_memory(&used, &spare);
+        test_log(path, "level %02d: freed, memory %lu KB (%lu KB free)\n", n, used, spare);
+    }
+    game_set_language("en");
+    test_log(path, "testlang: peak memory %lu KB, least free %lu KB\n", peak_used, min_spare);
+    test_log(path, failures ? "testlang: FAIL (%d)\n" : "testlang: PASS\n", failures);
+    return failures ? 1 : 0;
+}
+
 const char *game_error(void)
 {
     return fatal_error;

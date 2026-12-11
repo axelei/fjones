@@ -23,18 +23,15 @@ set(FJ_MKPAK "${FJ_TOOLS_DIR}/mkpak.py")
 
 # Whose spoken lines go in (tools/mkpak.py --voices): "all", or a list such as
 # "es,fr". The texts and pictures of every language are always in, and English's
-# voices are the game's own. By default the modern platforms (Windows, Linux, macOS
-# and the BSDs) carry every language's voices and the others (DOS, web, Android, PSP,
-# Vita, 3DS), which are short of space or download time, Spanish's only. Set
-# -DFJ_VOICES=... (or the environment variable FJ_VOICES) to change it.
-set(FJ_VOICES "" CACHE STRING "Languages whose voices go into DATA.PAK: all, or a list (es,fr); empty is the platform's default")
+# voices are the game's own. By default every platform carries every language's voices
+# (about 0.8 MB each, packed at 11 kHz). Set -DFJ_VOICES=... (or the environment
+# variable FJ_VOICES) to leave some out, e.g. for a very small download.
+set(FJ_VOICES "" CACHE STRING "Languages whose voices go into DATA.PAK: all, or a list (es,fr); empty is all")
 function(fj_default_voices out_var)
     if(NOT FJ_VOICES STREQUAL "")
         set(${out_var} "${FJ_VOICES}" PARENT_SCOPE)
     elseif(NOT "$ENV{FJ_VOICES}" STREQUAL "")
         set(${out_var} "$ENV{FJ_VOICES}" PARENT_SCOPE)
-    elseif(DJGPP OR EMSCRIPTEN OR ANDROID OR PSP OR VITA OR FJ_3DS)
-        set(${out_var} "es" PARENT_SCOPE)
     else()
         set(${out_var} "all" PARENT_SCOPE)
     endif()

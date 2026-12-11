@@ -31,6 +31,8 @@ void game_bench(int res, int detail, int skill, int frames, const char *path);
    `positions` places, runs `tics` tics asleep and awake, saves and loads it, and logs
    one line each to `path` (and "testlevels: PASS" or "FAIL ..." last). 0 if all passed. */
 int game_test_levels(int res, int detail, int skill, int positions, int tics, const char *path);
+/* -testlang: the biggest levels with every language switched to, twice over, while playing. */
+int game_test_languages(int res, int detail, int skill, const char *path);
 /* A line about what the game is doing, for a crash report. */
 void game_describe(char *buf, size_t size);
 /* Loads every level, to see that they are all sound: NULL, or what is wrong. */

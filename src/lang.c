@@ -195,14 +195,26 @@ const char *lang_init(const char *requested)
     if (!english)
         return "lang/en.ini is missing from DATA.PAK";
 
-    char want[8] = "";
-    if (requested && *requested)
-        normalize(requested, want);
-    else if (plat_language())
-        normalize(plat_language(), want);
+    /* -lang or the saved choice, else the system's languages in order of
+       preference ("ca,es"): the first with a translation wins. */
+    const char *list = requested && *requested ? requested : plat_language();
     strcpy(code, "en");
-    if (*want && strcmp(want, "en") != 0 && (chosen = get_file(want)) != NULL)
-        strcpy(code, want);
+    while (list && *list) {
+        char want[8] = "";
+        normalize(list, want);
+        while (*list && *list != ',')
+            list++;
+        if (*list == ',')
+            list++;
+        if (!*want)
+            continue;
+        if (strcmp(want, "en") == 0)
+            break;
+        if ((chosen = get_file(want)) != NULL) {
+            strcpy(code, want);
+            break;
+        }
+    }
 
     for (int i = 0; i < NUM_TEXTS; i++) {
         const char *v = chosen ? find(chosen, text_keys[i]) : NULL;

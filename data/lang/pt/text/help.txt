@@ -1,0 +1,48 @@
+TECLAS
+
+Estas são as teclas iniciais: OPÇÕES, CONTROLES, TECLAS permite mudá-las.
+
+CIMA / BAIXO ou W / S: andar para a frente e para trás
+ESQUERDA / DIREITA: girar
+A / D ou , / .: passo lateral
+ALT + ESQUERDA / DIREITA: passo lateral
+SHIFT (segurado): correr, ou andar se SEMPRE CORRER estiver ligado
+CTRL: atirar
+ESPAÇO ou E: abrir portas, usar elevadores, interruptores e botões
+PAGE UP / PAGE DOWN: olhar para cima e para baixo; END: olhar para a frente
+MOUSE: girar e olhar em volta. Botão ESQUERDO atira, botão DIREITO abre e usa, botão DO MEIO olha para a frente
+1 a 6: faca, pistola, espingarda, submetralhadora, lança-granadas, blaster de plasma
+RODA DO MOUSE: arma seguinte ou anterior
+ESC: menu (o jogo espera)
+TAB: mapa (o jogo espera). SETAS o movem, W / S dão zoom, HOME te encontra, END mostra tudo
+F5: mudar o nível de detalhe
+F6: salvar rápido (na primeira vez, escolha um slot)
+F9: carregar rápido
+F12: mostrar ou ocultar a taxa de quadros
+F11 ou ALT + ENTER: tela cheia ou janela (não no DOS)
+
+CONTROLE: o analógico esquerdo move, o direito gira e olha. RT atira, A abre e usa, LT corre, LB e RB trocam de arma, BACK mostra o mapa e START abre o menu. Um joystick num PC com DOS também funciona, depois de ligar CONTROLE nas opções.
+
+OPÇÕES, CONTROLES também tem SEMPRE CORRER, o mouse (ligado ou desligado, olhar para cima e para baixo, sensibilidade, invertido) e o controle. OPÇÕES, JOGO tem a mira automática, a troca para a arma que você pega, a mira e o sangue. No DOS, o mouse precisa do driver carregado.
+
+COMO JOGAR
+
+Encontre a saída de cada fase e use-a. Algumas portas estão trancadas: o cartão vermelho, amarelo ou azul as abre, e os cartões só valem na fase em que você os achou.
+
+Interruptores e botões abrem portas e movem pisos, às vezes longe de onde você está: depois de usar um, vá ver o que mudou. Alguns lugares fazem algo só de você entrar neles. Uma plataforma com uma luz flutuando em cima é um teletransportador. Lava, lodo e rocha brilhante queimam quem pisa neles. E toda fase tem coisas escondidas: tente ESPAÇO numa parede que pareça fora do lugar.
+
+Zumbis batem forte de perto, e cães zumbis chegam em você duas vezes mais rápido. Policiais mutantes atiram de longe: não pare de se mover e use as quinas. Os gazers aguentam muito tiro e cospem bolas de energia que dá para ver chegando: desvie. Eles deixam pacotes de plasma. Ciborgues são policiais mais duros, meio máquina: os azuis levam uma pistola, os vermelhos uma espingarda. A fera, um urso enorme que anda em duas patas, custa a morrer e te despedaça de perto; de longe cospe ácido em arco: desvie e não deixe que chegue perto. A fera cinza não cospe, mas te alcança duas vezes mais rápido: atire antes que ela chegue. Duendes jogam granadas de mão de longe e recuam se você chega perto; eles miram mal, então continue se movendo e as granadas explodem ao seu redor. Os verdes jogam também nos outros monstros. O touro, uma coisa chifruda que anda de quatro, se levanta e depois te ataca em linha reta: desvie e deixe que ele bata em alguma coisa. As torres nunca se movem, mas enxergam tudo ao redor, e algumas disparam granadas: use as quinas. E no final de tudo, o demônio: um gigante que enche a sala de bolas de plasma, em leques, rajadas e anéis, e cospe ácido também. Não pare de se mover, procure as brechas e leve todo o plasma que puder carregar. Seus tiros miram para cima e para baixo sozinhos, então basta virar para o alvo. Se você está olhando para cima ou para baixo, eles só mirão perto de onde você olha. (Com a MIRA AUTOMÁTICA desligada, vão exatamente para onde você olha.)
+
+Barris explodem quando levam tiro. A explosão machuca tudo ao redor, você incluído, e joga as coisas longe. Um barril pode detonar o seguinte.
+
+Perus assados devolvem 25 de saúde, latas de cerveja 1. Notas, moedas de ouro, sacos de dinheiro e barras de ouro só aumentam a pontuação. Carregadores dão balas, caixas de cartuchos dão cartuchos. Caixas de granadas dão granadas, pacotes de plasma dão plasma. A espingarda, a submetralhadora, o lança-granadas e o blaster de plasma estão espalhados pelas fases. Se perder uma, ela aparece de novo mais adiante, e a última fase entrega todas assim que você entra. A submetralhadora dispara as balas da pistola, muito mais rápido. O blaster de plasma dispara raios rápidos que estouram numa pequena explosão: não perto demais das paredes. As granadas quicam e explodem ao tocar em alguém ou depois de 2,5 segundos; não fique perto demais.
+
+A esfera vermelha flutuante é o berserker: por 20 segundos você corre mais rápido, golpeia como louco com a faca, cortando duas vezes mais fundo, e leva metade do dano. A esfera verde flutuante é a força vital, e leva sua saúde até 200. As botas de amianto deixam você andar em pisos em chamas por 40 segundos.
+
+O colete absorve parte de cada golpe até se gastar: o verde um terço, o azul pesado metade. O ícone dele fica no alto da tela enquanto sobrar alguma coisa. Quando uma fase começa, nada pode te machucar por três segundos, enquanto o escudo aparece.
+
+O que você carrega continua com você de uma fase para outra. Se morrer, você recomeça a fase com o que tinha ao entrar nela.
+
+SALVAR
+
+SALVAR JOGO no menu guarda o jogo exatamente como está, em um de seis slots. Digite um nome e aperte ENTER. CARREGAR JOGO leva você de volta a esse ponto.

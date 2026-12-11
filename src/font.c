@@ -137,8 +137,17 @@ void font_set_palette(const gfx_color *palette)
     }
 }
 
-/* Decodes the next character: UTF-8 up to U+00FF, '?' beyond, and any
-   byte that does not start a valid sequence as Latin-1. */
+/* The letters Polish needs beyond Latin-1 live in the font's unused slots
+   0x80-0x8F: this table (the same as EXTRA_LETTERS in tools/mkpak.py) gives
+   each one's Unicode value, in slot order. */
+static const unsigned short extra_letters[16] = {
+    0x0104, 0x0105, 0x0106, 0x0107, 0x0118, 0x0119, 0x0141, 0x0142,
+    0x0143, 0x0144, 0x015A, 0x015B, 0x0179, 0x017A, 0x017B, 0x017C
+};
+
+/* Decodes the next character: UTF-8 up to U+00FF, the Polish letters above
+   as their slots, '?' for any other, and any byte that does not start a
+   valid sequence as Latin-1. */
 static int next_char(const unsigned char **s)
 {
     const unsigned char *p = *s;
@@ -151,7 +160,12 @@ static int next_char(const unsigned char **s)
             cp = cp << 6 | (p[i] & 0x3F);
         if (i == extra) {
             *s = p + extra;
-            return cp <= 0xFF ? cp : '?';
+            if (cp <= 0xFF)
+                return cp;
+            for (int k = 0; k < 16; k++)
+                if (extra_letters[k] == cp)
+                    return 0x80 + k;
+            return '?';
         }
     }
     *s = p;

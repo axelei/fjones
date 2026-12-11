@@ -1,0 +1,48 @@
+TOUCHES
+
+Voici les touches au départ : OPTIONS, COMMANDES, TOUCHES permet de les changer.
+
+HAUT / BAS ou W / S : avancer et reculer
+GAUCHE / DROITE : tourner
+A / D ou , / . : pas latéral
+ALT + GAUCHE / DROITE : pas latéral
+MAJ (maintenue) : courir, ou marcher si COURSE PERMANENTE est activée
+CTRL : tirer
+ESPACE ou E : ouvrir les portes, prendre les ascenseurs, utiliser interrupteurs et boutons
+PAGE PRÉC / PAGE SUIV : regarder en haut et en bas ; FIN : regarder devant
+SOURIS : tourner et regarder autour. Le bouton GAUCHE tire, le bouton DROIT ouvre et utilise, le bouton DU MILIEU regarde devant
+1 à 6 : couteau, pistolet, fusil à pompe, pistolet-mitrailleur, lance-grenades, blaster à plasma
+MOLETTE : arme suivante ou précédente
+ÉCHAP : menu (le jeu attend)
+TAB : carte (le jeu attend). FLÈCHES pour la déplacer, W / S pour zoomer, DÉBUT vous retrouve, FIN la montre en entier
+F5 : changer le niveau de détail
+F6 : sauvegarde rapide (la première fois, choisissez un emplacement)
+F9 : chargement rapide
+F12 : afficher ou masquer le nombre d'images par seconde
+F11 ou ALT + ENTRÉE : plein écran ou fenêtre (pas sous DOS)
+
+MANETTE : le stick gauche déplace, le droit tourne et regarde. RT tire, A ouvre et utilise, LT court, LB et RB changent d'arme, BACK affiche la carte et START ouvre le menu. Un joystick sur un PC DOS fonctionne aussi, une fois MANETTE activée dans les options.
+
+OPTIONS, COMMANDES contient aussi COURSE PERMANENTE, la souris (activée ou non, regarder en haut et en bas, sensibilité, inversée) et la manette. OPTIONS, JEU contient la visée auto, le changement vers l'arme ramassée, le viseur et le sang. Sous DOS, la souris a besoin de son pilote.
+
+COMMENT JOUER
+
+Trouvez la sortie de chaque niveau et prenez-la. Certaines portes sont verrouillées : la carte rouge, jaune ou bleue les ouvre, et les cartes ne valent que dans le niveau où vous les avez trouvées.
+
+Les interrupteurs et les boutons ouvrent des portes et déplacent des sols, parfois loin de là où vous êtes : après en avoir utilisé un, allez voir ce qui a changé. Certains endroits déclenchent quelque chose rien qu'en y marchant. Une plaque avec une lumière flottant au-dessus est un téléporteur. La lave, la boue et la roche incandescente brûlent quiconque se tient dessus. Et chaque niveau cache des choses : essayez ESPACE sur un mur qui semble déplacé.
+
+Les zombies frappent fort de près, et les chiens zombies sont sur vous deux fois plus vite. Les policiers mutants tirent de loin : bougez sans cesse et utilisez les angles. Les observateurs encaissent beaucoup de tirs et crachent des boules d'énergie que l'on voit venir : écartez-vous. Ils laissent des blocs de plasma. Les cyborgs sont des policiers plus coriaces, mi-machines : les bleus portent un pistolet, les rouges un fusil à pompe. La bête, un énorme ours qui marche sur deux pattes, est longue à tuer et vous déchire de près ; de plus loin, elle crache de l'acide en arc : écartez-vous et ne la laissez pas approcher. La bête grise ne crache pas, mais elle vous rattrape deux fois plus vite : tirez avant qu'elle n'arrive. Les gobelins lancent des grenades à main de loin et reculent si vous approchez ; ils visent mal, alors bougez sans cesse et les grenades explosent autour de vous. Les verts en lancent aussi sur les autres monstres. Le taureau, une chose cornue qui rampe à quatre pattes, se dresse puis fonce sur vous en ligne droite : écartez-vous et laissez-le s'écraser sur quelque chose. Les tourelles ne bougent jamais, mais elles voient tout autour d'elles, et certaines tirent des grenades : utilisez les angles. Et tout à la fin, le démon : un géant qui remplit la salle de boules de plasma, en éventails, en rafales et en anneaux, et qui crache aussi de l'acide. Bougez sans cesse, cherchez les brèches, et apportez tout le plasma que vous pouvez porter. Vos tirs visent seuls en haut et en bas, il suffit donc de se tourner vers sa cible. Si vous regardez en haut ou en bas, ils ne visent que près de là où vous regardez. (Avec la VISÉE AUTO désactivée, ils vont exactement où vous regardez.)
+
+Les barils explosent quand on leur tire dessus. Le souffle blesse tout ce qui est proche, vous compris, et projette les choses. Un baril peut déclencher le suivant.
+
+Les dindes rôties rendent 25 points de santé, les canettes de bière 1. Les billets, les pièces d'or, les sacs d'argent et les lingots d'or n'ajoutent qu'à votre score. Les chargeurs donnent des balles, les boîtes de cartouches des cartouches. Les caisses de grenades donnent des grenades, les blocs de plasma du plasma. Le fusil à pompe, le pistolet-mitrailleur, le lance-grenades et le blaster à plasma traînent dans les niveaux. Si vous en ratez un, il réapparaît plus loin, et le dernier niveau vous les remet tous dès l'entrée. Le pistolet-mitrailleur tire les balles du pistolet, bien plus vite. Le blaster à plasma tire des éclairs rapides qui éclatent en une petite explosion : pas trop près des murs. Les grenades rebondissent, et explosent au contact de quelqu'un ou après 2,5 secondes ; ne restez pas trop près.
+
+L'orbe rouge flottant est le berserker : pendant 20 secondes vous courez plus vite, vous taillez comme un fou avec le couteau, deux fois plus profond, et vous subissez moitié moins de dégâts. L'orbe vert flottant est la force vitale, et monte votre santé jusqu'à 200. Les bottes en amiante permettent de marcher sur les sols brûlants pendant 40 secondes.
+
+Le gilet absorbe une partie de chaque coup jusqu'à l'usure : le vert un tiers, le lourd bleu la moitié. Son icône reste en haut de l'écran tant qu'il en reste. Au début d'un niveau, rien ne peut vous blesser pendant trois secondes, tant que le bouclier est affiché.
+
+Ce que vous portez reste avec vous d'un niveau à l'autre. Si vous mourez, vous recommencez le niveau avec ce que vous aviez en y entrant.
+
+SAUVEGARDE
+
+SAUVER LA PARTIE dans le menu garde le jeu exactement tel qu'il est, dans l'un des six emplacements. Tapez un nom et appuyez sur ENTRÉE. CHARGER UNE PARTIE vous y ramène.

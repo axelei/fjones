@@ -9,7 +9,8 @@ Nintendo 3DS, with a Doom-style BSP software renderer. The target machine is a
 it goes by the short name `fjones` (`FJONES.EXE` on DOS).
 
 It has 32 levels in eight themed wings, a dozen kinds of monster and a final
-boss, six weapons, its own soundtrack, and is in English and Spanish.
+boss, six weapons, its own soundtrack, and is in English, Spanish, Portuguese,
+French, German and Italian (Frankie speaks all six), with Dutch, Polish and Catalan as text only.
 
 ## Screenshots
 
@@ -380,25 +381,47 @@ secret, killing three in a row, smashing the scenery, getting badly hurt,
 and meeting (and finishing) the boss. He doesn't talk all the time, and
 Options > Sound setup can shut him up.
 
-Everything he says is written down in [`art/voice/en.txt`](art/voice/en.txt)
-and [`art/voice/es.txt`](art/voice/es.txt), one line each with its name. The
-recordings (ElevenLabs voices) are `data/sounds/vo_<name>.wav` in English
-and `data/lang/es/sounds/vo_<name>.wav` in Spanish. To add a language,
+Everything he says is written down in `art/voice/<code>.txt` (`en`, `es`,
+`pt`, `fr`, `de`, `it`), one line each with its name. The recordings
+(ElevenLabs voices) are `data/sounds/vo_<name>.wav` in English and
+`data/lang/<code>/sounds/vo_<name>.wav` in the others. To add a language,
 translate `en.txt` into `art/voice/<code>.txt` and put its recordings in
 `data/lang/<code>/sounds/` under the same names; a line without one is heard
 in English.
+
+**Making the recordings.** [`art/voice/settings.json`](art/voice/settings.json)
+keeps what is needed to make more of them: the ElevenLabs model, the voice of
+each language (name and id), the tag that sets the delivery, the separator
+between lines and how the audio is cut and processed. It holds no API key:
+the generation goes through the ElevenLabs connector (or the web app), which
+holds the account. The recipe, per language:
+
+1. One generation (one take) with the model and voice of the language, whose
+   text is the prefix tag and every line of `art/voice/<code>.txt` in file order,
+   joined by the separator. About 1,700 credits per language.
+2. Transcribe the result with ElevenLabs' speech to text (about 500 credits) to
+   get the time of each word. The pauses of a long generation are too uneven to
+   cut at the silences alone.
+3. `python tools/split_voice.py <code> voice.mp3 --words voice.words.json --install`
+   cuts the lines by counting words, processes them (high-pass, trim, normalise,
+   soft clip, fades; mono 22050 Hz 16 bit) and writes
+   `data/lang/<code>/sounds/vo_<name>.wav`. Without `--install` the files go to
+   `build/voice/<code>/` to listen first.
 
 They are packed at 11 kHz and not kept in memory: each is read from disk
 when he says it, into a buffer of about 40 KB.
 
 ## Language
 
-The game is in English and Spanish. Options > Language switches between
-them at once (texts, status bar, pictures, help) and is remembered in
+The game is in English, Spanish, Portuguese (Brazilian), French, German and
+Italian, with voices, and in Dutch, Polish and Catalan, with text only (Frankie
+keeps speaking English there, subtitles included). Options > Language switches between them at once (texts, status bar, pictures, help) and is remembered in
 `FJONES.CFG`. Until one is chosen there, the game uses the system's
 language (on DOS: `SET LANG=es`, or the country set with `COUNTRY=` in
-`CONFIG.SYS`) and falls back to English. `-lang CODE` overrides both for
-that run, e.g. `fjones -lang es` or `FJONES -lang en`.
+`CONFIG.SYS`) and falls back to English. Where the system has a list of preferred
+languages (everywhere but DOS), the first one with a translation is used. `-lang CODE`
+overrides both for that run, e.g. `fjones -lang es`, `FJONES -lang en` or
+`fjones -lang ca,pt` (the first of the list that exists).
 
 ## How it fits together
 
@@ -745,7 +768,7 @@ PixelLab ones are 64x64 tiles; walls repeat theirs twice to 64x128.
 ### Texts and languages
 
 Every text the player sees lives in `data/lang/<code>.ini`: `en.ini`
-(English, the reference) and `es.ini` (Spanish). Lines are `key = value`,
+(English, the reference), `es.ini`, `pt.ini`, `fr.ini`, `de.ini`, `it.ini`, `nl.ini`, `pl.ini` and `ca.ini`. Lines are `key = value`,
 UTF-8, `#` for comments, `\n` for a line break:
 
 ```ini
@@ -754,7 +777,7 @@ intermission.stats = SALUD %d%%   PUNTOS %ld
 level.01.name = Puerta del Puesto
 ```
 
-- Values may use any Latin-1 character (what the fonts have).
+- Values may use any Latin-1 character and the Polish letters (what the fonts have).
 - printf placeholders (`%d`, `%02d`, `%ld`, `%s`) must stay, in the same
   order as in `en.ini`; the packer and the game both check.
 - A key missing from a language falls back to English (the packer lists
@@ -778,24 +801,19 @@ between paragraphs. Translate them as `data/lang/<code>/text/...`.
 it; every `lang/<code>.ini` in DATA.PAK is offered there), add translated images under `data/lang/<code>/`
 (for the placeholders, add the language to `IMAGE_TEXTS` in
 `tools/gen_placeholder_art.py` and run it with `--text-images`), and
-rebuild. On DOS, detection by country code only knows Spanish-speaking
-countries; extend `plat_language()` in `src/platform/plat_dos.c` for others
-(`-lang` and `SET LANG=` work regardless).
+rebuild. On DOS, detection by country code knows the countries of the six
+languages above; extend `plat_language()` in `src/platform/plat_dos.c` for
+others (`-lang` and `SET LANG=` work regardless). The cover page of the web build
+has its own texts in `web/shell.html` (`TEXT` and `NOTE`): add the language there
+too.
 
 **Which voices go into DATA.PAK.** The texts and pictures of every language are always
 in the pack (they are small), but the spoken lines of Frankie, `lang/<code>/sounds/`, are the
-bulk of a language, so they are optional. A language whose voices are not in the pack is
-still offered, and Frankie speaks English in it (the sound falls back like any other
-translated file). The default depends on the platform:
-
-| Platform | Voices in DATA.PAK |
-|----------|--------------------|
-| Windows, Linux, macOS, FreeBSD, OpenBSD, NetBSD | every language's |
-| DOS, web, Android, PSP, Vita, 3DS | English's and Spanish's only |
-
-Each platform needs a language's voices only if it is to speak it, so on the small ones
-(short of disk space, download time or memory) the rest are left out. To build a pack
-with other voices, pass the list (English's are always in):
+bulk of a language (about 0.8 MB each, packed at 11 kHz), so they can be left out. By
+default every platform's pack has every language's voices. A language whose voices are
+not in the pack is still offered, and Frankie speaks English in it (the sound falls back
+like any other translated file). For a smaller download or disk image, pass the list of
+the languages to keep (English's are always in):
 
 ```sh
 python tools/mkpak.py build DATA.PAK data --voices es,fr     # these
@@ -805,10 +823,9 @@ FJ_VOICES=es,fr cmake -P scripts/package.cmake web android   # the package scrip
 ```
 
 `FJ_VOICES` (an environment variable, or the CMake variable of that name) is read by the
-build and by `scripts/package.cmake`, which otherwise makes the two packs of the table
-(`build/pak/DATA-all.PAK` and `build/pak/DATA-es.PAK`) and gives each platform its own. The
-CI makes both, `data-pak` and `data-pak-small`, and each job downloads the one for its
-platform; edit the `pak` job in `.github/workflows/ci.yml` to change the list.
+build and by `scripts/package.cmake`, which otherwise makes one pack for every platform
+(`build/pak/DATA-all.PAK`). The CI makes it once (`data-pak`) and each job downloads it;
+edit the `pak` job in `.github/workflows/ci.yml` to change the list.
 
 ### Fonts
 
@@ -832,8 +849,10 @@ palette in use, so any text can take any tint, even on the title and win
 screens with their own palettes.
 
 Text in the code and in level names is UTF-8 and covers Latin-1 (ASCII plus
-accented letters, `¡ ¿ « » ß Æ Ø ©` and the like); anything else prints
-as `?`. The 8x8 font is kept only for debug output (the frame counter).
+accented letters, `¡ ¿ « » ß Æ Ø ©` and the like) and the sixteen Polish letters
+(`Ą Ć Ę Ł Ń Ś Ź Ż` and their lowercase), which sit in the spare slots 0x80-0x8F of
+each font (`EXTRA_LETTERS` in `tools/mkpak.py`, the same table in `src/font.c`);
+anything else prints as `?`. The 8x8 font is kept only for debug output (the frame counter).
 
 `tools/import_freedoom_fonts.py` fetched the originals from a pinned
 Freedoom commit, and `tools/gen_font_latin1.py` made the Latin-1
@@ -1586,7 +1605,7 @@ The picture is drawn at the page's proportions with at most 960x540 pixels
 (about 800x600) and scaled to the page; `?res=1280x720` allows more. A browser
 would use some keys for itself, so the page keeps them (arrows, Space, Tab,
 the function keys, Alt) and the cover page lists the keys, in the browser's
-language (English or Spanish): fire is the mouse, Ctrl or F, and strafing is
+language (the six of the game): fire is the mouse, Ctrl or F, and strafing is
 Alt or C, because Ctrl+W closes the tab and Alt opens the browser's menu
 (the page can't stop Ctrl+W, Ctrl+T and Ctrl+N, so F is the safer fire key).
 Keys a browser takes have a letter instead: the menu is Esc, F10 or the key under Esc (`),

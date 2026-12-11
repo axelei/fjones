@@ -1,0 +1,59 @@
+# Quello che dice Frankie, in italiano. Una frase per riga: id: testo
+# (see en.txt for how this works)
+
+# Picking up a weapon for the first time
+shotgun: Saluta le due canne.
+smg: Adesso sì che si ragiona. Alla svelta.
+launcher: Granate. Il mio linguaggio dell'amore.
+plasma: Mamma mia. Vieni da Frankie.
+
+# Picking up a power-up
+berserk: Adesso sono davvero arrabbiato!
+lifeforce: Mi sento come nuovo.
+
+# Finding a secret
+secret1: Pensavi di nascondermelo?
+secret2: Jackpot.
+secret3: Furbo. Mi piace.
+
+# Three or more kills in quick succession
+spree1: Chi è il prossimo?
+spree2: Pulizie alla corsia tre.
+spree3: Dovrei farmi pagare a testa.
+
+# Smashing the scenery
+smash1: Non mi è mai piaciuta quella roba.
+smash2: Mettilo sul mio conto.
+smash3: Non si accettano resi.
+
+# Badly hurt
+hurt1: Ho avuto lunedì peggiori.
+hurt2: Solo un graffio. Un graffio grosso.
+
+# Starting a level
+start1: Facciamola finita. Ho un appuntamento.
+start2: C'è Frankie. Nascondete i vostri demoni.
+start3: Un altro giorno, un altro incubo.
+start4: Toc, toc. Disinfestazione.
+start5: Sento odore di guai. E di pizza vecchia.
+start6: Allora, chi ha ordinato le botte?
+start7: Questo posto ha bisogno di un arredatore. O di una bomba.
+start8: Non mi sono perso. Sto esplorando.
+start9: Sorridete, ragazzi. È tornato papà.
+start10: Cinque minuti, al massimo. Poi una birra.
+
+# Finishing a level
+done1: Troppo facile.
+done2: Ecco come si fa.
+done3: Avanti il prossimo!
+done4: Lascerei la mancia, ma il servizio era pessimo.
+done5: Qualcun altro può passare lo straccio.
+done6: Mi sono divertito. Non rifacciamolo mai più.
+done7: Uno in meno. I piedi mi uccidono.
+done8: Di niente.
+done9: Frankie uno, demoni zero.
+done10: Allora, dov'è la mia paga?
+
+# The final boss: seeing it, and killing it
+boss: Sei ancora più brutto di come ti immaginavo.
+bossdead: E resta giù.

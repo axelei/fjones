@@ -916,12 +916,19 @@ const char *plat_save_dir(void)
 
 const char *plat_language(void)
 {
-    static char lang[8];
+    /* The system's preferred languages, most wanted first, as "ca,es,en":
+       the game takes the first one it has a translation for. */
+    static char lang[64];
     int count = 0;
     SDL_Locale **locales = SDL_GetPreferredLocales(&count);
     lang[0] = '\0';
-    if (locales && count > 0 && locales[0]->language)
-        SDL_strlcpy(lang, locales[0]->language, sizeof lang);
+    for (int i = 0; locales && i < count && locales[i]; i++) {
+        const char *l = locales[i]->language;
+        size_t used = SDL_strlen(lang), n = l ? SDL_strlen(l) : 0;
+        if (n == 0 || n > 7 || used + n + 2 > sizeof lang)
+            continue;
+        SDL_snprintf(lang + used, sizeof lang - used, "%s%s", used ? "," : "", l);
+    }
     SDL_free(locales);
     return lang[0] ? lang : NULL;
 }

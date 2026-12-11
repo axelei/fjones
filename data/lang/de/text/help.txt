@@ -1,0 +1,48 @@
+TASTEN
+
+Das sind die Tasten zu Beginn: OPTIONEN, STEUERUNG, TASTENBELEGUNG ändert sie.
+
+HOCH / RUNTER oder W / S: vorwärts und rückwärts gehen
+LINKS / RECHTS: drehen
+A / D oder , / .: seitwärts gehen
+ALT + LINKS / RECHTS: seitwärts gehen
+UMSCHALT (gehalten): rennen, oder gehen, wenn IMMER RENNEN an ist
+STRG: feuern
+LEERTASTE oder E: Türen öffnen, Aufzüge benutzen, Schalter und Knöpfe betätigen
+BILD AUF / BILD AB: nach oben und unten sehen; ENDE: geradeaus sehen
+MAUS: drehen und umsehen. LINKE Taste feuert, RECHTE Taste öffnet und benutzt, MITTLERE Taste sieht geradeaus
+1 bis 6: Messer, Pistole, Schrotflinte, Maschinenpistole, Granatwerfer, Plasmablaster
+MAUSRAD: nächste oder vorherige Waffe
+ESC: Menü (das Spiel wartet)
+TAB: Karte (das Spiel wartet). PFEILE bewegen sie, W / S zoomen, POS1 findet dich, ENDE zeigt alles
+F5: Detailstufe ändern
+F6: Schnellspeichern (beim ersten Mal einen Platz wählen)
+F9: Schnellladen
+F12: Bildrate ein- oder ausblenden
+F11 oder ALT + ENTER: Vollbild oder Fenster (nicht unter DOS)
+
+GAMEPAD: der linke Stick bewegt, der rechte dreht und schaut. RT feuert, A öffnet und benutzt, LT rennt, LB und RB wechseln die Waffe, BACK zeigt die Karte und START öffnet das Menü. Ein Joystick an einem DOS-PC funktioniert auch, sobald GAMEPAD in den Optionen an ist.
+
+OPTIONEN, STEUERUNG enthält auch IMMER RENNEN, die Maus (an oder aus, nach oben und unten sehen, Empfindlichkeit, invertiert) und das Gamepad. OPTIONEN, SPIELEINSTELLUNGEN enthält das automatische Zielen, den Wechsel zu einer aufgehobenen Waffe, das Fadenkreuz und das Blut. Unter DOS braucht die Maus ihren Treiber.
+
+SPIELEN
+
+Finde den Ausgang jedes Levels und benutze ihn. Manche Türen sind verschlossen: die rote, gelbe oder blaue Keycard öffnet sie, und Keycards gelten nur in dem Level, in dem du sie gefunden hast.
+
+Schalter und Knöpfe öffnen Türen und bewegen Böden, manchmal weit von dort, wo du stehst: sieh nach, was sich geändert hat, nachdem du einen benutzt hast. Manche Orte lösen schon etwas aus, wenn man sie nur betritt. Eine Platte mit einem darüber schwebenden Licht ist ein Teleporter. Lava, Schlamm und glühendes Gestein verbrennen jeden, der darauf steht. Und jedes Level hat Verstecktes: probiere die LEERTASTE an einer Wand, die fehl am Platz wirkt.
+
+Zombies schlagen aus der Nähe hart zu, und Zombiehunde sind doppelt so schnell bei dir. Mutantenpolizisten schießen aus der Ferne: bleib in Bewegung und nutze die Ecken. Gazer halten viel Beschuss aus und spucken Energiekugeln, die man kommen sieht: weich aus. Sie hinterlassen Plasmapakete. Cyborgs sind härtere Polizisten, halb Maschine: die blauen tragen eine Pistole, die roten eine Schrotflinte. Die Bestie, ein riesiger Bär auf zwei Beinen, braucht viel, bis sie tot ist, und reißt dich aus der Nähe in Stücke; aus der Ferne spuckt sie Säure im Bogen: weich aus und lass sie nicht an dich heran. Die graue Bestie kann nicht spucken, rennt dich aber doppelt so schnell nieder: schieße, bevor sie bei dir ist. Kobolde werfen aus der Ferne Handgranaten und weichen zurück, wenn du näher kommst; sie zielen schlecht, also bleib in Bewegung, dann gehen die Granaten um dich herum hoch. Die grünen werfen auch auf andere Monster. Der Stier, ein gehörntes Wesen, das auf allen vieren kriecht, bäumt sich auf und stürmt dann geradeaus auf dich zu: weich aus und lass ihn gegen etwas krachen. Geschütztürme bewegen sich nie, sehen aber rundherum alles, und manche feuern Granaten: nutze die Ecken. Und ganz am Ende der Dämon: ein Riese, der den Raum mit Plasmakugeln füllt, in Fächern, Salven und Ringen, und auch Säure spuckt. Bleib in Bewegung, such die Lücken und bring so viel Plasma mit, wie du tragen kannst. Deine Schüsse zielen von selbst nach oben und unten, du musst dich also nur zum Ziel drehen. Wenn du nach oben oder unten schaust, zielen sie nur in die Nähe deines Blicks. (Bei ausgeschaltetem AUTOMATISCH ZIELEN gehen sie genau dorthin, wohin du schaust.)
+
+Fässer explodieren, wenn man sie beschießt. Die Explosion verletzt alles in der Nähe, dich eingeschlossen, und schleudert Dinge umher. Ein Fass kann das nächste auslösen.
+
+Truthahnbraten geben 25 Gesundheit zurück, Bierdosen 1. Scheine, Goldmünzen, Geldsäcke und Goldbarren erhöhen nur deine Punkte. Magazine geben Kugeln, Patronenschachteln geben Patronen. Granatenkisten geben Granaten, Plasmapakete Plasma. Die Schrotflinte, die Maschinenpistole, der Granatwerfer und der Plasmablaster liegen in den Levels herum. Verpasst du eine, taucht sie später wieder auf, und das letzte Level gibt dir alle beim Betreten. Die Maschinenpistole feuert die Kugeln der Pistole, viel schneller. Der Plasmablaster feuert schnelle Blitze, die in einer kleinen Explosion platzen: nicht zu nah an Wänden. Granaten prallen ab und explodieren, wenn sie jemanden berühren oder nach 2,5 Sekunden; steh nicht zu nah.
+
+Die schwebende rote Kugel ist der Berserker: 20 Sekunden lang rennst du schneller, schlägst wie wild mit dem Messer zu, doppelt so tief, und nimmst halb so viel Schaden. Die schwebende grüne Kugel ist die Lebenskraft und bringt deine Gesundheit auf 200. Asbeststiefel lassen dich 40 Sekunden lang über brennende Böden laufen.
+
+Die Weste fängt einen Teil jedes Treffers ab, bis sie aufgebraucht ist: die grüne ein Drittel, die schwere blaue die Hälfte. Ihr Symbol bleibt oben am Bildschirm, solange noch etwas übrig ist. Wenn ein Level beginnt, kann dir drei Sekunden lang nichts schaden, solange der Schild angezeigt wird.
+
+Was du trägst, bleibt von einem Level zum nächsten bei dir. Wenn du stirbst, beginnst du das Level mit dem, was du beim Betreten hattest, von vorn.
+
+SPEICHERN
+
+SPIEL SPEICHERN im Menü hält das Spiel genau so fest, wie es ist, in einem von sechs Plätzen. Gib einen Namen ein und drücke ENTER. SPIEL LADEN bringt dich dorthin zurück.

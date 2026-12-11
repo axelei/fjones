@@ -1,0 +1,59 @@
+# Was Frankie sagt, auf Deutsch. Ein Satz pro Zeile: id: Text
+# (see en.txt for how this works)
+
+# Picking up a weapon for the first time
+shotgun: Sag Hallo zu beiden Läufen.
+smg: Jetzt wird geredet. Schnell.
+launcher: Granaten. Meine Liebessprache.
+plasma: Oh Mama. Komm zu Frankie.
+
+# Picking up a power-up
+berserk: Jetzt bin ich wirklich sauer!
+lifeforce: Ich fühle mich wie neugeboren.
+
+# Finding a secret
+secret1: Dachtest du, das bleibt vor mir versteckt?
+secret2: Volltreffer.
+secret3: Raffiniert. Gefällt mir.
+
+# Three or more kills in quick succession
+spree1: Wer ist der Nächste?
+spree2: Aufräumen in Gang drei.
+spree3: Ich sollte pro Kopf abrechnen.
+
+# Smashing the scenery
+smash1: Das Ding konnte ich nie leiden.
+smash2: Setz es auf meine Rechnung.
+smash3: Kein Umtausch.
+
+# Badly hurt
+hurt1: Ich hatte schon schlimmere Montage.
+hurt2: Nur ein Kratzer. Ein großer.
+
+# Starting a level
+start1: Bringen wir's hinter uns. Ich habe ein Date.
+start2: Frankie ist da. Versteckt eure Dämonen.
+start3: Neuer Tag, neuer Albtraum.
+start4: Klopf, klopf. Der Kammerjäger.
+start5: Ich rieche Ärger. Und alte Pizza.
+start6: Okay, wer hat die Prügel bestellt?
+start7: Hier braucht es einen Dekorateur. Oder eine Bombe.
+start8: Ich habe mich nicht verlaufen. Ich erkunde.
+start9: Lächeln, Jungs. Papa ist zu Hause.
+start10: Fünf Minuten, höchstens. Dann Tacos.
+
+# Finishing a level
+done1: Zu einfach.
+done2: So macht man das.
+done3: Der Nächste!
+done4: Ich würde Trinkgeld geben, aber der Service war miserabel.
+done5: Jemand anderes kann das aufwischen.
+done6: Das war lustig. Machen wir es nie wieder.
+done7: Einer erledigt. Meine Füße bringen mich um.
+done8: Gern geschehen.
+done9: Frankie eins, Dämonen null.
+done10: Und wo bleibt mein Gehalt?
+
+# The final boss: seeing it, and killing it
+boss: Du bist noch hässlicher, als ich dachte.
+bossdead: Und bleib unten.

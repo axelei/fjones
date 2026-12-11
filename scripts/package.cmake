@@ -214,16 +214,12 @@ string(REGEX REPLACE "[/\\\\]" "-" version "${version}")
 
 # --- DATA.PAK, once ----------------------------------------------------------
 # The data pack is made first, here, and every build uses that file (FJ_PAK, see
-# cmake/DataPak.cmake), WSL's too. There are two: one with the spoken lines of every
-# language, for the modern platforms (Windows, Linux, macOS, the BSDs), and a
-# smaller one with Spanish's only, for the rest (DOS, web, Android, PSP, Vita, 3DS).
-# The texts and pictures of every language are in both. FJ_VOICES (a list such as
-# es,fr, or all) makes both that. If FJ_PAK is already set (the CI does it) that
-# pack is used as it is, for every platform.
-set(modern_targets windows linux macos freebsd openbsd netbsd)
+# cmake/DataPak.cmake), WSL's too. It has the texts, pictures and spoken lines of every
+# language. FJ_VOICES (a list such as es,fr, or all) leaves out the voices of the
+# languages not listed. If FJ_PAK is already set (the CI does it) that pack is used
+# as it is, for every platform.
 set(pak_explicit OFF)
 set(pak_modern "")
-set(pak_small "")
 if(NOT "$ENV{FJ_PAK}" STREQUAL "")
     file(REAL_PATH "$ENV{FJ_PAK}" shared_pak BASE_DIRECTORY "${root}")
     set(ENV{FJ_PAK} "${shared_pak}")
@@ -232,24 +228,19 @@ elseif(targets OR wsl_targets)
     find_program(python NAMES python3 python NO_CACHE)
     if(python)
         file(MAKE_DIRECTORY "${root}/build/pak")
-        set(voice_sets all es)
+        set(voices all)
         if(NOT "$ENV{FJ_VOICES}" STREQUAL "")
-            set(voice_sets "$ENV{FJ_VOICES}")
+            set(voices "$ENV{FJ_VOICES}")
         endif()
-        foreach(voices IN LISTS voice_sets)
-            string(REPLACE "," "-" voices_name "${voices}")
-            set(made_pak "${root}/build/pak/DATA-${voices_name}.PAK")
-            message(STATUS "=== DATA.PAK, voices: ${voices} (${version})")
-            execute_process(COMMAND "${python}" "${root}/tools/mkpak.py" build "${made_pak}" "${root}/data"
-                --voices "${voices}" WORKING_DIRECTORY "${root}" RESULT_VARIABLE pak_result)
-            if(pak_result)
-                message(FATAL_ERROR "Could not build DATA.PAK")
-            endif()
-            if(NOT pak_modern)
-                set(pak_modern "${made_pak}")
-            endif()
-            set(pak_small "${made_pak}")
-        endforeach()
+        string(REPLACE "," "-" voices_name "${voices}")
+        set(made_pak "${root}/build/pak/DATA-${voices_name}.PAK")
+        message(STATUS "=== DATA.PAK, voices: ${voices} (${version})")
+        execute_process(COMMAND "${python}" "${root}/tools/mkpak.py" build "${made_pak}" "${root}/data"
+            --voices "${voices}" WORKING_DIRECTORY "${root}" RESULT_VARIABLE pak_result)
+        if(pak_result)
+            message(FATAL_ERROR "Could not build DATA.PAK")
+        endif()
+        set(pak_modern "${made_pak}")
     else()
         message(WARNING "No Python: every build packs the data on its own.")
     endif()
@@ -258,11 +249,7 @@ endif()
 # The pack a platform's build uses.
 function(use_pak_for target)
     if(NOT pak_explicit AND pak_modern)
-        if(target IN_LIST modern_targets)
-            set(ENV{FJ_PAK} "${pak_modern}")
-        else()
-            set(ENV{FJ_PAK} "${pak_small}")
-        endif()
+        set(ENV{FJ_PAK} "${pak_modern}")
     endif()
 endfunction()
 

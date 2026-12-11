@@ -238,6 +238,13 @@ class GameFont:
 IMAGE_TEXTS = {
     "en": {"stbar": ("AMMO", "HEALTH", "SCORE"), "exit": "EXIT", "win": "MISSION COMPLETE"},
     "es": {"stbar": ("MUNIC.", "SALUD", "PUNT."), "exit": "SALIDA", "win": "MISIÓN CUMPLIDA"},
+    "pt": {"stbar": ("MUNIÇ.", "SAÚDE", "PTOS."), "exit": "SAÍDA", "win": "MISSÃO CUMPRIDA"},
+    "fr": {"stbar": ("MUNIT.", "SANTÉ", "SCORE"), "exit": "SORTIE", "win": "MISSION ACCOMPLIE"},
+    "de": {"stbar": ("MUNI", "LEBEN", "PKTE."), "exit": "AUSGANG", "win": "MISSION ERFÜLLT"},
+    "it": {"stbar": ("MUNIZ.", "SALUTE", "PUNTI"), "exit": "USCITA", "win": "MISSIONE COMPIUTA"},
+    "nl": {"stbar": ("MUNI", "LEVEN", "PNT."), "exit": "UITGANG", "win": "MISSIE VOLTOOID"},
+    "pl": {"stbar": ("AMUN.", "ZDROWIE", "PKT."), "exit": "WYJŚCIE", "win": "MISJA WYKONANA"},
+    "ca": {"stbar": ("MUNIC.", "SALUT", "PUNTS"), "exit": "SORTIDA", "win": "MISSIÓ COMPLERTA"},
 }
 
 
