@@ -57,6 +57,7 @@ static void store(void)
                         r->secrets, r->seconds, skill);
         }
     fclose(f);
+    plat_save_committed(path, NULL);
 }
 
 static bool known(int skill, int n)

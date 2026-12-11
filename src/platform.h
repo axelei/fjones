@@ -66,6 +66,24 @@ const char *plat_base_dir(void);
    the user's application data folder, or the program's own folder on
    DOS. Usable after plat_init. */
 const char *plat_save_dir(void);
+/* Where a platform has its own save data management (the PS Vita's Saved Data
+   Management), the saves and settings are mirrored there as well as kept in
+   plat_save_dir(), which stays what the game uses. plat_save_sync() is called
+   once at the start and brings the system's copies in; plat_save_committed()
+   after a file in the save dir has been written (`description` names a saved
+   game, or is NULL). Anywhere else they do nothing, and where the system's save
+   data can't be used they do nothing too. */
+#ifdef __vita__
+void plat_save_sync(void);
+void plat_save_committed(const char *path, const char *description);
+#else
+static inline void plat_save_sync(void) {}
+static inline void plat_save_committed(const char *path, const char *description)
+{
+    (void)path;
+    (void)description;
+}
+#endif
 /* The user's preferred language as an ISO 639 code ("es", "en", ...),
    or NULL if unknown. Usable before plat_init. */
 const char *plat_language(void);

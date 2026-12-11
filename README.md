@@ -259,6 +259,17 @@ the user's data folder (`%APPDATA%\Frankie Jones 3D` on Windows,
 `~/.local/share/Frankie Jones 3D` on Linux,
 `~/Library/Application Support/Frankie Jones 3D` on macOS), and next to
 `FJONES.EXE` on DOS. Saves are the same on every system and can be copied between them.
+
+On the **PS Vita** the saves and settings are also kept in the system's own save data
+(Saved Data Management in its settings): an entry for the settings and high scores, and
+one for each saved game, named after it. `src/platform/save_vita.c` mirrors each file
+there when it is written, and brings the system's copies back at the start. The plain
+files in the save folder stay the working copy, so if the system's save data can't be
+used, the game carries on with them. Because that code has never run on a Vita, it also
+guards itself: if a start finds that the last try never came back, it writes `NOSYSSAVE` in
+the save folder and doesn't try again (delete the file to allow it). The PSP and the 3DS
+have no such mirror: the PSP's save dialog is drawn by the system over the game's own
+frames, which the SDL graphics there don't allow for, and the 3DS has nothing for homebrew.
 Saves made before the levels were converted again (save format 7) are of the old
 levels and no longer load.
 
@@ -1417,8 +1428,99 @@ unpack `djgpp-mingw-gcc1220-standalone.zip` to `C:\djgpp`.
 
 ### Linux
 
-SDL3 needs the usual X11/Wayland/audio development packages; see
-`.github/workflows/ci.yml` for the full Ubuntu list.
+SDL3 needs the usual X11/Wayland/audio development packages. On Debian or
+Ubuntu (the list the CI uses):
+
+```sh
+sudo apt-get install -y cmake ninja-build python3 \
+    libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+    libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+    libwayland-dev wayland-protocols libdecor-0-dev \
+    libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev \
+    libasound2-dev libpulse-dev libpipewire-0.3-dev \
+    libdbus-1-dev libudev-dev libibus-1.0-dev
+```
+
+### macOS, FreeBSD
+
+macOS: Xcode's command line tools (`xcode-select --install`) and
+`brew install cmake ninja`. FreeBSD (the OpenBSD and NetBSD packages have other
+names):
+
+```sh
+pkg install -y cmake ninja python3 pkgconf git \
+    libX11 libXext libXrandr libXcursor libXfixes libXi libXScrnSaver libxkbcommon \
+    wayland wayland-protocols libdecor evdev-proto mesa-libs sndio
+```
+
+### Windows and the Linux-only toolchains (WSL)
+
+The web, PSP, Vita and 3DS toolchains only exist for Linux (or in containers). On
+Windows, install a WSL distribution (`wsl --install -d Ubuntu` in an
+administrator PowerShell) and, inside it:
+
+```sh
+sudo apt-get update && sudo apt-get install -y cmake ninja-build python3 zip rsync curl git
+```
+
+`scripts/package.cmd` and `scripts/package-wsl.sh` then build those platforms
+there. They copy the sources to `~/fj-src/fjones` (building on Windows' disk from
+WSL is several times slower) and look for each toolchain in its usual
+environment variable (`EMSDK`, `PSPDEV`, `VITASDK`, `DEVKITPRO`) and else in
+`~/fj-toolchains/<name>` (`emsdk`, `pspdev`, `vitasdk`, `devkitpro`), and for a
+newer CMake in `~/fj-toolchains/cmake`. A toolchain that is missing is skipped. The
+same steps work on a Linux machine, with the commands below.
+
+### The toolchains of the other platforms
+
+- **Web:** the Emscripten SDK; the CI uses 7.0.5.
+
+  ```sh
+  git clone https://github.com/emscripten-core/emsdk ~/fj-toolchains/emsdk
+  cd ~/fj-toolchains/emsdk && ./emsdk install 7.0.5 && ./emsdk activate 7.0.5
+  source ./emsdk_env.sh      # puts emcmake on the PATH, in each new shell
+  ```
+
+- **PSP:** pspdev. Unpack a release of <https://github.com/pspdev/pspdev/releases>
+  (`pspdev-ubuntu-latest-x86_64.tar.gz`) into `~/fj-toolchains`, then
+  `export PSPDEV=~/fj-toolchains/pspdev` and add `$PSPDEV/bin` to the `PATH`. The
+  CI uses the `ghcr.io/pspdev/pspdev` container instead.
+- **Vita:** vitasdk, with its installer:
+
+  ```sh
+  export VITASDK=~/fj-toolchains/vitasdk
+  git clone --depth 1 https://github.com/vitasdk/vdpm.git ~/fj-toolchains/vdpm
+  cd ~/fj-toolchains/vdpm && ./bootstrap-vitasdk.sh && ./install-all.sh
+  export PATH=$VITASDK/bin:$PATH
+  ```
+
+  The CI uses the `vitasdk/vitasdk` container (Docker Hub).
+- **3DS:** devkitPro. Install its package manager as described in
+  <https://devkitpro.org/wiki/Getting_Started> (it puts everything in
+  `/opt/devkitpro`), then `sudo dkp-pacman -S 3ds-dev` and
+  `export DEVKITPRO=/opt/devkitpro`. The CI uses the `devkitpro/devkitarm`
+  container and runs `dkp-pacman -Sy 3ds-dev` in it. The game's SDL3 for the 3DS
+  is built from source by `cmake/N3DS.cmake`. For the CIA, `tools/make_cia.py`
+  downloads makerom and bannertool itself.
+- **Android:** a JDK (8 or later), the Android SDK with a platform, build-tools and
+  the NDK, found through `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME`, or in
+  the usual places. With the SDK's command line tools, for example:
+
+  ```sh
+  sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;<version>"
+  ```
+
+  (`sdkmanager --list` shows the NDK versions; the script takes the newest
+  platform, build-tools and NDK it finds, and which NDK versions work has not
+  been checked). The CI builds it on GitHub's Ubuntu runner, which already has all of
+  this; the script has not been run here on a machine without it.
+- **DOS** (from Linux): unpack the `djgpp-linux64-gcc1220.tar.bz2` of
+  <https://github.com/andrewwutw/build-djgpp/releases> (v3.4) into `/opt`, and set
+  `DJGPP_PREFIX=/opt/djgpp`.
+
+Emscripten 7.0.5 and DJGPP 3.4 are the versions the CI uses; the others are whatever was current. The
+toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
+(Ubuntu), and Android's only on the CI.
 
 ## Building
 

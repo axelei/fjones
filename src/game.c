@@ -669,6 +669,7 @@ void game_apply_settings(void)
         if (settings.language[0])
             fprintf(f, "language = %s\n", settings.language);
         fclose(f);
+        plat_save_committed(path, NULL);
     }
 }
 
@@ -733,6 +734,8 @@ void game_save(int slot, const char *description)
     plat_present(gfx_framebuffer, gfx_width, gfx_height);
     disk_tics = DISK_MIN_MS * GAME_TICK_HZ / 1000;
     bool ok = p_save_game(path, description, level, &carried);
+    if (ok)
+        plat_save_committed(path, description);
     player.message = T(ok ? TXT_GAME_SAVED : TXT_GAME_SAVE_FAILED);
     player.message_tics = 2 * GAME_TICK_HZ;
 }

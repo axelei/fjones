@@ -162,6 +162,7 @@ int main(int argc, char *argv[])
 #ifdef FJ_CRASH_REPORT
     crash_install(game_describe);
 #endif
+    plat_save_sync(); /* the system's save data, where there is such a thing */
 
     const char *err = game_init(lang);
     if (err) {
