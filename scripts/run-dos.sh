@@ -29,8 +29,8 @@ done
 
 if [ $build = 1 ]; then
     cd "$root"
-    [ -f build/dos/CMakeCache.txt ] || cmake --preset dos
-    cmake --build --preset "dos-$(echo $config | tr '[:upper:]' '[:lower:]')"
+    [ -f build/dos-486dx/CMakeCache.txt ] || cmake --preset dos-486dx
+    cmake --build --preset "dos-486dx-$(echo $config | tr '[:upper:]' '[:lower:]')"
 fi
 
 dosbox=${DOSBOX_X:-}
@@ -45,7 +45,7 @@ if [ -z "$dosbox" ]; then
     fi
 fi
 
-exe="$root/build/dos/$config/FJONES.exe"
+exe="$root/build/dos-486dx/$config/FJONES.exe"
 # A Windows DOSBox-X needs Windows paths.
 if command -v cygpath >/dev/null 2>&1; then
     exe=$(cygpath -w "$exe")

@@ -42,13 +42,13 @@ if defined BUILD (
     where cmake >nul 2>nul
     if errorlevel 1 if exist "C:\msys64\ucrt64\bin\cmake.exe" set "PATH=C:\msys64\ucrt64\bin;%PATH%"
     pushd "%ROOT%"
-    if not exist "build\dos\CMakeCache.txt" (
-        cmake --preset dos || goto build_failed
+    if not exist "build\dos-486dx\CMakeCache.txt" (
+        cmake --preset dos-486dx || goto build_failed
     )
     if /i "%CONFIG%"=="Debug" (
-        cmake --build --preset dos-debug || goto build_failed
+        cmake --build --preset dos-486dx-debug || goto build_failed
     ) else (
-        cmake --build --preset dos-release || goto build_failed
+        cmake --build --preset dos-486dx-release || goto build_failed
     )
     popd
 )
@@ -65,7 +65,7 @@ if not exist "%CONF%" (
     exit /b 1
 )
 
-set "GAME=%ROOT%\build\dos\%CONFIG%\FJONES.exe"
+set "GAME=%ROOT%\build\dos-486dx\%CONFIG%\FJONES.exe"
 if not exist "%GAME%" (
     echo %GAME% not found; build it first ^(run without nobuild^).
     exit /b 1

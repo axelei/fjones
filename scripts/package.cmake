@@ -1,6 +1,6 @@
 # Builds release packages into dist/.
 #
-#   cmake -P scripts/package.cmake [dos|dos-pentium|dos-386|windows|linux|macos|all]...
+#   cmake -P scripts/package.cmake [dos-486dx|dos-pentium|dos-386|windows|linux|macos|all]...
 #
 # (or scripts/package.cmd / scripts/package.sh, which call this). With no
 # target, or "all", it packages everything this machine can build: the host
@@ -11,7 +11,7 @@
 # (see CMakeLists.txt).
 #
 # Output, per target:
-#   dist/fjones-<version>-dos.zip        FJONES\FJONES.EXE, CWSDPMI.EXE, DATA.PAK, ...
+#   dist/fjones-<version>-dos-486dx.zip  FJONES\FJONES.EXE, CWSDPMI.EXE, DATA.PAK, ...
 #   dist/fjones-<version>-dos-pentium.zip  the same, compiled for the Pentium
 #   dist/fjones-<version>-dos-386.zip      the same, for the 386 (best effort)
 #   dist/fjones-<version>-windows.zip
@@ -56,11 +56,11 @@ foreach(t IN LISTS requested)
     if(t STREQUAL "all")
         list(APPEND targets ${host})
         if(djgpp_gcc)
-            list(APPEND targets dos dos-pentium dos-386)
+            list(APPEND targets dos-486dx dos-pentium dos-386)
         else()
             message(WARNING "DJGPP not found; skipping the DOS packages.")
         endif()
-    elseif(t MATCHES "^dos(-pentium|-386)?$")
+    elseif(t MATCHES "^dos-(486dx|pentium|386)$")
         if(NOT djgpp_gcc)
             message(FATAL_ERROR "DOS needs the DJGPP cross-compiler (set DJGPP_PREFIX).")
         endif()
@@ -71,7 +71,7 @@ foreach(t IN LISTS requested)
         endif()
         list(APPEND targets ${t})
     else()
-        message(FATAL_ERROR "Unknown target '${t}'. Use dos, dos-pentium, dos-386, windows, linux, macos or all.")
+        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, linux, macos or all.")
     endif()
 endforeach()
 list(REMOVE_DUPLICATES targets)
@@ -147,7 +147,7 @@ foreach(target IN LISTS targets)
                 "ATROCIOUSLY SLOW: on a 386SX at 25 MHz it takes about a minute and a"
                 "half to reach the title screen. Without a maths coprocessor, DJGPP's"
                 "emulator does that work. There is no star transition between screens."
-                "With a 486 or better, play the dos or dos-pentium package instead.\n")
+                "With a 486 or better, play the dos-486dx or dos-pentium package instead.\n")
         else()
             set(cpu "486DX")
         endif()

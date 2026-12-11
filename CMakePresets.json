@@ -28,7 +28,7 @@
       "cacheVariables": { "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0" }
     },
     {
-      "name": "dos",
+      "name": "dos-486dx",
       "displayName": "MS-DOS, 486 or better (DJGPP cross-compile)",
       "inherits": "base",
       "toolchainFile": "${sourceDir}/cmake/djgpp-toolchain.cmake",
@@ -37,13 +37,13 @@
     {
       "name": "dos-pentium",
       "displayName": "MS-DOS, Pentium or better (DJGPP cross-compile)",
-      "inherits": "dos",
+      "inherits": "dos-486dx",
       "cacheVariables": { "FJ_DOS_CPU": "pentium" }
     },
     {
       "name": "dos-386",
       "displayName": "MS-DOS, 386 or better: slow, best effort, no guarantees (DJGPP cross-compile)",
-      "inherits": "dos",
+      "inherits": "dos-486dx",
       "cacheVariables": { "FJ_DOS_CPU": "i386" }
     }
   ],
@@ -54,8 +54,8 @@
     { "name": "linux-release",   "configurePreset": "linux",   "configuration": "Release" },
     { "name": "macos-debug",     "configurePreset": "macos",   "configuration": "Debug" },
     { "name": "macos-release",   "configurePreset": "macos",   "configuration": "Release" },
-    { "name": "dos-debug",       "configurePreset": "dos",     "configuration": "Debug" },
-    { "name": "dos-release",     "configurePreset": "dos",     "configuration": "Release" },
+    { "name": "dos-486dx-debug",   "configurePreset": "dos-486dx",   "configuration": "Debug" },
+    { "name": "dos-486dx-release", "configurePreset": "dos-486dx",   "configuration": "Release" },
     { "name": "dos-pentium-debug",   "configurePreset": "dos-pentium", "configuration": "Debug" },
     { "name": "dos-pentium-release", "configurePreset": "dos-pentium", "configuration": "Release" },
     { "name": "dos-386-release",     "configurePreset": "dos-386",     "configuration": "Release" }

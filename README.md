@@ -31,7 +31,7 @@ the game:
 | Windows | `fjones-<ver>-windows.zip` | `fjones.exe` |
 | Linux | `fjones-<ver>-linux.tar.gz` | `./fjones` |
 | macOS | `fjones-<ver>-macos.tar.gz` | `Frankie Jones 3D.app` (see below) |
-| MS-DOS, 486DX or better | `fjones-<ver>-dos.zip` | `FJONES` |
+| MS-DOS, 486DX or better | `fjones-<ver>-dos-486dx.zip` | `FJONES` |
 | MS-DOS, Pentium or better | `fjones-<ver>-dos-pentium.zip` | `FJONES` |
 | MS-DOS, 386 (best effort, no guarantees, atrociously slow: see [The 386 build](#the-386-build)) | `fjones-<ver>-dos-386.zip` | `FJONES` |
 
@@ -1207,7 +1207,7 @@ SDL3 needs the usual X11/Wayland/audio development packages; see
 | Windows  | `cmake --preset windows` | `cmake --build --preset windows-release` | `build/windows/Release/fjones.exe` |
 | Linux    | `cmake --preset linux`   | `cmake --build --preset linux-release`   | `build/linux/Release/fjones`       |
 | macOS    | `cmake --preset macos`   | `cmake --build --preset macos-release`   | `build/macos/Release/Frankie Jones 3D.app` |
-| DOS      | `cmake --preset dos`     | `cmake --build --preset dos-release`     | `build/dos/Release/FJONES.exe` + `CWSDPMI.EXE` |
+| DOS, 486DX | `cmake --preset dos-486dx` | `cmake --build --preset dos-486dx-release` | `build/dos-486dx/Release/FJONES.exe` + `CWSDPMI.EXE` |
 | DOS, Pentium | `cmake --preset dos-pentium` | `cmake --build --preset dos-pentium-release` | `build/dos-pentium/Release/FJONES.exe` + `CWSDPMI.EXE` |
 | DOS, 386 (best effort) | `cmake --preset dos-386` | `cmake --build --preset dos-386-release` | `build/dos-386/Release/FJONES.exe` + `CWSDPMI.EXE` |
 
@@ -1235,11 +1235,11 @@ The package scripts do a Release build and create distributable archives in
 `dist/`:
 
 ```bat
-scripts\package.cmd [dos|dos-pentium|dos-386|windows|all]
+scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|all]
 ```
 
 ```sh
-scripts/package.sh [dos|dos-pentium|dos-386|windows|linux|macos|all]
+scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|all]
 ```
 
 Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they
@@ -1248,7 +1248,7 @@ macOS packages have to be built on those systems.
 
 | Target  | Archive                         | Contents |
 |---------|---------------------------------|----------|
-| DOS     | `fjones-<ver>-dos.zip`          | `FJONES\` with `FJONES.EXE`, `CWSDPMI.EXE`, `DATA.PAK`, `README.TXT`, `LICENSE.TXT` |
+| DOS, 486DX | `fjones-<ver>-dos-486dx.zip` | `FJONES\` with `FJONES.EXE`, `CWSDPMI.EXE`, `DATA.PAK`, `README.TXT`, `LICENSE.TXT` |
 | DOS, Pentium | `fjones-<ver>-dos-pentium.zip` | the same, compiled for the Pentium |
 | DOS, 386 | `fjones-<ver>-dos-386.zip` | the same, for the 386 (best effort; the warning heads `README.TXT`) |
 | Windows | `fjones-<ver>-windows.zip`      | `fjones.exe`, `DATA.PAK`, `TIMGM6MB.SF2`, `README.txt`, `LICENSE.txt` |
@@ -1321,7 +1321,7 @@ fine). **Don't load SMARTDRV** or other disk caches on 8 MB: they take up to
 it won't run. The 640x400 and higher resolutions are only offered on a
 Pentium or better.
 
-There are two DOS builds of the same game to play: `dos`, compiled for the 486
+There are two DOS builds of the same game to play: `dos-486dx`, compiled for the 486
 (`-march=i486`), and `dos-pentium` (`-march=pentium`), which orders its
 instructions for the Pentium's two pipelines and needs one. A third,
 `dos-386`, is a best-effort curiosity (see [The 386 build](#the-386-build)). DOSBox-X counts
