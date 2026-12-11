@@ -227,6 +227,11 @@ foreach(target IN LISTS targets)
             set(archive "${folder}.tar.gz")
             set(format gz)
         endif()
+        # Gamepad mappings; in the macOS app they are already inside.
+        if(NOT target STREQUAL "macos")
+            file(COPY_FILE "${root}/controllers/gamecontrollerdb.txt" "${stage}/gamecontrollerdb.txt")
+        endif()
+        copy_text("${root}/controllers/LICENSE" "${stage}/GAMECONTROLLERDB-LICENSE.txt" ${eol})
         write_text("${readme}" ${eol}
             "Frankie Jones 3D ${version} for ${target}"
             ""
@@ -237,8 +242,8 @@ foreach(target IN LISTS targets)
             "Free software under the GNU GPL v3 (see LICENSE)."
             "Source code: ${source_url}"
             "Uses SDL3 (zlib license, https://libsdl.org), TinySoundFont (MIT), the"
-            "TimGM6mb SoundFont (GPL v2, see TIMGM6MB-LICENSE) and fonts from Freedoom;"
-            "see CREDITS."
+            "TimGM6mb SoundFont (GPL v2, see TIMGM6MB-LICENSE), SDL_GameControllerDB"
+            "(zlib, see GAMECONTROLLERDB-LICENSE.txt) and fonts from Freedoom; see CREDITS."
         )
     endif()
 

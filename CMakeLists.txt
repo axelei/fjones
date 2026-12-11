@@ -37,6 +37,7 @@ add_executable(fjones
     src/hud.c
     src/automap.c
     src/menu.c
+    src/padicons.c
     src/r_main.c
     src/r_bsp.c
     src/r_segs.c
@@ -176,6 +177,13 @@ else()
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2"
             "${data_dest}/TIMGM6MB.SF2"
+        VERBATIM
+    )
+    # Gamepad mappings (SDL_GameControllerDB, zlib license: see controllers/).
+    add_custom_command(TARGET fjones POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/controllers/gamecontrollerdb.txt"
+            "${data_dest}/gamecontrollerdb.txt"
         VERBATIM
     )
     set_target_properties(fjones PROPERTIES WIN32_EXECUTABLE ON)

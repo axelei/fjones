@@ -372,6 +372,18 @@ static int joystick_axis(int raw, int centre, int *reach)
     return v < -PAD_AXIS_MAX ? -PAD_AXIS_MAX : v > PAD_AXIS_MAX ? PAD_AXIS_MAX : v;
 }
 
+int plat_pad_style(void)
+{
+    return PAD_STYLE_NONE;
+}
+
+void plat_rumble(unsigned heavy, unsigned light, unsigned ms)
+{
+    (void)heavy; /* a game port joystick has no motors */
+    (void)light;
+    (void)ms;
+}
+
 bool plat_pad(plat_pad_t *p)
 {
     static int state; /* 0 not looked for, 1 found, -1 none */
@@ -399,6 +411,23 @@ bool plat_pad(plat_pad_t *p)
         for (int b = 0; b < 4; b++)
             if (!(r.h.al & (0x10 << b))) /* a pressed button reads 0 */
                 p->buttons |= 1u << (PAD_A + b);
+    /* A joystick has no Start button: buttons 1 and 2 held together for a
+       moment stand in for it. Nothing else counts until both are let go,
+       so that neither then picks something in the menu. */
+    static uint32_t both_since;
+    static bool combo;
+    const unsigned both = 1u << PAD_A | 1u << PAD_B;
+    if ((p->buttons & both) != both)
+        both_since = 0;
+    else if (!both_since)
+        both_since = plat_ticks_ms() | 1;
+    else if (plat_ticks_ms() - both_since > 700)
+        combo = true;
+    if (combo) {
+        if (!(p->buttons & both))
+            combo = false;
+        p->buttons = both_since ? 1u << PAD_START : 0;
+    }
     return true;
 }
 

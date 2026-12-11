@@ -80,6 +80,15 @@
     X(TXT_OPT_KEYS,             "options.keys",             "")  \
     X(TXT_OPT_GAMEPAD,          "options.gamepad",          "")  \
     X(TXT_OPT_PAD_SENSITIVITY,  "options.pad_sensitivity",  "")  \
+    X(TXT_OPT_RUMBLE,           "options.rumble",           "")  \
+    X(TXT_OPT_PAD_SETUP,      "options.pad_setup",        "")  \
+    X(TXT_OPT_PAD_LOOK,       "options.pad_look",         "")  \
+    X(TXT_OPT_PAD_INVERT,     "options.pad_invert",       "")  \
+    X(TXT_OPT_PAD_STICKS,     "options.pad_sticks",       "")  \
+    X(TXT_OPT_STICKS_NORMAL,  "options.pad_sticks.normal","")  \
+    X(TXT_OPT_STICKS_SWAPPED, "options.pad_sticks.swapped","")  \
+    X(TXT_OPT_PAD_DEADZONE,   "options.pad_deadzone",     "")  \
+    X(TXT_MENU_GAMEPAD,       "menu.gamepad",             "")  \
     X(TXT_OPT_AUTO_AIM,         "options.auto_aim",         "")  \
     X(TXT_OPT_AUTO_SWITCH,      "options.auto_switch",      "")  \
     X(TXT_OPT_CROSSHAIR_COLOR,  "options.crosshair_color",  "")  \

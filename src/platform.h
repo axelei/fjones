@@ -111,6 +111,14 @@ typedef struct {
 } plat_pad_t;
 /* Reads it; false (and all zero) if there is none. */
 bool plat_pad(plat_pad_t *p);
+/* Shakes it for `ms` milliseconds: the slow heavy motor and the fast light
+   one, 0..65535 each. Replaces any shaking going on. Does nothing without a
+   pad that can (never on DOS). */
+void plat_rumble(unsigned heavy, unsigned light, unsigned ms);
+/* Whose shapes and letters its buttons carry, to show them as pictures;
+   NONE where they are only named (DOS). Xbox's when there is no telling. */
+enum { PAD_STYLE_NONE, PAD_STYLE_XBOX, PAD_STYLE_PLAYSTATION, PAD_STYLE_NINTENDO };
+int plat_pad_style(void);
 
 /* Screen resolutions, in the order the options show them. 320x200 is the
    one the game is made for; the others are best effort. */

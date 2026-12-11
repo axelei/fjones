@@ -106,7 +106,7 @@ static bool mouse_captured;
 static float mouse_dx, mouse_dy; /* gathered since plat_mouse last took it */
 static unsigned mouse_held, mouse_clicked;
 static float mouse_wheel;
-static SDL_Gamepad *gamepad; /* the first one plugged in */
+static SDL_Gamepad *gamepad; /* the one in use: the last to have a button pressed */
 
 static unsigned button_bit(int button)
 {
@@ -134,6 +134,29 @@ void plat_mouse(plat_mouse_t *m)
     mouse_clicked = 0;
     m->wheel = (int)mouse_wheel;
     mouse_wheel -= (float)m->wheel;
+}
+
+int plat_pad_style(void)
+{
+    switch (gamepad ? SDL_GetGamepadType(gamepad) : SDL_GAMEPAD_TYPE_UNKNOWN) {
+    case SDL_GAMEPAD_TYPE_PS3:
+    case SDL_GAMEPAD_TYPE_PS4:
+    case SDL_GAMEPAD_TYPE_PS5:
+        return PAD_STYLE_PLAYSTATION;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+        return PAD_STYLE_NINTENDO;
+    default:
+        return PAD_STYLE_XBOX;
+    }
+}
+
+void plat_rumble(unsigned heavy, unsigned light, unsigned ms)
+{
+    if (gamepad && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS))
+        SDL_RumbleGamepad(gamepad, (Uint16)heavy, (Uint16)light, ms);
 }
 
 bool plat_pad(plat_pad_t *p)
@@ -189,6 +212,13 @@ bool plat_init(const char *title)
        arrive as events. */
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
         SDL_Log("No gamepad support: %s", SDL_GetError());
+    /* The community's list of pads SDL doesn't know by itself, next to the
+       game (see controllers/); without the file those just aren't seen. */
+    char *db = NULL;
+    if (SDL_asprintf(&db, "%sgamecontrollerdb.txt", plat_base_dir()) >= 0) {
+        SDL_AddGamepadMappingsFromFile(db);
+        SDL_free(db);
+    }
     init_keymap();
     return true;
 }
@@ -367,22 +397,36 @@ void plat_poll(void)
             SDL_memset(keys, 0, sizeof keys);
             mouse_held = mouse_clicked = 0;
             break;
-        case SDL_EVENT_GAMEPAD_ADDED:
+        case SDL_EVENT_GAMEPAD_ADDED: {
+            /* All are kept open, to hear which one is being played with. */
+            SDL_Gamepad *added = SDL_OpenGamepad(ev.gdevice.which);
             if (!gamepad)
-                gamepad = SDL_OpenGamepad(ev.gdevice.which);
+                gamepad = added;
             break;
-        case SDL_EVENT_GAMEPAD_REMOVED:
-            if (gamepad && SDL_GetGamepadID(gamepad) == ev.gdevice.which) {
-                SDL_CloseGamepad(gamepad);
+        }
+        case SDL_EVENT_GAMEPAD_REMOVED: {
+            SDL_Gamepad *removed = SDL_GetGamepadFromID(ev.gdevice.which);
+            if (!removed)
+                break;
+            bool in_use = removed == gamepad;
+            SDL_CloseGamepad(removed);
+            if (in_use) {
                 gamepad = NULL;
                 /* Another one may be waiting. */
                 int n = 0;
                 SDL_JoystickID *ids = SDL_GetGamepads(&n);
-                if (ids && n > 0)
-                    gamepad = SDL_OpenGamepad(ids[0]);
+                for (int i = 0; ids && i < n && !gamepad; i++)
+                    gamepad = SDL_GetGamepadFromID(ids[i]);
                 SDL_free(ids);
             }
             break;
+        }
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN: {
+            SDL_Gamepad *used = SDL_GetGamepadFromID(ev.gbutton.which);
+            if (used)
+                gamepad = used;
+            break;
+        }
         case SDL_EVENT_MOUSE_WHEEL:
             if (mouse_captured)
                 mouse_wheel += ev.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -ev.wheel.y

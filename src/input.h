@@ -43,6 +43,11 @@ void input_update(bool pad);
 /* This tic's mouse movement and gamepad. */
 const plat_mouse_t *input_mouse(void);
 const plat_pad_t *input_pad(void);
+/* Whether the gamepad may shake. */
+void input_set_rumble(bool on);
+/* Shakes the gamepad: strength of the heavy and light motors, in percent,
+   for `ms` milliseconds. A weaker one doesn't cut a stronger one short. */
+void input_rumble(int heavy, int light, int ms);
 /* Held, and gone down this tic. */
 bool input_down(int code);
 bool input_pressed(int code);

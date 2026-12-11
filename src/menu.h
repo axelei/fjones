@@ -84,6 +84,8 @@ void game_quit(void);
 enum { CROSSHAIR_OFF, CROSSHAIR_CROSS, CROSSHAIR_DOT, CROSSHAIR_RING, CROSSHAIR_X, NUM_CROSSHAIRS };
 #define NUM_CROSSHAIR_COLORS 5
 
+#define PAD_DEADZONE_MAX 8
+
 /* Settings, kept in a file by the game. */
 typedef struct {
     int detail;        /* DETAIL_HIGH .. DETAIL_POTATO */
@@ -118,6 +120,12 @@ typedef struct {
     bool subtitles;    /* what he says, written too */
     bool gamepad;      /* read a gamepad or joystick */
     int pad_sensitivity; /* how fast its stick turns, 1..MOUSE_SENSITIVITY_MAX */
+    bool rumble;       /* it shakes, if it can */
+    int pad_look;      /* how fast its stick looks up and down, 1..MOUSE_SENSITIVITY_MAX */
+    bool pad_invert;   /* pushing the stick up looks down */
+    bool pad_swap;     /* the right stick moves, the left one looks */
+    int pad_deadzone;  /* how far a stick moves before it counts, 1..PAD_DEADZONE_MAX
+                          twentieths of its travel */
     char language[8];  /* chosen in the options; "" = the system's */
 } settings_t;
 extern settings_t settings;

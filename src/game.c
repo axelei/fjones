@@ -122,6 +122,9 @@ settings_t settings = {
     .gamepad = true,
 #endif
     .pad_sensitivity = 5,
+    .rumble = true,
+    .pad_look = 5,
+    .pad_deadzone = 4,
     .auto_aim = true,
     .auto_switch = true,
     .blood = true,
@@ -566,6 +569,16 @@ static void load_settings(void)
                 settings.subtitles = v != 0;
             else if (sscanf(line, "gamepad = %d", &v) == 1)
                 settings.gamepad = v != 0;
+            else if (sscanf(line, "rumble = %d", &v) == 1)
+                settings.rumble = v != 0;
+            else if (sscanf(line, "pad_look = %d", &v) == 1 && v >= 1 && v <= MOUSE_SENSITIVITY_MAX)
+                settings.pad_look = v;
+            else if (sscanf(line, "pad_invert = %d", &v) == 1)
+                settings.pad_invert = v != 0;
+            else if (sscanf(line, "pad_swap = %d", &v) == 1)
+                settings.pad_swap = v != 0;
+            else if (sscanf(line, "pad_deadzone = %d", &v) == 1 && v >= 1 && v <= PAD_DEADZONE_MAX)
+                settings.pad_deadzone = v;
             else if (sscanf(line, "pad_sensitivity = %d", &v) == 1 && v >= 1 &&
                      v <= MOUSE_SENSITIVITY_MAX)
                 settings.pad_sensitivity = v;
@@ -578,6 +591,7 @@ static void load_settings(void)
     p_set_marks(settings.marks);
     r_set_fov(settings.fov);
     plat_set_vsync(settings.vsync);
+    input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
     gfx_set_ui_scaling(settings.hud_scale);
     /* Full screen and the resolution are set on the first update: the
@@ -606,6 +620,7 @@ void game_apply_settings(void)
     p_set_marks(settings.marks);
     r_set_fov(settings.fov);
     plat_set_vsync(settings.vsync);
+    input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
     gfx_set_ui_scaling(settings.hud_scale);
     if (screen_res >= 0)
@@ -642,6 +657,9 @@ void game_apply_settings(void)
         fprintf(f, "voice_volume = %d\nsubtitles = %d\ngamepad = %d\npad_sensitivity = %d\n",
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);
+        fprintf(f, "rumble = %d\n", settings.rumble);
+        fprintf(f, "pad_look = %d\npad_invert = %d\npad_swap = %d\npad_deadzone = %d\n",
+                settings.pad_look, settings.pad_invert, settings.pad_swap, settings.pad_deadzone);
         input_save(f);
         if (settings.language[0])
             fprintf(f, "language = %s\n", settings.language);
@@ -871,7 +889,7 @@ static void read_keys(void)
    near it: -PAD_AXIS_MAX..PAD_AXIS_MAX. */
 static int stick(int v)
 {
-    const int dead = PAD_AXIS_MAX / 5;
+    const int dead = PAD_AXIS_MAX / 20 * settings.pad_deadzone;
     int a = v < 0 ? -v : v;
     if (a <= dead)
         return 0;
@@ -917,17 +935,21 @@ static void build_ticcmd(ticcmd_t *cmd)
         cmd->side -= sidemove[speed];
 
     /* The sticks: how far they are pushed is how fast. With one (a PC
-       joystick) it moves and turns; with two, the left one moves and
-       strafes, the right one turns and looks. */
+       joystick) it moves and turns; with two, one moves and strafes (the
+       left, unless swapped) and the other turns and looks. */
     const plat_pad_t *pad = input_pad();
-    int move_y = stick(pad->ly), turn_x = stick(pad->two_sticks ? pad->rx : pad->lx);
-    forward -= move_y * forwardmove[1] / PAD_AXIS_MAX;
+    bool swap = pad->two_sticks && settings.pad_swap;
+    int move_x = swap ? pad->rx : pad->lx, move_y = swap ? pad->ry : pad->ly;
+    int look_x = swap ? pad->lx : pad->rx, look_y = swap ? pad->ly : pad->ry;
+    if (!pad->two_sticks)
+        look_x = pad->lx;
+    forward -= stick(move_y) * forwardmove[1] / PAD_AXIS_MAX;
     if (pad->two_sticks)
-        cmd->side += stick(pad->lx) * sidemove[1] / PAD_AXIS_MAX;
-    cmd->turn -= turn_x * (settings.pad_sensitivity * 256) / PAD_AXIS_MAX;
+        cmd->side += stick(move_x) * sidemove[1] / PAD_AXIS_MAX;
+    cmd->turn -= stick(look_x) * (settings.pad_sensitivity * 256) / PAD_AXIS_MAX;
     if (pad->two_sticks) {
-        int look = stick(pad->ry) * LOOK_KEY_STEP / PAD_AXIS_MAX;
-        cmd->look += settings.mouse_invert ? look : -look;
+        int look = stick(look_y) * (LOOK_KEY_STEP * settings.pad_look / 5) / PAD_AXIS_MAX;
+        cmd->look += settings.pad_invert ? look : -look;
     }
     cmd->forward = forward > forwardmove[1] ? forwardmove[1]
                  : forward < -forwardmove[1] ? -forwardmove[1] : forward;

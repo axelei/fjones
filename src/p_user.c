@@ -1,5 +1,6 @@
 /* Player movement and the per-tic update. */
 
+#include "input.h"
 #include "frankie.h"
 #include "play.h"
 #include "sound.h"
@@ -96,8 +97,10 @@ static void z_movement(mobj_t *mo)
         if (mo->momz < 0) {
             if (mo->momz < -GRAVITY * 8) {
                 player.deltaviewheight = mo->momz >> 3; /* landing squat */
-                if (!player.dead)
+                if (!player.dead) {
                     sound_start(mo, SFX_OOF);
+                    input_rumble(55, 0, 150);
+                }
             }
             mo->momz = 0;
         }

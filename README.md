@@ -98,9 +98,20 @@ Delete clears it. (Esc, F5, F6, F9, F11 and F12 keep their jobs.)
 **Gamepad**: the left stick moves and strafes, the right one turns and
 looks. RT fires, A uses, LT runs, LB / RB change weapon, clicking the right
 stick looks ahead, Back shows the map, Start opens the menu; in the menus the
-stick or d-pad moves, A chooses and B goes back. On DOS, a joystick on the
+stick or d-pad moves, A chooses and B goes back. A pad that can rumble kicks
+with each shot (not the knife), jolts when you are hurt or land hard, and
+shakes with nearby explosions. Options > Controls > Gamepad setup has the
+turning and looking speeds, inverted look, swapped sticks (right one moves),
+the sticks' dead zone (5-40%) and rumble on or off. With more than one pad
+plugged in, the last one to have a button pressed is the one that plays.
+Key bindings shows the buttons as the pad has them: PlayStation shapes and
+L1/R2, Nintendo letters, or Xbox ones for any other pad. Pads SDL doesn't
+know are looked up in `gamecontrollerdb.txt`, next to the game; a newer copy
+from [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB)
+can replace it. On DOS, a joystick on the
 game port works once *Gamepad* is turned on: its stick moves and turns, and
-buttons 1-4 are fire, use, previous and next weapon.
+buttons 1-4 are fire, use, previous and next weapon; holding 1 and 2
+together for a moment opens the menu.
 
 The mouse is held by the window only while playing; the menus and the map
 let it go. On DOS it needs a mouse driver loaded (DOSBox has one built in).
@@ -172,8 +183,7 @@ Up/Down and Enter choose, Esc goes back.
 - **Quit** asks with one of 16 taunts, as Doom did (`quit.01`-`quit.16`
   in the language files); Enter quits, Esc stays.
 - **Controls**: key bindings, always run, mouse on or off, mouse look,
-  sensitivity (1-10), inverted mouse, gamepad on or off and how fast its
-  stick turns.
+  sensitivity (1-10), inverted mouse, and the gamepad setup.
 - **Game setup**: auto-aim (off: shots go exactly where you look; the knife
   still finds what is in reach), auto-switch to a weapon just picked up,
   crosshair (off to begin with; a cross, a dot, a ring or an X, in five
@@ -1465,6 +1475,8 @@ build gains on real hardware.
   free to redistribute unmodified with programs.
 - [TinySoundFont](https://github.com/schellingb/TinySoundFont) by Bernhard
   Schelling — MIT (`src/third_party/`).
+- [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) by
+  its contributors — zlib (`controllers/`).
 - TimGM6mb SoundFont by Tim Brechbill — GPL v2 (`soundfont/`). The AWE32
   bank `data/music/awe32.bnk` is cut from it, so it is GPL v2 too.
 - [DMXOPL](https://github.com/sneakernets/DMXOPL) OPL instrument bank by

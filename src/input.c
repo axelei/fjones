@@ -10,6 +10,9 @@ static bool down[IN_COUNT], pressed[IN_COUNT];
 static plat_mouse_t mouse;
 static plat_pad_t pad;
 static int wheel; /* notches not yet handed out, up positive */
+static bool rumble_on;
+static int rumbling;          /* how hard the shake going on is, */
+static uint32_t rumble_until; /* and when it ends */
 
 static unsigned char binds[NUM_ACTIONS][BIND_SLOTS];
 
@@ -65,6 +68,24 @@ const plat_mouse_t *input_mouse(void)
 const plat_pad_t *input_pad(void)
 {
     return &pad;
+}
+
+void input_set_rumble(bool on)
+{
+    if (rumble_on && !on)
+        plat_rumble(0, 0, 0);
+    rumble_on = on;
+    rumbling = 0;
+}
+
+void input_rumble(int heavy, int light, int ms)
+{
+    uint32_t now = plat_ticks_ms();
+    if (!rumble_on || (heavy + light < rumbling && (int32_t)(rumble_until - now) > 0))
+        return;
+    rumbling = heavy + light;
+    rumble_until = now + (uint32_t)ms;
+    plat_rumble((unsigned)heavy * 65535 / 100, (unsigned)light * 65535 / 100, (unsigned)ms);
 }
 
 bool input_down(int code)

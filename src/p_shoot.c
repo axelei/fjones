@@ -12,6 +12,7 @@
 
 #include "ambient.h"
 #include "fx.h"
+#include "input.h"
 #include "marks.h"
 #include "menu.h"
 #include "play.h"
@@ -431,6 +432,15 @@ void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage)
 void p_fire_weapon(player_t *pl)
 {
     mobj_t *mo = pl->mo;
+    /* The gun kicks in the hand: heavy motor, light motor, milliseconds. */
+    static const short kick[NUMWEAPONS][3] = {
+        [WP_PISTOL] = { 0, 40, 80 },    [WP_SHOTGUN] = { 75, 50, 180 },
+        [WP_SMG] = { 0, 35, 60 },       [WP_LAUNCHER] = { 60, 20, 150 },
+        [WP_PLASMA] = { 15, 30, 70 },
+    };
+    const short *k = kick[pl->stats.readyweapon];
+    if (k[2])
+        input_rumble(k[0], k[1], k[2]);
     switch (pl->stats.readyweapon) {
     case WP_MELEE: {
         int damage = (p_random() % 10 + 1) * 2;

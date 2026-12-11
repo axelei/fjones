@@ -1,6 +1,7 @@
 #include "game.h"
 #include "scores.h"
 #include "menu.h"
+#include "padicons.h"
 #include "music.h"
 #include "sound.h"
 
@@ -31,7 +32,7 @@ enum { COL_PANEL = 13 * 16 + 2 };
 typedef enum {
     M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONTROLS, M_CONFIRM_NEW,
     M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD, M_SCORES,
-    M_GAME, M_KEYS
+    M_GAME, M_KEYS, M_PAD
 } menu_state;
 
 typedef enum {
@@ -46,7 +47,8 @@ typedef enum {
     OPT_FRANKIE, OPT_GAME_SETUP, OPT_KEYS, OPT_GAMEPAD, OPT_PAD_SENSITIVITY, OPT_AUTO_AIM,
     OPT_AUTO_SWITCH, OPT_CROSSHAIR_COLOR, OPT_BLOOD, OPT_GAMMA, OPT_FOV, OPT_VSYNC, OPT_FPS_CAP,
     OPT_VOICE_VOLUME, OPT_SUBTITLES,
-    OPT_MARKS, NUM_OPTIONS
+    OPT_MARKS, OPT_RUMBLE, OPT_PAD_SETUP, OPT_PAD_LOOK, OPT_PAD_INVERT, OPT_PAD_STICKS,
+    OPT_PAD_DEADZONE, NUM_OPTIONS
 } option_id;
 
 #define OPTION_ROWS 8 /* of a long page, shown at once */
@@ -408,10 +410,29 @@ static void controls_page(void)
     options[numoptions++] = OPT_MOUSE_LOOK;
     options[numoptions++] = OPT_SENSITIVITY;
     options[numoptions++] = OPT_MOUSE_INVERT;
-    options[numoptions++] = OPT_GAMEPAD;
-    options[numoptions++] = OPT_PAD_SENSITIVITY;
+    options[numoptions++] = OPT_PAD_SETUP;
     option = 0;
     state = M_CONTROLS;
+}
+
+/* The gamepad's own page, under the controls. A DOS joystick has one stick
+   and no motors, so less to set. */
+static void pad_page(void)
+{
+    numoptions = 0;
+    options[numoptions++] = OPT_GAMEPAD;
+    options[numoptions++] = OPT_PAD_SENSITIVITY;
+#ifndef FJ_PLATFORM_DOS
+    options[numoptions++] = OPT_PAD_LOOK;
+    options[numoptions++] = OPT_PAD_INVERT;
+    options[numoptions++] = OPT_PAD_STICKS;
+#endif
+    options[numoptions++] = OPT_PAD_DEADZONE;
+#ifndef FJ_PLATFORM_DOS
+    options[numoptions++] = OPT_RUMBLE;
+#endif
+    option = 0;
+    state = M_PAD;
 }
 
 /* How the game plays and shows it. */
@@ -493,6 +514,9 @@ static void change_option(int dir)
     case OPT_CONTROLS_SETUP:
         controls_page();
         return;
+    case OPT_PAD_SETUP:
+        pad_page();
+        return;
     case OPT_GAME_SETUP:
         game_page();
         return;
@@ -503,6 +527,23 @@ static void change_option(int dir)
         return;
     case OPT_GAMEPAD:
         settings.gamepad = !settings.gamepad;
+        break;
+    case OPT_PAD_LOOK:
+        settings.pad_look = clamp(settings.pad_look + dir, 1, MOUSE_SENSITIVITY_MAX);
+        break;
+    case OPT_PAD_INVERT:
+        settings.pad_invert = !settings.pad_invert;
+        break;
+    case OPT_PAD_STICKS:
+        settings.pad_swap = !settings.pad_swap;
+        break;
+    case OPT_PAD_DEADZONE:
+        settings.pad_deadzone = clamp(settings.pad_deadzone + dir, 1, PAD_DEADZONE_MAX);
+        break;
+    case OPT_RUMBLE:
+        settings.rumble = !settings.rumble;
+        input_set_rumble(settings.gamepad && settings.rumble);
+        input_rumble(60, 60, 250); /* a taste of it, when turned on */
         break;
     case OPT_PAD_SENSITIVITY:
         settings.pad_sensitivity = clamp(settings.pad_sensitivity + dir, 1, MOUSE_SENSITIVITY_MAX);
@@ -723,7 +764,7 @@ void menu_update(const bool *pressed, const bool *down)
         sound_start(NULL, pressed[KEY_ESCAPE] ? SFX_MENU_BACK : SFX_MENU_SELECT);
     else if (item != was_item || slot != was_slot || skill_sel != was_skill || key_sel != was_key ||
              ((state == M_OPTIONS || state == M_SOUND || state == M_VIDEO || state == M_CONTROLS ||
-               state == M_GAME) &&
+               state == M_GAME || state == M_PAD) &&
               option != was_option)) {
         sound_start(NULL, SFX_MENU_MOVE);
     }
@@ -783,6 +824,12 @@ static void update_state(const bool *pressed, const bool *down)
     case M_VIDEO:
     case M_CONTROLS:
     case M_GAME:
+    case M_PAD:
+        if (pressed[KEY_ESCAPE] && state == M_PAD) {
+            controls_page();
+            option = numoptions - 1; /* the way in */
+            break;
+        }
         if (pressed[KEY_ESCAPE]) {
             /* Back to the options, on the entry for this page. */
             int from = state == M_VIDEO ? 0 : state == M_SOUND ? 1 : state == M_CONTROLS ? 2 : 3;
@@ -952,6 +999,7 @@ static void map_palette(const gfx_color *pal)
         return;
     memcpy(mapped_palette, pal, sizeof mapped_palette);
     mapped = true;
+    padicons_palette(pal);
     for (int i = 0; i < 256; i++)
         dim[i] = (uint8_t)nearest(pal, pal[i].r * 3 / 10, pal[i].g * 3 / 10, pal[i].b * 3 / 10);
     for (int i = 1; i < 256; i++)
@@ -1127,9 +1175,24 @@ static const char *option_value(option_id id)
     case OPT_CONTROLS_SETUP:
     case OPT_GAME_SETUP:
     case OPT_KEYS:
+    case OPT_PAD_SETUP:
         return "";
+    case OPT_PAD_LOOK:
+        snprintf(buf, sizeof buf, "%d", settings.pad_look);
+        return buf;
+    case OPT_PAD_INVERT:
+        on = settings.pad_invert;
+        break;
+    case OPT_PAD_STICKS:
+        return T(settings.pad_swap ? TXT_OPT_STICKS_SWAPPED : TXT_OPT_STICKS_NORMAL);
+    case OPT_PAD_DEADZONE:
+        snprintf(buf, sizeof buf, "%d%%", settings.pad_deadzone * 5);
+        return buf;
     case OPT_GAMEPAD:
         on = settings.gamepad;
+        break;
+    case OPT_RUMBLE:
+        on = settings.rumble;
         break;
     case OPT_PAD_SENSITIVITY:
         snprintf(buf, sizeof buf, "%d", settings.pad_sensitivity);
@@ -1268,7 +1331,9 @@ static void draw_options(void)
         TXT_OPT_CROSSHAIR, TXT_OPT_FRANKIE, TXT_OPT_GAME_SETUP, TXT_OPT_KEYS, TXT_OPT_GAMEPAD,
         TXT_OPT_PAD_SENSITIVITY, TXT_OPT_AUTO_AIM, TXT_OPT_AUTO_SWITCH, TXT_OPT_CROSSHAIR_COLOR,
         TXT_OPT_BLOOD, TXT_OPT_GAMMA, TXT_OPT_FOV, TXT_OPT_VSYNC, TXT_OPT_FPS_CAP,
-        TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES, TXT_OPT_MARKS
+        TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES, TXT_OPT_MARKS, TXT_OPT_RUMBLE,
+        TXT_OPT_PAD_SETUP, TXT_OPT_PAD_LOOK, TXT_OPT_PAD_INVERT, TXT_OPT_PAD_STICKS,
+        TXT_OPT_PAD_DEADZONE
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;
@@ -1281,6 +1346,7 @@ static void draw_options(void)
     draw_heading(24, state == M_SOUND ? TXT_MENU_SOUND
                      : state == M_VIDEO ? TXT_MENU_VIDEO
                      : state == M_CONTROLS ? TXT_MENU_CONTROLS
+                     : state == M_PAD ? TXT_MENU_GAMEPAD
                      : state == M_GAME ? TXT_MENU_GAME : TXT_MENU_OPTIONS);
     dim_box(x - 36, y - 8, right - x + 44, rows * step + 12);
     if (numoptions > rows) {
@@ -1295,6 +1361,9 @@ static void draw_options(void)
         const char *value = option_value(options[i]);
         font_draw(FONT_MEDIUM, x, iy, T(labels[options[i]]), i == option ? TINT_GOLD : TINT_CHROME);
         font_draw(FONT_MEDIUM, right - font_width(FONT_MEDIUM, value), iy, value, TINT_RED);
+        if (options[i] == OPT_PAD_STICKS) /* the one that moves */
+            padicon_stick(right - font_width(FONT_MEDIUM, value) - PADICON_H - 4,
+                          iy + cap / 2 - PADICON_H / 2, settings.pad_swap);
         if (i == option)
             draw_skull(x - 30, iy + cap / 2);
     }
@@ -1514,14 +1583,27 @@ static void draw_keys(void)
             continue;
         }
         char keys[96] = "";
+        int style = plat_pad_style(), button = 0;
         for (int s = 0; s < BIND_SLOTS; s++) {
             int code = input_binding((action_t)a, s);
+            if (style && code >= IN_PAD && code < IN_COUNT) {
+                button = code; /* shown as a picture, after the keys */
+                continue;
+            }
             if (!code)
                 continue;
             size_t n = strlen(keys);
             snprintf(keys + n, sizeof keys - n, "%s%s", n ? ", " : "", input_name(code));
         }
-        font_draw(FONT_SMALL, 136, y, keys[0] ? keys : "-", sel ? TINT_GOLD : TINT_GRAY);
+        int x = 136;
+        if (keys[0] || !button) {
+            const char *text = keys[0] ? keys : "-";
+            font_draw(FONT_SMALL, x, y, text, sel ? TINT_GOLD : TINT_GRAY);
+            x += font_width(FONT_SMALL, text) + 6;
+        }
+        if (button)
+            padicon_button(x, y + font_cap_height(FONT_SMALL) / 2 - PADICON_H / 2, style,
+                           button - IN_PAD);
     }
     /* Scroll bar. */
     int track = KEY_ROWS * step, all = NUM_ACTIONS + 1;
@@ -1550,6 +1632,7 @@ void menu_draw(const gfx_color *palette)
     case M_VIDEO:
     case M_CONTROLS:
     case M_GAME:
+    case M_PAD:
         draw_options();
         break;
     case M_KEYS:

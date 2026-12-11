@@ -25,6 +25,7 @@
 #include "frankie.h"
 #include "fx.h"
 #include "game.h"
+#include "input.h"
 #include "lang.h"
 #include "marks.h"
 #include "menu.h"
@@ -1158,11 +1159,14 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
         if (player.damagecount > 100)
             player.damagecount = 100;
         p_fx_hurt(source);
+        int jolt = damage > 25 ? 100 : 25 + 3 * damage; /* percent: harder the worse the hit */
+        input_rumble(jolt, jolt / 2, 120 + 4 * (damage > 50 ? 50 : damage));
         if (player.stats.health <= 0) {
             player.stats.health = 0;
             player.dead = true;
             player.deadtics = 0;
             death_message(source);
+            input_rumble(100, 100, 700);
             sound_start(player.mo, SFX_PLAYER_DEATH);
         } else {
             sound_start(player.mo, SFX_PLAYER_PAIN);
@@ -1213,6 +1217,13 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
 static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
 {
     p_blast_walls(bomb->x, bomb->y, damage);
+    if (player.mo) { /* felt through the ground, less the farther off */
+        int px = abs(player.mo->x - bomb->x) >> FRACBITS;
+        int py = abs(player.mo->y - bomb->y) >> FRACBITS;
+        int far = px > py ? px + py / 2 : py + px / 2;
+        if (far < 640)
+            input_rumble(80 * (640 - far) / 640, 30 * (640 - far) / 640, 300);
+    }
     int part = (bomb->flags & MF_GRENADE) && source && source->info->monster
                    ? MONSTER_GRENADE_PART : 1; /* only the player has no monster info */
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
