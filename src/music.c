@@ -173,12 +173,15 @@ static bool parse_midi(const uint8_t *data, uint32_t size, mevent_t **out, uint3
     unsigned division = (unsigned)(p[12] << 8 | p[13]);
     if (division == 0 || (division & 0x8000))
         return false; /* SMPTE time isn't used by any song here */
-    p += 8 + (p[4] << 24 | p[5] << 16 | p[6] << 8 | p[7]);
+    uint32_t head = (uint32_t)p[4] << 24 | (uint32_t)p[5] << 16 | (uint32_t)p[6] << 8 | p[7];
+    if (head > (uint32_t)(end - p) - 8)
+        return false;
+    p += 8 + head;
 
     static track_t tr[MAX_TRACKS];
     int used = 0;
     for (unsigned t = 0; t < ntracks && used < MAX_TRACKS && end - p >= 8; t++) {
-        uint32_t len = (uint32_t)(p[4] << 24 | p[5] << 16 | p[6] << 8 | p[7]);
+        uint32_t len = (uint32_t)p[4] << 24 | (uint32_t)p[5] << 16 | (uint32_t)p[6] << 8 | p[7];
         bool is_track = memcmp(p, "MTrk", 4) == 0;
         p += 8;
         if (len > (uint32_t)(end - p))

@@ -282,6 +282,9 @@ static void read_stats(player_stats_t *s)
     s->armorheavy = false; /* said further on (ARMOR_TAG) */
     for (int i = 0; i < NUMAMMO; i++)
         s->ammo[i] = version >= 3 || i < AM_PLASMA ? r32() : 0;
+    for (int i = 0; i < NUMAMMO; i++)
+        if (s->ammo[i] < 0)
+            s->ammo[i] = 0;
     bool owned[NUMWEAPONS];
     for (int i = 0; i < NUMWEAPONS; i++)
         owned[i] = r32() != 0;
@@ -291,7 +294,7 @@ static void read_stats(player_stats_t *s)
         if (owned[i])
             s->weaponowned[weapon_now(i)] = true;
     s->readyweapon = (weapontype_t)weapon_now(r32());
-    if (s->readyweapon < 0 || s->readyweapon >= NUMWEAPONS)
+    if (s->readyweapon < 0 || s->readyweapon >= NUMWEAPONS || !weaponinfo[s->readyweapon].name)
         read_ok = false;
     s->score = r32();
     s->cheated = version >= 4 ? r32() != 0 : false;
@@ -456,6 +459,10 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
         mo->tics = v[11];
         mo->frame = v[12];
         mo->health = v[13];
+        if (v[14] < 0 || v[14] > MS_STUN || v[17] < 0 || v[17] > 8 /* DI_NODIR */) {
+            read_ok = false;
+            break;
+        }
         mo->mstate = (monstate_t)v[14];
         if (info->monster) {
             if (!p_set_monster_anim(mo, v[15], v[12], v[11]))
@@ -495,8 +502,17 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
         player.cards[i] = (version >= 6 || i < 2) && r32() != 0;
     int pending = r32();
     player.pendingweapon = pending == WP_NONE ? WP_NONE : (weapontype_t)weapon_now(pending);
-    player.psp.phase = (psp_phase_t)r32();
+    if (player.pendingweapon != WP_NONE &&
+        (player.pendingweapon < 0 || player.pendingweapon >= NUMWEAPONS ||
+         !weaponinfo[player.pendingweapon].name))
+        read_ok = false;
+    int phase = r32();
+    player.psp.phase = (psp_phase_t)phase;
     player.psp.step = r32();
+    if (phase < PSP_READY || phase > PSP_FIRE || player.psp.step < 0 ||
+        player.psp.step >= 8 ||
+        player.psp.step >= (weaponinfo[player.stats.readyweapon].numframes ? weaponinfo[player.stats.readyweapon].numframes : 1))
+        read_ok = false;
     player.psp.tics = r32();
     player.psp.sy = r32();
     player.psp.flashtics = r32();

@@ -14,16 +14,20 @@ env:
   # the others use that one (CMake copies it instead of packing again).
   FJ_PAK: pak/DATA.PAK
 
+# Jobs read the repository only; the release job and the Pages job ask for more.
+permissions:
+  contents: read
+
 jobs:
   pak:
     name: pak
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # Packing takes a while; it is skipped if neither the data nor the
       # tools changed since a run that kept the result.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: build/pakcache
           key: pak-${{ hashFiles('data/**', 'tools/*.py') }}
@@ -33,7 +37,7 @@ jobs:
           mkdir -p pak
           FJ_PAK_CACHE=build/pakcache python3 tools/mkpak.py build pak/DATA.PAK data
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: data-pak
           path: pak/DATA.PAK
@@ -56,9 +60,9 @@ jobs:
           - { os: ubuntu-latest,  target: dos-386 }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: data-pak
           path: pak
@@ -85,7 +89,7 @@ jobs:
 
       - name: Set up MSVC
         if: matrix.target == 'windows'
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
 
       - name: Install DJGPP
         if: startsWith(matrix.target, 'dos')
@@ -93,13 +97,14 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ninja-build
           curl -fsSL -o djgpp.tar.bz2 \
             https://github.com/andrewwutw/build-djgpp/releases/download/v3.4/djgpp-linux64-gcc1220.tar.bz2
+          echo "8464f17017d6ab1b2bb2df4ed82357b5bf692e6e2b7fee37e315638f3d505f00  djgpp.tar.bz2" | sha256sum -c -
           sudo tar -xjf djgpp.tar.bz2 -C /opt
           echo "DJGPP_PREFIX=/opt/djgpp" >> "$GITHUB_ENV"
 
       - name: Package
         run: cmake -P scripts/package.cmake ${{ matrix.target }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-${{ matrix.name || matrix.target }}
           path: |
@@ -114,15 +119,15 @@ jobs:
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: data-pak
           path: pak
 
       - name: Build in FreeBSD
-        uses: vmactions/freebsd-vm@v1
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1
         with:
           envs: FJ_VERSION
           usesh: true
@@ -132,7 +137,7 @@ jobs:
               wayland wayland-protocols libdecor evdev-proto mesa-libs sndio
           run: cmake -P scripts/package.cmake freebsd
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-freebsd
           path: dist/*.tar.gz
@@ -146,9 +151,9 @@ jobs:
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: data-pak
           path: pak
@@ -159,7 +164,7 @@ jobs:
       - name: Build the APK
         run: python3 scripts/build-android.py
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-android
           path: dist/*.apk
@@ -171,11 +176,11 @@ jobs:
     needs: pak
     continue-on-error: true
     runs-on: ubuntu-latest
-    container: vitasdk/vitasdk:latest # on Docker Hub (there is no ghcr.io image)
+    container: vitasdk/vitasdk@sha256:670d6569aac2e316195372568adde3a9ce2d84aae600167321dbfab4fa7993de # latest, pinned; on Docker Hub (there is no ghcr.io image)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: data-pak
           path: pak
@@ -189,7 +194,7 @@ jobs:
           mkdir -p dist
           cp build/vita/fjones.vpk "dist/fjones-${FJ_VERSION}-vita.vpk"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-vita
           path: dist/*.vpk
@@ -202,9 +207,9 @@ jobs:
     runs-on: ubuntu-latest
     container: ghcr.io/pspdev/pspdev:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: data-pak
           path: pak
@@ -220,7 +225,7 @@ jobs:
           cp build/psp/EBOOT.PBP build/psp/DATA.PAK dist/fjones/
           (cd dist && zip -r "fjones-${FJ_VERSION}-psp.zip" fjones)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-psp
           path: dist/*.zip
@@ -231,11 +236,11 @@ jobs:
     needs: pak
     continue-on-error: true
     runs-on: ubuntu-latest
-    container: devkitpro/devkitarm:latest
+    container: devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5 # latest, pinned
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: data-pak
           path: pak
@@ -276,7 +281,7 @@ jobs:
             > dist/fjones-cia/README.txt
           (cd dist && zip -r "fjones-${FJ_VERSION}-3ds-cia.zip" fjones-cia)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-3ds
           path: dist/*.zip
@@ -291,14 +296,14 @@ jobs:
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: data-pak
           path: pak
 
-      - uses: mymindstorm/setup-emsdk@v14
+      - uses: mymindstorm/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021 # v14
         with:
           version: 7.0.5
           actions-cache-folder: emsdk-cache
@@ -311,13 +316,13 @@ jobs:
           cp build/web/fjones.html site/index.html
           cp build/web/fjones.js build/web/fjones.wasm build/web/fjones.data site/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-web
           path: dist/*.zip
           if-no-files-found: error
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: site
 
@@ -338,7 +343,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
   release:
     needs: [pak, package, freebsd, android, vita, psp, n3ds, web]
@@ -347,7 +352,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: package-*
           path: dist

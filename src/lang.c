@@ -7,6 +7,7 @@
 #include "lang.h"
 
 #include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -65,13 +66,16 @@ static bool load_file(langfile_t *f, const char *lang)
     char name[32];
     uint32_t size;
     memset(f, 0, sizeof *f);
-    strcpy(name, "lang/");
-    strcat(name, lang);
-    strcat(name, ".ini");
+    if (snprintf(name, sizeof name, "lang/%s.ini", lang) >= (int)sizeof name)
+        return false;
     char *raw = pak_load(name, &size);
     if (!raw)
         return false;
-    f->data = malloc(size + 1);
+    f->data = malloc((size_t)size + 1);
+    if (!f->data) {
+        free(raw);
+        return false;
+    }
     memcpy(f->data, raw, size);
     f->data[size] = '\0';
     free(raw);
@@ -81,6 +85,13 @@ static bool load_file(langfile_t *f, const char *lang)
         lines += f->data[i] == '\n';
     f->keys = malloc(sizeof *f->keys * lines);
     f->values = malloc(sizeof *f->values * lines);
+    if (!f->keys || !f->values) {
+        free(f->data);
+        free(f->keys);
+        free(f->values);
+        memset(f, 0, sizeof *f);
+        return false;
+    }
 
     char *p = f->data;
     while (*p) {

@@ -36,7 +36,6 @@ Exit code 0 if every target passed.
 """
 
 import argparse
-import ctypes
 import os
 import re
 import shutil
