@@ -57,7 +57,8 @@ void r_find_floor_marks(void)
     numseen = 0;
     for (int i = 0; i < NUM_MARK_SLOTS; i++) {
         const mark_t *m = &marks[i];
-        if (!m->used || m->side || m->sector->floorheight >= viewz)
+        if (!m->used || m->side || m->sector->floorheight >= viewz ||
+            (r_hide_blood && MARK_IS_BLOOD(m->pic)))
             continue;
         const square_t *s = unpack(m);
         if (!s)

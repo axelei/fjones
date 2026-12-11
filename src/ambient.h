@@ -2,8 +2,8 @@
 #define FJ_AMBIENT_H
 
 /*
- * The world getting on with itself: weather under the open sky, critters
- * underfoot, and the sound of the player's own steps. Set by the DETAIL
+ * The world getting on with itself: weather under the open sky and critters
+ * underfoot. Set by the DETAIL
  * AMOUNT option (see fx.h for the table), and like the other effects only
  * looks and sounds: nothing here changes how the game plays, and none of it
  * is saved.

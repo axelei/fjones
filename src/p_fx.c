@@ -310,7 +310,7 @@ static bool fly(particle_t *p)
         return false;
     }
     if (p->kind == FLY_BLOOD) {
-        if (p->pic && p_detail_amount == MARKS_HIGH)
+        if (p->pic && p_detail_amount == MARKS_HIGH && settings.blood)
             p_mark_floor(p->x, p->y, MARK_BLOOD1 + dice(3));
         return false;
     }
@@ -324,7 +324,7 @@ static bool fly(particle_t *p)
 static void footprints(void)
 {
     const mobj_t *mo = player.mo;
-    if (p_detail_amount < MARKS_HIGH || !mo || mo->z > mo->floorz)
+    if (p_detail_amount < MARKS_HIGH || !settings.blood || !mo || mo->z > mo->floorz)
         return;
     if (p_in_pool(mo->x, mo->y, mo->z)) {
         bloody = STEPS;

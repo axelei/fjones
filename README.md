@@ -282,11 +282,11 @@ its own samples, any 1 MB file does for testing.
 Guns, the knife, doors, lifts, switches, buttons and moving floors, pickups, the barrels, the player's grunts,
 the zombie's, the cop's, the zombie dog's, the gazer's, the cyborg's and the beast's voices (sighting, growling or radio chatter
 while hunting, attacking, pain, death), the beast's claws and spitting, the energy ball's, the plasma bolt's and the acid's bursts,
-treasure, the teleporters, smashed scenery, footsteps, the critters, thunder, plus the menu and more: 91 sounds in
+treasure, the teleporters, smashed scenery, the critters, thunder, plus the menu and more: 87 sounds in
 `data/sounds/`, generated with ElevenLabs' sound-effects model and trimmed
 to game length. Any 8- or 16-bit WAV dropped there is packed, converted to
 22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all but
-the footsteps, critters and thunder (oscillators, noise and filters; the voices from a small vocal-tract
+the critters and thunder (oscillators, noise and filters; the voices from a small vocal-tract
 model) into `build/synth_sounds/`, or over the real ones with `--install`.
 
 The game mixes them itself, the same way on every system: up to 32 at
@@ -1060,11 +1060,11 @@ behind, and how much else goes on around you:
 | Bloody footprints after walking through a pool | | | | yes |
 | Blood flying in an arc off whatever is shot | | a few drops | more | lots, staining the floor |
 | A red bar on the side you are being hit from | | yes | yes | yes |
-| Footsteps: stone, grass and dirt, metal grating, sludge | | | yes | yes |
 | Critters: chickens and rats | | | up to 8 | up to 16 |
 | Rain or snow under the open sky | | | light | heavy, with lightning |
 
-At every setting, dying tells you what did it.
+At every setting, dying tells you what did it. With blood turned off there
+is none of it anywhere, the stains painted into the maps included.
 
 Chickens (mostly out of doors) and rats (mostly in) wander about, run when
 you come near and burst when shot or caught in a blast. They block nothing

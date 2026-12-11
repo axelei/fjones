@@ -70,6 +70,9 @@ void p_mark_blast(fixed_t x, fixed_t y, fixed_t z, bool big);
 /* Blood from something shot at (x, y, z) by a shot going along `angle`: now
    and then a spot on the floor, or on a wall behind. */
 void p_mark_blood(fixed_t x, fixed_t y, fixed_t z, angle_t angle);
+/* Is the MARK_* picture one of blood? */
+#define MARK_IS_BLOOD(pic) \
+    (((pic) >= MARK_BLOOD1 && (pic) <= MARK_POOL) || ((pic) >= MARK_PRINT1 && (pic) <= MARK_PRINT4))
 
 /* A casing (MARK_CASE* or MARK_SHELL*) that has landed at (x, y). */
 void p_mark_casing(fixed_t x, fixed_t y, int pic);

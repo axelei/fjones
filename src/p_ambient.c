@@ -1,5 +1,5 @@
 /*
- * Weather, critters and footsteps (see ambient.h). r_weather.c draws the
+ * Weather and critters (see ambient.h). r_weather.c draws the
  * rain and snow; r_things.c the critters.
  */
 
@@ -17,7 +17,6 @@
 #define WEATHER_REACH 384  /* units around the player that it falls */
 #define DROP_HEIGHT   176  /* above the eye, at most, where one starts */
 #define NEW_DROPS     14   /* started in a tic at most: each looks for sky */
-#define STRIDE        56   /* units a footstep */
 #define SCARE         128  /* a critter this near the player runs */
 #define AWAKE         1024 /* further than this, critters stand still */
 
@@ -28,9 +27,6 @@ critter_t critters[MAX_CRITTERS];
 
 static bool critters_placed;
 static int lightning_wait = 200, thunder_wait;
-static fixed_t last_x, last_y; /* where the player was, for the steps */
-static int walked;             /* units since the last one */
-static int step_key;           /* the sound channel the steps have to themselves */
 static int critter_keys[MAX_CRITTERS];
 
 enum { A_CHICKEN1, A_CHICKEN2, A_RAT1, A_RAT2, A_RAIN, A_SNOW, NUM_AMBIENT_PICS };
@@ -69,7 +65,7 @@ void p_clear_ambient(void)
     memset(critters, 0, sizeof critters);
     numdrops = 0;
     critters_placed = false;
-    sky_flash = thunder_wait = walked = 0;
+    sky_flash = thunder_wait = 0;
 }
 
 void p_set_weather(int kind)
@@ -146,30 +142,6 @@ static void run_weather(void)
         thunder_wait = 12 + dice(50);
         lightning_wait = 250 + dice(500);
     }
-}
-
-/* --- footsteps ------------------------------------------------------------------ */
-
-static void run_footsteps(void)
-{
-    const mobj_t *mo = player.mo;
-    int dx = abs(mo->x - last_x) >> FRACBITS, dy = abs(mo->y - last_y) >> FRACBITS;
-    last_x = mo->x;
-    last_y = mo->y;
-    int moved = dx > dy ? dx + dy / 2 : dy + dx / 2;
-    /* Not on a teleport, in mid-air, or just drifting to a stop. */
-    if (p_detail_amount < MARKS_NORMAL || player.dead || mo->z > mo->floorz || moved > 48 ||
-        moved < 2) {
-        return;
-    }
-    walked += moved;
-    if (walked < STRIDE)
-        return;
-    walked = 0;
-    static const sfx_id steps[] = { SFX_STEP_STONE, SFX_STEP_GRASS, SFX_STEP_METAL,
-                                    SFX_STEP_WATER };
-    sound_start_at(&step_key, mo->x, mo->y,
-                   steps[r_flat_surface(mo->subsector->sector->floorpic)]);
 }
 
 /* --- critters ------------------------------------------------------------------- */
@@ -315,6 +287,5 @@ void p_run_ambient(void)
     if (!player.mo)
         return;
     run_weather();
-    run_footsteps();
     run_critters();
 }

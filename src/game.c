@@ -1605,6 +1605,7 @@ static void draw_play(void)
     p_fx_shake(&shake_z, &shake_look);
     r_look = player.pitch + shake_look;
     r_hide_clutter = settings.marks <= MARKS_LOW;
+    r_hide_blood = !settings.blood;
     r_render_view(mo->x, mo->y, player.viewz + shake_z, mo->angle);
     draw_hurt_sides();
 

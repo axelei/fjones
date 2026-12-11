@@ -113,20 +113,6 @@ int r_flat_num(const char *name)
     return numflats++;
 }
 
-int r_flat_surface(int num)
-{
-    static const struct { const char *part; int surface; } kinds[] = {
-        { "grass", SURFACE_GRASS }, { "dirt", SURFACE_GRASS },  { "grate", SURFACE_METAL },
-        { "lift", SURFACE_METAL },  { "telepad", SURFACE_METAL }, { "slime", SURFACE_WATER },
-        { "sludge", SURFACE_WATER },
-    };
-    if (num >= 0 && num < numflats)
-        for (unsigned i = 0; i < sizeof kinds / sizeof *kinds; i++)
-            if (strstr(flats[num].name, kinds[i].part))
-                return kinds[i].surface;
-    return SURFACE_STONE;
-}
-
 const uint8_t *r_flat_pixels(int flat)
 {
     return flats[flat].pixels;

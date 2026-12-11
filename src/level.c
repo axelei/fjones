@@ -536,6 +536,7 @@ const char *level_load(const char *name)
         prev_side = side;
         d->line = &lines[line];
         d->onpic = -1;
+        d->blood = strstr(names[pic], "blood") != NULL;
         if ((d->pic = r_sprite_num(names[pic])) < 0 ||
             (on != NONE16 && (d->onpic = r_sprite_num(names[on])) < 0)) {
             z_free(names);

@@ -88,6 +88,8 @@ static void draw_decals(int column, int lo, int hi)
     int u = column - decalorigin;
     for (int i = 0; i < segnumdecals; i++) {
         const decal_t *d = &segdecals[i];
+        if (d->blood && r_hide_blood)
+            continue;
         int pic = d->onpic >= 0 && d->line->switchtics != 0 ? d->onpic : d->pic;
         const sprite_t *spr = r_sprite(pic);
         int col = u - ((d->x >> FRACBITS) - spr->width / 2);
@@ -113,7 +115,7 @@ static void find_marks(const mark_t *m)
     int left = 0, right = 0;
     segnummarks = 0;
     for (; m; m = m->next) {
-        if (!mark_in_place(m))
+        if (!mark_in_place(m) || (r_hide_blood && MARK_IS_BLOOD(m->pic)))
             continue;
         if (!segnummarks || m->left < left)
             left = m->left;

@@ -20,7 +20,6 @@
  *   bloody footprints      -    -     -      yes
  *   blood flying off hits  -    few   more   lots, staining the floor
  *   where you're hit from  -    yes   yes    yes
- *   footstep sounds        -    -     yes    yes
  *   critters               -    -     some   twice as many
  *   rain and snow          -    -     light  heavy, with lightning
  *

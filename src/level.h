@@ -148,6 +148,7 @@ static inline int sector_light(const sector_t *s)
 typedef struct decal_s {
     struct line_s *line;    /* the line it is on */
     int pic, onpic;         /* sprite numbers; onpic -1 if none */
+    bool blood;             /* a bloodstain: not drawn with blood off */
     fixed_t x, z;           /* centre: along the side, above its floor */
 } decal_t;
 

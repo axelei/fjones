@@ -120,6 +120,7 @@ static void project_sprite(const mobj_t *thing)
 }
 
 bool r_hide_clutter;
+bool r_hide_blood;
 #define CLUTTER_REACH (768 * FRACUNIT)
 
 /* Scenery that can be walked over (bones, wreckage), too far off to
