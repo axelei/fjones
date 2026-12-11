@@ -3,7 +3,8 @@
 ![Frankie Jones 3D](docs/images/title.png)
 
 **Frankie Jones 3D** is a first-person 3D game in 320x200 and 256 colors for MS-DOS, Windows, Linux
-and macOS, with a Doom-style BSP software renderer. The target machine is a
+(x86-64 and ARM64), macOS, FreeBSD, the web browser, Android, and the PSP, PS Vita and
+Nintendo 3DS, with a Doom-style BSP software renderer. The target machine is a
 486DX with 8 MB of RAM and VLB graphics. In the code, files and executables
 it goes by the short name `fjones` (`FJONES.EXE` on DOS).
 
@@ -29,11 +30,21 @@ the game:
 | System | Package | Run |
 |---|---|---|
 | Windows | `fjones-<ver>-windows.zip` | `fjones.exe` |
-| Linux | `fjones-<ver>-linux.tar.gz` | `./fjones` |
+| Linux | `fjones-<ver>-linux.tar.gz` (`-linux-arm64` for ARM) | `./fjones` |
+| FreeBSD | `fjones-<ver>-freebsd.tar.gz` | `./fjones` |
 | macOS | `fjones-<ver>-macos.tar.gz` (`-macos-arm64` on Apple Silicon) | `Frankie Jones 3D.app` (see below) |
 | MS-DOS, 486DX or better | `fjones-<ver>-dos-486dx.zip` | `FJONES` |
 | MS-DOS, Pentium or better | `fjones-<ver>-dos-pentium.zip` | `FJONES` |
 | MS-DOS, 386 (best effort, no guarantees, atrociously slow: see [The 386 build](#the-386-build)) | `fjones-<ver>-dos-386.zip` | `FJONES` |
+| Android | `fjones-<ver>-android.apk` (signed with a debug key: sideload it) | touch controls |
+| PS Vita | `fjones-<ver>-vita.vpk` | install with VitaShell |
+| PSP | `fjones-<ver>-psp.zip` | unzip in `ms0:/PSP/GAME/` |
+| Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/` |
+
+The web version is built by the package script (`fjones-<ver>-web.zip`) and the
+release does not include it; see [Building](#building). The Android, Vita, PSP and 3DS
+ports, and macOS and FreeBSD, have not all been run on real hardware: see
+[Building](#building) for what has been tested.
 
 ### Opening it on macOS
 
@@ -161,8 +172,10 @@ Up/Down and Enter choose, Esc goes back.
   | Items | ammo pickups give double | a third of the health and ammo pickups are missing |
 
   Weapons, keys, treasure, barrels and the boss are the same on all three.
-- **Save game**: six slots. Pick one, type a name (it starts as the level's
-  name) and press Enter. A save holds the whole level as it is: every
+- **Save game**: six slots. Pick one and type a name (it starts as the
+  level's number, name and the time spent on it, like `27 Wave Pool 12:34`)
+  and press Enter. On the handhelds and phones, which have no keyboard, it
+  is saved at once with that name. A save holds the whole level as it is: every
   monster mid-stride, barrels mid-fuse, doors on the move, the random seed,
   so playing on from a loaded game goes exactly as it would have.
 - **Level start**: entering a level also saves to a hidden slot. Dying
@@ -202,7 +215,7 @@ drawn and tuned for. The others are offered on a **best-effort** basis and
 are not a priority; they may look or run worse, and fixes for them come
 after 320x200's.
 
-| Resolution | DOS | Windows, Linux, macOS |
+| Resolution | DOS | Windows, Linux, macOS, BSD |
 |------------|-----|-----------------------|
 | 320x200    | VGA mode 13h, always | always |
 | 320x240    | VGA Mode X (square pixels), always | always |
@@ -424,6 +437,7 @@ src/
   platform/
     plat_sdl3.c   Windows, Linux, the BSDs, macOS, web, Android, PSP, Vita, 3DS (SDL3)
     plat_dos.c    MS-DOS (DJGPP): VGA mode 13h, INT 9 keyboard, uclock timer
+    crash_*.c     crash reports, one per system (Windows, POSIX, DOS, PSP, 3DS)
     mus_*.c       music devices (SoundFont, Windows MIDI; AWE32, OPL, MPU-401)
     snd_*.c       sound output (SDL; Sound Blaster)
 data/             game resources, packed into DATA.PAK at build time
@@ -441,6 +455,8 @@ tools/
   build_awe_bank.py        cuts the AWE32 bank from the SoundFont
   make_sounds.py           synthesises stand-in sound effects
   gen_placeholder_art.py   generates the palette and placeholder art
+  test_game.py             plays every level on Windows, DOSBox-X and 86Box (see Testing)
+  bump_version.py          sets the version everywhere (CMakeLists, README)
   build_art.py             builds faces, weapon frames and props from art/
   build_icon.py            builds res/fjones.ico and res/fjones.icns
   import_freedoom_fonts.py imports the Freedoom fonts into data/fonts/
@@ -467,8 +483,8 @@ goes, so there is a second version of them in assembly, `src/r_draw_x86.S`:
 | Build | Draws with |
 |-------|------------|
 | DOS (all three) | assembly |
-| Windows or Linux on x86-64, GCC or Clang | assembly |
-| macOS, ARM, Windows built with MSVC (the released one) | C |
+| Windows, Linux or BSD on x86-64, GCC or Clang | assembly |
+| macOS, ARM, Android, Windows built with MSVC (the released one) | C |
 
 CMake picks; `-DFJ_ASM=OFF` forces C. On a build with assembly, `-noasm`
 draws with the C loops, to compare speed or to rule the assembly out when
@@ -532,6 +548,7 @@ the frame rate moves in steps (70/n at 320x200: 70, 35, 23.3, 17.5, ...).
 | `-detail N` | detail for the run: 0 high, 1 low, 2 potato |
 | `-lang CODE` | language (`en`, `es`) |
 | `-skill N` | difficulty for `-bench`: 0 easy, 1 normal (default), 2 hard |
+| `-testlevels [places [tics]]` | plays every level for the tests: draws it from `places` points (default 40), runs `tics` tics asleep and awake (350), saves and loads it, and logs the memory to `FJTEST.TXT` (see [Testing](#testing)) |
 | `-drawtest` | checks that the assembly and C drawing loops give the same pixels, writes the result to `FJBENCH.TXT` and quits (builds with assembly only) |
 | `-noasm` | draws with the C loops (builds with assembly only) |
 
@@ -541,6 +558,25 @@ music with TinySoundFont, so a run with `SDL_VIDEO_DRIVER=dummy` and
 
 For example `FJONES -bench 140 -res 3 -detail 1`. In a DOSBox-X batch file,
 end with `EXIT` so the window closes by itself.
+
+### Testing
+
+`python tools/test_game.py [windows] [dosbox] [86box]` plays all 32 levels through
+(`-testlevels`): each is loaded, drawn from many places both ways round, run asleep and with
+every monster awake, saved, loaded and compared, and freed, and the memory is logged at every
+step. It checks that nothing crashed, that the renderer's limits (visplanes and drawsegs; the
+log says how many a view used at most) were never hit, that memory is given back between
+levels, and, on DOS, that the heap stays inside 8 MB with room to spare. Every run goes in a new
+folder of `build/test-runs/`, and the player's own saves are never touched (`FJ_SAVE_DIR`
+sets the folder for saves and logs, `FJ_TEST=1` turns off message boxes). The targets are
+Windows (silent, SDL's dummy drivers), the 486 profile of DOSBox-X and the 486 machine of 86Box.
+The emulator runs take a while. The same steps are in `.claude/skills/test-game`.
+
+The renderer's limits are 384 visplanes (their column arrays are made when a view first needs
+them, and given back between levels, so DOS doesn't pay for views it never sees) and 1280
+drawsegs, 768 on DOS. The biggest views (level 27 across its water) need about 310 and 810
+at 800x600. Past a limit the game draws what it can: some far walls, props or floors go missing,
+but it doesn't crash.
 
 ## Resources: DATA.PAK
 
@@ -1339,6 +1375,8 @@ selected), the score (up to six digits) and the keycards held.
 - Python 3.8+ (builds DATA.PAK)
 - Windows, Linux, macOS: a C99 compiler. SDL3 (3.4.20) is downloaded and
   built automatically on first configure.
+- The web, Android, PSP, Vita and 3DS builds need their own toolchains (Emscripten, the
+  Android SDK and NDK, pspdev, vitasdk, devkitPro): see [Building](#building).
 - DOS: the DJGPP cross-compiler (`i586-pc-msdosdjgpp-gcc`), found through
   `DJGPP_PREFIX`, the `PATH`, or `C:\djgpp`, `/usr/local/djgpp`, `/opt/djgpp`.
   Prebuilt toolchains: <https://github.com/andrewwutw/build-djgpp/releases>.
@@ -1377,6 +1415,13 @@ SDL3 needs the usual X11/Wayland/audio development packages; see
 | PS Vita (vitasdk) | `cmake -S . -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake` | `cmake --build build/vita` | `build/vita/fjones.vpk` |
 | PSP (pspdev) | `cmake -S . -B build/psp -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PSPDEV/psp/share/pspdev.cmake` | `cmake --build build/psp` | `build/psp/EBOOT.PBP` + `DATA.PAK` |
 | Nintendo 3DS (devkitPro) | `cmake -S . -B build/3ds -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake` | `cmake --build build/3ds` | `build/3ds/fjones.3dsx` + `DATA.PAK` |
+
+**How far each one has been tested:** Windows, DOS (DOSBox-X's 486 and Pentium profiles, and
+86Box) and Linux x86-64 are played and tested level by level (see Testing); the web build was
+driven in headless Chrome, and Linux ARM64 only ran its checks under QEMU. macOS and FreeBSD
+are built by the CI but nobody has run them; PSP, Vita and 3DS compile and link but have not
+run on a console or an emulator; Android's first CI build failed and was fixed, and has not
+been seen to build since.
 
 The same SDL3 backend serves every one of them except DOS. The **BSDs** and
 **ARM Linux** (Raspberry Pi, Steam Deck-like handhelds) need nothing special:
@@ -1469,16 +1514,17 @@ The package scripts do a Release build and create distributable archives in
 `dist/`:
 
 ```bat
-scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|all]
+scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|android|all]
 ```
 
 ```sh
-scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|all]
+scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|android|all]
 ```
 
 Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they
-package the platform you are on, plus the three DOS builds if DJGPP is installed. Linux and
-macOS packages have to be built on those systems.
+package the platform you are on, plus the three DOS builds if DJGPP is installed, plus
+the web, PSP, Vita, 3DS and Android packages when their toolchains are found. Linux, macOS and
+BSD packages have to be built on those systems; packages built on an ARM machine say `-arm64`.
 
 | Target  | Archive                         | Contents |
 |---------|---------------------------------|----------|
@@ -1487,15 +1533,25 @@ macOS packages have to be built on those systems.
 | DOS, 386 | `fjones-<ver>-dos-386.zip` | the same, for the 386 (best effort; the warning heads `README.TXT`) |
 | Windows | `fjones-<ver>-windows.zip`      | `fjones.exe`, `DATA.PAK`, `TIMGM6MB.SF2`, `README.txt`, `LICENSE.txt` |
 | Linux   | `fjones-<ver>-linux.tar.gz`     | `fjones`, `DATA.PAK`, `TIMGM6MB.SF2`, `README`, `LICENSE` |
-| macOS   | `fjones-<ver>-macos.tar.gz`     | `Frankie Jones 3D.app`, `README`, `LICENSE` |
+| Linux, ARM | `fjones-<ver>-linux-arm64.tar.gz` | the same, built on an ARM machine |
+| macOS   | `fjones-<ver>-macos.tar.gz` (`-macos-arm64` on Apple Silicon) | `Frankie Jones 3D.app`, `README`, `LICENSE` |
+| FreeBSD | `fjones-<ver>-freebsd.tar.gz`   | like Linux (OpenBSD and NetBSD likewise) |
+| Web     | `fjones-<ver>-web.zip`          | `fjones.html`, `.js`, `.wasm`, `.data`: serve the folder |
+| Android | `fjones-<ver>-android.apk`      | arm64-v8a, armeabi-v7a and x86_64, signed with a debug key |
+| PS Vita | `fjones-<ver>-vita.vpk`         | install with VitaShell |
+| PSP     | `fjones-<ver>-psp.zip`          | `fjones/EBOOT.PBP`, `DATA.PAK` |
+| 3DS     | `fjones-<ver>-3ds.zip`          | `fjones/fjones.3dsx`, `DATA.PAK` |
 
 `<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
 
 ### Releases
 
-CI (`.github/workflows/ci.yml`) runs only when a tag is pushed. It packages
-Windows, Linux, macOS and the three DOS builds (486, Pentium, 386), and publishes them as a GitHub
-Release named after the tag:
+CI (`.github/workflows/ci.yml`) runs only when a tag is pushed (a push to `main` does
+nothing). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
+macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita and 3DS
+builds (in the toolchains' own containers), and publishes them as a GitHub Release named
+after the tag. A platform whose build fails is left out and the release notes say which; the
+web build is not part of it:
 
 ```sh
 git tag 0.3.0
