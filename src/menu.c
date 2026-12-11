@@ -32,7 +32,7 @@ enum { COL_PANEL = 13 * 16 + 2 };
 typedef enum {
     M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONTROLS, M_CONFIRM_NEW,
     M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD, M_SCORES,
-    M_GAME, M_KEYS, M_PAD
+    M_GAME, M_KEYS, M_PAD, M_LEVELS
 } menu_state;
 
 typedef enum {
@@ -87,6 +87,9 @@ static image skull;
 static image monitor; /* behind the high scores */
 static int score_sel, score_top; /* the level picked there, the first shown */
 static int score_skill;          /* whose table is up */
+static int level_sel, level_top; /* the level cheat's list */
+static bool level_wait;          /* until the buttons that opened it are let go */
+#define LEVEL_ROWS 10
 static int key_sel, key_top;     /* the action picked in the key bindings */
 static bool key_waiting;         /* for what to bind to it */
 #define SCORE_ROWS 9
@@ -207,6 +210,22 @@ static void close_scores(void)
 {
     image_free(&monitor);
     state = M_MAIN;
+}
+
+void menu_open_level_select(void)
+{
+    sound_start(NULL, SFX_MENU_OPEN);
+    level_sel = game_level_number() - 1;
+    if (level_sel < 0)
+        level_sel = 0;
+    level_top = level_sel - LEVEL_ROWS / 2;
+    if (level_top > NUM_LEVELS - LEVEL_ROWS)
+        level_top = NUM_LEVELS - LEVEL_ROWS;
+    if (level_top < 0)
+        level_top = 0;
+    level_wait = true;
+    state = M_LEVELS;
+    memset(held, 0, sizeof held);
 }
 
 void menu_close(void)
@@ -935,6 +954,34 @@ static void update_state(const bool *pressed, const bool *down)
         if (accept())
             game_new_game(skill_sel);
         break;
+    case M_LEVELS:
+        if (level_wait) { /* the buttons of the code are still down */
+            level_wait = down[KEY_ENTER] || down[KEY_UP] || down[KEY_DOWN] || down[KEY_LEFT] ||
+                         down[KEY_RIGHT] || down[KEY_ESCAPE];
+            break;
+        }
+        if (pressed[KEY_ESCAPE]) {
+            menu_close();
+            break;
+        }
+        if (hit(KEY_UP))
+            level_sel = (level_sel + NUM_LEVELS - 1) % NUM_LEVELS;
+        if (hit(KEY_DOWN))
+            level_sel = (level_sel + 1) % NUM_LEVELS;
+        if (hit(KEY_PGUP) || hit(KEY_LEFT))
+            level_sel = level_sel - LEVEL_ROWS < 0 ? 0 : level_sel - LEVEL_ROWS;
+        if (hit(KEY_PGDN) || hit(KEY_RIGHT))
+            level_sel = level_sel + LEVEL_ROWS >= NUM_LEVELS ? NUM_LEVELS - 1 : level_sel + LEVEL_ROWS;
+        if (level_top > level_sel)
+            level_top = level_sel;
+        if (level_top < level_sel - LEVEL_ROWS + 1)
+            level_top = level_sel - LEVEL_ROWS + 1;
+        if (accept()) {
+            int to = level_sel + 1;
+            menu_close();
+            game_cheat_jump(to);
+        }
+        break;
     case M_SCORES:
         if (pressed[KEY_ESCAPE] || pressed[KEY_ENTER]) {
             close_scores();
@@ -1629,6 +1676,30 @@ static void draw_keys(void)
                           key_waiting ? TINT_GOLD : TINT_GRAY);
 }
 
+/* The level cheat: the levels in a list, the picked one highlighted. */
+static void draw_levels(void)
+{
+    enum { ROW_Y = 44, ROW_H = 12, BOX_X = 50, BOX_W = 220 };
+    draw_heading(18, TXT_CHEAT_MAP_TITLE);
+    dim_box(BOX_X - 6, ROW_Y - 6, BOX_W + 12, LEVEL_ROWS * ROW_H + 8);
+    for (int i = 0; i < LEVEL_ROWS; i++) {
+        int n = level_top + i + 1, y = ROW_Y + i * ROW_H;
+        bool sel = n - 1 == level_sel;
+        char buf[8];
+        if (sel)
+            fill_box(BOX_X, y - 2, BOX_W, ROW_H, col_bar);
+        snprintf(buf, sizeof buf, "%02d", n);
+        font_draw(FONT_SMALL, BOX_X + 6, y, buf, sel ? TINT_GOLD : TINT_GRAY);
+        font_draw(FONT_SMALL, BOX_X + 30, y, game_level_title(n), sel ? TINT_GOLD : TINT_CHROME);
+    }
+    int track = LEVEL_ROWS * ROW_H;
+    int thumb = track * LEVEL_ROWS / NUM_LEVELS;
+    fill_box(BOX_X + BOX_W + 8, ROW_Y - 2, 3, track, col_dark);
+    fill_box(BOX_X + BOX_W + 8, ROW_Y - 2 + (track - thumb) * level_top / (NUM_LEVELS - LEVEL_ROWS), 3,
+             thumb, col_light);
+    padhint_draw_centered(FONT_SMALL, 183, T(TXT_CHEAT_MAP_HINT), TINT_GRAY);
+}
+
 void menu_draw(const gfx_color *palette)
 {
     if (state == M_CLOSED)
@@ -1671,6 +1742,9 @@ void menu_draw(const gfx_color *palette)
         break;
     case M_SCORES:
         draw_scores();
+        break;
+    case M_LEVELS:
+        draw_levels();
         break;
     case M_CLOSED:
         break;

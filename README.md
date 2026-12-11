@@ -1086,6 +1086,26 @@ the player's stats, in saves too, and survives dying; only a new game, or
 loading a save made before cheating, clears it. God mode and no-clip last
 until switched off, a new game or a load.
 
+On platforms with no keyboard (PSP, Vita, 3DS, Android) there is nothing to type,
+so the same cheats are button sequences, pressed during play, and only there
+(`check_pad_cheats` in `src/game.c`; where there is a keyboard, they do nothing).
+U, D, L, R are the d-pad and A, B, X, Y the face buttons. Every sequence begins
+with Down, a button that does nothing while playing (Up and Down are bound to
+nothing on any pad), so playing normally can't start one by accident:
+
+| Cheat | Sequence |
+|-------|----------|
+| God mode (`krsgod`) | D U U D D L R L R |
+| All weapons and ammo (`krsarms`) | D X X Y Y A B A B |
+| No-clip (`krsghost`) | D L L R R U D U D |
+| Go to a level (`krsmapNN`) | D A B X Y U D L R |
+
+The level cheat pauses the game and shows a list of the 32 levels: Up and Down
+choose, Left and Right move a page, Enter or A goes there, Escape or B goes
+back. Going to a level counts as cheating like the rest. There are no touch
+sequences or taps: on Android the on-screen pad has no d-pad in play, so the
+sequences need a gamepad connected there.
+
 Weapons are drawn sideways at rest and swing to aim straight ahead, in the
 middle of the view, while firing. A muzzle flash lights the room up as
 Doom's does (`r_extralight`): one light level for the pistol and the

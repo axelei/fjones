@@ -43,6 +43,8 @@ void menu_close(void);
 void menu_quick_save(void);
 bool menu_quick_load(void);
 bool menu_active(void);
+/* The level cheat: pauses the game and shows a list of the levels to go to. */
+void menu_open_level_select(void);
 /* The key bindings are waiting for a key or button to be pressed. */
 bool menu_capturing(void);
 /* A page of text or the high scores are up: they cover the whole screen,
@@ -76,6 +78,9 @@ void game_load(int slot);
 /* Saves to the slot; shows "game saved" or the failure. */
 void game_save(int slot, const char *description);
 void game_quit(void);
+/* The level cheat's choice: goes to level n (1..NUM_LEVELS), keeping what the player has,
+   and marks the game as cheated. */
+void game_cheat_jump(int n);
 
 #define MOUSE_SENSITIVITY_MAX 10
 #define GAMMA_MAX 4

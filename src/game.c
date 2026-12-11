@@ -996,6 +996,96 @@ static void build_ticcmd(ticcmd_t *cmd)
 
 static bool confirm_pressed(void);
 
+/* Marks the game as cheated: the score is 0 for the rest of it. */
+static void mark_cheated(void)
+{
+    game_cheated = true;
+    player.stats.cheated = carried.cheated = true;
+    player.stats.score = carried.score = 0;
+}
+
+void game_cheat_jump(int to)
+{
+    if (to < 1 || to > NUM_LEVELS || player.dead || exit_timer)
+        return;
+    mark_cheated();
+    carried = player.stats;
+    next_level = to;
+    leave_to(SCENE_PLAY);
+}
+
+/* The cheats that toggle or give something; shows its message. */
+static void apply_cheat(int which)
+{
+    text_id msg;
+    switch (which) {
+    case 1:
+        p_cheats ^= CHEAT_GOD;
+        if (p_cheats & CHEAT_GOD) {
+            player.stats.health = 100;
+            msg = TXT_CHEAT_GOD_ON;
+        } else {
+            msg = TXT_CHEAT_GOD_OFF;
+        }
+        break;
+    case 2:
+        for (int w = 0; w < NUMWEAPONS; w++)
+            player.stats.weaponowned[w] = true;
+        for (int a = 0; a < NUMAMMO; a++)
+            player.stats.ammo[a] = maxammo[a];
+        msg = TXT_CHEAT_ARMS;
+        break;
+    default:
+        p_cheats ^= CHEAT_NOCLIP;
+        msg = p_cheats & CHEAT_NOCLIP ? TXT_CHEAT_NOCLIP_ON : TXT_CHEAT_NOCLIP_OFF;
+        break;
+    }
+    mark_cheated();
+    player.message = T(msg);
+    player.message_tics = 2 * GAME_TICK_HZ;
+}
+
+/* On a pad the same cheats are button sequences, as on Doom's consoles: the
+   d-pad (U D L R) and the face buttons (A B X Y). Each starts with Down, which
+   nothing does while playing (Up and Down are bound to nothing on any pad), so
+   ordinary play can't start one by accident; then 8 presses. The level
+   cheat opens a list of the levels. Only on platforms with no keyboard. */
+static void check_pad_cheats(void)
+{
+    static const struct { int button; char c; } buttons[] = {
+        { PAD_UP, 'U' }, { PAD_DOWN, 'D' }, { PAD_LEFT, 'L' }, { PAD_RIGHT, 'R' },
+        { PAD_A, 'A' }, { PAD_B, 'B' }, { PAD_X, 'X' }, { PAD_Y, 'Y' },
+    };
+    static const struct { const char *code; int which; } cheats[] = {
+        { "DUUDDLRLR", 1 }, { "DXXYYABAB", 2 }, { "DLLRRUDUD", 3 }, { "DABXYUDLR", 4 },
+    };
+    static char typed[16];
+    if (plat_has_keyboard())
+        return; /* the typed cheats are for these; the sequences only where there is no keyboard */
+    for (size_t b = 0; b < sizeof buttons / sizeof buttons[0]; b++) {
+        if (!input_pressed(IN_PAD + buttons[b].button))
+            continue;
+        size_t n = strlen(typed);
+        if (n == sizeof typed - 1) {
+            memmove(typed, typed + 1, n);
+            n--;
+        }
+        typed[n] = buttons[b].c;
+        typed[n + 1] = '\0';
+        for (size_t i = 0; i < sizeof cheats / sizeof cheats[0]; i++) {
+            size_t len = strlen(cheats[i].code), have = strlen(typed);
+            if (have < len || strcmp(typed + have - len, cheats[i].code) != 0)
+                continue;
+            typed[0] = '\0';
+            if (cheats[i].which == 4)
+                menu_open_level_select();
+            else
+                apply_cheat(cheats[i].which);
+            return;
+        }
+    }
+}
+
 /* Cheats, typed during play as in Doom. Any of them sets the score to 0
    for the rest of the game. */
 static void check_cheats(void)
@@ -1004,6 +1094,9 @@ static void check_cheats(void)
     static const struct { const char *code; int which; } cheats[] = {
         { "KRSGOD", 1 }, { "KRSARMS", 2 }, { "KRSGHOST", 3 },
     };
+    check_pad_cheats();
+    if (menu_active())
+        return;
     for (int k = 0; k < KEY_COUNT; k++) {
         char c = keys_pressed[k] ? key_char(k, false) : 0;
         if ((c < 'A' || c > 'Z') && (c < '0' || c > '9'))
@@ -1022,12 +1115,7 @@ static void check_cheats(void)
             int to = (typed[tl - 2] - '0') * 10 + (typed[tl - 1] - '0');
             typed[0] = '\0';
             if (to >= 1 && to <= NUM_LEVELS && !player.dead && !exit_timer) {
-                game_cheated = true;
-                player.stats.cheated = carried.cheated = true;
-                player.stats.score = carried.score = 0;
-                carried = player.stats;
-                next_level = to;
-                leave_to(SCENE_PLAY);
+                game_cheat_jump(to);
                 return;
             }
             continue;
@@ -1036,34 +1124,7 @@ static void check_cheats(void)
             size_t len = strlen(cheats[i].code), have = strlen(typed);
             if (have < len || strcmp(typed + have - len, cheats[i].code) != 0)
                 continue;
-            text_id msg;
-            switch (cheats[i].which) {
-            case 1:
-                p_cheats ^= CHEAT_GOD;
-                if (p_cheats & CHEAT_GOD) {
-                    player.stats.health = 100;
-                    msg = TXT_CHEAT_GOD_ON;
-                } else {
-                    msg = TXT_CHEAT_GOD_OFF;
-                }
-                break;
-            case 2:
-                for (int w = 0; w < NUMWEAPONS; w++)
-                    player.stats.weaponowned[w] = true;
-                for (int a = 0; a < NUMAMMO; a++)
-                    player.stats.ammo[a] = maxammo[a];
-                msg = TXT_CHEAT_ARMS;
-                break;
-            default:
-                p_cheats ^= CHEAT_NOCLIP;
-                msg = p_cheats & CHEAT_NOCLIP ? TXT_CHEAT_NOCLIP_ON : TXT_CHEAT_NOCLIP_OFF;
-                break;
-            }
-            game_cheated = true;
-            player.stats.cheated = carried.cheated = true;
-            player.stats.score = carried.score = 0;
-            player.message = T(msg);
-            player.message_tics = 2 * GAME_TICK_HZ;
+            apply_cheat(cheats[i].which);
             typed[0] = '\0';
             break;
         }

@@ -47,6 +47,8 @@
     X(TXT_CHEAT_ARMS,         "cheat.arms",               "")    \
     X(TXT_CHEAT_NOCLIP_ON,    "cheat.noclip_on",          "")    \
     X(TXT_CHEAT_NOCLIP_OFF,   "cheat.noclip_off",         "")    \
+    X(TXT_CHEAT_MAP_TITLE,    "cheat.map_title",          "")    \
+    X(TXT_CHEAT_MAP_HINT,     "cheat.map_hint",           "")    \
     X(TXT_DOOR_NEED_RED,      "door.need_red",            "")    \
     X(TXT_DOOR_NEED_YELLOW,   "door.need_yellow",         "")    \
     X(TXT_DOOR_NEED_BLUE,     "door.need_blue",           "")    \
