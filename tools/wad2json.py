@@ -108,6 +108,8 @@ SOLID_NAMES = {"column", "barrel", "candles", "lamp", "firebarrel", "skeleton", 
 # line specials: door-like (the sector on the line's back side), keys by colour
 DOOR_LINE = {1: None, 31: None, 117: None, 118: None, 26: "blue", 27: "yellow", 28: "red", 32: "blue", 33: "red",
              34: "yellow", 99: "blue", 133: "blue", 134: "red", 135: "red", 136: "yellow", 137: "yellow"}
+# of those, the ones opened by hand: Doom ignores their tag
+MANUAL_DOOR = {1, 26, 27, 28, 31, 32, 33, 34, 117, 118}
 # switch/button lines that open the doors of their tag
 DOOR_SWITCH = {29, 63, 61, 103, 111, 112, 114, 115, 116, 133, 134, 135, 136, 137, 99}
 # walk-over lines that move doors: the door becomes an ordinary usable one
@@ -173,13 +175,13 @@ def boom_equivalent(special, tag):
     """Boom's generalized line types folded onto the vanilla ones we know."""
     if 0x3C00 <= special < 0x4000:        # generalized door
         trig = special & 7
-        if tag == 0:
+        if tag == 0 or trig in (6, 7):    # pushed by hand, whatever the tag
             return 1
         return 2 if trig in (0, 1) else 63
     if 0x3800 <= special < 0x3C00:        # generalized locked door
         lock = (special >> 6) & 7
         colour = 27 if lock in (3, 5) else 28
-        return colour if tag == 0 else 133
+        return colour if tag == 0 or special & 7 in (6, 7) else 133
     if 0x3400 <= special < 0x3800 and tag:  # generalized lift
         return 62
     if 0x6000 <= special < 0x8000 and tag:  # generalized floor mover: a lift is closest
@@ -335,6 +337,8 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
     # line specials -> what each tagged / door sector becomes
     door_sectors = {}      # sector -> lock
     remote_doors = set()   # sectors opened from switches
+    hand_doors = set()     # sectors also (or only) opened by using them
+    face_doors = {}        # sectors whose own face is a switch -> lock
     lift_sectors = set()
     floor_sectors = {}     # sector -> where its floor goes (see FLOORS)
     stairs = {}            # sector -> (height it rises to, the trigger's tag)
@@ -372,13 +376,22 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
         if not special:
             continue
         special = boom_equivalent(special, tag)
-        if special in SHOOT_DOORS and tag:
+        # a switch on a door's own face: pressing the door opens it, from that side in
+        # Doom, from either side here (our switches are solid walls only)
+        if special in DOOR_SWITCH - {116} and tag and right != -1 and left != -1:
+            for s in (sec_of(right), sec_of(left)):
+                if s in tagged.get(tag, []):
+                    face_doors[s] = DOOR_LINE.get(special) or face_doors.get(s)
+        if special in MANUAL_DOOR:
+            if left != -1 and left < len(sides):
+                s = sec_of(left)
+                hand_doors.add(s)
+                door_sectors[s] = DOOR_LINE[special] or door_sectors.get(s)
+        elif special in SHOOT_DOORS and tag:
             for s in tagged.get(tag, []):
                 remote_doors.add(s)
                 door_sectors.setdefault(s, None)
             tags_in_use.add(tag)
-        elif special in DOOR_LINE and left != -1 and left < len(sides) and not tag:
-            door_sectors[sec_of(left)] = DOOR_LINE[special]
         elif special in DOOR_LINE and tag:
             for s in tagged.get(tag, []):
                 remote_doors.add(s)
@@ -429,6 +442,11 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                     door_sectors.setdefault(s, None)
                 else:
                     floor_sectors.setdefault(s, DEATH_MOVES[(mapname, tag)])
+
+    for s, lock in face_doors.items():
+        hand_doors.add(s)
+        door_sectors[s] = lock or door_sectors.get(s)
+    remote_doors -= hand_doors   # a switch that also works them still does
 
     def grate(name):
         if name in ("-", ""):
@@ -595,6 +613,8 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                 sec.update(type="door", ceil=min(nc) if nc else max(ceil_h, floor_h + 96))
                 if si in remote_doors:
                     sec["remote"] = True
+                if si in face_doors:
+                    sec["_face"] = True      # for populate.py: not a secret door
                 if lock:
                     sec["lock"] = lock
                 if tag:

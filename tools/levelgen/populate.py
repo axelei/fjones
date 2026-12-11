@@ -776,7 +776,8 @@ class Populator:
             if s.get("type") == "door":
                 tex = [a.get(k) for p in s["poly"] if len(p) > 2 for a in [p[2]] for k in ("tex", "upper", "lower")]
                 tex = [t for t in tex if t]
-                if (not s.get("lock") and not s.get("remote") and tex and not DOORTEX & set(tex)
+                if (not s.pop("_face", None) and not s.get("lock") and not s.get("remote")
+                        and tex and not DOORTEX & set(tex)
                         and set(tex) != {"doortrak"}):
                     # a door dressed as a wall: Doom's secret door. It stays one: hidden, wearing the wall
                     wall = Counter(t for t in tex if t != "doortrak").most_common(1)
