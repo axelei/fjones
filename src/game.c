@@ -1206,8 +1206,6 @@ static void update_play(void)
     if (player.dead && player.deadtics > DEATH_WAIT) {
         /* Dead: the level starts again, with what the player had on
            entering it. */
-        player.message = T(TXT_DEATH);
-        player.message_tics = 2;
         if (confirm_pressed() || action_pressed(ACT_FIRE) || action_pressed(ACT_USE)) {
             /* Back to the hidden save made on entering the level; if it
                isn't this level's (a saved game was loaded since), the
@@ -1932,11 +1930,25 @@ static void draw_crosshair(void)
         gfx_fill_screen(cx + at[i][0] * s, cy + at[i][1] * s, s, s, color);
 }
 
-/* A red bar along the edge of the view on the side the player is being
-   hit from: top for ahead, bottom for behind. It thins as it fades. */
+/* Red splashes along the edge of the view on the side the player is being
+   hit from: top for ahead, bottom for behind. Each is a ragged blot, solid
+   at the edge and thinning out into a dither as it goes in, and it fades
+   (less dense, shallower) over its last half second. The 386 build has none. */
 static void draw_hurt_sides(void)
 {
-    int thick = gfx_width / 40;
+#ifdef FJ_BEST_EFFORT
+    return; /* the 386 build (software maths, slow) does without them */
+#endif
+    /* How far the splash reaches at each point along its side, in sixteenths. */
+    static const uint8_t reach[32] = {
+        0, 3, 6, 9, 8, 12, 15, 11, 16, 14, 10, 15, 16, 13, 9, 12,
+        16, 15, 11, 14, 16, 10, 13, 9, 12, 8, 10, 6, 7, 3, 2, 0
+    };
+    /* Ordered dither: a pixel is drawn where the density beats its entry. */
+    static const uint8_t bayer[4][4] = {
+        { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 }
+    };
+    int thick = gfx_width / 14;
     uint8_t red = 0;
     bool found = false;
     for (int side = 0; side < 4; side++) {
@@ -1946,16 +1958,28 @@ static void draw_hurt_sides(void)
             red = (uint8_t)nearest_color(game_palette, (gfx_color){ 255, 24, 8 });
             found = true;
         }
-        int t = p_hurt_tics[side] > 12 ? thick : 1 + thick * p_hurt_tics[side] / 12;
+        int fade = p_hurt_tics[side] > 12 ? 16 : 1 + 15 * p_hurt_tics[side] / 12; /* 1..16 */
         bool upright = side & 1; /* left and right */
-        int length = upright ? r_view_h / 2 : gfx_width / 3;
+        int length = upright ? r_view_h * 2 / 3 : gfx_width / 2;
         int start = ((upright ? r_view_h : gfx_width) - length) / 2;
-        if (side == 0)
-            gfx_fill_screen(start, 0, length, t, red);
-        else if (side == 2)
-            gfx_fill_screen(start, r_view_h - t, length, t, red);
-        else
-            gfx_fill_screen(side == 1 ? 0 : gfx_width - t, start, t, length, red);
+        for (int u = 0; u < length; u++) {
+            /* The profile, stretched to the length and a little different on each side. */
+            int k = u * 31 / (length - 1 > 0 ? length - 1 : 1);
+            int depth = reach[side & 2 ? 31 - k : k] * thick / 16 * (8 + fade / 2) / 16;
+            if (depth <= 0)
+                continue;
+            /* The density falls from fade (16 at the edge) to 0 at the depth: a
+               single division per column, then only additions (8 fraction bits). */
+            int dens = fade << 8, step = (fade << 8) / depth;
+            for (int d = 0; d < depth; d++, dens -= step) {
+                int x, y;
+                if (side == 0) { x = start + u; y = d; }
+                else if (side == 2) { x = start + u; y = r_view_h - 1 - d; }
+                else { x = side == 1 ? d : gfx_width - 1 - d; y = start + u; }
+                if ((dens >> 8) > bayer[y & 3][x & 3] && x >= 0 && x < gfx_width && y >= 0 && y < r_view_h)
+                    gfx_framebuffer[y * gfx_width + x] = red;
+            }
+        }
     }
 }
 
@@ -1983,6 +2007,13 @@ static void draw_play(void)
     }
     hud_draw(&player, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
     light_glows(false);
+    if (player.dead && player.deadtics > DEATH_WAIT) {
+        /* Time to start again: said in the middle of the view (the way
+           the player died stays at the top). */
+        const char *again = T(TXT_DEATH);
+        font_id f = font_width(FONT_MEDIUM, again) <= R_VIEW_W - 8 ? FONT_MEDIUM : FONT_SMALL;
+        font_draw_centered(f, R_VIEW_H / 2 + font_cap_height(f) / 2, again, TINT_DEFAULT);
+    }
     if (settings.crosshair != CROSSHAIR_OFF && !player.dead)
         draw_crosshair();
     const char *said = menu_active() ? NULL : frankie_subtitle();
