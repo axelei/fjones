@@ -10,12 +10,16 @@
  * products fit in 64 bits.
  */
 
+#include "ambient.h"
+#include "fx.h"
+#include "marks.h"
 #include "menu.h"
 #include "play.h"
 #include "sound.h"
 
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define SHOOTHEIGHT (36 * FRACUNIT) /* gun height above the shooter's feet */
 #define PULLBACK    (4 * FRACUNIT)  /* effects sit this far in front of a surface */
@@ -27,6 +31,9 @@ typedef struct {
     mobj_t *thing; /* ... the thing hit */
 } intercept_t;
 
+static bool no_puff; /* this pellet leaves no smoke or spray: fewer of them */
+static bool pellets; /* many at once: each sheds less blood */
+static const line_t *shot_wall; /* the wall the last trace ended on */
 static intercept_t *intercepts;
 static int maxintercepts;
 
@@ -271,6 +278,7 @@ hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t 
     hit_t hit = HIT_NONE;
     fixed_t dist = 0;
     mobj_t *thing = NULL;
+    const line_t *line = NULL;
     for (int i = 0; i <= n && hit == HIT_NONE; i++) {
         /* After the last intercept, look as far as the range. */
         fixed_t frac = i < n ? intercepts[i].frac : FRACUNIT;
@@ -300,7 +308,7 @@ hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t 
             }
             continue;
         }
-        const line_t *ld = in->line;
+        const line_t *ld = line = in->line;
         dist = d;
         if (!ld->backsector || ld->special == SPECIAL_ILLUSORY) {
             hit = HIT_WALL;
@@ -321,6 +329,8 @@ hit_t p_trace_shot(const mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t 
 
     if (hit == HIT_NONE || hit == HIT_SKY)
         return hit;
+    if (hit == HIT_WALL)
+        shot_wall = line;
     fixed_t back = hit == HIT_FLOOR || hit == HIT_CEILING ? 0 : PULLBACK;
     dist = dist > back ? dist - back : 0;
     *hx = x0 + fixed_mul(dist, cosine);
@@ -382,7 +392,21 @@ static int shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
     }
     /* Monsters and the player bleed; a barrel just takes the hit. */
     bool bleeds = hit == HIT_THING && (thing->info->monster || thing == player.mo);
-    p_spawn_effect(x, y, z, p_find_mobjinfo(!bleeds ? effect : settings.blood ? "blood" : "puff"));
+    if (!no_puff)
+        p_spawn_effect(x, y, z, p_find_mobjinfo(!bleeds ? effect : settings.blood ? "blood" : "puff"));
+    if (shooter == player.mo)
+        p_shoot_critters(shooter->x, shooter->y, shooter->z + shooter->height / 2, x, y, z);
+    if (bleeds && settings.blood) {
+        p_mark_blood(x, y, z, angle);
+        p_fx_blood(x, y, z, angle, pellets);
+    } else if (strcmp(effect, "puff") == 0) { /* a bullet, not the knife */
+        if (hit == HIT_WALL) {
+            int side = point_on_line_side(shooter->x, shooter->y, shot_wall);
+            p_mark_wall_hit(shot_wall, side, x, y, z);
+            p_fx_wall_hit(shot_wall, side, x, y, z);
+        } else if (hit == HIT_FLOOR)
+            p_mark_floor(x, y, MARK_HOLE);
+    }
     if (hit == HIT_THING && (thing->flags & MF_SHOOTABLE))
         p_damage_mobj(thing, shooter, damage);
     return bleeds ? 1 : 0;
@@ -424,6 +448,7 @@ void p_fire_weapon(player_t *pl)
         shoot(mo, mo->angle + (pl->attacktics > 8 ? spread(17) : 0), aim + spread(3),
               MISSILERANGE, 5 * (p_random() % 3 + 1), "puff");
         sound_start(mo, pl->stats.readyweapon == WP_SMG ? SFX_SMG : SFX_PISTOL);
+        p_fx_casing(mo, false, 1);
         p_noise_alert();
         break;
     }
@@ -447,10 +472,15 @@ void p_fire_weapon(player_t *pl)
     }
     case WP_SHOTGUN: {
         fixed_t aim = aim_slope(mo, mo->angle, MISSILERANGE);
-        for (int i = 0; i < PELLETS; i++)
+        pellets = true;
+        for (int i = 0; i < PELLETS; i++) {
+            no_puff = settings.marks <= MARKS_LOW && i % 4 != 0; /* three in ten */
             shoot(mo, mo->angle + spread(18), aim + spread(4), MISSILERANGE,
                   5 * (p_random() % 3 + 1), "puff");
+        }
+        no_puff = pellets = false;
         sound_start(mo, SFX_SHOTGUN);
+        p_fx_casing(mo, true, 2);
         p_noise_alert();
         break;
     }

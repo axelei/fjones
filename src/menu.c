@@ -15,6 +15,7 @@
 #include "lang.h"
 #include "pak.h"
 #include "platform.h"
+#include "marks.h"
 #include "play.h"
 #include "render.h"
 
@@ -45,7 +46,7 @@ typedef enum {
     OPT_FRANKIE, OPT_GAME_SETUP, OPT_KEYS, OPT_GAMEPAD, OPT_PAD_SENSITIVITY, OPT_AUTO_AIM,
     OPT_AUTO_SWITCH, OPT_CROSSHAIR_COLOR, OPT_BLOOD, OPT_GAMMA, OPT_FOV, OPT_VSYNC, OPT_FPS_CAP,
     OPT_VOICE_VOLUME, OPT_SUBTITLES,
-    NUM_OPTIONS
+    OPT_MARKS, NUM_OPTIONS
 } option_id;
 
 #define OPTION_ROWS 8 /* of a long page, shown at once */
@@ -383,6 +384,7 @@ static void video_page(void)
     options[numoptions++] = OPT_RESOLUTION;
     options[numoptions++] = OPT_HUD_SCALE;
     options[numoptions++] = OPT_DETAIL;
+    options[numoptions++] = OPT_MARKS;
     if (plat_fullscreen() >= 0) {
         options[numoptions++] = OPT_FULLSCREEN;
         settings.fullscreen = plat_fullscreen() == 1; /* F11 may have changed it */
@@ -599,6 +601,9 @@ static void change_option(int dir)
         break;
     case OPT_DETAIL:
         settings.detail = (settings.detail + DETAIL_COUNT + dir) % DETAIL_COUNT;
+        break;
+    case OPT_MARKS:
+        settings.marks = (settings.marks + MARKS_COUNT + dir) % MARKS_COUNT;
         break;
     case OPT_RUN:
         settings.always_run = !settings.always_run;
@@ -1103,6 +1108,12 @@ static const char *option_value(option_id id)
     switch (id) {
     case OPT_DETAIL:
         return T(details[settings.detail]);
+    case OPT_MARKS: {
+        static const text_id names[MARKS_COUNT] = {
+            TXT_OPT_OFF, TXT_OPT_MARKS_LOW, TXT_OPT_MARKS_NORMAL, TXT_OPT_MARKS_HIGH
+        };
+        return T(names[settings.marks]);
+    }
     case OPT_RUN:
         on = settings.always_run;
         break;
@@ -1257,7 +1268,7 @@ static void draw_options(void)
         TXT_OPT_CROSSHAIR, TXT_OPT_FRANKIE, TXT_OPT_GAME_SETUP, TXT_OPT_KEYS, TXT_OPT_GAMEPAD,
         TXT_OPT_PAD_SENSITIVITY, TXT_OPT_AUTO_AIM, TXT_OPT_AUTO_SWITCH, TXT_OPT_CROSSHAIR_COLOR,
         TXT_OPT_BLOOD, TXT_OPT_GAMMA, TXT_OPT_FOV, TXT_OPT_VSYNC, TXT_OPT_FPS_CAP,
-        TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES
+        TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES, TXT_OPT_MARKS
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;

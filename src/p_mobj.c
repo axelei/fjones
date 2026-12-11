@@ -1,6 +1,8 @@
 /* Things ("map objects"): spawning, sector links and level setup. */
 
 #include "frankie.h"
+#include "fx.h"
+#include "marks.h"
 #include "play.h"
 #include "zone.h"
 #include "sound.h"
@@ -413,6 +415,7 @@ static void spawn_teleporter_orbs(void)
 
 void p_run_effects(void)
 {
+    p_run_fx();
     for (mobj_t *mo = mobjs, *next; mo; mo = next) {
         next = mo->next;
         if (!mo->info->anim || (mo->flags & (MF_MISSILE | MF_GRENADE)))
@@ -495,6 +498,8 @@ void p_free_level(void)
         mobjs = next;
     }
     memset(&player, 0, sizeof player);
+    p_forget_marks();
+    p_clear_fx(true);
     level_free();
 }
 

@@ -38,6 +38,8 @@ art/props/ -> data/sprites/{lamp,column,barrel}.png
 
 import struct
 import zlib
+import math
+import random
 from pathlib import Path
 
 import mkpak
@@ -941,6 +943,137 @@ def build_effects():
             + len(plas) + len(pbooms) + len(acids) + len(asplashes) + len(dballs))
 
 
+# --- marks -----------------------------------------------------------------------
+
+def splotch(size, seed, colours, radius, ragged, drops):
+    """A round blot with a ragged edge and some drops flung around it,
+    darkest colour first in the middle."""
+    rng = random.Random(seed)
+    pic = Pic(size, size)
+    mid = (size - 1) / 2
+    lobes = [(rng.randrange(2, 7), rng.random() * 6.28, rng.random()) for _ in range(4)]
+
+    def edge(a):
+        return radius * (1 + ragged * sum(w * math.sin(k * a + p) for k, p, w in lobes) / 2)
+
+    for y in range(size):
+        for x in range(size):
+            d = math.hypot(x - mid, y - mid)
+            r = edge(math.atan2(y - mid, x - mid))
+            if d <= r:
+                # banded from the middle out, speckled where the bands meet
+                band = d / max(r, 0.1) * len(colours) + rng.random() - 0.5
+                i = min(len(colours) - 1, max(0, int(band)))
+                if d < r - 1.5 or rng.random() < 0.7:
+                    pic.set(x, y, colours[i] + (255,))
+    for _ in range(drops):
+        a = rng.random() * 6.28
+        d = min(mid - 0.5, radius * (1.15 + rng.random() * 0.7))
+        x, y = round(mid + d * math.cos(a)), round(mid + d * math.sin(a))
+        c = colours[rng.randrange(len(colours))] + (255,)
+        pic.set(x, y, c)
+        if rng.random() < 0.4:
+            pic.set(x + 1, y, c)
+    return pic
+
+
+def build_marks():
+    """The marks the fighting leaves on walls and floors: data/sprites/mk_*.png,
+    drawn here."""
+    hole = Pic(5, 5)
+    for y, row in enumerate((" ..l ", ".##.l", ".###.", "l.##.", " l.. ")):
+        for x, c in enumerate(row):
+            if c != " ":
+                hole.set(x, y, {"#": (8, 6, 5), ".": (48, 40, 34), "l": (150, 140, 126)}[c] + (255,))
+    blood = ((96, 4, 4), (128, 8, 6), (156, 14, 10))
+    soot = ((10, 9, 8), (20, 17, 14), (36, 30, 24), (56, 46, 36))
+    pics = {
+        "hole": hole,
+        "blood1": splotch(14, 1, blood, 4.0, 0.5, 9),
+        "blood2": splotch(16, 5, blood, 3.5, 0.8, 14),
+        "blood3": splotch(12, 9, blood, 3.2, 0.6, 7),
+        "pool": splotch(32, 4, blood, 12.5, 0.35, 12),
+        "scorch": splotch(44, 7, soot, 17.0, 0.45, 40),
+        "burn": splotch(16, 2, soot, 5.5, 0.5, 10),
+    }
+    # Spent casings: brass from the pistol and SMG, red shells with a brass
+    # base from the shotgun, each lying two ways.
+    colour = {"B": (232, 190, 80), "b": (150, 108, 36), "R": (200, 34, 26), "r": (124, 16, 12)}
+
+    def lying(*rows):
+        size = max(len(rows), max(map(len, rows)))
+        pic = Pic(size, size)
+        top = (size - len(rows)) // 2
+        for y, row in enumerate(rows):
+            for x, c in enumerate(row):
+                if c != " ":
+                    pic.set(x, top + y, colour[c] + (255,))
+        return pic
+
+    pics["case1"] = lying("bBBBBB", "bBBBBB", "bbbbbb")
+    pics["case2"] = lying("    BB", "   BBB", "  BBBb", " BBBb ", "bBBb  ", "bbb   ")
+    pics["shell1"] = lying("BBRRRRRR", "BBRRRRRR", "BBRRRRRR", "bbrrrrrr")
+    pics["shell2"] = lying("     RR ", "    RRRR", "   RRRRr", "  RRRRr ", " BRRRr  ",
+                           "BBBRr   ", "bBBb    ", " bb     ")
+    # Footprints: a sole, lying east-west, north-east, north-south, north-west.
+    colour["x"], colour["X"] = (96, 4, 4), (128, 8, 6)
+    pics["print1"] = lying("       ", "xX XXXx", "xXxXXXX", "xX XXXx", "       ")
+    pics["print2"] = lying("    xXx", "    XXX", "   XXXx", "    x  ", " XX    ", "xXX    ", "xx     ")
+    pics["print3"] = lying(" xXx ", " XXX ", " XXX ", "  X  ", " xx  ", " XXX ", " xXx ")
+    pics["print4"] = lying("xXx    ", "XXX    ", "xXXX   ", "  x    ", "    XX ", "    XXx", "     xx")
+    # What flies: casings, chips of stone, wood and plastic, a spark.
+    colour.update({"g": (150, 148, 140), "G": (96, 94, 90), "w": (166, 116, 62), "W": (104, 68, 34),
+                   "k": (70, 70, 78), "K": (34, 34, 40), "y": (255, 236, 130), "o": (255, 160, 40)})
+    pics["flycase"] = lying("Bb")
+    pics["flyshell"] = lying("BRr")
+    pics["chip1"] = lying("gg ", "gGG", " GG")
+    pics["chip2"] = lying("  wW", "wwWW", "WW  ")
+    pics["chip3"] = lying("kk", "kK")
+    pics["spark"] = lying("yo", "o ")
+    # Provisional art, drawn here until there is better: drops of blood, a
+    # feather, the critters (facing right, two steps each) and the single
+    # pixels whose colour the rain and snow are drawn in.
+    colour.update({"W": (104, 68, 34), "f": (244, 242, 232), "F": (186, 182, 172),
+                   "c": (214, 30, 22), "q": (240, 170, 30), "e": (16, 12, 10),
+                   "t": (128, 108, 94), "T": (86, 70, 60), "p": (214, 140, 130),
+                   "a": (150, 176, 220), "s": (240, 244, 255)})
+
+    def drawn(*rows):
+        pic = Pic(max(map(len, rows)), len(rows))
+        for y, row in enumerate(rows):
+            for x, c in enumerate(row):
+                if c != " ":
+                    pic.set(x, y, colour[c] + (255,))
+        return pic
+
+    pics["drop1"] = lying(" c ", "cXX", " Xx")
+    pics["drop2"] = lying("cX", "Xx")
+    pics["feather"] = lying(" ff", "fF ")
+    body = ("         cc  ",
+            "        cffq ",
+            "        ffeqq",
+            " F      fff  ",
+            " fF    ffc   ",
+            " ffFfffff    ",
+            "  ffFFfff    ",
+            "  fffFFff    ",
+            "   ffffF     ")
+    pics["chicken1"] = drawn(*body, "    q  q     ", "    q  q     ", "   qq  qq    ")
+    pics["chicken2"] = drawn(*body, "     qq      ", "    q  q     ", "   qq   qq   ")
+    rat = ("          pp    ",
+           "      ttttttt   ",
+           "    tttttttett  ",
+           "p  tttttttttttp ",
+           " p ttTTTTTttt   ")
+    pics["rat1"] = drawn(*rat, "  pp p     p    ")
+    pics["rat2"] = drawn(*rat, "  ppp  p  p     ")
+    pics["rain"] = drawn("a")
+    pics["snow"] = drawn("s")
+    for name, pic in pics.items():
+        pic.save(DATA / "sprites" / f"mk_{name}.png")
+    return len(pics)
+
+
 # --- menu -------------------------------------------------------------------------
 
 
@@ -994,11 +1127,12 @@ def main():
     skies = build_skies()
     switches = build_switches()
     decals = build_decals()
+    marks = build_marks()
     build_menu()
     build_disk()
     print(f"wrote {faces} face strip, {weapons} weapon sprites, {props} props, "
           f"{effects} effect frames, {monsters} monster frames, title, ending and {logos} logo(s), {skies} skies, "
-          f"{switches} switch textures, {decals} decals, menu cursor, loading disk")
+          f"{switches} switch textures, {decals} decals, {marks} marks, menu cursor, loading disk")
 
 
 if __name__ == "__main__":

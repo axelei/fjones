@@ -174,7 +174,7 @@ static void add_line(seg_t *line)
     /* Same heights: only draw if the planes differ in look. */
     if (backsector->ceilingpic == frontsector->ceilingpic &&
         backsector->floorpic == frontsector->floorpic &&
-        backsector->lightlevel == frontsector->lightlevel &&
+        sector_light(backsector) == sector_light(frontsector) &&
         line->sidedef->midtexture < 0 && line->sidedef->maskedpic < 0)
         return;
     clip_pass_wall_segment(x1, x2 - 1);
@@ -240,12 +240,12 @@ static void render_subsector(int num)
 
     floorplane = frontsector->floorheight < viewz
                ? r_find_plane(frontsector->floorheight, frontsector->floorpic,
-                              frontsector->lightlevel, r_scroll_offset(frontsector->scrollx),
+                              sector_light(frontsector), r_scroll_offset(frontsector->scrollx),
                               r_scroll_offset(frontsector->scrolly))
                : NULL;
     ceilingplane = (frontsector->ceilingheight > viewz || frontsector->ceilingpic == FLAT_SKY)
                  ? r_find_plane(frontsector->ceilingheight, frontsector->ceilingpic,
-                                frontsector->lightlevel, 0, 0)
+                                sector_light(frontsector), 0, 0)
                  : NULL;
 
     r_add_sprites(frontsector);

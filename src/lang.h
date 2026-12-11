@@ -141,6 +141,10 @@
     X(TXT_OPT_DETAIL_HIGH,    "options.detail.high",    "")  \
     X(TXT_OPT_DETAIL_LOW,     "options.detail.low",     "")  \
     X(TXT_OPT_DETAIL_POTATO,  "options.detail.potato",  "")  \
+    X(TXT_OPT_MARKS,          "options.marks",          "")  \
+    X(TXT_OPT_MARKS_LOW,      "options.marks.low",      "")  \
+    X(TXT_OPT_MARKS_NORMAL,   "options.marks.normal",   "")  \
+    X(TXT_OPT_MARKS_HIGH,     "options.marks.high",     "")  \
     X(TXT_OPT_RUN,            "options.always_run",     "")  \
     X(TXT_OPT_FPS,            "options.show_fps",       "")  \
     X(TXT_OPT_FULLSCREEN,     "options.fullscreen",     "")  \

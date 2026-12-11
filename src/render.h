@@ -75,6 +75,13 @@ const sprite_t *r_sprite(int num);
    right, so one drawing serves for both sides. */
 #define SPR_FLIP 0x8000
 const char *r_error(void);
+/* Is texture `num` metal (bullets strike sparks off it)? */
+bool r_texture_is_metal(int num);
+/* What a floor of flat `num` sounds like underfoot. */
+enum { SURFACE_STONE, SURFACE_GRASS, SURFACE_METAL, SURFACE_WATER };
+int r_flat_surface(int num);
+/* Don't draw far-off scenery that can be walked over. */
+extern bool r_hide_clutter;
 /* How many times a frame ran out of visplanes, wall segments or sprites
    (the picture then glitches a little instead of failing): the benchmark
    reports them, and a level should keep them at 0. */

@@ -178,7 +178,9 @@ Up/Down and Enter choose, Esc goes back.
   still finds what is in reach), auto-switch to a weapon just picked up,
   crosshair (off to begin with; a cross, a dot, a ring or an X, in five
   colors) and blood.
-- **Video setup**: resolution, HUD scaling, detail level, full screen (not
+- **Video setup**: resolution, HUD scaling, detail level, detail amount
+  (bullet holes, blood, debris and other effects: off, low, normal or high;
+  see [Detail amount](#detail-amount)), full screen (not
   on DOS), show FPS, field of view (60-110 degrees; 90 is what the game is
   made for), gamma correction (brighter dark tones), v-sync and a frame rate
   limit. The game itself runs at 35 tics a second whatever the frame rate.
@@ -280,11 +282,11 @@ its own samples, any 1 MB file does for testing.
 Guns, the knife, doors, lifts, switches, buttons and moving floors, pickups, the barrels, the player's grunts,
 the zombie's, the cop's, the zombie dog's, the gazer's, the cyborg's and the beast's voices (sighting, growling or radio chatter
 while hunting, attacking, pain, death), the beast's claws and spitting, the energy ball's, the plasma bolt's and the acid's bursts,
-treasure, the teleporters, smashed scenery, plus the menu and more: 84 sounds in
+treasure, the teleporters, smashed scenery, footsteps, the critters, thunder, plus the menu and more: 91 sounds in
 `data/sounds/`, generated with ElevenLabs' sound-effects model and trimmed
 to game length. Any 8- or 16-bit WAV dropped there is packed, converted to
-22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all of
-them (oscillators, noise and filters; the voices from a small vocal-tract
+22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all but
+the footsteps, critters and thunder (oscillators, noise and filters; the voices from a small vocal-tract
 model) into `build/synth_sounds/`, or over the real ones with `--install`.
 
 The game mixes them itself, the same way on every system: up to 32 at
@@ -1037,6 +1039,64 @@ tilted towards the middle of the first thing that can be hurt along its
 line, if one can be seen, so short targets like barrels are hit too.
 Monsters' shots are aimed the same way, at the player's direction: a
 barrel standing in between takes the bullet.
+
+### Detail amount
+
+**Detail amount** in the video setup sets how much the fighting leaves
+behind, and how much else goes on around you:
+
+| | Off | Low | Normal (default) | High |
+|---|---|---|---|---|
+| Marks kept (the newest replace the oldest) | none | 32 | 64 | 128 |
+| Marks on | | walls | walls and floors | walls and floors |
+| Smoke or blood from a shotgun blast | 3 puffs | 3 puffs | all 10 | all 10 |
+| Far-off bones and wreckage | hidden | hidden | drawn | drawn |
+| Debris when scenery or a wall bursts | | | a little | a lot |
+| Smoke after explosions | | | brief | lingering |
+| Sparks when bullets hit metal | | | yes | yes |
+| Explosions light up the room | | | yes | yes, and energy bolts |
+| Explosions shake the view | | | yes | yes |
+| Casings hop out of guns, yours and the enemies', and stay on the floor | | | | yes |
+| Bloody footprints after walking through a pool | | | | yes |
+| Blood flying in an arc off whatever is shot | | a few drops | more | lots, staining the floor |
+| A red bar on the side you are being hit from | | yes | yes | yes |
+| Footsteps: stone, grass and dirt, metal grating, sludge | | | yes | yes |
+| Critters: chickens and rats | | | up to 8 | up to 16 |
+| Rain or snow under the open sky | | | light | heavy, with lightning |
+
+At every setting, dying tells you what did it.
+
+Chickens (mostly out of doors) and rats (mostly in) wander about, run when
+you come near and burst when shot or caught in a blast. They block nothing
+and count for nothing. It rains on levels 2, 3, 7, 11, 17, 21, 23 and 27
+and snows on 15, 29 and 30. The pictures of the critters are provisional.
+That code is `src/p_ambient.c` and `src/r_weather.c`.
+
+The marks are bullet holes where bullets and pellets hit walls and floors,
+blood on the floor and walls around whatever is shot (and a pool where it
+dies; not with blood turned off), and scorching from barrels, grenades and
+energy balls. Whatever blocks the way is drawn at every setting.
+
+The casings are a brass one from each pistol or SMG shot and red shells
+from shotguns (two from yours); cops, cyborgs and the bullet turrets throw
+them too. The last 48 are kept, apart from the other marks.
+
+A few marks on screen cost next to nothing. With as many as Normal keeps all
+in view at once, a frame on the 486 profile took 66 ms instead of 60; with
+High's 128, 74 ms.
+
+On level 2 on the same profile, a frame took about 30 ms standing in the
+rain at any setting (High adds 1 ms). In a scripted fight, with the shotgun
+firing, blood flying and explosions, it took 31 ms with the effects off or
+on Low, 34 ms on Normal and 46 ms on High.
+
+They are only looks: saved games don't keep them. A mark on a wall that
+moves (a door, a lift) is not drawn while the wall is out of place, and
+there are none on fake walls, sliding textures or lava. The pictures are
+`mk_*.png`, drawn by `tools/build_art.py`; the code is `src/p_marks.c`
+(where they go), `src/r_segs.c` (drawing them on walls) and `src/r_marks.c`
+(on floors). The rest (what flies, the light, the shaking, the footprints)
+is `src/p_fx.c`; none of it changes how the game plays.
 
 Some of the scenery can be smashed: TVs, water coolers, crates, neon
 flamingos, hydrants, newspaper boxes, trash cans, potted plants, drum kits,

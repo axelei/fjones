@@ -339,6 +339,8 @@ void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
     r_clear_sprites();
 
     r_render_bsp_node(level_root_node());
+    r_add_particles();
     r_draw_planes();
     r_draw_masked();
+    r_draw_weather();
 }

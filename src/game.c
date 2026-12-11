@@ -25,6 +25,9 @@
 #include "sound.h"
 #include "pak.h"
 #include "platform.h"
+#include "ambient.h"
+#include "fx.h"
+#include "marks.h"
 #include "play.h"
 #include "render.h"
 #include "tables.h"
@@ -122,6 +125,7 @@ settings_t settings = {
     .auto_aim = true,
     .auto_switch = true,
     .blood = true,
+    .marks = MARKS_NORMAL,
 };
 static image comic; /* the page showing, only while it does */
 static char *comic_text;
@@ -210,6 +214,19 @@ static void map_path(int n, char *buf, size_t size)
     snprintf(buf, size, "maps/level%02d.map", n);
 }
 
+/* The weather of a level, seen where it is open to the sky. */
+static int level_weather(int n)
+{
+    switch (n) {
+    case 2: case 3: case 7: case 11: case 17: case 21: case 23: case 27:
+        return WEATHER_RAIN;
+    case 15: case 29: case 30:
+        return WEATHER_SNOW;
+    default:
+        return WEATHER_CLEAR;
+    }
+}
+
 /* Loads next_level, giving the player what they carried from the last one
    (or a fresh kit for a new game). */
 static const char *start_level(void)
@@ -221,6 +238,7 @@ static const char *start_level(void)
     const char *err = p_setup_level(path, new_game ? NULL : &carried);
     if (err)
         return err;
+    p_set_weather(level_weather(level));
     new_game = false;
     carried = player.stats; /* what a restart after dying starts with */
     /* The hidden save: dying brings the player back here. */
@@ -250,6 +268,7 @@ static bool load_level(void)
         return false;
     }
     level = lvl;
+    p_set_weather(level_weather(level));
     if (slot == AUTO_SLOT) {
         /* Back after dying: a cheat used since entering the level still counts. */
         entered.cheated |= game_cheated;
@@ -531,6 +550,8 @@ static void load_settings(void)
                 settings.auto_switch = v != 0;
             else if (sscanf(line, "blood = %d", &v) == 1)
                 settings.blood = v != 0;
+            else if (sscanf(line, "marks = %d", &v) == 1 && v >= 0 && v < MARKS_COUNT)
+                settings.marks = v;
             else if (sscanf(line, "gamma = %d", &v) == 1 && v >= 0 && v <= GAMMA_MAX)
                 settings.gamma = v;
             else if (sscanf(line, "fov = %d", &v) == 1 && v >= FOV_MIN && v <= FOV_MAX)
@@ -554,6 +575,7 @@ static void load_settings(void)
         fclose(f);
     }
     r_set_detail(settings.detail);
+    p_set_marks(settings.marks);
     r_set_fov(settings.fov);
     plat_set_vsync(settings.vsync);
     sound_set_voice_volume(settings.voice_volume);
@@ -581,6 +603,7 @@ static void set_resolution(void)
 void game_apply_settings(void)
 {
     r_set_detail(settings.detail);
+    p_set_marks(settings.marks);
     r_set_fov(settings.fov);
     plat_set_vsync(settings.vsync);
     sound_set_voice_volume(settings.voice_volume);
@@ -615,6 +638,7 @@ void game_apply_settings(void)
                    "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\n",
                 settings.crosshair_color, settings.auto_aim, settings.auto_switch, settings.blood,
                 settings.gamma, settings.fov, settings.vsync, settings.fps_cap);
+        fprintf(f, "marks = %d\n", settings.marks);
         fprintf(f, "voice_volume = %d\nsubtitles = %d\ngamepad = %d\npad_sensitivity = %d\n",
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);
@@ -727,6 +751,8 @@ const char *game_init(const char *lang)
         (err = hud_init()) ||
         (err = p_init_weapons()) ||
         (err = p_init_effects()) ||
+        (err = p_init_marks()) ||
+        (err = p_init_fx()) ||
         /* The monsters' pictures are only checked here: a level reads the
            ones it has when it starts (r_purge_level). */
         (r_sprite_mode(R_SPRITES_CHECK), 0) ||
@@ -1541,6 +1567,33 @@ static void draw_crosshair(void)
         gfx_fill_screen(cx + at[i][0] * s, cy + at[i][1] * s, s, s, color);
 }
 
+/* A red bar along the edge of the view on the side the player is being
+   hit from: top for ahead, bottom for behind. It thins as it fades. */
+static void draw_hurt_sides(void)
+{
+    int thick = gfx_width / 40;
+    uint8_t red = 0;
+    bool found = false;
+    for (int side = 0; side < 4; side++) {
+        if (!p_hurt_tics[side])
+            continue;
+        if (!found) {
+            red = (uint8_t)nearest_color(game_palette, (gfx_color){ 255, 24, 8 });
+            found = true;
+        }
+        int t = p_hurt_tics[side] > 12 ? thick : 1 + thick * p_hurt_tics[side] / 12;
+        bool upright = side & 1; /* left and right */
+        int length = upright ? r_view_h / 2 : gfx_width / 3;
+        int start = ((upright ? r_view_h : gfx_width) - length) / 2;
+        if (side == 0)
+            gfx_fill_screen(start, 0, length, t, red);
+        else if (side == 2)
+            gfx_fill_screen(start, r_view_h - t, length, t, red);
+        else
+            gfx_fill_screen(side == 1 ? 0 : gfx_width - t, start, t, length, red);
+    }
+}
+
 static void draw_play(void)
 {
     const mobj_t *mo = player.mo;
@@ -1548,8 +1601,12 @@ static void draw_play(void)
     static const int flash_light[NUMWEAPONS] = { 0, 1, 2, 1, 2, 2 };
     r_extralight = player.psp.flashtics > 0 ? flash_light[player.stats.readyweapon] : 0;
     light_glows(true);
-    r_look = player.pitch;
-    r_render_view(mo->x, mo->y, player.viewz, mo->angle);
+    fixed_t shake_z, shake_look;
+    p_fx_shake(&shake_z, &shake_look);
+    r_look = player.pitch + shake_look;
+    r_hide_clutter = settings.marks <= MARKS_LOW;
+    r_render_view(mo->x, mo->y, player.viewz + shake_z, mo->angle);
+    draw_hurt_sides();
 
     fps_frames++;
     uint32_t now = plat_ticks_ms();

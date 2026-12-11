@@ -1,6 +1,7 @@
 /* Moving sectors (doors, lifts, floors and ceilings), switches and buttons,
    and the use key. */
 
+#include "fx.h"
 #include "play.h"
 #include "zone.h"
 #include "sound.h"
@@ -971,6 +972,7 @@ static void damage_wall(sector_t *sec, int damage)
                 p_spawn_effect((fixed_t)mx + (p_random() - 128) * (FRACUNIT / 8),
                                (fixed_t)my + (p_random() - 128) * (FRACUNIT / 8),
                                (fixed_t)(8 + (p_random() & 63)) * FRACUNIT + sec->floorheight, puff);
+            p_fx_debris((fixed_t)mx, (fixed_t)my, sec->floorheight + 40 * FRACUNIT, true);
             sound_start_at(sec, (fixed_t)mx, (fixed_t)my, SFX_WALL_BREAK);
         }
     }

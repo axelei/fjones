@@ -6,6 +6,9 @@
 
 #include "r_local.h"
 
+#include "ambient.h"
+#include "fx.h"
+
 #include <stdlib.h>
 
 #define MAXVISSPRITES 256
@@ -116,6 +119,19 @@ static void project_sprite(const mobj_t *thing)
     }
 }
 
+bool r_hide_clutter;
+#define CLUTTER_REACH (768 * FRACUNIT)
+
+/* Scenery that can be walked over (bones, wreckage), too far off to
+   matter. Whatever blocks the way is always drawn. */
+static bool far_clutter(const mobj_t *thing)
+{
+    return !(thing->flags & (MF_SOLID | MF_SPECIAL | MF_SHOOTABLE | MF_MISSILE | MF_GRENADE |
+                             MF_EXPLODES)) &&
+           !thing->info->monster && !thing->info->anim &&
+           (abs(thing->x - viewx) > CLUTTER_REACH || abs(thing->y - viewy) > CLUTTER_REACH);
+}
+
 void r_add_sprites(sector_t *sec)
 {
     /* A sector may span several subsectors; add its things once. */
@@ -123,7 +139,7 @@ void r_add_sprites(sector_t *sec)
         return;
     sec->validcount = validcount;
 
-    int lightnum = (sec->lightlevel >> LIGHTSEGSHIFT) + r_extralight;
+    int lightnum = (sector_light(sec) >> LIGHTSEGSHIFT) + r_extralight;
     if (lightnum < 0)
         lightnum = 0;
     if (lightnum >= LIGHTLEVELS)
@@ -131,8 +147,53 @@ void r_add_sprites(sector_t *sec)
     spritelights = scalelight[lightnum];
 
     for (const mobj_t *thing = sec->thinglist; thing; thing = thing->snext)
-        if (!(thing->flags & MF_NODRAW) && thing->sprite >= 0)
+        if (!(thing->flags & MF_NODRAW) && thing->sprite >= 0 &&
+            !(r_hide_clutter && far_clutter(thing)))
             project_sprite(thing);
+}
+
+/* The light of the sector something loose is in. */
+static void light_for(const sector_t *sec)
+{
+    int lightnum = (sector_light(sec) >> LIGHTSEGSHIFT) + r_extralight;
+    if (lightnum < 0)
+        lightnum = 0;
+    if (lightnum >= LIGHTLEVELS)
+        lightnum = LIGHTLEVELS - 1;
+    spritelights = scalelight[lightnum];
+}
+
+/* The bits in flight (fx.h) and the critters (ambient.h), drawn as things
+   are. */
+void r_add_particles(void)
+{
+    static const mobjinfo_t plain; /* no colour swap */
+    static mobj_t thing;
+    thing.info = &plain;
+    for (int i = 0; i < MAX_PARTICLES; i++) {
+        const particle_t *p = &particles[i];
+        if (!p->tics)
+            continue;
+        light_for(p->sector);
+        thing.x = p->x;
+        thing.y = p->y;
+        thing.z = p->z;
+        thing.sprite = p->sprite;
+        thing.flags = p->bright ? MF_FULLBRIGHT : 0;
+        project_sprite(&thing);
+    }
+    for (int i = 0; i < MAX_CRITTERS; i++) {
+        const critter_t *c = &critters[i];
+        if (!c->alive)
+            continue;
+        light_for(c->sector);
+        thing.x = c->x;
+        thing.y = c->y;
+        thing.z = c->sector->floorheight;
+        thing.sprite = p_critter_sprite(c, viewangle);
+        thing.flags = 0;
+        project_sprite(&thing);
+    }
 }
 
 static void (*maskedcolfunc)(void);
@@ -215,7 +276,7 @@ static void draw_grate(const drawseg_t *ds, int x1, int x2)
     fixed_t bottom = front->floorheight > back->floorheight ? front->floorheight : back->floorheight;
     fixed_t texturemid = (pic->height <= 32 ? bottom + pic->height * FRACUNIT : top) - viewz;
 
-    int lightnum = (front->lightlevel >> LIGHTSEGSHIFT) + r_extralight;
+    int lightnum = (sector_light(front) >> LIGHTSEGSHIFT) + r_extralight;
     if (lightnum < 0)
         lightnum = 0;
     if (lightnum >= LIGHTLEVELS)

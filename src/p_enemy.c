@@ -23,11 +23,17 @@
  */
 
 #include "frankie.h"
+#include "fx.h"
+#include "game.h"
+#include "lang.h"
+#include "marks.h"
+#include "menu.h"
 #include "play.h"
 #include "sound.h"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "render.h"
 
@@ -369,6 +375,35 @@ static const fixed_t yspeed[8] = { 0, 47000, FRACUNIT, 47000, 0, -47000, -FRACUN
 static const int opposite[9] = { DI_WEST, DI_SOUTHWEST, DI_SOUTH, DI_SOUTHEAST, DI_EAST,
                                  DI_NORTHEAST, DI_NORTH, DI_NORTHWEST, DI_NODIR };
 
+#define GLIDE (2 * FRACUNIT) /* how fast a hovering monster comes down, a tic */
+
+/* After a move: up onto a step at once. Off a ledge it stays as high as it
+   was, and fall() brings it down. */
+static void step_up(mobj_t *mo)
+{
+    if (mo->z < mo->floorz)
+        mo->z = mo->floorz;
+}
+
+/* A tic of coming down for something in the air: faster and faster, except
+   that what hovers glides. */
+static void fall(mobj_t *mo)
+{
+    if (mo->z <= mo->floorz)
+        return;
+    if (mo->info->monster && mo->info->monster->floats && mo->mstate != MS_DEAD) {
+        mo->z -= GLIDE;
+        mo->momz = 0;
+    } else {
+        mo->momz -= FRACUNIT; /* the player's gravity */
+        mo->z += mo->momz;
+    }
+    if (mo->z <= mo->floorz) {
+        mo->z = mo->floorz;
+        mo->momz = 0;
+    }
+}
+
 /* One step in movedir; false if blocked. */
 static bool step(mobj_t *mo)
 {
@@ -379,7 +414,7 @@ static bool step(mobj_t *mo)
     fixed_t y = mo->y + fixed_mul(speed, yspeed[mo->movedir]);
     if (!p_try_move(mo, x, y))
         return false;
-    mo->z = mo->floorz;
+    step_up(mo);
     mo->angle = (angle_t)mo->movedir << 29; /* 8 directions, 45 degrees apart */
     return true;
 }
@@ -709,7 +744,7 @@ static void charge_tick(mobj_t *mo)
         return;
     }
     if (p_try_move(mo, x, y)) {
-        mo->z = mo->floorz;
+        step_up(mo);
         if (--mo->movecount <= 0)
             start_stun(mo, TIRED_TICS);
         return;
@@ -943,6 +978,7 @@ static void frame_action(mobj_t *mo)
                 p_monster_shot(mo, mo->target, damage);
                 for (int i = 1; i < m->pellets; i++) /* each pellet its own damage */
                     p_monster_shot(mo, mo->target, m->damage_min + p_random() % range);
+                p_fx_casing(mo, m->pellets > 1, 1);
                 mo->movecount = 2 + (p_random() & 7); /* walks a bit before firing again */
             } else if (in_reach(mo)) {
                 p_damage_mobj(mo->target, mo, damage);
@@ -1041,6 +1077,8 @@ static void kill(mobj_t *mo, mobj_t *source)
     if (mo->info->monster->turret) /* it blows up, leaving the wreck */
         p_spawn_effect(mo->x, mo->y, mo->z + 20 * FRACUNIT, p_find_mobjinfo("explosion"));
     sound_start(mo, (sfx_id)mo->info->monster->death_sound);
+    if (settings.blood && !mo->info->monster->turret)
+        p_mark_floor(mo->x, mo->y, MARK_POOL);
     p_monster_died(mo);
     player.stats.score += mo->info->score;
     if (mo->info->monster->drop) {
@@ -1052,6 +1090,27 @@ static void kill(mobj_t *mo, mobj_t *source)
 
 #define BADLY_HURT 25 /* health: Frankie complains */
 
+/* Says what did for the player: death.<monster> in the language file, with
+   the colour variants of a monster sharing its line. */
+static void death_message(const mobj_t *source)
+{
+    static const char *const kinds[] = { "zombie", "cop", "dog", "cyborg", "gazer", "beast",
+                                         "goblin", "charger", "turret", "demon" };
+    const char *key = source == player.mo ? "death.self" : "death.world";
+    char monster[24];
+    if (source && source != player.mo && source->info->monster)
+        for (unsigned i = 0; i < sizeof kinds / sizeof *kinds; i++)
+            if (strncmp(source->info->name, kinds[i], strlen(kinds[i])) == 0) {
+                snprintf(monster, sizeof monster, "death.%s", kinds[i]);
+                key = monster;
+            }
+    const char *text = lang_get(key);
+    if (text) {
+        player.message = text;
+        player.message_tics = 10 * GAME_TICK_HZ;
+    }
+}
+
 /* Scenery shot to bits: the thing turns into its wreck, which can be walked
    over. */
 static void smash(mobj_t *mo, const mobj_t *source)
@@ -1061,6 +1120,7 @@ static void smash(mobj_t *mo, const mobj_t *source)
     const mobjinfo_t *wreck = p_find_mobjinfo(name);
     sound_start(mo, (sfx_id)mo->info->breaks);
     p_spawn_effect(mo->x, mo->y, mo->z + mo->height / 2, p_find_mobjinfo("puff"));
+    p_fx_debris(mo->x, mo->y, mo->z + mo->height / 2, false);
     mo->flags = 0;
     mo->momx = mo->momy = 0;
     if (wreck) {
@@ -1097,10 +1157,12 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
             frankie_say(VOICE_HURT);
         if (player.damagecount > 100)
             player.damagecount = 100;
+        p_fx_hurt(source);
         if (player.stats.health <= 0) {
             player.stats.health = 0;
             player.dead = true;
             player.deadtics = 0;
+            death_message(source);
             sound_start(player.mo, SFX_PLAYER_DEATH);
         } else {
             sound_start(player.mo, SFX_PLAYER_PAIN);
@@ -1181,12 +1243,21 @@ static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
 void p_run_explosives(void)
 {
     /* Thrown things (not the player, who moves in p_user.c) slide, slowed by
-       friction, and drop to the floor they end up over. */
+       friction; monsters and barrels left in the air, by that or by walking
+       off a ledge, fall. */
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
-        if (mo == player.mo || mo->info->anim || (!mo->momx && !mo->momy))
+        if (mo == player.mo || mo->info->anim)
             continue;
-        p_xy_movement(mo, false);
-        mo->z = mo->floorz;
+        bool falls = mo->info->monster || (mo->flags & MF_EXPLODES);
+        if (mo->momx || mo->momy) {
+            p_xy_movement(mo, false);
+            if (falls)
+                step_up(mo);
+            else
+                mo->z = mo->floorz;
+        }
+        if (falls)
+            fall(mo);
     }
 
     for (mobj_t *mo = mobjs, *next; mo; mo = next) {
@@ -1197,6 +1268,8 @@ void p_run_explosives(void)
            kills or sets off are only marked, so the list stays intact. */
         p_spawn_effect(mo->x, mo->y, mo->z + 32 * FRACUNIT, p_find_mobjinfo("explosion"));
         sound_start(mo, SFX_BARREL_EXPLODE);
+        p_mark_blast(mo->x, mo->y, mo->z, true);
+        p_fx_explosion(mo->x, mo->y, mo->z + 32 * FRACUNIT);
         radius_attack(mo, mo->target, BLAST);
         p_remove_mobj(mo);
     }
@@ -1298,6 +1371,11 @@ static void burst(mobj_t *mo, mobj_t *hit)
         p_hit_wall(mo->x, mo->y, 32, mo->health); /* the player's missile ended on a wall */
     if (hit && (hit->flags & MF_SHOOTABLE))
         p_damage_mobj(hit, mo->target, mo->health);
+    /* An energy ball scorches what it ends on; acid doesn't burn. */
+    if (!hit && !(mo->info->burst && strcmp(mo->info->burst, "acidsplash") == 0))
+        p_mark_blast(mo->x, mo->y, mo->z, false);
+    if (mo->info->glow)
+        p_fx_glow(mo->x, mo->y, true);
     if (mo->info->splash)
         radius_attack(mo, mo->target, mo->info->splash);
     if (mo->info->burst)
@@ -1321,6 +1399,8 @@ void p_run_missiles(void)
         }
         if (mo->flags & MF_LOBBED)
             mo->momz -= lob_gravity(mo->info);
+        if (mo->info->glow)
+            p_fx_glow(mo->x, mo->y, false);
         /* In steps no longer than its width, so it can't pass through a
            thin thing. */
         fixed_t big = abs(mo->momx) > abs(mo->momy) ? abs(mo->momx) : abs(mo->momy);
@@ -1403,6 +1483,8 @@ static void grenade_explode(mobj_t *mo)
     /* Just like a barrel. Things it kills or sets off are only marked. */
     p_spawn_effect(mo->x, mo->y, mo->z + 32 * FRACUNIT, p_find_mobjinfo("explosion"));
     sound_start(mo, SFX_GRENADE_EXPLODE);
+    p_mark_blast(mo->x, mo->y, mo->z, true);
+    p_fx_explosion(mo->x, mo->y, mo->z + 32 * FRACUNIT);
     radius_attack(mo, mo->target, BLAST);
     p_remove_mobj(mo);
 }

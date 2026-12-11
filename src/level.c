@@ -20,6 +20,7 @@ seg_t *segs;
 subsector_t *subsectors;
 node_t *nodes;
 int nummapthings;
+int sky_flash;
 mapthing_t *mapthings;
 int numdecals;
 decal_t *decals;

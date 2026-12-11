@@ -116,6 +116,7 @@ typedef struct sector_s {
     fixed_t baseheight;     /* floor and ceiling: where they start */
     int floorpic, ceilingpic;
     int lightlevel;
+    uint8_t flash;          /* lit up by a blast for a moment: this much more */
     int type;
     int lock;               /* LOCK_*: keycard needed to open (doors) */
     int tag;                /* moved by switches and buttons of this tag */
@@ -131,6 +132,16 @@ typedef struct sector_s {
     int linecount;
     struct line_s **lines;
 } sector_t;
+
+/* Lightning: this much more light on whatever is under the sky. */
+extern int sky_flash;
+
+/* The light a sector is seen in now. */
+static inline int sector_light(const sector_t *s)
+{
+    int light = s->lightlevel + s->flash + (s->ceilingpic == FLAT_SKY ? sky_flash : 0);
+    return light > 255 ? 255 : light;
+}
 
 /* A picture drawn over a wall: a sprite (dc_<name>), cut off where the wall
    ends. A switch's decal shows its "on" picture while the switch is on. */
@@ -148,6 +159,7 @@ typedef struct {
     sector_t *sector;
     decal_t *decals;        /* its decals, numdecals of them in a row */
     int numdecals;
+    struct mark_s *marks;   /* bullet holes and the like on it (marks.h) */
 } side_t;
 
 typedef enum { ST_HORIZONTAL, ST_VERTICAL, ST_POSITIVE, ST_NEGATIVE } slopetype_t;

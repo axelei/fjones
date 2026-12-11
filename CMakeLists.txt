@@ -41,6 +41,11 @@ add_executable(fjones
     src/r_bsp.c
     src/r_segs.c
     src/r_plane.c
+    src/r_marks.c
+    src/p_marks.c
+    src/p_fx.c
+    src/p_ambient.c
+    src/r_weather.c
     src/r_things.c
     src/r_draw.c
     src/r_data.c

@@ -6,6 +6,8 @@
 
 #include "r_local.h"
 
+#include "marks.h"
+
 #include <string.h>
 
 angle_t rw_angle1;
@@ -26,6 +28,11 @@ static const uint8_t *const *walllights;
 /* Decals of the side being drawn. */
 static const decal_t *segdecals;
 static int segnumdecals;
+/* And its bullet holes and the like: the ones to draw, and the texture
+   columns they lie between, so the others cost one test. */
+static const mark_t *segmarks[MAX_MARKS];
+static int segnummarks, marksleft;
+static unsigned marksspan;
 static fixed_t decalbase;   /* the side's floor, relative to the eye */
 static int decalorigin;     /* texture column of the side's start */
 
@@ -36,8 +43,46 @@ static void set_texture_column(int tex, int column, fixed_t texturemid)
     dc_texturemid = texturemid;
 }
 
-/* Draws the decals over this column of a wall part that covers screen
-   rows lo..hi: masked columns, lit like the wall. */
+/* One column of a picture stuck on the wall, its top `texturemid` above
+   the eye, within screen rows lo..hi: masked, lit like the wall. */
+static void draw_stuck_column(const sprite_t *spr, int col, fixed_t texturemid, int lo, int hi)
+{
+    fixed_t top = centeryfrac - fixed_mul(texturemid, rw_scale);
+    for (const uint8_t *post = spr->columns[col]; *post != 0xFF; post += post[1] + 2) {
+        fixed_t topscreen = top + rw_scale * post[0];
+        fixed_t bottomscreen = topscreen + rw_scale * post[1];
+        dc_yl = (topscreen + FRACUNIT - 1) >> FRACBITS;
+        dc_yh = (bottomscreen - 1) >> FRACBITS;
+        if (dc_yl < lo)
+            dc_yl = lo;
+        if (dc_yh > hi)
+            dc_yh = hi;
+        dc_texturemid = texturemid - post[0] * FRACUNIT;
+        /* The scale and its inverse are both rounded, so the rows at either
+           end can fall just outside the post's pixels: leave those out. */
+        while (dc_yl <= dc_yh && dc_texturemid + (dc_yl - centery) * dc_iscale < 0)
+            dc_yl++;
+        while (dc_yl <= dc_yh &&
+               dc_texturemid + (dc_yh - centery) * dc_iscale >= post[1] * FRACUNIT)
+            dc_yh--;
+        if (dc_yl <= dc_yh) {
+            dc_source = post + 2;
+            dc_mask = 255;
+            colfunc();
+        }
+    }
+}
+
+/* False if the wall under a mark has moved since it was made. */
+static bool mark_in_place(const mark_t *m)
+{
+    return m->sector->floorheight == m->heights[0] && m->sector->ceilingheight == m->heights[1] &&
+           (!m->other || (m->other->floorheight == m->heights[2] &&
+                          m->other->ceilingheight == m->heights[3]));
+}
+
+/* Draws the decals and marks over this column of a wall part that covers
+   screen rows lo..hi. */
 static void draw_decals(int column, int lo, int hi)
 {
     int u = column - decalorigin;
@@ -48,25 +93,36 @@ static void draw_decals(int column, int lo, int hi)
         int col = u - ((d->x >> FRACBITS) - spr->width / 2);
         if (col < 0 || col >= spr->width)
             continue;
-        fixed_t texturemid = decalbase + d->z + spr->height / 2 * FRACUNIT;
-        fixed_t top = centeryfrac - fixed_mul(texturemid, rw_scale);
-        for (const uint8_t *post = spr->columns[col]; *post != 0xFF; post += post[1] + 2) {
-            fixed_t topscreen = top + rw_scale * post[0];
-            fixed_t bottomscreen = topscreen + rw_scale * post[1];
-            dc_yl = (topscreen + FRACUNIT - 1) >> FRACBITS;
-            dc_yh = (bottomscreen - 1) >> FRACBITS;
-            if (dc_yl < lo)
-                dc_yl = lo;
-            if (dc_yh > hi)
-                dc_yh = hi;
-            if (dc_yl <= dc_yh) {
-                dc_source = post + 2;
-                dc_mask = 255;
-                dc_texturemid = texturemid - post[0] * FRACUNIT;
-                colfunc();
-            }
-        }
+        draw_stuck_column(spr, col, decalbase + d->z + spr->height / 2 * FRACUNIT, lo, hi);
     }
+    if ((unsigned)(u - marksleft) >= marksspan)
+        return;
+    for (int i = 0; i < segnummarks; i++) {
+        const mark_t *m = segmarks[i];
+        int col = u - m->left;
+        if ((unsigned)col >= (unsigned)m->width)
+            continue;
+        const sprite_t *spr = r_sprite(m->sprite);
+        draw_stuck_column(spr, col, decalbase + m->y + spr->height / 2 * FRACUNIT, lo, hi);
+    }
+}
+
+/* Gathers the marks of a side that are where they were made. */
+static void find_marks(const mark_t *m)
+{
+    int left = 0, right = 0;
+    segnummarks = 0;
+    for (; m; m = m->next) {
+        if (!mark_in_place(m))
+            continue;
+        if (!segnummarks || m->left < left)
+            left = m->left;
+        if (!segnummarks || m->left + m->width > right)
+            right = m->left + m->width;
+        segmarks[segnummarks++] = m;
+    }
+    marksleft = left;
+    marksspan = (unsigned)(right - left);
 }
 
 static void render_seg_loop(void)
@@ -122,7 +178,7 @@ static void render_seg_loop(void)
             dc_yh = yh;
             set_texture_column(midtexture, texturecolumn, rw_midtexturemid);
             colfunc();
-            if (segnumdecals)
+            if (segnumdecals || segnummarks)
                 draw_decals(texturecolumn, yl, yh);
             ceilingclip[rw_x] = (int16_t)viewheight;
             floorclip[rw_x] = -1;
@@ -137,7 +193,7 @@ static void render_seg_loop(void)
                     dc_yh = mid;
                     set_texture_column(toptexture, texturecolumn, rw_toptexturemid);
                     colfunc();
-                    if (segnumdecals)
+                    if (segnumdecals || segnummarks)
                         draw_decals(texturecolumn, yl, mid);
                     ceilingclip[rw_x] = (int16_t)mid;
                 } else {
@@ -157,7 +213,7 @@ static void render_seg_loop(void)
                     dc_yh = yh;
                     set_texture_column(bottomtexture, texturecolumn, rw_bottomtexturemid);
                     colfunc();
-                    if (segnumdecals)
+                    if (segnumdecals || segnummarks)
                         draw_decals(texturecolumn, mid, yh);
                     floorclip[rw_x] = (int16_t)mid;
                 } else {
@@ -270,10 +326,10 @@ void r_store_wall_range(int start, int stop)
 
         markfloor = worldlow != worldbottom ||
                     backsector->floorpic != frontsector->floorpic ||
-                    backsector->lightlevel != frontsector->lightlevel;
+                    sector_light(backsector) != sector_light(frontsector);
         markceiling = worldhigh != worldtop ||
                       backsector->ceilingpic != frontsector->ceilingpic ||
-                      backsector->lightlevel != frontsector->lightlevel;
+                      sector_light(backsector) != sector_light(frontsector);
         if (backsector->ceilingheight <= frontsector->floorheight ||
             backsector->floorheight >= frontsector->ceilingheight)
             markceiling = markfloor = true; /* closed door */
@@ -317,6 +373,7 @@ void r_store_wall_range(int start, int stop)
     segtextured = midtexture >= 0 || toptexture >= 0 || bottomtexture >= 0 || maskedcol;
     segdecals = sidedef->decals;
     segnumdecals = segtextured ? sidedef->numdecals : 0;
+    find_marks(segtextured ? sidedef->marks : NULL);
     decalbase = frontsector->floorheight - viewz;
     decalorigin = sidedef->textureoffset >> FRACBITS;
     if (segtextured) {
@@ -332,7 +389,7 @@ void r_store_wall_range(int start, int stop)
         rw_centerangle = ANG90 + viewangle - rw_normalangle;
 
         /* Fake contrast: east-west walls lighter, north-south darker. */
-        int lightnum = (frontsector->lightlevel >> LIGHTSEGSHIFT) + r_extralight;
+        int lightnum = (sector_light(frontsector) >> LIGHTSEGSHIFT) + r_extralight;
         if (curline->v1->y == curline->v2->y)
             lightnum--;
         else if (curline->v1->x == curline->v2->x)

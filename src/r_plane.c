@@ -56,6 +56,7 @@ bool r_plane_resize(int w, int h)
 static fixed_t planeheight;
 static fixed_t planescrollx, planescrolly;
 static const uint8_t *const *planezlight;
+static bool planemarked; /* some mark may be on this floor */
 static fixed_t basexscale, baseyscale;
 
 void r_clear_planes(void)
@@ -179,6 +180,8 @@ static void map_plane(int y, int x1, int x2)
     ds_x1 = x1;
     ds_x2 = x2;
     spanfunc();
+    if (planemarked)
+        r_draw_floor_marks(distance);
 }
 
 /* Converts the column extents of two neighbouring columns into spans:
@@ -243,6 +246,7 @@ static void draw_sky(const visplane_t *pl)
 
 void r_draw_planes(void)
 {
+    r_find_floor_marks();
     for (visplane_t *pl = visplanes; pl < lastvisplane; pl++) {
         if (pl->minx > pl->maxx)
             continue;
@@ -262,6 +266,8 @@ void r_draw_planes(void)
         if (light < 0)
             light = 0;
         planezlight = zlight[light];
+        planemarked = pl->height < viewz && !pl->scrollx && !pl->scrolly &&
+                      r_plane_marks(pl->height);
 
         pl->top[pl->maxx + 2] = PL_UNUSED;
         pl->top[pl->minx] = PL_UNUSED;

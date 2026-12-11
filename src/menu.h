@@ -109,6 +109,7 @@ typedef struct {
     bool auto_aim;     /* shots find their height by themselves */
     bool auto_switch;  /* to a weapon just picked up */
     bool blood;
+    int marks;         /* MARKS_* (marks.h): bullet holes and the like */
     int gamma;         /* 0 (none) .. GAMMA_MAX: brighter */
     int fov;           /* field of view, degrees: FOV_MIN..FOV_MAX */
     bool vsync;

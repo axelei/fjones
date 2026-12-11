@@ -160,12 +160,22 @@ fixed_t r_scroll_offset(int speed);
 visplane_t *r_check_plane(visplane_t *pl, int start, int stop);
 void r_draw_planes(void);
 
+/* r_marks.c: marks on floors. Finds the ones in view once a frame; then,
+   for each floor, whether any is at its height, and paints them over the
+   row of it just drawn (ds_*), `distance` ahead. */
+void r_find_floor_marks(void);
+bool r_plane_marks(fixed_t height);
+void r_draw_floor_marks(fixed_t distance);
+
 /* r_things.c */
 extern VIEW_TABLE(int16_t, screenheightarray, R_MAX_W);
 extern VIEW_TABLE(int16_t, negonearray, R_MAX_W);
 bool r_things_resize(int w);
 void r_clear_sprites(void);
 void r_add_sprites(sector_t *sec);
+void r_add_particles(void);
+/* Rain and snow, over the finished view. */
+void r_draw_weather(void);
 void r_draw_masked(void);
 
 #endif
