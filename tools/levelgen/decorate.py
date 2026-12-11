@@ -28,7 +28,7 @@ import reach  # noqa: E402
 import themes  # noqa: E402
 
 # Wall pictures: name -> (width, height).
-DECALS = {"arrow1": (32, 31), "blood1": (34, 35), "blood2": (23, 37), "bullets1": (32, 32),
+DECALS = {"arrow1": (26, 37), "blood1": (34, 35), "blood2": (23, 37), "bullets1": (32, 32),
           "fusebox1": (26, 36), "graffiti1": (37, 29), "graffiti2": (37, 27),
           "hazard1": (36, 32), "oil1": (34, 35), "poster1": (27, 35), "rust1": (37, 38),
           "scorch1": (35, 38), "skull1": (28, 32), "stain1": (34, 40),

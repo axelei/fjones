@@ -169,8 +169,10 @@ static void map_plane(int y, int x1, int x2)
     ds_xfrac = viewx + fixed_mul(finecosine[angle], length) - planescrollx;
     ds_yfrac = -viewy - fixed_mul(finesine[angle], length) + planescrolly;
 
+    /* Next to the horizon the distance can overflow and come out negative:
+       that is very far away too. */
     int index = distance >> LIGHTZSHIFT;
-    if (index >= MAXLIGHTZ)
+    if (index < 0 || index >= MAXLIGHTZ)
         index = MAXLIGHTZ - 1;
     ds_colormap = planezlight[index];
     ds_y = y;

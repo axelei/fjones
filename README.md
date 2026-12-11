@@ -226,6 +226,14 @@ the user's data folder (`%APPDATA%\Frankie Jones 3D` on Windows,
 Saves made before the levels were converted again (save format 7) are of the old
 levels and no longer load.
 
+### Crashes (Windows)
+
+If the game crashes it says so in a message box and appends the details to
+`fjones-crash.log` in that same folder: the error, the chain of calls as
+`module+offset`, and the level and position being played. With the same
+`fjones.exe`, `addr2line -f -e fjones.exe 0x140000000+offset` (or `nm -n`)
+names the function.
+
 ## Music
 
 Each level has its own song, plus the title, the intermission between
@@ -910,7 +918,7 @@ the end of its edge is an error. The decals: `crack1`, `crack2`, `smash1`
 (a smashed hole), `stain1`, `stain2` (water running down), `oil1`,
 `blood1`, `blood2`, `bullets1`, `scorch1`, `rust1` (rust running down),
 `graffiti1`, `graffiti2`, `skull1` (a graffiti skull), `poster1`,
-`vent1`, `hazard1` (warning sign), `exitsign1`, `arrow1` (a painted arrow),
+`vent1`, `hazard1` (warning sign), `exitsign1`, `arrow1` (a laughing green skull; it was a painted arrow, which looked like directions),
 `fusebox1`, and the switches `lever` and `button` with their `_on`
 versions. They cost nothing on walls without any; a wall with decals
 draws each of its columns once more for the decals over it.

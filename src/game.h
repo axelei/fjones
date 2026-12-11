@@ -2,6 +2,7 @@
 #define FJ_GAME_H
 
 #include <stdbool.h>
+#include <stddef.h>
 
 /* Game ticks run at a fixed rate: 35 Hz, half the VGA mode 13h refresh. */
 #define GAME_TICK_HZ 35
@@ -26,6 +27,8 @@ const char *game_error(void);
    frames, and appends the time per frame to the file at `path`. Call
    instead of the game loop, after plat_init. */
 void game_bench(int res, int detail, int skill, int frames, const char *path);
+/* A line about what the game is doing, for a crash report. */
+void game_describe(char *buf, size_t size);
 /* Loads every level, to see that they are all sound: NULL, or what is wrong. */
 const char *game_check_maps(void);
 

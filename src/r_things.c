@@ -149,9 +149,16 @@ static void draw_masked_column(const uint8_t *column)
             dc_yh = mfloorclip[dc_x] - 1;
         if (dc_yl <= mceilingclip[dc_x])
             dc_yl = mceilingclip[dc_x] + 1;
+        dc_texturemid = basetexturemid - column[0] * FRACUNIT;
+        /* The scale and its inverse are both rounded, so the rows at either
+           end can fall just outside the post's pixels: leave those out. */
+        while (dc_yl <= dc_yh && dc_texturemid + (dc_yl - centery) * dc_iscale < 0)
+            dc_yl++;
+        while (dc_yl <= dc_yh &&
+               dc_texturemid + (dc_yh - centery) * dc_iscale >= column[1] * FRACUNIT)
+            dc_yh--;
         if (dc_yl <= dc_yh) {
             dc_source = column + 2;
-            dc_texturemid = basetexturemid - column[0] * FRACUNIT;
             maskedcolfunc();
         }
     }

@@ -126,6 +126,8 @@ else()
     target_link_libraries(fjones PRIVATE SDL3::SDL3)
     if(WIN32)
         target_link_libraries(fjones PRIVATE winmm)
+        # A message box and a log file if the game crashes.
+        target_sources(fjones PRIVATE src/platform/crash_win.c)
         # The program icon (the hero's face), built by tools/build_icon.py.
         enable_language(RC)
         target_sources(fjones PRIVATE res/fjones.rc)

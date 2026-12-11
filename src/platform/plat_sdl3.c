@@ -277,6 +277,10 @@ void plat_sleep_ms(uint32_t ms)
 
 void plat_shutdown(void)
 {
+    /* Before SDL_Quit, which destroys their streams: the game closes them
+       later and would be using what is already freed. */
+    plat_music_close();
+    plat_sound_close();
     if (gamepad)
         SDL_CloseGamepad(gamepad);
     gamepad = NULL;

@@ -425,6 +425,15 @@ static const char *check_levels(void)
     return NULL;
 }
 
+void game_describe(char *buf, size_t size)
+{
+    snprintf(buf, size, "level %d, %s, tic %u, player at %d,%d, %dx%d, detail %d", level,
+             scene == SCENE_PLAY ? "playing" : "not playing", leveltime,
+             player.mo ? (int)(player.mo->x >> FRACBITS) : 0,
+             player.mo ? (int)(player.mo->y >> FRACBITS) : 0, gfx_width, gfx_height,
+             (int)settings.detail);
+}
+
 const char *game_check_maps(void)
 {
     static char error[96];

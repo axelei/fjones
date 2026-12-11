@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "crash.h"
 #include "game.h"
 #include "gfx.h"
 #include "lang.h"
@@ -57,6 +58,9 @@ int main(int argc, char *argv[])
         pak_close();
         return 1;
     }
+#if defined(_WIN32) && defined(FJ_PLATFORM_SDL3)
+    crash_install(game_describe);
+#endif
 
     const char *err = game_init(lang);
     if (err) {

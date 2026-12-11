@@ -66,7 +66,8 @@ static inline int r_scale_light(fixed_t scale)
 {
     int index = (r_lightscalemul == FRACUNIT ? scale : fixed_mul(scale, r_lightscalemul)) >>
                 LIGHTSCALESHIFT;
-    return index >= MAXLIGHTSCALE ? MAXLIGHTSCALE - 1 : index;
+    /* unsigned: an overflowed, negative index is out of the table too */
+    return (unsigned)index >= MAXLIGHTSCALE ? MAXLIGHTSCALE - 1 : index;
 }
 
 angle_t r_point_to_angle(fixed_t x, fixed_t y);
