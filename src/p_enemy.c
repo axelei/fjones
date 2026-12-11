@@ -68,6 +68,16 @@
 /* The chance of picking one, each walking step, is RIVALCHANCE in 65536:
    two monsters hunting side by side fall out about every 100 seconds. */
 #define RIVALCHANCE  48
+/* As in Doom, a monster just woken takes a moment before it attacks (its
+   reaction time: 8 tics, none at the hardest skill there), and a hit may make
+   it flinch: it breaks off what it was doing and stands a few tics. The
+   chance grows with the damage, as a bigger hit staggers more. */
+#define PAIN_TICS    8
+/* A rapid-fire turret shoots in bursts: BURST_SHOTS shots, then it holds its
+   fire for BURST_PAUSE tics (about 4 shots every 1.1 s, not a stream). */
+#define BURST_SHOTS  4
+#define BURST_PAUSE  20
+#define PAIN_MAX     150 /* out of 256 */
 
 monsterinfo_t zombie_info = {
     .health = 20, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
@@ -261,7 +271,7 @@ monsterinfo_t turret_info = {
 };
 
 monsterinfo_t turretsmg_info = {
-    .health = 100, .speed = 0, .attack_frame = 1, .damage_min = 2, .damage_max = 8,
+    .health = 100, .speed = 0, .attack_frame = 1, .damage_min = 2, .damage_max = 6,
     .ranged = true, .turret = true, .rapid = true,
     .idle   = { "tur_idle", 1, 10, true, .still = true },
     .walk   = { "tur_idle", 1, 18, true, .still = true },
@@ -524,6 +534,7 @@ static void go_for(mobj_t *mo, mobj_t *enemy)
         return;
     mo->mstate = MS_CHASE;
     mo->movecount = 0;
+    mo->waittics = p_skill == SKILL_EASY ? 12 : p_skill == SKILL_HARD ? 4 : 8; /* reaction time */
     face(mo, enemy);
     set_anim(mo, &mo->info->monster->walk);
     sound_start(mo, (sfx_id)mo->info->monster->sight_sound);
@@ -886,9 +897,11 @@ static void frame_action(mobj_t *mo)
                 break;
             }
             face(mo, mo->target);
+            if (mo->waittics > 0)
+                mo->waittics--; /* between bursts (or just woken): watching */
             if (p_check_sight(mo, mo->target)) {
                 mo->movecount = 0;
-                if (wants_to_shoot(mo)) {
+                if (mo->waittics <= 0 && wants_to_shoot(mo)) {
                     mo->mstate = MS_ATTACK;
                     set_anim(mo, &m->attack);
                 }
@@ -910,7 +923,10 @@ static void frame_action(mobj_t *mo)
             if (other)
                 go_for(mo, other);
         }
-        if (m->ranged ? mo->movecount <= 0 && wants_to_shoot(mo) : in_reach(mo)) {
+        if (mo->waittics > 0 && !m->boss)
+            mo->waittics--; /* still reacting: it walks, but doesn't attack yet */
+        if ((mo->waittics <= 0 || m->boss) &&
+            (m->ranged ? mo->movecount <= 0 && wants_to_shoot(mo) : in_reach(mo))) {
             mo->mstate = MS_ATTACK;
             face(mo, mo->target);
             set_anim(mo, &m->attack);
@@ -953,8 +969,11 @@ static void frame_action(mobj_t *mo)
                 volley(mo);
             break;
         }
-        if ((mo->frame == m->attack_frame || (m->rapid && mo->frame >= m->attack_frame)) &&
+        if ((mo->frame == m->attack_frame ||
+             (m->rapid && mo->frame >= m->attack_frame && mo->frame < m->attack_frame + BURST_SHOTS)) &&
             alive(mo->target)) {
+            if (m->rapid && mo->frame == m->attack_frame + BURST_SHOTS - 1)
+                mo->waittics = BURST_PAUSE; /* the last of the burst */
             sound_start(mo, (sfx_id)m->attack_sound);
             int range = m->damage_max - m->damage_min + 1;
             int damage = m->damage_min + p_random() % range;
@@ -1203,6 +1222,16 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
     if (source && source != target && (source == player.mo || alive(source)) &&
         (source == player.mo || source->info->monster))
         go_for(target, source);
+    /* The flinch: not a boss, a turret or a charger in the middle of its rush. */
+    const monsterinfo_t *mi = target->info->monster;
+    if (!mi->boss && !mi->turret && target->mstate != MS_DEAD && target->mstate < MS_WINDUP &&
+        p_random() < (damage * 6 < PAIN_MAX ? damage * 6 : PAIN_MAX)) {
+        target->mstate = MS_CHASE;
+        set_anim(target, &mi->walk);
+        target->tics = PAIN_TICS;
+        target->movecount = 0;
+        target->waittics = 0;
+    }
 }
 
 /* --- explosions ------------------------------------------------------------------- */
