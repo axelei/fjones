@@ -108,7 +108,7 @@ SCENERY_PER_LEVEL = 40  # a level with less gets topped up towards this
 ADDED_GAP = 40          # free room around an added object, for the player to pass
 ADDED_APART = 192       # between two added objects
 BUSY = ("switch", "button", "shoot", "teleport", "mid", "illusory", "scroll", "decals",
-        "walk", "rewalk")
+        "walk", "rewalk", "monsterteleport", "monsterteleport_once")
 
 
 def rings_of(sector):

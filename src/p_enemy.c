@@ -491,8 +491,6 @@ static void go_for(mobj_t *mo, mobj_t *enemy)
     face(mo, enemy);
     set_anim(mo, &mo->info->monster->walk);
     sound_start(mo, (sfx_id)mo->info->monster->sight_sound);
-    if (mo->info->monster->boss && enemy == player.mo)
-        frankie_say(VOICE_BOSS);
 }
 
 static void wake(mobj_t *mo)
@@ -548,6 +546,16 @@ static bool sees_player(const mobj_t *mo)
             return false; /* behind it */
     }
     return p_check_sight(mo, pmo);
+}
+
+/* Is it on the player's screen: ahead of them, with nothing in between? */
+static bool on_view(const mobj_t *mo)
+{
+    const mobj_t *pmo = player.mo;
+    angle_t an = vector_to_angle(mo->x - pmo->x, mo->y - pmo->y) - pmo->angle;
+    if (player.dead || (an > ANG90 / 2 && an < (angle_t)(0 - ANG90 / 2)))
+        return false;
+    return p_check_sight(pmo, mo);
 }
 
 /* A shooter decides to fire, like Doom's P_CheckMissileRange: only when
@@ -982,6 +990,8 @@ void p_run_monsters(void)
             mo->subsector->sector->damage > 0 && mo->z <= mo->floorz &&
             (leveltime + (unsigned)(mo->spawnx >> FRACBITS)) % 35 == 0)
             p_damage_mobj(mo, NULL, mo->subsector->sector->damage);
+        if (mo->info->monster->boss && mo->mstate != MS_DEAD && leveltime % LOOKPERIOD == 0 && on_view(mo))
+            frankie_boss_in_view();
         if (mo->mstate == MS_IDLE || mo->mstate == MS_WANDER) {
             /* Looking is the costly part: each monster every LOOKPERIOD tics. */
             if ((leveltime + (unsigned)(mo->spawnx >> FRACBITS)) % LOOKPERIOD == 0 && sees_player(mo)) {
@@ -989,7 +999,9 @@ void p_run_monsters(void)
                 continue;
             }
             if (--mo->waittics <= 0) {
-                if (mo->info->monster->turret) {
+                /* One waiting to be teleported in doesn't wander off early. */
+                if (mo->info->monster->turret ||
+                    (mo->subsector && (mo->subsector->sector->flags & SF_CLOSET))) {
                     mo->waittics = 70; /* it stays put */
                     continue;
                 }
@@ -1503,7 +1515,8 @@ void p_noise_alert(void)
     noise++;
 
     /* Flood the sectors the sound can reach: through openings, not
-       closed doors. */
+       closed doors, and between sectors the map links for sound (how Doom
+       maps let monsters shut away hear the player). */
     static int *stack;
     static int stack_size;
     if (stack_size < numsectors) {
@@ -1519,6 +1532,10 @@ void p_noise_alert(void)
     stack[top++] = start;
     while (top > 0) {
         sector_t *sec = &sectors[stack[--top]];
+        if (sec->soundlink >= 0 && heard[sec->soundlink] != noise) {
+            heard[sec->soundlink] = noise;
+            stack[top++] = sec->soundlink;
+        }
         for (int i = 0; i < sec->linecount; i++) {
             const line_t *ld = sec->lines[i];
             if (!ld->backsector || line_opening(ld).range <= 0)
@@ -1534,6 +1551,7 @@ void p_noise_alert(void)
 
     for (mobj_t *mo = mobjs; mo; mo = mo->next)
         if (mo->info->monster && heard[mo->subsector->sector - sectors] == noise &&
-            approx_distance(player.mo->x - mo->x, player.mo->y - mo->y) < HEARRANGE)
+            ((mo->subsector->sector->flags & SF_CLOSET) ||
+             approx_distance(player.mo->x - mo->x, player.mo->y - mo->y) < HEARRANGE))
             wake(mo);
 }

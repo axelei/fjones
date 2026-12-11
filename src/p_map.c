@@ -113,6 +113,19 @@ static void touch_special(mobj_t *special)
     p_remove_mobj(special);
 }
 
+/* Walking into a ledge too high to climb still picks up what lies on it, if it
+   is no higher than the player's head: keys on pedestals are taken that way. */
+static void grab_from_below(mobj_t *mo)
+{
+    mobj_t *touched[MAX_SPECIAL];
+    int n = numspecials;
+    for (int i = 0; i < n; i++)
+        touched[i] = tmspecials[i];
+    for (int i = 0; i < n; i++)
+        if (touched[i]->z - mo->z <= mo->height)
+            touch_special(touched[i]);
+}
+
 void p_stand(mobj_t *mo)
 {
     p_check_position(mo, mo->x, mo->y);
@@ -137,8 +150,11 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
             return false; /* doesn't fit */
         if (tmceilingz - mo->z < mo->height)
             return false; /* would hit its head */
-        if (tmfloorz - mo->z > MAXSTEP)
+        if (tmfloorz - mo->z > MAXSTEP) {
+            if (mo == player.mo)
+                grab_from_below(mo);
             return false; /* too high to step up */
+        }
     }
 
     fixed_t oldx = mo->x, oldy = mo->y;

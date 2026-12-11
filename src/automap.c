@@ -283,6 +283,8 @@ void am_draw(const gfx_color *pal, int level, const char *level_name)
         uint8_t c;
         if (disguised || ld->special == SPECIAL_ILLUSORY)
             c = col_wall;
+        else if (LINE_IS_SWITCH(ld) && ld->lock)
+            c = ld->lock == LOCK_RED ? col_red : ld->lock == LOCK_YELLOW ? col_yellow : col_blue;
         else if (moving)
             c = moving->lock == LOCK_RED ? col_red : moving->lock == LOCK_YELLOW ? col_yellow
               : moving->lock == LOCK_BLUE ? col_blue : col_use;

@@ -50,8 +50,9 @@ def convert_one(wad, mapname, n, name=None, own_art=None):
     for sec in level["sectors"]:
         for ring in [sec["poly"]] + sec.get("holes", []):
             for pt in ring:
-                if len(pt) > 2 and pt[2].get("teleport") not in good:
-                    pt[2].pop("teleport", None)
+                for k in wad2json.TELEPORT_KEYS:
+                    if len(pt) > 2 and k in pt[2] and pt[2][k] not in good:
+                        del pt[2][k]
     # populate.py puts the exit where the map's own is (level["_exits"])
     level["things"] = [t for t in level["things"] if t["type"] != "exit"]
     return level, report

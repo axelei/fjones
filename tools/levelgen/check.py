@@ -116,11 +116,11 @@ def playability_check(level):
     keys = {}
     for t in level["things"]:
         if t["type"] in ("redcard", "yellowcard", "bluecard"):
-            keys.setdefault(t["type"][:-4], []).append(M.sector_at(t["x"], t["y"]))
+            keys.setdefault(t["type"][:-4], []).extend(M.takers(t["x"], t["y"]))
     seen, held, tags = M.solve(start, keys)
     if not any(M.sector_at(t["x"], t["y"]) in seen for t in level["things"] if t["type"] == "exit"):
         out.append("the exit can't be reached")
-    for c in {s["lock"] for s in S if s.get("lock")} - held:
+    for c in M.locks() - held:
         out.append("no reachable %s card for its door" % c)
     trapped, _ = M.trapped(start, held, tags)
     if trapped:
@@ -128,18 +128,16 @@ def playability_check(level):
     # what only a switch or trigger can move (crushers aside: they need not be set off)
     targets = {s.get("tag") for s in S if s.get("tag") and not s.get("cycle")
                and (s.get("remote") or s.get("type") in ("floor", "ceiling"))}
-    for tag, ss in M.switch_sectors.items():
-        if tag not in targets:
-            continue
+    for tag in sorted(targets & set(M.by_tag)):
         th = set()
         while True:
             r = M.reach(start, held, th)
-            more = {x for x, q in M.switch_sectors.items() if x != tag and any(i in r for i in q)}
+            more = {x for x in M.pulled(r, held) if x[0] != tag}
             if more <= th:
                 break
             th |= more
-        if not any(i in r for i in ss):
+        if not any(i in r for t in M.by_tag[tag] for i in M.switch_sectors[t]):
             out.append("switch %s is out of reach before what it moves" % tag)
-    for tag in sorted(targets - set(M.switch_sectors)):
+    for tag in sorted(targets - set(M.by_tag)):
         out.append("tag %s has no switch" % tag)
     return out + boots_check(level)

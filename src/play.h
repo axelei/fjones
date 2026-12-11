@@ -429,8 +429,12 @@ void p_free_movers(void);
 void p_set_switch(line_t *ld, int tics);
 /* Saved games: the doors and lifts on the move. */
 int p_num_movers(void);
-void p_get_mover(int i, int *sector, int *state, int *wait, fixed_t *top);
-bool p_add_mover(int sector, int state, int wait, fixed_t top);
+typedef struct {
+    int sector, kind, state, wait;
+    fixed_t top, bottom, speed;
+} movestate_t;
+void p_get_mover(int i, movestate_t *out);
+bool p_add_mover(const movestate_t *in); /* false if it makes no sense */
 
 /* p_saveg.c */
 #define SAVE_DESC_LEN 24 /* description, with its terminating zero */

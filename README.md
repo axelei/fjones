@@ -223,6 +223,8 @@ the user's data folder (`%APPDATA%\Frankie Jones 3D` on Windows,
 `~/.local/share/Frankie Jones 3D` on Linux,
 `~/Library/Application Support/Frankie Jones 3D` on macOS), and next to
 `FJONES.EXE` on DOS. Saves are the same on every system and can be copied between them.
+Saves made before the levels were converted again (save format 7) are of the old
+levels and no longer load.
 
 ## Music
 
@@ -704,8 +706,10 @@ maps of freely licensed community WADs from the idgames archive (CC BY, CC BY-SA
 than 1300 sectors and maps that cannot be finished, orders the rest by size and turns them into
 levels 1..31; any Doom-format WAD works, whose author's license allows it). `tools/wad2json.py` does
 the conversion proper (textures and flats become the wing's, Doom decoration becomes
-our props, Boom generalized doors and lifts are folded onto ours, raise-floor switches
-become moving floors); `levelgen/populate.py` then adds keys, the exit (where the map's own is, if the player
+our props; every line that moves something keeps what it does, how fast and which key it
+needs, Boom's generalized types included; monster teleporters and the sectors that carry
+sound into the rooms where monsters wait for them come across too); `levelgen/populate.py` then adds keys (where the map had them, if the player can get there, else as near
+as they can), the exit (where the map's own is, if the player
 can be got there), monsters, ammo,
 health and treasure for that level number, and `levelgen/reach.py` plays the level out
 (keys, switches, teleporters, steps) to repair what cannot be finished (pits the player
@@ -781,8 +785,8 @@ holding that keycard (otherwise it says which card is needed); it gets
 red/yellow banded door and track textures unless the sector names its own.
 
 Switches and buttons move sectors from afar. A sector with `"tag": N` is
-moved by every wall edge with `"switch": N` or `"button": N` (an edge
-attribute, on a solid wall). A switch works once and stays on; a button
+moved by every edge with `"switch": N` or `"button": N` (an edge
+attribute, on a solid wall or on a ledge, a window or a door's face). A switch works once and stays on; a button
 springs back after a second and works again. Using one shows it switched
 on and moves each sector of its tag: a door
 opens (for good from a switch; from a button it closes again after a while,
@@ -791,10 +795,19 @@ only this way: `"type": "floor"` moves its floor to `"to"` and back the next
 time, `"type": "ceiling"` its ceiling. A door or lift with `"remote": true`
 can't be opened by using it, only from a switch or button.
 
+A switch, button or trigger can also say what it does (map format version 9):
+`"action": "floor_lowest"`, `"door_open_fast"`, `"light_off"` and so on, applied to
+every sector of its tag whatever its type, so one sector can be moved in different
+ways by different switches. `"lock": "red"` makes a switch need that card. The full
+list is in `tools/mapbuild.py`. `"monsterteleport": TAG` is a teleporter only
+monsters use; a sector with `"closet": true` holds monsters waiting for one, and
+sectors with the same `"sound": N` hear each other's noise without touching.
+
 Things caught between moving planes get hurt, the player, the monsters and
 the barrels alike (anything shootable): a door closing on someone pinches
 them for 5 and opens again; a floor or ceiling of the moving types that
-can't go on because something is in the way presses on and crushes it,
+can't go on because something is in the way waits for it to move, unless it is a
+crushing one (or has no `"action"`): that presses on and crushes it,
 10 every 8 tics (about 3 seconds for the player), so it gets through
 once the thing is dead. Lifts just
 open again, as in Doom, without hurting.
@@ -821,8 +834,8 @@ fires the first time the player crosses the line, `"rewalk": TAG` every time, an
 `"shoot": TAG` the first time the player shoots it. A floor or ceiling a trigger moves
 goes to `"to"` and stays there. A sector with `"cycle": true` and `"remote": true` is a
 crusher that waits until a switch or trigger sets it off. `tools/wad2json.py` converts
-Doom's walk-over, shot and switch types for doors, lifts, moving floors, stair builders,
-crushers and endlessly moving platforms, and Boom's conveyors.
+Doom's line types for doors, lifts, moving floors and ceilings, stair builders, crushers,
+platforms, lights and teleporters, and Boom's generalized types and conveyors.
 
 Grates, fences and death events (map format version 8). `"mid": "mid_bars"` on a shared
 edge hangs a see-through picture across the opening (`mid_bars`, `mid_chain`,

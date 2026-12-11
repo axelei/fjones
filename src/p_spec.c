@@ -22,16 +22,25 @@
 #define CYCLE_WAIT    70 /* a self-moving floor or ceiling rests this long at each end... */
 #define CYCLE_FAST    (3 * FRACUNIT) /* ...and moves this fast (units a tic) in the way that squeezes: a
                             ceiling coming down, a floor coming up; the other way is FLOOR_SPEED */
+#define DOOR_AWHILE   (30 * 35) /* a door shut "for a while" opens again after this */
+#define STAYS         (-1)      /* door wait: opens (or closes) and stays */
+#define REOPENS       (-2)      /* door wait: closes, and opens again later */
 
-typedef enum { MOVE_OPENING, MOVE_WAITING, MOVE_CLOSING } move_state_t;
+typedef enum { MOVE_OPENING, MOVE_WAITING, MOVE_CLOSING, MOVE_SHUT } move_state_t;
 typedef enum { MOVE_OK, MOVE_DONE, MOVE_BLOCKED } move_result_t;
+/* What is moving: a door (its ceiling), a lift (its floor, down and back), a
+   floor or ceiling on its way somewhere, or one going to and fro. */
+enum { MV_DOOR, MV_LIFT, MV_FLOOR, MV_CEILING, MV_CYCLE_FLOOR, MV_CYCLE_CEILING, NUM_MOVER_KINDS };
 
 typedef struct mover_s {
     sector_t *sector;
+    int kind;             /* MV_* */
     move_state_t state;
-    int wait;             /* door opening with -1: it stays open */
-    fixed_t top;          /* lift: floor height to return to; floor and
-                             ceiling: the height they move to */
+    int wait;             /* tics left resting; a door: STAYS, REOPENS or 0 */
+    fixed_t top;          /* door: open ceiling; lift: where it returns to; floor
+                             and ceiling: where they go; to and fro: the upper end */
+    fixed_t bottom;       /* lift: low floor; to and fro: the lower end */
+    fixed_t speed;        /* units a tic */
     struct mover_s *next;
 } mover_t;
 
@@ -80,18 +89,23 @@ static void remove_mover(mover_t *m, mover_t **link)
    moving (a saved game brings back the ones that are) start resting,
    each a little out of step with the next. */
 static bool cyclers_started;
-static mover_t *new_mover(sector_t *sec, int wait, fixed_t top);
+static mover_t *new_mover(sector_t *sec, int kind, fixed_t speed);
+static mover_t *new_cycler(sector_t *sec, int kind, fixed_t a, fixed_t b, int wait);
+
+/* A sector the map makes go to and fro, between where it starts and its target. */
+static void start_own_cycle(sector_t *sec, int wait)
+{
+    new_cycler(sec, sec->type == SECTOR_CEILING ? MV_CYCLE_CEILING : MV_CYCLE_FLOOR,
+               sec->baseheight, sec->altheight, wait);
+}
 
 static void start_cyclers(void)
 {
     cyclers_started = true;
     for (int i = 0; i < numsectors; i++) {
         sector_t *sec = &sectors[i];
-        if ((sec->flags & SF_CYCLE) && !(sec->flags & SF_REMOTE) && !sec->mover) {
-            mover_t *m = new_mover(sec, 35 + (i * 23) % CYCLE_WAIT, 0);
-            if (m)
-                m->state = MOVE_WAITING;
-        }
+        if ((sec->flags & SF_CYCLE) && !(sec->flags & SF_REMOTE) && !sec->mover)
+            start_own_cycle(sec, 35 + (i * 23) % CYCLE_WAIT);
     }
 }
 
@@ -133,15 +147,33 @@ static bool crosses_line(const line_t *ld, fixed_t x1, fixed_t y1, fixed_t x2, f
     return u >= 0 && u <= 1;
 }
 
+/* Is something solid and alive standing where `mo` would arrive? */
+static bool occupied(const mobj_t *mo, fixed_t x, fixed_t y)
+{
+    thingiter_t ti;
+    thingiter_box(&ti, x - mo->radius, y - mo->radius, x + mo->radius, y + mo->radius);
+    for (const mobj_t *t; (t = thingiter_next(&ti));) {
+        fixed_t apart = t->radius + mo->radius;
+        if (t != mo && (t->flags & MF_SOLID) && abs(t->x - x) < apart && abs(t->y - y) < apart)
+            return true;
+    }
+    return false;
+}
+
 bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
 {
+    /* Only monsters that are after someone use the monsters' teleporters. */
+    bool hunting = mo != player.mo && mo->mstate != MS_IDLE && mo->mstate != MS_WANDER;
     lineiter_t it;
     lineiter_segment(&it, oldx, oldy, mo->x, mo->y);
     for (line_t *ld; (ld = lineiter_next(&it));) {
+        bool theirs = ld->special == SPECIAL_MTELE ||
+                      (ld->special == SPECIAL_MTELE_ONCE && ld->switchtics == 0);
+        if (theirs ? !hunting : ld->special != SPECIAL_TELEPORT)
+            continue;
         /* Only from the front, as in Doom: whoever arrives on a pad can step
            off it without being sent away again. */
-        if (ld->special != SPECIAL_TELEPORT || point_on_line_side(oldx, oldy, ld) != 0 ||
-            !crosses_line(ld, oldx, oldy, mo->x, mo->y))
+        if (point_on_line_side(oldx, oldy, ld) != 0 || !crosses_line(ld, oldx, oldy, mo->x, mo->y))
             continue;
         const mobj_t *dest = NULL;
         for (const mobj_t *t = mobjs; t; t = t->next)
@@ -152,11 +184,17 @@ bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
             }
         if (!dest)
             continue;
+        fixed_t x = dest->x, y = dest->y;
+        angle_t angle = dest->angle;
+        if (mo != player.mo && occupied(mo, x, y))
+            return false; /* it waits its turn */
+        if (ld->special == SPECIAL_MTELE_ONCE)
+            ld->switchtics = -1;
         p_effect_at(mo->x, mo->y, mo->z);
         p_unset_thing_position(mo);
-        mo->x = dest->x;
-        mo->y = dest->y;
-        mo->angle = dest->angle;
+        mo->x = x;
+        mo->y = y;
+        mo->angle = angle;
         mo->momx = mo->momy = 0;
         p_set_thing_position(mo);
         p_stand(mo); /* the floor here, not the one left behind */
@@ -182,11 +220,12 @@ void p_run_movers(void)
         sector_t *sec = m->sector;
         bool finished = false;
 
-        if (sec->type == SECTOR_DOOR) {
+        switch (m->kind) {
+        case MV_DOOR:
             switch (m->state) {
             case MOVE_OPENING:
-                if (move_plane(sec, false, sec->altheight, DOOR_SPEED) == MOVE_DONE) {
-                    if (m->wait < 0) { /* opened by a switch: stays open */
+                if (move_plane(sec, false, m->top, m->speed) == MOVE_DONE) {
+                    if (m->wait == STAYS) {
                         finished = true;
                         break;
                     }
@@ -197,55 +236,43 @@ void p_run_movers(void)
             case MOVE_WAITING:
                 if (--m->wait <= 0) {
                     m->state = MOVE_CLOSING;
+                    m->wait = 0;
                     sector_sound(sec, SFX_DOOR_CLOSE);
                 }
                 break;
             case MOVE_CLOSING:
-                switch (move_plane(sec, false, sec->floorheight, -DOOR_SPEED)) {
+                switch (move_plane(sec, false, sec->floorheight, -m->speed)) {
                 case MOVE_BLOCKED:
                     p_crush(DOOR_DAMAGE);
                     m->state = MOVE_OPENING;
                     sector_sound(sec, SFX_DOOR_OPEN);
                     break;
                 case MOVE_DONE:
-                    finished = true;
+                    if (m->wait == REOPENS) {
+                        m->state = MOVE_SHUT;
+                        m->wait = DOOR_AWHILE;
+                    } else {
+                        finished = true;
+                    }
                     break;
                 default:
                     break;
                 }
                 break;
-            }
-        } else if (sec->type == SECTOR_FLOOR || sec->type == SECTOR_CEILING) {
-            /* Straight to the height, waiting while something is in the
-               way. */
-            bool floor = sec->type == SECTOR_FLOOR;
-            bool cycle = (sec->flags & SF_CYCLE) != 0;
-            fixed_t h = floor ? sec->floorheight : sec->ceilingheight;
-            if (cycle && m->state == MOVE_WAITING) { /* resting: then off to the other end */
+            case MOVE_SHUT:
                 if (--m->wait <= 0) {
-                    m->top = h == sec->altheight ? sec->baseheight : sec->altheight;
                     m->state = MOVE_OPENING;
-                    sector_sound(sec, SFX_FLOOR_MOVE);
+                    m->wait = STAYS;
+                    sector_sound(sec, SFX_DOOR_OPEN);
                 }
-            } else {
-                fixed_t speed = cycle && (floor ? m->top > h : m->top < h) ? CYCLE_FAST : FLOOR_SPEED;
-                move_result_t r = move_plane(sec, floor, m->top, m->top > h ? speed : -speed);
-                if (r == MOVE_DONE) {
-                    sector_sound(sec, SFX_FLOOR_STOP);
-                    if (cycle) {
-                        m->state = MOVE_WAITING;
-                        m->wait = CYCLE_WAIT;
-                    } else {
-                        finished = true;
-                    }
-                } else if (r == MOVE_BLOCKED) { /* it presses on: whatever is in the way is crushed */
-                    p_crush(leveltime % CRUSH_TICS == 0 ? CRUSH_DAMAGE : 0);
-                }
+                break;
             }
-        } else {
+            break;
+
+        case MV_LIFT:
             switch (m->state) {
             case MOVE_OPENING: /* lowering */
-                if (move_plane(sec, true, sec->altheight, -LIFT_SPEED) == MOVE_DONE) {
+                if (move_plane(sec, true, m->bottom, -m->speed) == MOVE_DONE) {
                     m->state = MOVE_WAITING;
                     m->wait = LIFT_WAIT;
                     sector_sound(sec, SFX_LIFT_STOP);
@@ -257,8 +284,8 @@ void p_run_movers(void)
                     sector_sound(sec, SFX_LIFT_START);
                 }
                 break;
-            case MOVE_CLOSING: /* rising back */
-                switch (move_plane(sec, true, m->top, LIFT_SPEED)) {
+            default: /* rising back */
+                switch (move_plane(sec, true, m->top, m->speed)) {
                 case MOVE_BLOCKED:
                     m->state = MOVE_OPENING;
                     sector_sound(sec, SFX_LIFT_START);
@@ -272,6 +299,46 @@ void p_run_movers(void)
                 }
                 break;
             }
+            break;
+
+        case MV_FLOOR:
+        case MV_CEILING: {
+            /* Straight to the height, waiting while something is in the way;
+               a crushing one (wait set) hurts it meanwhile. */
+            bool floor = m->kind == MV_FLOOR;
+            fixed_t h = floor ? sec->floorheight : sec->ceilingheight;
+            move_result_t r = move_plane(sec, floor, m->top, m->top > h ? m->speed : -m->speed);
+            if (r == MOVE_DONE) {
+                sector_sound(sec, SFX_FLOOR_STOP);
+                finished = true;
+            } else if (r == MOVE_BLOCKED && m->wait) {
+                p_crush(leveltime % CRUSH_TICS == 0 ? CRUSH_DAMAGE : 0);
+            }
+            break;
+        }
+
+        default: { /* to and fro */
+            bool floor = m->kind == MV_CYCLE_FLOOR;
+            fixed_t h = floor ? sec->floorheight : sec->ceilingheight;
+            if (m->state == MOVE_WAITING) { /* resting: then off to the other end */
+                if (--m->wait <= 0) {
+                    m->state = h >= m->top ? MOVE_CLOSING : MOVE_OPENING;
+                    sector_sound(sec, SFX_FLOOR_MOVE);
+                }
+                break;
+            }
+            bool up = m->state == MOVE_OPENING;
+            fixed_t speed = (floor ? up : !up) ? CYCLE_FAST : m->speed;
+            move_result_t r = move_plane(sec, floor, up ? m->top : m->bottom, up ? speed : -speed);
+            if (r == MOVE_DONE) {
+                sector_sound(sec, SFX_FLOOR_STOP);
+                m->state = MOVE_WAITING;
+                m->wait = CYCLE_WAIT;
+            } else if (r == MOVE_BLOCKED) {
+                p_crush(leveltime % CRUSH_TICS == 0 ? CRUSH_DAMAGE : 0);
+            }
+            break;
+        }
         }
 
         if (finished)
@@ -314,26 +381,27 @@ int p_num_movers(void)
     return n;
 }
 
-void p_get_mover(int i, int *sector, int *state, int *wait, fixed_t *top)
+void p_get_mover(int i, movestate_t *out)
 {
     const mover_t *m = movers;
     while (i-- > 0)
         m = m->next;
-    *sector = (int)(m->sector - sectors);
-    *state = m->state;
-    *wait = m->wait;
-    *top = m->top;
+    *out = (movestate_t){ (int)(m->sector - sectors), m->kind, m->state, m->wait,
+                          m->top, m->bottom, m->speed };
 }
 
-bool p_add_mover(int sector, int state, int wait, fixed_t top)
+bool p_add_mover(const movestate_t *in)
 {
-    sector_t *sec = &sectors[sector];
-    if (sec->mover || state < MOVE_OPENING || state > MOVE_CLOSING)
+    if (in->sector < 0 || in->sector >= numsectors || in->kind < 0 || in->kind >= NUM_MOVER_KINDS ||
+        in->state < MOVE_OPENING || in->state > MOVE_SHUT || in->speed <= 0)
+        return false;
+    sector_t *sec = &sectors[in->sector];
+    if (sec->mover)
         return false;
     mover_t *m = z_calloc(1, sizeof *m);
     if (!m)
         return false;
-    *m = (mover_t){ sec, (move_state_t)state, wait, top, NULL };
+    *m = (mover_t){ sec, in->kind, (move_state_t)in->state, in->wait, in->top, in->bottom, in->speed, NULL };
     /* Saved head first: appending keeps the order. */
     mover_t **link = &movers;
     while (*link)
@@ -343,69 +411,324 @@ bool p_add_mover(int sector, int state, int wait, fixed_t top)
     return true;
 }
 
-static mover_t *new_mover(sector_t *sec, int wait, fixed_t top)
+static mover_t *new_mover(sector_t *sec, int kind, fixed_t speed)
 {
     mover_t *m = z_calloc(1, sizeof *m);
     if (!m)
         return NULL;
     m->sector = sec;
+    m->kind = kind;
     m->state = MOVE_OPENING;
-    m->wait = wait;
-    m->top = top;
+    m->speed = speed;
     m->next = movers;
     movers = m;
     sec->mover = m;
     return m;
 }
 
-/* A switch, button or trigger moving a sector of its tag. stay: a door
-   stays open. one_way: a floor or ceiling goes to its target, never back. */
-static void trigger(sector_t *sec, bool stay, bool one_way)
+static mover_t *new_cycler(sector_t *sec, int kind, fixed_t a, fixed_t b, int wait)
+{
+    if (a == b)
+        return NULL;
+    mover_t *m = new_mover(sec, kind, FLOOR_SPEED);
+    if (!m)
+        return NULL;
+    m->top = a > b ? a : b;
+    m->bottom = a > b ? b : a;
+    m->state = MOVE_WAITING;
+    m->wait = wait;
+    return m;
+}
+
+/* The sector across a line of `sec`, or NULL. */
+static const sector_t *neighbour(const line_t *ld, const sector_t *sec)
+{
+    if (!ld->backsector)
+        return NULL;
+    const sector_t *other = ld->frontsector == sec ? ld->backsector : ld->frontsector;
+    return other == sec ? NULL : other;
+}
+
+/* The lowest (or highest) floor (or ceiling) around a sector; `none` if it
+   has no neighbours. */
+static fixed_t around(const sector_t *sec, bool floor, bool highest, fixed_t none)
+{
+    bool found = false;
+    fixed_t best = none;
+    for (int i = 0; i < sec->linecount; i++) {
+        const sector_t *other = neighbour(sec->lines[i], sec);
+        if (!other)
+            continue;
+        fixed_t h = floor ? other->floorheight : other->ceilingheight;
+        if (!found || (highest ? h > best : h < best))
+            best = h;
+        found = true;
+    }
+    return best;
+}
+
+/* The next floor above its own, around it; its own if there is none. */
+static fixed_t next_floor(const sector_t *sec)
+{
+    fixed_t best = sec->floorheight;
+    for (int i = 0; i < sec->linecount; i++) {
+        const sector_t *other = neighbour(sec->lines[i], sec);
+        if (other && other->floorheight > sec->floorheight &&
+            (best == sec->floorheight || other->floorheight < best))
+            best = other->floorheight;
+    }
+    return best;
+}
+
+/* How high a sector opens as a door: as the map says, if it is one, else to
+   the lowest ceiling around it. */
+static fixed_t door_top(const sector_t *sec)
+{
+    if (sec->type == SECTOR_DOOR)
+        return sec->altheight;
+    fixed_t best = sec->ceilingheight;
+    bool found = false;
+    for (int i = 0; i < sec->linecount; i++) {
+        const sector_t *other = neighbour(sec->lines[i], sec);
+        if (other && other->ceilingheight > sec->floorheight && (!found || other->ceilingheight < best)) {
+            best = other->ceilingheight;
+            found = true;
+        }
+    }
+    return best;
+}
+
+/* stay: it opens and stays open. */
+static void open_door(sector_t *sec, bool stay, fixed_t speed)
 {
     mover_t *m = sec->mover;
-    if (sec->flags & SF_CYCLE) { /* a crusher set off: from now on it runs by itself */
-        if (!m && (m = new_mover(sec, 1, 0)) != NULL)
-            m->state = MOVE_WAITING;
+    if (m) {
+        if (m->kind != MV_DOOR)
+            return;
+        if (m->state != MOVE_OPENING)
+            sector_sound(sec, SFX_DOOR_OPEN);
+        m->state = MOVE_OPENING;
+        m->wait = stay ? STAYS : 0;
         return;
     }
-    switch (sec->type) {
-    case SECTOR_DOOR:
-        if (m) {
-            if (m->state != MOVE_OPENING)
-                sector_sound(sec, SFX_DOOR_OPEN);
-            m->state = MOVE_OPENING;
-            m->wait = stay ? -1 : 0;
-        } else if (sec->ceilingheight < sec->altheight || !stay) {
-            sector_sound(sec, SFX_DOOR_OPEN);
-            new_mover(sec, stay ? -1 : 0, 0);
+    fixed_t top = door_top(sec);
+    if (top <= sec->floorheight || (stay && sec->ceilingheight >= top))
+        return;
+    if (!(m = new_mover(sec, MV_DOOR, speed)))
+        return;
+    m->top = top;
+    m->wait = stay ? STAYS : 0;
+    sector_sound(sec, SFX_DOOR_OPEN);
+}
+
+/* reopens: it opens again after a while. */
+static void close_door(sector_t *sec, bool reopens, fixed_t speed)
+{
+    mover_t *m = sec->mover;
+    if (m && m->kind != MV_DOOR)
+        return;
+    if (!m) {
+        if (sec->ceilingheight <= sec->floorheight || !(m = new_mover(sec, MV_DOOR, speed)))
+            return;
+        m->top = sec->ceilingheight;
+    }
+    m->state = MOVE_CLOSING;
+    m->wait = reopens ? REOPENS : STAYS;
+    sector_sound(sec, SFX_DOOR_CLOSE);
+}
+
+static void start_lift(sector_t *sec, fixed_t speed)
+{
+    fixed_t low = around(sec, true, false, sec->floorheight);
+    if (sec->type == SECTOR_LIFT && sec->altheight < low)
+        low = sec->altheight;
+    mover_t *m;
+    if (sec->mover || low >= sec->floorheight || !(m = new_mover(sec, MV_LIFT, speed)))
+        return;
+    m->top = sec->floorheight;
+    m->bottom = low;
+    sector_sound(sec, SFX_LIFT_START);
+}
+
+/* Sends a floor or ceiling to a height, if it isn't moving already. */
+static void move_to(sector_t *sec, bool floor, fixed_t h, fixed_t speed, bool crushes)
+{
+    if (floor && h > sec->ceilingheight)
+        h = sec->ceilingheight;
+    if (!floor && h < sec->floorheight)
+        h = sec->floorheight;
+    mover_t *m;
+    if (sec->mover || h == (floor ? sec->floorheight : sec->ceilingheight) ||
+        !(m = new_mover(sec, floor ? MV_FLOOR : MV_CEILING, speed)))
+        return;
+    m->top = h;
+    m->wait = crushes;
+    sector_sound(sec, SFX_FLOOR_MOVE);
+}
+
+static void stop_cycle(sector_t *sec)
+{
+    for (mover_t **link = &movers; *link; link = &(*link)->next) {
+        mover_t *m = *link;
+        if (m->sector == sec && (m->kind == MV_CYCLE_FLOOR || m->kind == MV_CYCLE_CEILING)) {
+            remove_mover(m, link);
+            sector_sound(sec, SFX_FLOOR_STOP);
+            return;
+        }
+    }
+}
+
+/* What a line's action (ACT_*) does to one sector of its tag. */
+static void apply(sector_t *sec, int action)
+{
+    bool fast = action & ACT_FAST;
+    fixed_t floor = sec->floorheight, ceiling = sec->ceilingheight;
+    fixed_t door = fast ? 4 * DOOR_SPEED : DOOR_SPEED;
+    fixed_t plane = fast ? 4 * FLOOR_SPEED : FLOOR_SPEED;
+    fixed_t h;
+    switch (action & ~ACT_FAST) {
+    case ACT_DOOR:
+    case ACT_DOOR_OPEN:
+        open_door(sec, (action & ~ACT_FAST) == ACT_DOOR_OPEN, door);
+        break;
+    case ACT_DOOR_CLOSE:
+    case ACT_DOOR_AWHILE:
+        close_door(sec, (action & ~ACT_FAST) == ACT_DOOR_AWHILE, door);
+        break;
+    case ACT_LIFT:
+        start_lift(sec, fast ? 2 * LIFT_SPEED : LIFT_SPEED);
+        break;
+    case ACT_FLOOR_LOWEST:
+        h = around(sec, true, false, floor);
+        if (h < floor)
+            move_to(sec, true, h, plane, false);
+        break;
+    case ACT_FLOOR_HIGHEST:
+    case ACT_FLOOR_TURBO:
+        h = around(sec, true, true, floor);
+        if ((action & ~ACT_FAST) == ACT_FLOOR_TURBO && h != floor)
+            h += 8 * FRACUNIT;
+        move_to(sec, true, h, plane, false);
+        break;
+    case ACT_FLOOR_NEXT:
+        move_to(sec, true, next_floor(sec), plane, false);
+        break;
+    case ACT_FLOOR_CEILING:
+    case ACT_FLOOR_CRUSH:
+        h = around(sec, false, false, ceiling);
+        if (h > ceiling)
+            h = ceiling;
+        if ((action & ~ACT_FAST) == ACT_FLOOR_CRUSH)
+            h -= 8 * FRACUNIT;
+        if (h > floor)
+            move_to(sec, true, h, plane, (action & ~ACT_FAST) == ACT_FLOOR_CRUSH);
+        break;
+    case ACT_FLOOR_UP24:
+        move_to(sec, true, floor + 24 * FRACUNIT, plane, false);
+        break;
+    case ACT_FLOOR_UP32:
+        move_to(sec, true, floor + 32 * FRACUNIT, plane, false);
+        break;
+    case ACT_FLOOR_UP512:
+        move_to(sec, true, floor + 512 * FRACUNIT, plane, false);
+        break;
+    case ACT_FLOOR_TO:
+        if (sec->altheight > floor)
+            move_to(sec, true, sec->altheight, plane, false);
+        break;
+    case ACT_CEILING_HIGHEST:
+        h = around(sec, false, true, ceiling);
+        if (h > ceiling)
+            move_to(sec, false, h, plane, false);
+        break;
+    case ACT_CEILING_FLOOR:
+        move_to(sec, false, floor, plane, false);
+        break;
+    case ACT_CEILING_CRUSH:
+        move_to(sec, false, floor + 8 * FRACUNIT, plane, true);
+        break;
+    case ACT_CRUSHER_START:
+        if (!sec->mover && ceiling - floor > 8 * FRACUNIT)
+            new_cycler(sec, MV_CYCLE_CEILING, ceiling, floor + 8 * FRACUNIT, 1);
+        break;
+    case ACT_PLATFORM_START:
+        if (!sec->mover) {
+            fixed_t low = around(sec, true, false, floor), high = around(sec, true, true, floor);
+            if (low > floor)
+                low = floor;
+            if (high < floor)
+                high = floor;
+            if (high > ceiling)
+                high = ceiling;
+            new_cycler(sec, MV_CYCLE_FLOOR, high, low, 1);
         }
         break;
-    case SECTOR_LIFT:
-        if (!m) {
-            sector_sound(sec, SFX_LIFT_START);
-            new_mover(sec, 0, sec->floorheight);
-        }
+    case ACT_CRUSHER_STOP:
+    case ACT_PLATFORM_STOP:
+        stop_cycle(sec);
         break;
-    case SECTOR_FLOOR:
-    case SECTOR_CEILING:
-        if (!m) { /* to the other height: there, or back */
-            fixed_t h = sec->type == SECTOR_FLOOR ? sec->floorheight : sec->ceilingheight;
-            if (one_way && h == sec->altheight)
-                break; /* there already */
-            sector_sound(sec, SFX_FLOOR_MOVE);
-            new_mover(sec, 0, h == sec->altheight ? sec->baseheight : sec->altheight);
-        }
+    case ACT_LIGHT_OFF:
+        sec->lightlevel = 35;
         break;
+    case ACT_LIGHT_ON:
+        sec->lightlevel = 255;
+        break;
+    case ACT_LIGHT_BRIGHTEST:
+    case ACT_LIGHT_DARKEST: {
+        bool brightest = (action & ~ACT_FAST) == ACT_LIGHT_BRIGHTEST;
+        int light = brightest ? 0 : sec->lightlevel;
+        for (int i = 0; i < sec->linecount; i++) {
+            const sector_t *other = neighbour(sec->lines[i], sec);
+            if (other && (brightest ? other->lightlevel > light : other->lightlevel < light))
+                light = other->lightlevel;
+        }
+        sec->lightlevel = light;
+        break;
+    }
     default:
         break;
     }
 }
 
-static void fire_tag(int tag, bool stay, bool one_way)
+/* A switch, button or trigger moving a sector of its tag. With no action of
+   its own it goes by the sector's type. stay: a door stays open. one_way: a
+   floor or ceiling goes to its target, never back. */
+static void trigger(sector_t *sec, int action, bool stay, bool one_way)
+{
+    if (action != ACT_DEFAULT) {
+        apply(sec, action);
+        return;
+    }
+    if (sec->flags & SF_CYCLE) { /* a crusher set off: from now on it runs by itself */
+        if (!sec->mover)
+            start_own_cycle(sec, 1);
+        return;
+    }
+    switch (sec->type) {
+    case SECTOR_DOOR:
+        open_door(sec, stay, DOOR_SPEED);
+        break;
+    case SECTOR_LIFT:
+        start_lift(sec, LIFT_SPEED);
+        break;
+    case SECTOR_FLOOR:
+    case SECTOR_CEILING: {
+        bool floor = sec->type == SECTOR_FLOOR; /* to the other height: there, or back */
+        fixed_t h = floor ? sec->floorheight : sec->ceilingheight;
+        if (!one_way || h != sec->altheight)
+            move_to(sec, floor, h == sec->altheight ? sec->baseheight : sec->altheight, FLOOR_SPEED, true);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+static void fire_tag(int tag, int action, bool stay, bool one_way)
 {
     for (int i = 0; i < numsectors; i++)
         if (sectors[i].tag == tag)
-            trigger(&sectors[i], stay, one_way);
+            trigger(&sectors[i], action, stay, one_way);
 }
 
 /* The death tag of the monster that started the level at (x, y), or 0. */
@@ -425,7 +748,7 @@ void p_monster_died(const mobj_t *dead)
     for (const mobj_t *mo = mobjs; mo; mo = mo->next)
         if (mo != dead && mo->info->monster && mo->health > 0 && death_tag(mo->spawnx, mo->spawny) == tag)
             return; /* one of them still stands */
-    fire_tag(tag, true, true);
+    fire_tag(tag, ACT_DEFAULT, true, true);
 }
 
 #define MAX_CROSSED 8 /* trigger lines one step can cross */
@@ -452,7 +775,7 @@ static void fire_lines(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2, bool shot
                 continue;
             ld->switchtics = -1;
         }
-        fire_tag(ld->tag, once, true);
+        fire_tag(ld->tag, ld->action, once, true);
     }
 }
 
@@ -466,19 +789,32 @@ void p_shoot_triggers(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
     fire_lines(x1, y1, x2, y2, true);
 }
 
+/* Whether the player has the card for a lock; says which one is needed if not. */
+static bool has_card(player_t *pl, int lock)
+{
+    if (lock == LOCK_NONE || pl->cards[lock - 1])
+        return true;
+    pl->message = lock == LOCK_RED ? T(TXT_DOOR_NEED_RED)
+                : lock == LOCK_YELLOW ? T(TXT_DOOR_NEED_YELLOW)
+                                      : T(TXT_DOOR_NEED_BLUE);
+    pl->message_tics = 2 * 35;
+    sound_start(pl->mo, SFX_LOCKED);
+    return false;
+}
+
 /* Flips a switch or presses a button: it shows its "on" texture and moves
    every sector of its tag. */
-static void use_switch(line_t *ld)
+static void use_switch(player_t *pl, line_t *ld)
 {
-    if (ld->switchtics != 0)
-        return; /* already on, or a button not yet back */
+    if (ld->switchtics != 0 || !has_card(pl, ld->lock))
+        return; /* already on, or a button not yet back; or locked */
     bool button = ld->special == SPECIAL_BUTTON;
     sides[ld->sidenum[0]].midtexture = ld->ontexture;
     ld->switchtics = button ? BUTTON_TICS : -1;
     if (button)
         pressed_buttons++;
     sound_start_at(ld, ld->v1->x + ld->dx / 2, ld->v1->y + ld->dy / 2, button ? SFX_BUTTON : SFX_SWITCH);
-    fire_tag(ld->tag, !button, false);
+    fire_tag(ld->tag, ld->action, !button, false);
 }
 
 void p_set_switch(line_t *ld, int tics)
@@ -492,20 +828,15 @@ void p_set_switch(line_t *ld, int tics)
 
 static void activate(player_t *pl, sector_t *sec)
 {
-    if (sec->lock != LOCK_NONE && !pl->cards[sec->lock - 1]) {
-        pl->message = sec->lock == LOCK_RED ? T(TXT_DOOR_NEED_RED)
-                    : sec->lock == LOCK_YELLOW ? T(TXT_DOOR_NEED_YELLOW)
-                                               : T(TXT_DOOR_NEED_BLUE);
-        pl->message_tics = 2 * 35;
-        sound_start(pl->mo, SFX_LOCKED);
+    if (!has_card(pl, sec->lock))
         return;
-    }
     mover_t *m = sec->mover;
     if (m) {
         /* Using a moving door sends it the other way. */
-        if (sec->type == SECTOR_DOOR) {
+        if (m->kind == MV_DOOR) {
             if (m->state == MOVE_CLOSING) {
                 m->state = MOVE_OPENING;
+                m->wait = 0;
                 sector_sound(sec, SFX_DOOR_OPEN);
             } else if (m->state == MOVE_WAITING) {
                 m->state = MOVE_CLOSING;
@@ -514,8 +845,10 @@ static void activate(player_t *pl, sector_t *sec)
         }
         return;
     }
-    sector_sound(sec, sec->type == SECTOR_DOOR ? SFX_DOOR_OPEN : SFX_LIFT_START);
-    new_mover(sec, 0, sec->floorheight);
+    if (sec->type == SECTOR_DOOR)
+        open_door(sec, false, DOOR_SPEED);
+    else
+        start_lift(sec, LIFT_SPEED);
 }
 
 /* Doors and lifts open when used, unless only switches move them. */
@@ -711,6 +1044,12 @@ void p_use_lines(player_t *pl)
             break;
 
         if (best->backsector) {
+            /* A switch on a ledge, a window or a door's face. One already on
+               is looked past. */
+            if (LINE_IS_SWITCH(best) && best->switchtics == 0 && point_on_line_side(mo->x, mo->y, best) == 0) {
+                use_switch(pl, best);
+                return;
+            }
             sector_t *front = best->frontsector, *back = best->backsector;
             bool front_moves = usable(front);
             bool back_moves = usable(back);
@@ -732,7 +1071,7 @@ void p_use_lines(player_t *pl)
             }
         } else {
             if (LINE_IS_SWITCH(best) && point_on_line_side(mo->x, mo->y, best) == 0) {
-                use_switch(best);
+                use_switch(pl, best);
                 return;
             }
             if (!passed)

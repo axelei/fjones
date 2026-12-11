@@ -8,7 +8,7 @@
 #include "zone.h"
 #include "render.h"
 
-#define MAP_VERSION 8
+#define MAP_VERSION 9
 #define NONE16      0xFFFF
 
 int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;
@@ -330,7 +330,7 @@ const char *level_load(const char *name)
         memcpy(level_name, name_field, 31);
         level_name[31] = '\0';
     }
-    if (r.bad || numnames > 0xFFFF || numvertices > 0xFFFF || numsectors > 0xFFFF || numsides > 0xFFFF ||
+    if (r.bad || numnames > 0xFFFF || numvertices > 0xFFFF || numsectors > 0xFFFF || numsides > 0x7FFF ||
         numlines > 0xFFFF || numsegs > 0xFFFF || numsubsectors < 1 || numsubsectors > 0x7FFF ||
         numnodes > 0x7FFF || nummapthings > 0xFFFF || numdecals > 0xFFFF) {
         return fail("%s is damaged", name);
@@ -378,11 +378,13 @@ const char *level_load(const char *name)
         s->type = (int)(type & 15);
         s->lock = (int)(type >> 4);
         s->tag = (int)rd_u16(&r);
-        s->flags = (int)rd_u8(&r) & (SF_REMOTE | SF_SECRET | SF_BREAKABLE | SF_HIDDEN | SF_CYCLE);
+        s->flags = (int)rd_u8(&r) & (SF_REMOTE | SF_SECRET | SF_BREAKABLE | SF_HIDDEN | SF_CYCLE | SF_CLOSET);
         s->pulse = (int)rd_u8(&r);
         s->damage = (int)rd_u8(&r);
         s->scrollx = (int8_t)rd_u8(&r);
         s->scrolly = (int8_t)rd_u8(&r);
+        unsigned sound = rd_u16(&r);
+        s->soundlink = sound < (unsigned)numsectors ? (int)sound : -1;
         s->health = (s->flags & SF_BREAKABLE) ? WALL_HEALTH : 0;
         if (s->lock > LOCK_BLUE || s->type > SECTOR_CEILING)
             bad = true;
@@ -426,31 +428,36 @@ const char *level_load(const char *name)
     for (int i = 0; i < numlines && !bad; i++) {
         line_t *ld = &lines[i];
         unsigned v1 = rd_u16(&r), v2 = rd_u16(&r);
-        ld->flags = (int)rd_u16(&r);
+        ld->flags = (int16_t)rd_u16(&r);
         unsigned s0 = rd_u16(&r), s1 = rd_u16(&r);
-        ld->special = (int)rd_u16(&r);
-        ld->tag = (int)rd_u16(&r);
+        unsigned special = rd_u16(&r);
+        ld->special = (uint8_t)special;
+        ld->tag = (uint16_t)rd_u16(&r);
         unsigned on = rd_u16(&r);
+        ld->action = (uint8_t)rd_u8(&r);
+        ld->lock = (uint8_t)rd_u8(&r);
         if (v1 >= (unsigned)numvertices || v2 >= (unsigned)numvertices ||
             s0 >= (unsigned)numsides || (s1 != NONE16 && s1 >= (unsigned)numsides) ||
-            (s1 == NONE16 && sides[s0].midtexture < 0) || ld->special > SPECIAL_SHOOT ||
-            (LINE_IS_SWITCH(ld) && s1 != NONE16) ||
+            (s1 == NONE16 && sides[s0].midtexture < 0) || special > SPECIAL_MTELE_ONCE ||
+            (ld->action & ~ACT_FAST) >= NUM_LINE_ACTIONS || ld->lock > LOCK_BLUE ||
             ((ld->special == SPECIAL_WALK || ld->special == SPECIAL_REWALK) && s1 == NONE16) ||
             (ld->special == SPECIAL_ILLUSORY &&
              (s1 == NONE16 || sides[s0].midtexture < 0 || sides[s1].midtexture < 0))) {
             bad = true;
             break;
         }
-        ld->offtexture = ld->ontexture = sides[s0].midtexture;
+        ld->offtexture = (int16_t)sides[s0].midtexture;
         /* A switch drawn as a decal keeps its wall texture. */
-        if (ld->special && on != NONE16 && !resolve((const char (*)[32])names, numnames, on, false, &ld->ontexture)) {
+        int ontexture = ld->offtexture;
+        if (ld->special && on != NONE16 && !resolve((const char (*)[32])names, numnames, on, false, &ontexture)) {
             z_free(names);
             return fail("%s", r_error());
         }
+        ld->ontexture = (int16_t)ontexture;
         ld->v1 = &vertices[v1];
         ld->v2 = &vertices[v2];
-        ld->sidenum[0] = (int)s0;
-        ld->sidenum[1] = s1 == NONE16 ? -1 : (int)s1;
+        ld->sidenum[0] = (int16_t)s0;
+        ld->sidenum[1] = (int16_t)(s1 == NONE16 ? -1 : (int)s1);
         finish_line(ld);
     }
     for (int i = 0; i < numsegs && !bad; i++) {

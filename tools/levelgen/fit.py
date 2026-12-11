@@ -273,7 +273,7 @@ def ensure_weapons(level, n):
     keys = {}
     for t in level["things"]:
         if t["type"].endswith("card"):
-            keys.setdefault(t["type"][:-4], []).append(M.sector_at(t["x"], t["y"]))
+            keys.setdefault(t["type"][:-4], []).extend(M.takers(t["x"], t["y"]))
     seen = M.solve(start, keys)[0]
     steps, queue = {start: 0}, [start]
     for a in queue:

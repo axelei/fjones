@@ -19,7 +19,7 @@ typedef enum {
     VOICE_PLASMA,
     VOICE_BERSERK,  /* power-ups */
     VOICE_LIFEFORCE,
-    VOICE_BOSS,     /* the boss sees him */
+    VOICE_BOSS,     /* he first sets eyes on the boss (frankie_boss_in_view) */
     VOICE_BOSSDEAD,
     VOICE_DONE,     /* a level finished (frankie_level_done) */
     NUM_VOICES
@@ -28,6 +28,8 @@ typedef enum {
 /* Something worth a remark happened. He may let it pass: he doesn't talk
    all the time. */
 void frankie_say(voice_t what);
+/* The boss is on screen: he remarks on it the first time in a level. */
+void frankie_boss_in_view(void);
 /* The level is over: says something right away (the game's tics, which
    say the other lines, have stopped). */
 void frankie_level_done(void);

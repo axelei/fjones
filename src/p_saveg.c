@@ -21,11 +21,13 @@
 #include "render.h"
 
 #define SAVE_MAGIC   "FJSV"
-#define SAVE_VERSION 6 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
+#define SAVE_VERSION 7 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
                           the plasma blaster in 6, plasma, a fourth ammo type;
                           4: cheated; 5: the difficulty, after the level;
-                          6: a third keycard, the blue one */
-#define SAVE_OLDEST  2 /* still loaded: the launcher moves from slot 4 to 5 */
+                          6: a third keycard, the blue one;
+                          7: new levels (older saves are of the old ones), lights
+                          that change, more kinds of moving floors */
+#define SAVE_OLDEST  7
 #define NAME_LEN     16 /* thing type names, stored padded */
 #define MAP_TAG      "MAP1" /* optional section at the end: the walls seen */
 #define SWITCH_TAG   "SWT1" /* optional, after it: switches and buttons */
@@ -101,18 +103,21 @@ bool p_save_game(const char *path, const char *description, int level,
     for (int i = 0; i < numsectors; i++) {
         w32(sectors[i].floorheight);
         w32(sectors[i].ceilingheight);
+        w32(sectors[i].lightlevel);
     }
 
     int n = p_num_movers();
     w32(n);
     for (int i = 0; i < n; i++) {
-        int sector, state, wait;
-        fixed_t top;
-        p_get_mover(i, &sector, &state, &wait, &top);
-        w32(sector);
-        w32(state);
-        w32(wait);
-        w32(top);
+        movestate_t m;
+        p_get_mover(i, &m);
+        w32(m.sector);
+        w32(m.kind);
+        w32(m.state);
+        w32(m.wait);
+        w32(m.top);
+        w32(m.bottom);
+        w32(m.speed);
     }
 
     n = 0;
@@ -394,13 +399,20 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
     for (int i = 0; i < numsectors; i++) {
         sectors[i].floorheight = r32();
         sectors[i].ceilingheight = r32();
+        sectors[i].lightlevel = r32() & 255;
     }
 
     int n = r32();
     for (int i = 0; i < n && read_ok; i++) {
-        int sector = r32(), state = r32(), wait = r32();
-        fixed_t top = r32();
-        if (sector < 0 || sector >= numsectors || !p_add_mover(sector, state, wait, top))
+        movestate_t m;
+        m.sector = r32();
+        m.kind = r32();
+        m.state = r32();
+        m.wait = r32();
+        m.top = r32();
+        m.bottom = r32();
+        m.speed = r32();
+        if (!p_add_mover(&m))
             read_ok = false;
     }
 

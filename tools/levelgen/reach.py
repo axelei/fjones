@@ -5,8 +5,12 @@ into account. Used on converted maps, which have no grid behind them.
 The model: sectors are nodes; two sectors that share an edge are joined if the
 step between their floors is at most 24 and the opening is at least 56 high; doors
 need their keycard (or their switch, if remote), lifts and moving floors count as
-passable when they would be at one of their two heights, teleporter lines send
-whoever crosses them from their own sector to the sector holding the destination.
+passable when they would be at any height something can send them to, teleporter
+lines send whoever crosses them from their own sector to the sector holding the
+destination.
+
+A "trigger" is (tag, action, lock): what a switch or line does, as in mapbuild.py
+(action None: by the sector's own type). The ones "thrown" so far are a set of those.
 """
 
 import math
@@ -14,6 +18,8 @@ from collections import defaultdict
 
 STEP = 24
 PLAYER_H = 56
+USE_RANGE = 60       # a switch is used from this far at most (the engine's USERANGE is 64)
+SHOT_RANGE = 512     # how far back a switch that is shot is looked for
 MIN_OPENING = 34
 
 
@@ -92,10 +98,12 @@ class Map:
 
         self.split = split
         directed = {}
-        self.switch_sectors = defaultdict(set)   # tag -> sectors with such a switch
+        self.switch_sectors = defaultdict(set)   # trigger -> sectors it can be set off from
         self.teleport_edges = []                 # (sector, tag, from, to)
+        self.monster_teleports = []              # (sector, tag)
         teleporting = set()                      # edge pieces that send you off instead
-        walk_edges = []                          # (tag, sector, from, to)
+        walk_edges = []                          # (trigger, sector, from, to)
+        use_edges = []                           # (trigger, sector, from, to, how far away)
         blocked = set()                          # edge pieces nobody walks across
         for si, s in enumerate(secs):
             for ring in [s["poly"]] + s.get("holes", []):
@@ -108,10 +116,15 @@ class Map:
                         directed[(a, b)] = si
                     for kind in ("switch", "button", "shoot"):
                         if kind in at:
-                            self.switch_sectors[at[kind]].add(si)
+                            trig = (at[kind], at.get("action"), at.get("lock"))
+                            self.switch_sectors[trig].add(si)
+                            use_edges.append((trig, si, p, q, SHOT_RANGE if kind == "shoot" else USE_RANGE))
                     for kind in ("walk", "rewalk"):
                         if kind in at:
-                            walk_edges.append((at[kind], si, p, q))
+                            walk_edges.append(((at[kind], at.get("action"), None), si, p, q))
+                    for kind in ("monsterteleport", "monsterteleport_once"):
+                        if kind in at:
+                            self.monster_teleports.append((si, at[kind]))
                     if "teleport" in at:
                         self.teleport_edges.append((si, at["teleport"], p, q))
                         teleporting.update(zip(pts, pts[1:]))
@@ -126,29 +139,36 @@ class Map:
                 continue
             for kind in ("walk", "rewalk", "shoot"):
                 if kind in fl:
-                    self.switch_sectors[fl[kind]].add(si)
+                    self.switch_sectors[(fl[kind], fl.get("action"), None)].add(si)
+            for kind in ("monsterteleport", "monsterteleport_once"):
+                if kind in fl:
+                    self.monster_teleports.append((si, fl[kind]))
             if "teleport" in fl:
                 self.teleport_edges.append((si, fl["teleport"], tuple(a), tuple(b)))
         for t in self.level.get("_monsters", []) + self.level["things"]:
             if t.get("tag"):
                 si = self.sector_at(t["x"], t["y"])
                 if si is not None:
-                    self.switch_sectors[t["tag"]].add(si)
+                    self.switch_sectors[(t["tag"], None, None)].add(si)
+        # a switch is used from a little way off: from the floor in front of its niche
+        for trig, si, p, q, far in use_edges:
+            self.switch_sectors[trig] |= self.in_front(si, p, q, far)
         # a walk-over line can be crossed from either side
-        for tag, si, p, q in walk_edges:
-            self.switch_sectors[tag].add(si)
+        for trig, si, p, q in walk_edges:
+            self.switch_sectors[trig].add(si)
             across = directed.get((q, p))
             if across is not None:
-                self.switch_sectors[tag].add(across)
+                self.switch_sectors[trig].add(across)
+        self.by_tag = defaultdict(list)          # tag -> its triggers
+        for trig in self.switch_sectors:
+            self.by_tag[trig[0]].append(trig)
         self.neigh = defaultdict(set)
-        self.width = defaultdict(float)      # (sector, sector) -> length of the opening between them
         for (a, b), si in directed.items():
             sj = directed.get((b, a))
             if sj is not None and sj != si and (a, b) not in blocked and (b, a) not in blocked:
                 self.neigh[si].add(sj)
                 self.neigh[sj].add(si)
-                if (a, b) not in teleporting:
-                    self.width[(si, sj)] += math.hypot(b[0] - a[0], b[1] - a[1])
+        self.width = self.openings(blocked, teleporting)
         # teleport destinations
         self.dest_by_tag = defaultdict(set)
         for t in self.level["things"]:
@@ -162,86 +182,234 @@ class Map:
             if targets:
                 self.tele_links[si] |= targets
 
+    def openings(self, blocked, teleporting):
+        """{(a, b): the widest way from sector a into b}: the longest unbroken stretch of a's
+        outline that leads to b, counting alongside it any floor no higher than b's (a gap
+        or a drop is walked over) that never moves. Two slits with a wall or a gate between
+        them don't add up."""
+        width = defaultdict(float)
+        secs = self.secs
+        for si, s in enumerate(secs):
+            for ring in [s["poly"]] + s.get("holes", []):
+                pieces = []                  # (sector across or None, length), round the ring
+                for i in range(len(ring)):
+                    p, q = ring[i], ring[(i + 1) % len(ring)]
+                    pts = self.split((p[0], p[1]), (q[0], q[1]))
+                    for a, b in zip(pts, pts[1:]):
+                        j = self.directed.get((b, a))
+                        if j == si or (a, b) in blocked or (b, a) in blocked or (a, b) in teleporting:
+                            j = None
+                        pieces.append((j, math.hypot(b[0] - a[0], b[1] - a[1])))
+                for target in {j for j, _ in pieces if j is not None}:
+                    floor = secs[target]["floor"]
+                    def alongside(j):
+                        if j is None:
+                            return False
+                        if j == target:
+                            return True
+                        o = secs[j]
+                        return (not self.moves(j) and o["floor"] - floor <= STEP
+                                and o["ceil"] - max(o["floor"], floor) >= PLAYER_H)
+                    n = len(pieces)
+                    # start counting after a break, so a stretch across the ring's end stays whole
+                    first = next((k + 1 for k in range(n) if not alongside(pieces[k][0])), 0)
+                    run, reaches = 0.0, False
+                    for k in range(first, first + n):
+                        j, length = pieces[k % n]
+                        if alongside(j):
+                            run += length
+                            reaches = reaches or j == target
+                        else:
+                            run, reaches = 0.0, False
+                        if reaches:
+                            width[(si, target)] = max(width[(si, target)], run)
+        # what is wide enough one way is wide enough back
+        for (a, b), w in list(width.items()):
+            width[(a, b)] = width[(b, a)] = max(w, width.get((b, a), 0))
+        return width
+
+    def in_front(self, si, p, q, far):
+        """The sectors up to `far` units out from the edge p-q of sector si, as long as
+        there is an opening all the way."""
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        length = math.hypot(dx, dy)
+        if not length:
+            return set()
+        nx, ny = -dy / length, dx / length
+        if self.sector_at((p[0] + q[0]) / 2 + 2 * nx, (p[1] + q[1]) / 2 + 2 * ny) != si:
+            nx, ny = -nx, -ny
+        out = set()
+        for along in (0.25, 0.5, 0.75):
+            x, y = p[0] + along * dx, p[1] + along * dy
+            last = si
+            for d in range(2, far + 1, 6):
+                j = self.sector_at(x + d * nx, y + d * ny)
+                if j is None:
+                    break
+                a, b = self.secs[last], self.secs[j]
+                if j != last and min(a["ceil"], b["ceil"]) <= max(a["floor"], b["floor"]):
+                    break
+                out.add(j)
+                last = j
+        return out
+
+    def takers(self, x, y):
+        """The sectors a pickup at x, y can be taken from: its own, and any beside it low
+        enough for the player to grab it from below (a card on a pedestal)."""
+        si = self.sector_at(x, y)
+        if si is None:
+            return []
+        out = [si]
+        top = self.secs[si]["floor"]
+        for dx, dy in ((30, 0), (-30, 0), (0, 30), (0, -30), (22, 22), (-22, 22), (22, -22), (-22, -22)):
+            j = self.sector_at(x + dx, y + dy)
+            if j is not None and j not in out and j in self.neigh[si] and 0 < top - self.secs[j]["floor"] <= PLAYER_H:
+                out.append(j)
+        return out
+
     # --- passability -----------------------------------------------------------------------
 
-    def floors(self, si, tags=None):
-        """The heights the sector's floor can be at, (low, high). With `tags` (the switches
-        thrown so far) a lift or moving floor only worked by a switch stays at its own
-        height until its tag is in it; without, every height counts."""
+    def actions(self, si, thrown=None):
+        """What has been set off on sector si (all there is, if thrown is None): action
+        names without "_fast", None for "by the sector's type"."""
+        tag = self.secs[si].get("tag")
+        if not tag:
+            return []
+        return [t[1][:-5] if t[1] and t[1].endswith("_fast") else t[1]
+                for t in self.by_tag.get(tag, ()) if thrown is None or t in thrown]
+
+    def moves(self, si):
+        """Is this a sector whose floor or ceiling something can move?"""
+        return bool(self.secs[si].get("type")) or any(
+            not (a or "").startswith("light") for a in self.actions(si))
+
+    def heights(self, si, thrown=None):
+        """The heights the sector's floor can be at."""
         s = self.secs[si]
         f = s["floor"]
-        if tags is not None and s.get("tag") not in tags:
-            if s.get("type") == "floor" or (s.get("type") == "lift" and s.get("remote")):
-                return (f, f)
-        if s.get("type") == "lift":
-            lows = [self.secs[j]["floor"] for j in self.neigh[si]]
-            return (min([f] + lows), f)
-        if s.get("type") == "floor":
-            return (min(f, s.get("to", f)), max(f, s.get("to", f)))
-        return (f, f)
+        out = {f}
+        acts = self.actions(si, thrown)
+        if s.get("type") not in ("lift", "floor") and not acts:
+            return out
+        around = [self.secs[j]["floor"] for j in self.neigh[si]]
+        if s.get("type") == "lift" and (not s.get("remote") or None in acts):
+            out.add(min(around + [f]))
+        if s.get("type") == "floor" and None in acts:
+            out.add(s.get("to", f))
+        for a in acts:
+            if a in ("lift", "floor_lowest"):
+                out.add(min(around + [f]))
+            elif a == "floor_highest" and around:
+                out.add(max(around))
+            elif a == "floor_turbo" and around:
+                out.add(max(around) + 8)
+            elif a == "floor_next":
+                higher = [h for h in around if h > f]
+                if higher:
+                    out.add(min(higher))
+            elif a in ("floor_ceiling", "floor_crush"):
+                ceils = [self.secs[j]["ceil"] for j in self.neigh[si] if self.secs[j]["ceil"] > f]
+                top = min(ceils + [s["ceil"]]) - (8 if a == "floor_crush" else 0)
+                if top > f:
+                    out.add(top)
+            elif a in ("floor_up24", "floor_up32", "floor_up512"):
+                out.add(min(s["ceil"], f + int(a[8:])))
+            elif a == "floor_to" and "to" in s:
+                out.add(s["to"])
+            elif a == "platform_start" and around:
+                out |= {min(around + [f]), min(max(around + [f]), s["ceil"])}
+        return out
 
-    def can_step(self, a, b, tags=None):
-        sa, sb = self.secs[a], self.secs[b]
+    def ceilings(self, si, thrown=None):
+        """The heights its ceiling can be at (a door counts as open: see passable)."""
+        s = self.secs[si]
+        out = {s["ceil"]}
+        if s.get("type") == "door":
+            return out
+        for a in self.actions(si, thrown):
+            if a == "ceiling_highest":
+                out.add(max([self.secs[j]["ceil"] for j in self.neigh[si]] + [s["ceil"]]))
+            elif a in ("door", "door_open"):
+                ceils = [self.secs[j]["ceil"] for j in self.neigh[si] if self.secs[j]["ceil"] > s["floor"]]
+                if ceils:
+                    out.add(min(ceils))
+        return out
+
+    def floors(self, si, thrown=None):
+        """(lowest, highest) the floor can be."""
+        h = self.heights(si, thrown)
+        return (min(h), max(h))
+
+    def can_step(self, a, b, thrown=None):
         if self.width.get((a, b), 0) < MIN_OPENING:
             return False                      # a gap the player (32 wide) can't squeeze through
-        la, ha = self.floors(a, tags)
-        lb, hb = self.floors(b, tags)
-        ca, cb = sa["ceil"], sb["ceil"]
-        # some pair of heights lets the player across
-        for fa in (la, ha):
-            for fb in (lb, hb):
-                if fb - fa <= STEP and min(ca, cb) - max(fa, fb) >= PLAYER_H:   # stepping down is always allowed
-                    return True
-        return False
+        cas, cbs = self.ceilings(a, thrown), self.ceilings(b, thrown)
+        # A floor that moves passes every height on the way, and can be stepped on or off
+        # at any of them: is there a moment when the player gets across? (Stepping down
+        # is always allowed.)
+        fas, fbs = self.heights(a, thrown), self.heights(b, thrown)
+        low_a, low_b = min(fas), min(fbs)
+        return low_b - max(fas) <= STEP and min(max(cas), max(cbs)) - max(low_a, low_b) >= PLAYER_H
 
-    def passable(self, a, b, keys, tags):
-        """Can the player go from sector a to the next one, b, with these keys and switches?"""
+    def opened(self, si, thrown):
+        """Has something been set off that opens the door sector si?"""
+        return any(a in (None, "door", "door_open", "ceiling_highest") for a in self.actions(si, thrown))
+
+    def passable(self, a, b, keys, thrown):
+        """Can the player go from sector a to the next one, b, with these keys and triggers?"""
         sb = self.secs[b]
-        if sb.get("type") == "door":
-            if sb.get("remote"):
-                if sb.get("tag") not in tags:     # only its switch works it: its lock is moot
-                    return False
-            elif sb.get("lock") and sb["lock"] not in keys:
+        if sb.get("type") == "door" and not self.opened(b, thrown):
+            if sb.get("remote") or sb.get("breakable"):
                 return False
-            if sb.get("breakable"):
+            if sb.get("lock") and sb["lock"] not in keys:
                 return False
-            if sb.get("hidden") and not self.hidden_ok:
-                return False
+        if sb.get("type") == "door" and sb.get("hidden") and not self.hidden_ok:
+            return False
         if b in self.tele_links.get(a, ()):
             return True
-        return self.can_step(a, b, tags)
+        return self.can_step(a, b, thrown)
 
-    def reach(self, start, keys=(), tags=()):
-        """Sectors reachable from `start` with these keycards and switches thrown."""
-        keys, tags = set(keys), set(tags)
+    def reach(self, start, keys=(), thrown=()):
+        """Sectors reachable from `start` with these keycards and triggers set off."""
+        keys, thrown = set(keys), set(thrown)
         seen = {start}
         stack = [start]
         while stack:
             a = stack.pop()
             for b in list(self.neigh[a]) + list(self.tele_links.get(a, ())):
-                if b not in seen and self.passable(a, b, keys, tags):
+                if b not in seen and self.passable(a, b, keys, thrown):
                     seen.add(b)
                     stack.append(b)
         return seen
 
-    def play(self, start, keys=()):
-        """Reachable sectors and the switches thrown, with these cards held."""
-        tags = set()
-        while True:
-            seen = self.reach(start, keys, tags)
-            more = {t for t, ss in self.switch_sectors.items() if any(si in seen for si in ss)}
-            if more <= tags:
-                return seen, tags
-            tags |= more
+    def pulled(self, seen, keys):
+        """The triggers that can be set off from the sectors seen, with these cards."""
+        return {t for t, ss in self.switch_sectors.items()
+                if (t[2] is None or t[2] in keys) and any(si in seen for si in ss)}
 
-    def trapped(self, start, keys=(), tags=()):
+    def locks(self):
+        """The colours something in the level needs."""
+        return ({s["lock"] for s in self.secs if s.get("lock")}
+                | {t[2] for t in self.switch_sectors if t[2]})
+
+    def play(self, start, keys=()):
+        """Reachable sectors and the triggers set off, with these cards held."""
+        thrown = set()
+        while True:
+            seen = self.reach(start, keys, thrown)
+            more = self.pulled(seen, set(keys))
+            if more <= thrown:
+                return seen, thrown
+            thrown |= more
+
+    def trapped(self, start, keys=(), thrown=()):
         """Sectors the player can walk into but never back out of to the start's area."""
-        keys, tags = set(keys), set(tags)
-        fwd = self.reach(start, keys, tags)
+        keys, thrown = set(keys), set(thrown)
+        fwd = self.reach(start, keys, thrown)
         back = defaultdict(list)
         for a in fwd:
             for b in list(self.neigh[a]) + list(self.tele_links.get(a, ())):
-                if b in fwd and self.passable(a, b, keys, tags):
+                if b in fwd and self.passable(a, b, keys, thrown):
                     back[b].append(a)
         ok = {start}
         stack = [start]
@@ -254,14 +422,14 @@ class Map:
         return fwd - ok, ok
 
     def solve(self, start, key_sectors):
-        """Plays the level out: grabs every key in reach, throws every switch in reach,
+        """Plays the level out: grabs every key in reach, sets off everything in reach,
         until nothing new. key_sectors: {colour: [sectors holding one]}. Returns
-        (reachable sectors, keys, tags)."""
-        keys, tags = set(), set()
+        (reachable sectors, keys, triggers)."""
+        keys, thrown = set(), set()
         while True:
-            seen = self.reach(start, keys, tags)
-            nk = {c for c, ss in key_sectors.items() if any(s in seen for s in ss)}
-            nt = {t for t, ss in self.switch_sectors.items() if any(s in seen for s in ss)}
-            if nk == keys and nt == tags:
-                return seen, keys, tags
-            keys, tags = nk, nt
+            seen = self.reach(start, keys, thrown)
+            nk = keys | {c for c, ss in key_sectors.items() if any(s in seen for s in ss)}
+            nt = thrown | self.pulled(seen, nk)
+            if nk == keys and nt == thrown:
+                return seen, keys, thrown
+            keys, thrown = nk, nt

@@ -131,8 +131,19 @@ void frankie_tick(void)
     pending = -1;
 }
 
+static bool boss_noticed;
+
+void frankie_boss_in_view(void)
+{
+    if (!boss_noticed) {
+        boss_noticed = true;
+        frankie_say(VOICE_BOSS);
+    }
+}
+
 void frankie_reset(void)
 {
+    boss_noticed = false;
     pending = -1;
     subtitle[0] = '\0';
     kills = kill_tics = 0;

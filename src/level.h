@@ -33,6 +33,8 @@ enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT, SECTOR_FLOOR, SECTOR_CEILING };
 #define SF_CYCLE 32 /* a floor or ceiling that moves back and forth by itself (with
                        SF_REMOTE: only once a switch or trigger has set it off) */
 #define SF_FOUND  16 /* runtime: the secret has been found (not in the map file) */
+#define SF_CLOSET 64 /* monsters waiting here to be teleported in: they stay put
+                        until they hear the player, however far off */
 
 /* Line specials: used, they move the sectors of the line's tag. A switch
    works once and stays on; a button springs back and works again. */
@@ -42,12 +44,51 @@ enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT, SECTOR_FLOOR, SECTOR_CEILING };
    first time the player crosses the line, SPECIAL_REWALK every time,
    SPECIAL_SHOOT the first time the player shoots it. A floor or ceiling a
    trigger moves goes to its target and stays (a switch moves it there and back). */
+/* SPECIAL_MTELE: a teleporter for monsters only (every time, or just once). */
 enum { SPECIAL_NONE, SPECIAL_SWITCH, SPECIAL_BUTTON, SPECIAL_TELEPORT, SPECIAL_ILLUSORY,
-       SPECIAL_WALK, SPECIAL_REWALK, SPECIAL_SHOOT };
+       SPECIAL_WALK, SPECIAL_REWALK, SPECIAL_SHOOT, SPECIAL_MTELE, SPECIAL_MTELE_ONCE };
+
+/* What a switch, button or trigger does to the sectors of its tag
+   (tools/mapbuild.py has the same list). ACT_DEFAULT goes by the sector's
+   own type: a door opens, a lift lowers, a floor or ceiling moves. The
+   others work on any sector, whatever its type. ACT_FAST on top: the quick
+   kind. */
+enum {
+    ACT_DEFAULT,
+    ACT_DOOR,           /* opens, waits, closes */
+    ACT_DOOR_OPEN,      /* opens and stays */
+    ACT_DOOR_CLOSE,     /* closes and stays */
+    ACT_DOOR_AWHILE,    /* closes, and opens again half a minute later */
+    ACT_LIFT,           /* lowers to the lowest floor around, waits, rises */
+    ACT_FLOOR_LOWEST,   /* floor to the lowest floor around */
+    ACT_FLOOR_HIGHEST,  /* to the highest floor around */
+    ACT_FLOOR_TURBO,    /* to 8 above that */
+    ACT_FLOOR_NEXT,     /* up to the next higher floor around */
+    ACT_FLOOR_CEILING,  /* up to the lowest ceiling around */
+    ACT_FLOOR_CRUSH,    /* to 8 under that */
+    ACT_FLOOR_UP24,
+    ACT_FLOOR_UP32,
+    ACT_FLOOR_UP512,
+    ACT_FLOOR_TO,       /* to the sector's own target height (stairs) */
+    ACT_CEILING_HIGHEST,/* ceiling up to the highest ceiling around */
+    ACT_CEILING_FLOOR,  /* ceiling down to the floor */
+    ACT_CEILING_CRUSH,  /* to 8 above the floor */
+    ACT_CRUSHER_START,  /* the ceiling goes down and up until stopped */
+    ACT_CRUSHER_STOP,
+    ACT_PLATFORM_START, /* the floor goes between the floors around until stopped */
+    ACT_PLATFORM_STOP,
+    ACT_LIGHT_OFF,      /* the light: dim, */
+    ACT_LIGHT_ON,       /* full, */
+    ACT_LIGHT_BRIGHTEST,/* as the brightest room around, */
+    ACT_LIGHT_DARKEST,  /* as the darkest */
+    NUM_LINE_ACTIONS
+};
+#define ACT_FAST 0x80
 
 #define LINE_IS_SWITCH(l) ((l)->special == SPECIAL_SWITCH || (l)->special == SPECIAL_BUTTON)
 /* Lines that remember having been used (switchtics), so saved games keep it. */
-#define LINE_HAS_STATE(l) (LINE_IS_SWITCH(l) || (l)->special == SPECIAL_WALK || (l)->special == SPECIAL_SHOOT)
+#define LINE_HAS_STATE(l) (LINE_IS_SWITCH(l) || (l)->special == SPECIAL_WALK || (l)->special == SPECIAL_SHOOT || \
+                           (l)->special == SPECIAL_MTELE_ONCE)
 
 /* Door locks: the keycard needed. */
 enum { LOCK_NONE, LOCK_RED, LOCK_YELLOW, LOCK_BLUE };
@@ -82,6 +123,8 @@ typedef struct sector_s {
     int health;             /* breakable wall: damage it can still take */
     int damage;             /* hurts what stands on its floor: health lost a second (0: harmless) */
     int pulse;              /* its light swings this far (light levels, 0-255) up and down, 2 s a cycle; 0: steady */
+    int soundlink;          /* the next of a ring of sectors that hear each other without
+                               touching; -1 none */
     int validcount;
     struct mobj_s *thinglist;
     struct mover_s *mover;  /* active door/lift, if any */
@@ -109,19 +152,23 @@ typedef struct {
 
 typedef enum { ST_HORIZONTAL, ST_VERTICAL, ST_POSITIVE, ST_NEGATIVE } slopetype_t;
 
+/* The biggest maps have thousands of these, so the small things are kept small. */
 typedef struct line_s {
     vertex_t *v1, *v2;
     fixed_t dx, dy;
-    int flags;
-    int sidenum[2]; /* -1 = none */
     fixed_t bbox[4];
-    slopetype_t slopetype;
     sector_t *frontsector, *backsector;
     int validcount;
-    int special, tag;       /* SPECIAL_*, and the sectors it moves */
-    int offtexture, ontexture; /* a switch's front wall texture, off and on */
-    int switchtics;         /* 0 off, -1 on for good, else tics until a
+    int16_t sidenum[2];     /* -1 = none */
+    int16_t flags;          /* ML_* */
+    uint16_t tag;           /* the sectors it moves */
+    int16_t offtexture, ontexture; /* a switch's front wall texture, off and on */
+    int16_t switchtics;     /* 0 off, -1 on for good, else tics until a
                                button springs back */
+    uint8_t slopetype;      /* slopetype_t */
+    uint8_t special;        /* SPECIAL_* */
+    uint8_t action;         /* ACT_*: what a switch or trigger does */
+    uint8_t lock;           /* LOCK_*: keycard a switch needs */
 } line_t;
 
 typedef struct {

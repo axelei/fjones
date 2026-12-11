@@ -25,6 +25,12 @@ MAX_BEERS = 20
 # armour, where the map had it
 MAX_ARMOR = {"armor": 2, "megaarmor": 1}
 KEY_THING = {"red": "redcard", "yellow": "yellowcard", "blue": "bluecard"}
+DOOR_FACE = {"red": "doorred", "yellow": "dooryel", "blue": "doorblue"}
+ALL_KEYS = ("red", "yellow", "blue")
+# edge attributes that make a line do something
+TRIGGERS = ("switch", "button", "walk", "rewalk", "shoot")
+TELEPORTS = ("teleport", "monsterteleport", "monsterteleport_once")
+ACTIVE = TRIGGERS + TELEPORTS
 
 
 def ring_area(ring):
@@ -92,6 +98,24 @@ class Populator:
         self.level["things"].append(th)
         return th
 
+    def find_closets(self, seen):
+        """The rooms the player can't get to where monsters wait to be teleported in: from
+        each monsters' teleporter line outside `seen`, everything joined to it that is also
+        outside (the closet, and the passage its sound comes in by). {sector: teleport tag}"""
+        M = self.M
+        out = {}
+        for first, tag in M.monster_teleports:
+            if first in seen or first in out or not M.dest_by_tag.get(tag):
+                continue
+            out[first] = tag
+            stack = [first]
+            while stack:
+                for b in M.neigh[stack.pop()]:
+                    if b not in seen and b not in out:
+                        out[b] = tag
+                        stack.append(b)
+        return out
+
     def start_sector(self):
         p = next(t for t in self.level["things"] if t["type"] == "player")
         return self.M.sector_at(p["x"], p["y"])
@@ -127,21 +151,18 @@ class Populator:
         st = secs[self.start]
         ups = [secs[j]["floor"] for j in self.M.neigh[self.start]
                if secs[j]["ceil"] - secs[j]["floor"] >= 2 * reach.PLAYER_H and not secs[j].get("secret")]
-        if ups and st["floor"] < max(ups) - reach.STEP:
+        if ups and not self.M.moves(self.start) and st["floor"] < max(ups) - reach.STEP:
             st["floor"] = max(ups)
             st.pop("type", None)
             st.pop("tag", None)
             self.M = reach.Map(self.level)
         for _ in range(60):
-            seen, _, _ = self.M.solve(self.start, {})
-            seen = self.M.reach(self.start, {"red", "yellow", "blue"}, set(self.M.switch_sectors))
+            seen = self.M.reach(self.start, ALL_KEYS, set(self.M.switch_sectors))
+            closets = self.find_closets(seen)       # sealed on purpose
             blocked = []
             for a in seen:
                 for b in self.M.neigh[a]:
-                    if b in seen:
-                        continue
-                    sb = secs[b]
-                    if sb.get("type") in ("door", "lift", "floor"):
+                    if b in seen or b in closets or self.M.moves(b):
                         continue
                     blocked.append((a, b))
             if not blocked:
@@ -159,7 +180,7 @@ class Populator:
                     elif min(sa["ceil"], sb["ceil"]) - max(sa["floor"], sb["floor"]) < reach.PLAYER_H:
                         need = max(sa["floor"], sb["floor"]) + reach.PLAYER_H + 8
                         tgt = sb if sb["ceil"] < sa["ceil"] else sa
-                        if tgt is sb and sb.get("tag") and sb.get("type"):
+                        if self.M.moves(a if tgt is sa else b):
                             continue
                         tgt["ceil"] = need
                         fixed += 1
@@ -175,7 +196,8 @@ class Populator:
         secs = lv["sectors"]
         # a switch counts only where the player can get to it (Obsidian's lie in closets behind
         # the very doors they open)
-        seen, have = self.M.play(self.start, {"red", "yellow", "blue"})
+        seen, thrown = self.M.play(self.start, ALL_KEYS)
+        have = {t[0] for t in thrown}
         need = {}
         for i, s in enumerate(secs):
             tag = s.get("tag")
@@ -199,7 +221,7 @@ class Populator:
                             continue
                         if self.M.directed.get(((q[0], q[1]), (pt[0], pt[1]))) is not None:
                             continue          # not a solid wall
-                        if len(pt) > 2 and any(k in pt[2] for k in ("switch", "button", "walk", "rewalk", "shoot", "teleport", "decals")):
+                        if len(pt) > 2 and any(k in pt[2] for k in ACTIVE + ("decals",)):
                             continue
                         ln = math.hypot(q[0] - pt[0], q[1] - pt[1])
                         if ln < 64 or secs[si]["ceil"] - secs[si]["floor"] < 72:
@@ -232,7 +254,7 @@ class Populator:
             fixed = 0
             for t in sorted(trapped):
                 st = secs[t]
-                if st.get("type") and not st.get("cycle"):   # a crusher's floor can be raised
+                if self.M.moves(t) and not st.get("cycle"):   # a crusher's floor can be raised
                     continue
                 best = None
                 for e in self.M.neigh[t]:
@@ -342,7 +364,7 @@ class Populator:
                 p, q = ring[i], ring[(i + 1) % n]
                 if self.M.directed.get(((q[0], q[1]), (p[0], p[1]))) is not None:
                     continue
-                if len(p) > 2 and any(k in p[2] for k in ("switch", "button", "walk", "rewalk", "shoot", "teleport", "decals")):
+                if len(p) > 2 and any(k in p[2] for k in ACTIVE + ("decals",)):
                     continue
                 ln = math.hypot(q[0] - p[0], q[1] - p[1])
                 if ln < 48 or secs[si]["ceil"] - secs[si]["floor"] < 88:
@@ -362,54 +384,77 @@ class Populator:
         return [(i, s) for i, s in enumerate(self.level["sectors"]) if s.get("type") == "door" and s.get("lock")]
 
     def place_keys(self):
-        """Each colour's keycard goes in a far sector the player can reach before that
-        colour's doors (playing the level out as it goes)."""
+        """Each colour's keycard goes where the map had it, in the order the player can get
+        to them (playing the level out as it goes). One the player couldn't get there goes
+        in the nearest place they can; one the map never had, in a far room."""
         lv = self.level
+        secs = lv["sectors"]
         lv["things"] = [t for t in lv["things"] if t["type"] not in ("redcard", "yellowcard", "bluecard")]
-        own = lv.pop("_keys", [])                 # where the map had its own
-        colours = sorted({s["lock"] for _, s in self.locked()})
-        have = []
-        placed = {}
-        for _ in range(4):
+        own = lv.pop("_keys", [])
+        have, placed = [], {}
+        self.key_origin = {}
+        for _ in range(3):
             seen, _ = self.M.play(self.start, have)
-            # the colour whose doors border what is reachable now, and isn't held yet
-            need = []
-            for i, s in self.locked():
-                if s["lock"] in have:
-                    continue
-                if any(n in seen for n in self.M.neigh[i]):
-                    need.append(s["lock"])
+            # the colours whose doors or switches border what is reachable now, not held yet
+            need = [s["lock"] for i, s in self.locked() if any(n in seen for n in self.M.neigh[i])]
+            need += [t[2] for t, ss in sorted(self.M.switch_sectors.items(), key=str)
+                     if t[2] and any(si in seen for si in ss)]
+            need = [c for c in dict.fromkeys(need) if c not in have]
             if not need:
                 break
-            colour = need[0]
-            # the map's own place for it, if the player can get there now
-            for k in own:
-                si = self.M.sector_at(k["x"], k["y"]) if k["color"] == colour else None
-                if si is not None and si in seen and not self.level["sectors"][si].get("type"):
-                    lv["things"].append({"type": KEY_THING[colour], "x": k["x"], "y": k["y"], "_sector": si})
-                    placed[colour] = si
-                    have.append(colour)
+            found = None
+            for colour in need:
+                for k in own:
+                    spots = self.M.takers(k["x"], k["y"]) if k["color"] == colour else []
+                    if any(si in seen for si in spots):
+                        found = colour, k["x"], k["y"], spots
+                        break
+                if found:
                     break
-            if colour in have:
-                continue
-            cands = [si for si in seen if si != self.start and self.level["sectors"][si].get("type") is None
-                     and not self.level["sectors"][si].get("secret") and sector_area(self.level["sectors"][si]) > 9000]
-            if not cands:
-                break
-            # far from the start (more steps)
-            dist = self.distances(self.start, seen)
-            cands.sort(key=lambda c: -dist.get(c, 0))
-            top = cands[:max(1, len(cands) // 6)]
-            for si in self.rng.sample(top, len(top)):
-                th = self.put(KEY_THING[colour], si, margin=30)
-                if th:
-                    placed[colour] = si
-                    have.append(colour)
-                    break
+            if found:
+                colour, x, y, spots = found
+                lv["things"].append({"type": KEY_THING[colour], "x": x, "y": y,
+                                     "_sector": self.M.sector_at(x, y)})
+                self.key_origin[colour] = "original"
             else:
-                break
+                colour = need[0]
+                th = self.key_elsewhere(colour, seen, [k for k in own if k["color"] == colour])
+                if not th:
+                    break
+                spots = [th["_sector"]]
+            placed[colour] = spots
+            have.append(colour)
         self.keys_have = have
-        self.key_sectors = {c: [si] for c, si in placed.items()}
+        self.key_sectors = placed
+
+    def key_elsewhere(self, colour, seen, own):
+        """A place for a keycard the map's own can't be used for."""
+        secs = self.level["sectors"]
+        cands = [si for si in seen if si != self.start and not self.M.moves(si) and not secs[si].get("secret")]
+        if own:
+            ox, oy = own[0]["x"], own[0]["y"]
+            box = self.M.bbox
+            cands.sort(key=lambda c: (math.hypot((box[c][0] + box[c][2]) / 2 - ox, (box[c][1] + box[c][3]) / 2 - oy), c))
+            for si in cands:
+                pts = self.points_in(si, 24)
+                if pts:
+                    x, y = min(pts, key=lambda p: math.hypot(p[0] - ox, p[1] - oy))
+                    th = {"type": KEY_THING[colour], "x": x, "y": y, "_sector": si}
+                    self.level["things"].append(th)
+                    self.key_origin[colour] = "nearby"
+                    return th
+        cands = [si for si in cands if sector_area(secs[si]) > 9000]
+        if not cands:
+            return None
+        dist = self.distances(self.start, seen)
+        cands.sort(key=lambda c: (-dist.get(c, 0), c))
+        top = cands[:max(1, len(cands) // 6)]
+        for si in self.rng.sample(top, len(top)):
+            th = self.put(KEY_THING[colour], si, margin=30)
+            if th:
+                self.key_origin[colour] = "made up"
+                return th
+        return None
 
     def distances(self, start, within):
         from collections import deque
@@ -483,21 +528,26 @@ class Populator:
         a reachable key go; switch doors whose switch is out of reach become plain doors."""
         secs = self.level["sectors"]
         for _ in range(12):
-            seen, keys, tags = self.M.solve(self.start, self.key_sectors)
+            seen, keys, thrown = self.M.solve(self.start, self.key_sectors)
             exit_si = next((self.M.sector_at(t["x"], t["y"]) for t in self.level["things"] if t["type"] == "exit"), None)
             if exit_si in seen:
                 # every door that borders the reachable part is fine; others are out of the way
                 return
             changed = False
+            # switches that need a card the player can't get need none
+            for trig, ss in self.M.switch_sectors.items():
+                if trig[2] and trig[2] not in keys and any(si in seen for si in ss):
+                    self.unlock_switches(trig)
+                    changed = True
             for i, s in enumerate(secs):
-                if s.get("type") != "door":
+                if s.get("type") != "door" or self.M.opened(i, thrown):
                     continue
                 if not any(n in seen for n in self.M.neigh[i]):
                     continue
                 if s.get("lock") and s["lock"] not in keys:
                     del s["lock"]
                     changed = True
-                elif s.get("remote") and s.get("tag") not in tags:
+                elif s.get("remote"):
                     s["remote"] = False
                     changed = True
                 elif s.get("breakable"):
@@ -508,6 +558,15 @@ class Populator:
                 return
             self.M = reach.Map(self.level)
 
+    def unlock_switches(self, trig):
+        for s in self.level["sectors"]:
+            for ring in [s["poly"]] + s.get("holes", []):
+                for p in ring:
+                    at = p[2] if len(p) > 2 else {}
+                    if at.get("lock") == trig[2] and trig[0] in (at.get("switch"), at.get("button")):
+                        del at["lock"]
+                        self.log.append("%s switch of tag %s unlocked" % (trig[2], trig[0]))
+
     # --- the population -----------------------------------------------------------------------
 
     def populate(self):
@@ -516,6 +575,9 @@ class Populator:
         seen, keys, tags = self.M.solve(self.start, self.key_sectors)
         seen = set(seen)
         self.seen = seen
+        self.closets = self.find_closets(seen)
+        for si in self.closets:
+            secs[si]["closet"] = True
         areas = {si: sector_area(secs[si]) for si in seen}
         rooms = [si for si in seen if secs[si].get("type") is None and areas[si] > 8000
                  and not secs[si].get("damage") and not secs[si].get("secret")]
@@ -548,7 +610,11 @@ class Populator:
                     monsters.append(th)
         health = {}
         for m in monsters:
-            health[m["_sector"]] = health.get(m["_sector"], 0) + check.HEALTH[m["type"]]
+            si = m["_sector"]
+            if si in self.closets:              # its ammo goes where it will turn up
+                lands = sorted(self.M.dest_by_tag.get(self.closets[si], set()) & seen)
+                si = lands[0] if lands else self.start
+            health[si] = health.get(si, 0) + check.HEALTH[m["type"]]
         total = sum(health.values())
         wa = list(health) or rooms
         ww = [health.get(si, 1) + 20 for si in wa]
@@ -631,7 +697,8 @@ class Populator:
         usable = []
         for m in originals:
             si = self.M.sector_at(m["x"], m["y"])
-            if si is None or si not in seen or math.hypot(m["x"] - sp["x"], m["y"] - sp["y"]) < 256:
+            if si is None or (si not in self.closets
+                              and (si not in seen or math.hypot(m["x"] - sp["x"], m["y"] - sp["y"]) < 256)):
                 if not m.get("tag") or si is None:
                     continue
             usable.append(dict(m, _sector=si))
@@ -722,7 +789,7 @@ class Populator:
                         owners = {self.M.directed.get((b, a)) for a, b in zip(pts, pts[1:])}
                         if owners != {i}:
                             continue
-                    if len(p) > 2 and any(k in p[2] for k in ("switch", "button", "walk", "rewalk", "shoot", "teleport")):
+                    if len(p) > 2 and any(k in p[2] for k in ACTIVE):
                         continue
                     if len(p) == 2:
                         p.append({})
@@ -757,8 +824,10 @@ class Populator:
                              and sector_area(secs[i]) <= PAD_AREA]
                     if cands:
                         pads.add(min(cands, key=lambda i: sector_area(secs[i])))
-        for sset in self.M.dest_by_tag.values():       # where a teleporter lands
-            pads |= {i for i in sset if not secs[i].get("type") and sector_area(secs[i]) <= PAD_AREA}
+        mine = {tag for _, tag, _, _ in self.M.teleport_edges}
+        for tag, sset in self.M.dest_by_tag.items():   # where the player's teleporters land
+            if tag in mine:
+                pads |= {i for i in sset if not secs[i].get("type") and sector_area(secs[i]) <= PAD_AREA}
         for i in pads:
             secs[i]["floortex"] = "telepad"
 
@@ -772,12 +841,16 @@ class Populator:
         DOORTEX = {"door1", "doorred", "dooryel"}
         self.hidden = 0
         self.mark_floors()
+        def lock_of(i):
+            """The card a door needs: to open it by hand, or to use the switch that does."""
+            s = secs[i]
+            return s.get("lock") or next((t[2] for t in self.M.by_tag.get(s.get("tag"), ()) if t[2]), None)
+
         for i, s in enumerate(secs):
             if s.get("type") == "door":
                 tex = [a.get(k) for p in s["poly"] if len(p) > 2 for a in [p[2]] for k in ("tex", "upper", "lower")]
                 tex = [t for t in tex if t]
-                if (not s.pop("_face", None) and not s.get("lock") and not s.get("remote")
-                        and tex and not DOORTEX & set(tex)
+                if (not s.get("lock") and not s.get("remote") and tex and not DOORTEX & set(tex)
                         and set(tex) != {"doortrak"}):
                     # a door dressed as a wall: Doom's secret door. It stays one: hidden, wearing the wall
                     wall = Counter(t for t in tex if t != "doortrak").most_common(1)
@@ -786,7 +859,7 @@ class Populator:
                         s["upper"] = s["wall"] = wall[0][0]
                         self.hidden += 1
                         continue
-                face[i] = {"red": "doorred", "yellow": "dooryel", "blue": "doorblue"}.get(s.get("lock"), "door1")
+                face[i] = DOOR_FACE.get(lock_of(i), "door1")
             elif s.get("type") == "lift":
                 face[i] = "lift2"
         # nothing the level needs may lie behind a door that passes for a wall
@@ -795,6 +868,8 @@ class Populator:
             ex = next((self.M.sector_at(t["x"], t["y"]) for t in lv["things"] if t["type"] == "exit"), None)
             need = ([ex] if ex is not None else []) + [si for ss in self.key_sectors.values() for si in ss]
             need += [si for ss in self.M.switch_sectors.values() for si in ss]
+            can = self.M.solve(self.start, self.key_sectors)[0]
+            need = [si for si in need if si in can]
             self.M.hidden_ok = False
             for _ in range(len(hidden) + 1):
                 seen, _, _ = self.M.solve(self.start, self.key_sectors)
@@ -808,7 +883,7 @@ class Populator:
                 secs[i].pop("hidden")
                 secs[i].pop("wall", None)
                 secs[i].pop("upper", None)
-                face[i] = {"red": "doorred", "yellow": "dooryel", "blue": "doorblue"}.get(secs[i].get("lock"), "door1")
+                face[i] = DOOR_FACE.get(lock_of(i), "door1")
                 self.hidden -= 1
             self.M.hidden_ok = True
         # what is still hidden becomes a wall that can be walked through
@@ -842,8 +917,8 @@ class Populator:
         self.M = reach.Map(lv)
         start = self.start_sector()
         seen, _, _ = self.M.solve(start, self.key_sectors)
-        keep = set(seen)
-        for a in list(seen):
+        keep = set(seen) | {i for i, s in enumerate(lv["sectors"]) if s.get("closet")}
+        for a in list(keep):
             keep |= self.M.neigh[a]
         for ls in self.M.tele_links.values():
             keep |= ls
@@ -858,7 +933,7 @@ class Populator:
             for ring in [s["poly"]] + [h if isinstance(h, list) else h["poly"] for h in s.get("holes", [])]:
                 for p in ring:
                     if len(p) > 2:
-                        for k in ("switch", "button", "walk", "rewalk", "shoot", "teleport"):
+                        for k in ACTIVE:
                             if k in p[2] and p[2][k] not in live:
                                 del p[2][k]
 

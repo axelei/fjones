@@ -51,7 +51,7 @@ def _play(M, start, keys, tags, key_sectors):
     while True:
         seen = M.reach(start, keys, tags)
         nk = keys | {c for c, ss in key_sectors.items() if any(s in seen for s in ss)}
-        nt = tags | {t for t, ss in M.switch_sectors.items() if any(s in seen for s in ss)}
+        nt = tags | M.pulled(seen, nk)
         if nk == keys and nt == tags:
             return seen
         keys, tags = nk, nt
@@ -66,7 +66,7 @@ def fix(level):
     key_sectors = {}
     for t in level["things"]:
         if t["type"].endswith("card"):
-            key_sectors.setdefault(t["type"][:-4], []).append(M.sector_at(t["x"], t["y"]))
+            key_sectors.setdefault(t["type"][:-4], []).extend(M.takers(t["x"], t["y"]))
     for t in level["things"]:
         if t["type"] == "teleportdest" and not _settle(walls, t):
             si = M.sector_at(t["x"], t["y"])
@@ -86,7 +86,7 @@ def fix(level):
         for s in seen:
             first.setdefault(s, (frozenset(keys), frozenset(tags)))
         nk = {c for c, ss in key_sectors.items() if any(s in seen for s in ss)}
-        nt = {t for t, ss in M.switch_sectors.items() if any(s in seen for s in ss)}
+        nt = M.pulled(seen, keys | nk)
         if nk <= keys and nt <= tags:
             break
         keys, tags = keys | nk, tags | nt
@@ -98,7 +98,8 @@ def fix(level):
             continue
         for dest in M.dest_by_tag.get(tag, ()):
             after = _play(M, dest, *first[src], key_sectors)
-            if start not in after and (goal is None or goal not in after):
+            # back to the start, on to the exit, or round again to where they came from
+            if start not in after and src not in after and (goal is None or goal not in after):
                 bad[tag] = "no way on from where it lands"
     if bad:
         _remove(level, set(bad))
