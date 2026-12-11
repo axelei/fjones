@@ -1632,7 +1632,7 @@ with `DATA.PAK` inside it (the game looks in its own romfs first); its saves and
 settings go to `sdmc:/3ds/fjones/` either way. `tools/make_cia.py` makes it (downloading
 makerom and bannertool, pinned and checked), from `res/n3ds.rsf`, `res/n3ds_banner.png`
 and `res/n3ds_banner.wav`; the package script does it after the 3DS build. The title
-version has room for the minor number only, so 0.3.0 is 3. These three builds compile and link but
+version has room for the minor number only, so 0.4.0 is 4. These three builds compile and link but
 have not been run on a console or an emulator.
 
 On the 3DS the upper screen (400x240) shows the whole view and the lower one the
@@ -1733,16 +1733,16 @@ GitHub Actions** in the repository, and the `github-pages` environment (Settings
 to allow deployments from tags, once:
 
 ```sh
-git tag 0.3.0
-git push origin 0.3.0
+git tag 0.4.0
+git push origin 0.4.0
 ```
 
 The tag also becomes the version the game shows (on the title screen, and on
 DOS when quitting), so there is nothing to edit first: a leading `v` is
-dropped, so `v0.3.0` shows as 0.3.0. Other builds show the version in
+dropped, so `v0.4.0` shows as 0.4.0. Other builds show the version in
 `CMakeLists.txt`, unless `FJ_VERSION` is set when configuring. To change that
 version (and the Vita's and Android's, which follow it) run
-`python tools/bump_version.py 0.3.0`, then commit and tag.
+`python tools/bump_version.py 0.4.0`, then commit and tag.
 
 ## Running the DOS build
 

@@ -7,7 +7,7 @@
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
 function(fj_vita target)
-    # The Vita wants MM.mm: 0.3.0 is 00.30.
+    # The Vita wants MM.mm: 0.4.0 is 00.40.
     set(fj_vita_major "00${PROJECT_VERSION_MAJOR}")
     string(LENGTH "${fj_vita_major}" fj_len)
     math(EXPR fj_from "${fj_len} - 2")

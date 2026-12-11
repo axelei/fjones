@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Sets the game's version everywhere it is written down.
 
-    python tools/bump_version.py 0.3.0
+    python tools/bump_version.py 0.4.0
 
 The version lives in CMakeLists.txt (project VERSION); the Vita's version (00.30)
 and the Android version code (30) are worked out from it by their own build
 files, so they follow. This also updates the examples in the README. It does
 not make the git tag: release builds show the tag (see "Releases" in the README),
-so after this commit, tag it: git tag 0.3.0
+so after this commit, tag it: git tag 0.4.0
 """
 import re
 import sys

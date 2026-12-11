@@ -8,8 +8,8 @@ the exact versions pinned below (checking their SHA-256) into DIR.
 
   python tools/make_cia.py --fetch build/ciatools           (once)
   python tools/make_cia.py --tools build/ciatools --elf build/3ds/fjones.elf \
-      --smdh build/3ds/fjones.smdh --pak build/3ds/DATA.PAK --version 0.3.0 \
-      --out dist/fjones-0.3.0.cia
+      --smdh build/3ds/fjones.smdh --pak build/3ds/DATA.PAK --version 0.4.0 \
+      --out dist/fjones-0.4.0.cia
 
 The version must be X.Y.Z (the CIA's title version). Needs nothing outside Python's
 standard library.
@@ -127,7 +127,7 @@ def main():
         sys.exit("the version must start with X.Y.Z, not %r" % args.version)
     major, minor, _patch = (int(x) for x in m.groups())
     # makerom leaves the title version's middle field (bits 4-9) at zero whatever it is given,
-    # and the last has room for 0-15: the minor number goes there, so 0.3.0 is 3. The patch
+    # and the last has room for 0-15: the minor number goes there, so 0.4.0 is 4. The patch
     # number is not in it.
     if major > 63 or minor > 15:
         sys.exit("a CIA's title version has room for a major version up to 63 and a minor up to 15")

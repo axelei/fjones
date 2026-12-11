@@ -152,7 +152,7 @@ def main():
     shutil.copyfile(ROOT / "soundfont" / "TimGM6mb.sf2", assets / "TIMGM6MB.SF2")
     res_zip, base_apk = OUT / "res.zip", OUT / "base.apk"
     run([bt / f"aapt2{EXE}", "compile", "--dir", ROOT / "android" / "res", "-o", res_zip])
-    # The version code, which only has to go up: 0.3.0 is 300 (CMakeLists.txt has the version).
+    # The version code, which only has to go up: 0.4.0 is 400 (CMakeLists.txt has the version).
     major, minor, patch = (int(n) for n in re.search(
         r"project\(fjones VERSION (\d+)\.(\d+)\.(\d+)", (ROOT / "CMakeLists.txt").read_text()).groups())
     code = int(os.environ.get("FJ_VERSION_CODE", major * 10000 + minor * 100 + patch))
