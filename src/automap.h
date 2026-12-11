@@ -19,5 +19,7 @@ bool am_active(void);
 void am_update(const bool *pressed, const bool *down);
 /* Draws the whole screen: the map, and the level's name and stats over it. */
 void am_draw(const gfx_color *palette, int level, const char *level_name);
+/* A small map round the player, with no text, for a second screen. */
+void am_draw_mini(const gfx_color *palette);
 
 #endif

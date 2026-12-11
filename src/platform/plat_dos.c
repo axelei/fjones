@@ -377,6 +377,21 @@ void plat_touch_layout(int layout)
     (void)layout;
 }
 
+bool plat_second_screen(int *w, int *h)
+{
+    (void)w;
+    (void)h;
+    return false;
+}
+
+void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_color palette[256])
+{
+    (void)framebuffer;
+    (void)w;
+    (void)h;
+    (void)palette;
+}
+
 int plat_pad_style(void)
 {
     return PAD_STYLE_NONE;

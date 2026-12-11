@@ -66,6 +66,43 @@ bool gfx_set_size(int w, int h)
     return true;
 }
 
+static struct {
+    uint8_t *fb;
+    int *cols;
+    int w, h, ox, oy;
+    fixed_t scale, inv;
+} saved;
+static int side_cols[SCREEN_W];
+
+void gfx_target_begin(uint8_t *buffer, int w, int h)
+{
+    saved.fb = gfx_framebuffer;
+    saved.cols = cols;
+    saved.w = gfx_width;
+    saved.h = gfx_height;
+    saved.ox = ui_ox;
+    saved.oy = ui_oy;
+    saved.scale = gfx_ui_scale;
+    saved.inv = ui_inv;
+    gfx_framebuffer = buffer;
+    cols = side_cols;
+    gfx_width = w > SCREEN_W ? SCREEN_W : w;
+    gfx_height = h;
+    set_scale();
+}
+
+void gfx_target_end(void)
+{
+    gfx_framebuffer = saved.fb;
+    cols = saved.cols;
+    gfx_width = saved.w;
+    gfx_height = saved.h;
+    ui_ox = saved.ox;
+    ui_oy = saved.oy;
+    gfx_ui_scale = saved.scale;
+    ui_inv = saved.inv;
+}
+
 void gfx_set_ui_scaling(int mode)
 {
     ui_mode = mode >= 0 && mode < UI_SCALE_COUNT ? mode : UI_SCALE_INTEGER;

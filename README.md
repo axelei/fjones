@@ -1405,6 +1405,11 @@ PSP's `EBOOT.PBP` and `DATA.PAK` go in `ms0:/PSP/GAME/fjones/`, the 3DS's
 with VitaShell and carries its data. These three builds compile and link but
 have not been run on a console or an emulator.
 
+On the 3DS the upper screen (400x240) shows the whole view and the lower one the
+status bar and a small map round the player, redrawn twice a second (there are
+no touch buttons there). That part was checked by drawing both screens on a PC,
+not on a 3DS.
+
 Their buttons are set for what the handhelds have, shoulders and no triggers:
 the stick moves (and, on the PSP and 3DS, which have one, turns), R fires, L
 runs, the bottom face button (Cross on the PSP and Vita, B on the 3DS) uses,

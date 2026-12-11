@@ -33,6 +33,11 @@ extern gfx_color gfx_palette[256];
    memory; the old size is kept then. */
 bool gfx_set_size(int w, int h);
 
+/* Draws into another w x h (at most SCREEN_W wide) buffer until
+   gfx_target_end, with the page placed for that size: the 3DS's lower screen. */
+void gfx_target_begin(uint8_t *buffer, int w, int h);
+void gfx_target_end(void);
+
 /* How the 2D page is scaled up on screens larger than it. */
 enum {
     UI_SCALE_NONE,    /* 1:1, small in the middle of a large screen */

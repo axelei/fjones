@@ -27,6 +27,7 @@
 #define ZOOM_START 0.25 /* page pixels per map unit */
 #define ZOOM_MAX   4.0
 #define ZOOM_STEP  1.04 /* per tic held: twice as big in half a second */
+#define MINI_ZOOM  0.3  /* for am_draw_mini */
 #define PAN_SPEED  5.0  /* page pixels per tic (twice with Shift) */
 
 static bool active;
@@ -248,7 +249,7 @@ static void draw_text(int level, const char *level_name)
     gfx_ui_anchor(1, 1);
 }
 
-void am_draw(const gfx_color *pal, int level, const char *level_name)
+static void draw_map(const gfx_color *pal)
 {
     const uint8_t col_wall = (uint8_t)nearest(pal, 200, 200, 200);
     const uint8_t col_step = (uint8_t)nearest(pal, 150, 110, 70);
@@ -328,6 +329,22 @@ void am_draw(const gfx_color *pal, int level, const char *level_name)
         screen_line(px + l[0] * ca - l[1] * sa, py - (l[0] * sa + l[1] * ca),
                     px + l[2] * ca - l[3] * sa, py - (l[2] * sa + l[3] * ca), col_player);
     }
+}
 
+void am_draw(const gfx_color *pal, int level, const char *level_name)
+{
+    draw_map(pal);
     draw_text(level, level_name);
+}
+
+void am_draw_mini(const gfx_color *pal)
+{
+    /* Round the player, at a set zoom; the map's own view is left as it was. */
+    double keep_x = cx, keep_y = cy, keep_zoom = zoom;
+    centre_on_player();
+    zoom = MINI_ZOOM;
+    draw_map(pal);
+    cx = keep_x;
+    cy = keep_y;
+    zoom = keep_zoom;
 }

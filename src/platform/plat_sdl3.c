@@ -469,9 +469,19 @@ int plat_pad_style(void)
     }
 }
 
+/* The 3DS's two windows take the focus between them: the pad is the console's. */
+static bool has_focus(void)
+{
+#ifdef __3DS__
+    return true;
+#else
+    return (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+#endif
+}
+
 void plat_rumble(unsigned heavy, unsigned light, unsigned ms)
 {
-    if (gamepad && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS))
+    if (gamepad && has_focus())
         SDL_RumbleGamepad(gamepad, (Uint16)heavy, (Uint16)light, ms);
 }
 
@@ -491,7 +501,7 @@ bool plat_pad(plat_pad_t *p)
     SDL_memset(p, 0, sizeof *p);
     bool touch = touch_seen && touch_layout != TOUCH_NONE;
     /* Nothing while another window has the keyboard. */
-    if (!gamepad || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS)) {
+    if (!gamepad || !has_focus()) {
         if (touch)
             touch_to_pad(p);
         return touch;
@@ -531,6 +541,16 @@ static void start_window_size(int *w, int *h)
     *w = 960; /* web_fit_canvas() takes it from the page */
     *h = 540;
 #endif
+#if defined(__3DS__)
+    *w = 400; /* the upper screen */
+    *h = 240;
+#elif defined(__PSP__)
+    *w = 480;
+    *h = 272;
+#elif defined(__vita__)
+    *w = 960;
+    *h = 544;
+#endif
 #if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(__PSP__) && \
     !defined(__vita__) && !defined(__3DS__)
     SDL_DisplayID d = SDL_GetPrimaryDisplay();
@@ -555,6 +575,83 @@ static void start_window_size(int *w, int *h)
 #endif
 }
 
+#ifdef __3DS__
+static SDL_Window *second;
+
+/* The lower screen is a display of its own: a window as big as it, drawn to
+   by plat_present_second (there is no renderer on it). */
+static void open_second_screen(void)
+{
+    int n = 0;
+    SDL_DisplayID *ids = SDL_GetDisplays(&n);
+    for (int i = 0; ids && i < n && !second; i++) {
+        SDL_Rect r;
+        if (!SDL_GetDisplayBounds(ids[i], &r) || r.y <= 0)
+            continue; /* the upper one starts at 0 */
+        SDL_PropertiesID p = SDL_CreateProperties();
+        SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_X_NUMBER, r.x);
+        SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_Y_NUMBER, r.y);
+        SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, r.w);
+        SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, r.h);
+        SDL_SetBooleanProperty(p, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, true);
+        second = SDL_CreateWindowWithProperties(p);
+        SDL_DestroyProperties(p);
+    }
+    SDL_free(ids);
+}
+
+bool plat_second_screen(int *w, int *h)
+{
+    if (!second)
+        return false;
+    SDL_GetWindowSizeInPixels(second, w, h);
+    return *w > 0 && *h > 0;
+}
+
+void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_color palette[256])
+{
+    SDL_Surface *s = second ? SDL_GetWindowSurface(second) : NULL;
+    if (!s || !SDL_LockSurface(s))
+        return;
+    Uint32 map[256];
+    for (int i = 0; i < 256; i++)
+        map[i] = SDL_MapSurfaceRGB(s, palette[i].r, palette[i].g, palette[i].b);
+    int bpp = SDL_BYTESPERPIXEL(s->format);
+    for (int y = 0; y < h && y < s->h; y++) {
+        Uint8 *row = (Uint8 *)s->pixels + y * s->pitch;
+        for (int x = 0; x < w && x < s->w; x++) {
+            Uint32 c = map[framebuffer[y * w + x]];
+            if (bpp == 4) {
+                ((Uint32 *)row)[x] = c;
+            } else if (bpp == 2) {
+                ((Uint16 *)row)[x] = (Uint16)c;
+            } else {
+                row[x * 3] = (Uint8)c;
+                row[x * 3 + 1] = (Uint8)(c >> 8);
+                row[x * 3 + 2] = (Uint8)(c >> 16);
+            }
+        }
+    }
+    SDL_UnlockSurface(s);
+    SDL_UpdateWindowSurface(second);
+}
+#else
+bool plat_second_screen(int *w, int *h)
+{
+    (void)w;
+    (void)h;
+    return false;
+}
+
+void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_color palette[256])
+{
+    (void)framebuffer;
+    (void)w;
+    (void)h;
+    (void)palette;
+}
+#endif
+
 bool plat_init(const char *title)
 {
     /* Fingers are the on-screen pad's, not a mouse. */
@@ -568,6 +665,9 @@ bool plat_init(const char *title)
         return false;
     }
 
+#ifdef __3DS__
+    open_second_screen(); /* before the other: the last one made has the keyboard focus */
+#endif
     int win_w, win_h;
     start_window_size(&win_w, &win_h);
 #ifdef __EMSCRIPTEN__
@@ -917,6 +1017,9 @@ void plat_poll(void)
         case SDL_EVENT_FINGER_MOTION:
         case SDL_EVENT_FINGER_UP:
         case SDL_EVENT_FINGER_CANCELED:
+#ifdef __3DS__
+            break; /* the lower screen shows the status, there are no touch buttons */
+#endif
             if (ev.tfinger.touchID == SDL_MOUSE_TOUCHID || ev.tfinger.touchID == SDL_PEN_TOUCHID)
                 break;
             if (ev.type == SDL_EVENT_FINGER_DOWN)

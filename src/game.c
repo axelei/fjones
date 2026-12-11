@@ -1710,8 +1710,58 @@ static const uint8_t *gamma_table(void)
     return table;
 }
 
+/* A second screen (the 3DS's lower one) shows the status bar and a small map
+   while playing, and the upper one the whole view. It is drawn twice a second:
+   the map hardly changes, and the 3DS has little to spare. */
+#define SECOND_REFRESH_MS 500
+static uint8_t second_fb[SCREEN_W * 240];
+static int second_w, second_h;
+static bool second_blank;
+static uint32_t second_drawn;
+
+static bool has_second(void)
+{
+    static int known = -1;
+    if (known < 0) {
+        int w = 0, h = 0;
+        known = plat_second_screen(&w, &h) && w > 0 && w <= SCREEN_W && h > 0 &&
+                w * h <= (int)sizeof second_fb;
+        if (known) {
+            second_w = w;
+            second_h = h;
+        }
+    }
+    return known > 0;
+}
+
+static void update_second(void)
+{
+    if (!has_second())
+        return;
+    if (scene != SCENE_PLAY || !player.mo) {
+        if (!second_blank) {
+            memset(second_fb, 0, sizeof second_fb);
+            plat_present_second(second_fb, second_w, second_h, game_palette);
+            second_blank = true;
+        }
+        return;
+    }
+    uint32_t now = plat_ticks_ms();
+    if (!second_blank && now - second_drawn < SECOND_REFRESH_MS)
+        return;
+    second_blank = false;
+    second_drawn = now;
+    gfx_target_begin(second_fb, second_w, second_h);
+    font_set_palette(game_palette);
+    am_draw_mini(game_palette);
+    hud_draw_bar(&player);
+    gfx_target_end();
+    plat_present_second(second_fb, second_w, second_h, game_palette);
+}
+
 void game_draw(void)
 {
+    hud_set_split(has_second() && scene == SCENE_PLAY);
     layout();
     const gfx_color *palette = menu_fullscreen()    ? menu_palette(game_palette)
                              : scene == SCENE_TITLE ? title.palette
@@ -1773,4 +1823,5 @@ set_palette:;
         gfx_palette[i].b = bright[b];
     }
     plat_set_palette(gfx_palette);
+    update_second();
 }

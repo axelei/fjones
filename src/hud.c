@@ -321,6 +321,19 @@ static void draw_status_icons(const player_t *pl)
         draw_status_icon("p_boots", &right);
 }
 
+static bool split_screens;
+
+void hud_set_split(bool on)
+{
+    split_screens = on;
+}
+
+void hud_draw_bar(const player_t *pl)
+{
+    draw_status_bar(pl);
+    gfx_ui_anchor(1, 1);
+}
+
 void hud_draw(const player_t *pl, int fps)
 {
     char buf[32];
@@ -338,7 +351,8 @@ void hud_draw(const player_t *pl, int fps)
         gfx_text(x + 1, 3, buf, COL_BLACK, 1);
         gfx_text(x, 2, buf, COL_YELLOW, 1);
     }
-    draw_status_bar(pl);
+    if (!split_screens)
+        draw_status_bar(pl);
     gfx_ui_anchor(1, 1);
 }
 
@@ -376,6 +390,8 @@ void hud_subtitle(const char *text, int bottom)
 
 int hud_view_height(void)
 {
+    if (split_screens)
+        return gfx_height; /* the bar is on the other screen */
     gfx_ui_anchor(1, 2);
     int h = gfx_ui_y(BAR_Y);
     gfx_ui_anchor(1, 1);

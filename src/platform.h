@@ -167,6 +167,10 @@ void plat_set_palette(const gfx_color palette[256]);
    the backend supports it and plat_set_vsync hasn't said not to. */
 void plat_present(const uint8_t *framebuffer, int w, int h);
 void plat_set_vsync(bool on);
+/* A second screen (the 3DS's lower one): its size, if there is one. */
+bool plat_second_screen(int *w, int *h);
+/* Shows a w x h indexed picture on it, through a palette. */
+void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_color palette[256]);
 /* Gives the time away for about this long. */
 void plat_sleep_ms(uint32_t ms);
 
