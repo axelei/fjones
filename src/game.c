@@ -1,6 +1,7 @@
 #include "scores.h"
 #include "frankie.h"
 #include "game.h"
+#include "padicons.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -873,6 +874,8 @@ static void pad_keys(bool *held)
         held[KEY_ENTER] = true;
     if (input_down(IN_PAD + PAD_B))
         held[KEY_ESCAPE] = true;
+    if (input_down(IN_PAD + PAD_X)) /* clears a binding */
+        held[KEY_DELETE] = true;
 }
 
 static void read_keys(void)
@@ -1382,8 +1385,14 @@ static void draw_heading(int y, const char *text, tint_id tint)
 
 static void draw_prompt(int y)
 {
+    /* The icons' colours, picked from the palette on screen. */
+    static gfx_color seen[256];
+    if (memcmp(seen, gfx_palette, sizeof seen) != 0) {
+        memcpy(seen, gfx_palette, sizeof seen);
+        padicons_palette(gfx_palette);
+    }
     if (!leaving && !menu_active() && (scene_tick / BLINK_TICKS) % 2 == 0)
-        font_draw_centered(FONT_SMALL, y, T(TXT_PRESS_ENTER), TINT_CHROME);
+        padhint_draw_centered(FONT_SMALL, y, T(TXT_PRESS_ENTER), TINT_CHROME);
 }
 
 static void draw_image(const image *img)

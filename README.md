@@ -1405,6 +1405,16 @@ PSP's `EBOOT.PBP` and `DATA.PAK` go in `ms0:/PSP/GAME/fjones/`, the 3DS's
 with VitaShell and carries its data. These three builds compile and link but
 have not been run on a console or an emulator.
 
+Their buttons are set for what the handhelds have, shoulders and no triggers:
+the stick moves (and, on the PSP and 3DS, which have one, turns), R fires, L
+runs, the bottom face button (Cross on the PSP and Vita, B on the 3DS) uses,
+the left and top ones change weapon, the right one centres the view, Select is
+the map, Start the menu and the d-pad strafes. The menus' hints show the
+buttons as pictures, in the PlayStation (PSP, Vita) or Nintendo (3DS) style, and
+on any platform whenever a gamepad was the last thing used (the keys' names come
+back as soon as a key is pressed). In the language files a hint has `{ok|ENTER}`
+where a picture can go: its words are shown if no pad is in use.
+
 DATA.PAK does not depend on the platform, so it is built once and kept in
 `build/pakcache/` (or `$FJ_PAK_CACHE`), keyed by a hash of `data/` and the
 tools: every other build directory or platform reuses it. The packing itself

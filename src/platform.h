@@ -108,6 +108,7 @@ enum {
 #define PAD_AXIS_MAX 32767
 typedef struct {
     bool two_sticks;  /* else the one stick moves and turns */
+    bool real;        /* a gamepad in the hands, not the touch screen's buttons */
     int lx, ly;       /* -PAD_AXIS_MAX..PAD_AXIS_MAX, right and down positive */
     int rx, ry;
     unsigned buttons; /* bit PAD_*: held */

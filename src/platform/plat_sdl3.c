@@ -449,6 +449,11 @@ static void draw_touch_controls(void)
 
 int plat_pad_style(void)
 {
+#if defined(__PSP__) || defined(__vita__)
+    return PAD_STYLE_PLAYSTATION; /* the handheld's own buttons */
+#elif defined(__3DS__)
+    return PAD_STYLE_NINTENDO;
+#endif
     switch (gamepad ? SDL_GetGamepadType(gamepad) : SDL_GAMEPAD_TYPE_UNKNOWN) {
     case SDL_GAMEPAD_TYPE_PS3:
     case SDL_GAMEPAD_TYPE_PS4:
@@ -491,7 +496,12 @@ bool plat_pad(plat_pad_t *p)
             touch_to_pad(p);
         return touch;
     }
+    p->real = true;
+#if defined(__PSP__) || defined(__3DS__)
+    p->two_sticks = false; /* one stick, which moves and turns */
+#else
     p->two_sticks = true;
+#endif
     p->lx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
     p->ly = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY);
     p->rx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);

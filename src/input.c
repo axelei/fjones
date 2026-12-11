@@ -4,8 +4,16 @@
 
 #include "input.h"
 
+#include <stdlib.h>
 #include <string.h>
 
+/* Whether the last thing the player did was with a gamepad: a handheld's own
+   pad from the start. */
+#if defined(__PSP__) || defined(__vita__) || defined(__3DS__)
+static bool pad_last = true;
+#else
+static bool pad_last;
+#endif
 static bool down[IN_COUNT], pressed[IN_COUNT];
 static plat_mouse_t mouse;
 static plat_pad_t pad;
@@ -54,10 +62,27 @@ void input_update(bool use_pad)
     for (int b = 0; b < PAD_BUTTONS; b++)
         now[IN_PAD + b] = (pad.buttons >> b & 1) != 0;
 
+    /* Which the player is using, for the hints: whichever moved last. */
+    bool by_pad = pad.real && (pad.buttons || abs(pad.lx) > PAD_AXIS_MAX / 4 ||
+                               abs(pad.ly) > PAD_AXIS_MAX / 4 || abs(pad.rx) > PAD_AXIS_MAX / 4 ||
+                               abs(pad.ry) > PAD_AXIS_MAX / 4);
+    bool by_keys = mouse.dx || mouse.dy || mouse.buttons;
+    for (int k = 1; k < KEY_COUNT && !by_keys; k++)
+        by_keys = now[k] && !down[k];
+    if (by_pad)
+        pad_last = true;
+    else if (by_keys)
+        pad_last = false;
+
     for (int i = 0; i < IN_COUNT; i++) {
         pressed[i] = now[i] && !down[i];
         down[i] = now[i];
     }
+}
+
+int input_pad_style(void)
+{
+    return pad_last ? plat_pad_style() : PAD_STYLE_NONE;
 }
 
 const plat_mouse_t *input_mouse(void)
@@ -173,6 +198,19 @@ void input_default_bindings(void)
     binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_B;
     binds[ACT_PREV_WEAPON][BIND_PAD] = IN_PAD + PAD_X;
     binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_Y;
+#elif defined(__PSP__) || defined(__vita__) || defined(__3DS__)
+    /* A handheld has shoulder buttons but no triggers (and the PSP and the 3DS
+       one stick, which moves and turns): fire with R, run with L, and the
+       face buttons for the rest. The d-pad strafes. */
+    binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_RB;
+    binds[ACT_RUN][BIND_PAD] = IN_PAD + PAD_LB;
+    binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_A;
+    binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_X;
+    binds[ACT_PREV_WEAPON][BIND_PAD] = IN_PAD + PAD_Y;
+    binds[ACT_LOOK_AHEAD][BIND_PAD] = IN_PAD + PAD_B;
+    binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_BACK;
+    binds[ACT_STRAFE_LEFT][BIND_PAD] = IN_PAD + PAD_LEFT;
+    binds[ACT_STRAFE_RIGHT][BIND_PAD] = IN_PAD + PAD_RIGHT;
 #else
     binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_RT;
     binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_A;

@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "input.h"
 #include "platform.h"
 
 enum { C_DARK, C_LIGHT, C_GRAY, C_GREEN, C_RED, C_BLUE, C_YELLOW, C_PINK, NUM_COLORS };
@@ -163,7 +164,12 @@ static int dpad(int x, int y, int button)
 int padicon_button(int x, int y, int style, int button)
 {
     /* Shoulders, triggers and stick clicks: Xbox, PlayStation, Nintendo. */
+    #if defined(__PSP__) || defined(__vita__)
+    /* Those pads have L and R, with no 1 after them. */
+    static const char *const lb[] = { "LB", "L", "L" }, *const rb[] = { "RB", "R", "R" };
+#else
     static const char *const lb[] = { "LB", "L1", "L" }, *const rb[] = { "RB", "R1", "R" };
+#endif
     static const char *const lt[] = { "LT", "L2", "ZL" }, *const rt[] = { "RT", "R2", "ZR" };
     static const char *const ls[] = { "LS", "L3", "LS" }, *const rs[] = { "RS", "R3", "RS" };
     /* View, Share and Minus; Menu, Options and Plus. */
@@ -227,4 +233,80 @@ int padicon_stick(int x, int y, bool right)
                 dot(i, j, C_DARK);
     letter(4, 3, right ? 'R' : 'L', C_LIGHT);
     return put(x, y, PADICON_H);
+}
+
+/* --- Hints ---------------------------------------------------------------- */
+
+/* Walks a hint, drawing it (or only measuring it): returns its width. */
+static int hint_walk(font_id font, int x, int y, const char *text, tint_id tint, bool draw)
+{
+    int style = input_pad_style(), start = x;
+    int top = y + font_cap_height(font) / 2 - PADICON_H / 2;
+    char piece[128];
+    while (*text) {
+        const char *open = *text == '{' ? text : strchr(text, '{');
+        const char *close = open ? strchr(open, '}') : NULL;
+        if (open != text || !close) {
+            /* Plain words up to the next {, or to the end. */
+            size_t n = open && open != text ? (size_t)(open - text) : strlen(text);
+            if (open == text) /* a { with no } */
+                n = strlen(text);
+            if (n >= sizeof piece)
+                n = sizeof piece - 1;
+            memcpy(piece, text, n);
+            piece[n] = 0;
+            if (draw)
+                font_draw(font, x, y, piece, tint);
+            x += font_width(font, piece);
+            text += n;
+            continue;
+        }
+        char name[16] = "";
+        const char *words = "";
+        const char *bar = memchr(open + 1, '|', (size_t)(close - open - 1));
+        size_t nl = (size_t)((bar ? bar : close) - open - 1);
+        if (nl >= sizeof name)
+            nl = sizeof name - 1;
+        memcpy(name, open + 1, nl);
+        name[nl] = 0;
+        if (bar) {
+            size_t wl = (size_t)(close - bar - 1);
+            if (wl >= sizeof piece)
+                wl = sizeof piece - 1;
+            memcpy(piece, bar + 1, wl);
+            piece[wl] = 0;
+            words = piece;
+        }
+        int button = !strcmp(name, "ok") ? PAD_A : !strcmp(name, "back") ? PAD_B
+                   : !strcmp(name, "clear") ? PAD_X : !strcmp(name, "start") ? PAD_START
+                   : !strcmp(name, "view") ? PAD_BACK : -1;
+        bool stick = !strcmp(name, "move");
+        if (style && (button >= 0 || stick)) {
+            if (draw)
+                x += stick ? padicon_stick(x, top, false) : padicon_button(x, top, style, button);
+            else
+                x += stick ? PADICON_H : (button == PAD_START || button == PAD_BACK ? 13 : PADICON_H);
+        } else {
+            if (draw)
+                font_draw(font, x, y, words, tint);
+            x += font_width(font, words);
+        }
+        text = close + 1;
+    }
+    return x - start;
+}
+
+int padhint_width(font_id font, const char *text)
+{
+    return hint_walk(font, 0, 0, text, TINT_GRAY, false);
+}
+
+int padhint_draw(font_id font, int x, int y, const char *text, tint_id tint)
+{
+    return hint_walk(font, x, y, text, tint, true);
+}
+
+int padhint_draw_centered(font_id font, int y, const char *text, tint_id tint)
+{
+    return padhint_draw(font, (SCREEN_W - padhint_width(font, text)) / 2, y, text, tint);
 }

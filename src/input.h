@@ -38,6 +38,10 @@ typedef enum {
 #define BIND_PAD   BIND_KEYS
 #define BIND_SLOTS (BIND_KEYS + 1)
 
+/* The style (PAD_STYLE_*) of the pad the player is using now, for the hints that
+   show buttons as pictures: PAD_STYLE_NONE while the keyboard or mouse is. */
+int input_pad_style(void);
+
 /* Reads the keyboard, mouse and (if `pad`) gamepad. Once a tic. */
 void input_update(bool pad);
 /* This tic's mouse movement and gamepad. */

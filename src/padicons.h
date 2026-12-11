@@ -3,6 +3,7 @@
 #ifndef FJ_PADICONS_H
 #define FJ_PADICONS_H
 
+#include "font.h"
 #include "gfx.h"
 
 #define PADICON_H 11
@@ -16,5 +17,12 @@ int padicon_button(int x, int y, int style, int button);
 
 /* The same for a stick itself, the left one or the right one. */
 int padicon_stick(int x, int y, bool right);
+
+/* Hints with pictures in them. The text has {name|words} in it: with a gamepad
+   in the player's hands a button's picture goes there, else the words. Names:
+   ok (A), back (B), clear (X), start, view, move (the left stick). */
+int padhint_width(font_id font, const char *text);
+int padhint_draw(font_id font, int x, int y, const char *text, tint_id tint);
+int padhint_draw_centered(font_id font, int y, const char *text, tint_id tint);
 
 #endif

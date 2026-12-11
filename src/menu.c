@@ -1093,7 +1093,7 @@ static void draw_skill(void)
     /* What the highlighted one does. */
     dim_box(16, 118, SCREEN_W - 32, 62);
     font_draw_wrapped(FONT_SMALL, 24, 124, SCREEN_W - 48, T(infos[skill_sel]), TINT_CHROME);
-    font_draw_centered(FONT_SMALL, 189, T(TXT_SKILL_HINT), TINT_GRAY);
+    padhint_draw_centered(FONT_SMALL, 189, T(TXT_SKILL_HINT), TINT_GRAY);
 }
 
 static void draw_slots(void)
@@ -1423,7 +1423,7 @@ static void draw_confirm(void)
     const char *answer = T(TXT_MENU_YES_NO);
     char lines[QUESTION_LINES][LINE_BYTES];
     int n = wrap(question, SCREEN_W - 40, lines);
-    int w = font_width(FONT_SMALL, answer);
+    int w = padhint_width(FONT_SMALL, answer);
     for (int i = 0; i < n; i++)
         if (font_width(FONT_SMALL, lines[i]) > w)
             w = font_width(FONT_SMALL, lines[i]);
@@ -1438,7 +1438,7 @@ static void draw_confirm(void)
         font_draw_centered(FONT_SMALL, y + i * step, lines[i], TINT_CHROME);
     if (name)
         font_draw_centered(FONT_SMALL, y + more + 16, name, TINT_RED);
-    font_draw_centered(FONT_SMALL, y + more + 16 + extra, answer, TINT_GOLD);
+    padhint_draw_centered(FONT_SMALL, y + more + 16 + extra, answer, TINT_GOLD);
 }
 
 static void draw_confirm_res(void)
@@ -1447,11 +1447,11 @@ static void draw_confirm_res(void)
     const char *question = T(TXT_MENU_CONFIRM_RES);
     snprintf(keys, sizeof keys, T(TXT_MENU_CONFIRM_RES_KEYS), (confirm_tics + 34) / 35);
     int w = font_width(FONT_SMALL, question);
-    if (font_width(FONT_SMALL, keys) > w)
-        w = font_width(FONT_SMALL, keys);
+    if (padhint_width(FONT_SMALL, keys) > w)
+        w = padhint_width(FONT_SMALL, keys);
     dim_box((SCREEN_W - w) / 2 - 12, 80, w + 24, 40);
     font_draw_centered(FONT_SMALL, 90, question, TINT_CHROME);
-    font_draw_centered(FONT_SMALL, 106, keys, TINT_GOLD);
+    padhint_draw_centered(FONT_SMALL, 106, keys, TINT_GOLD);
 }
 
 static void draw_page(void)
@@ -1475,7 +1475,7 @@ static void draw_page(void)
         fill_box(SCREEN_W - 14, top, 4, track, col_dark);
         fill_box(SCREEN_W - 14, ty, 4, thumb, col_light);
     }
-    font_draw_centered(FONT_SMALL, 189, T(TXT_MENU_TEXT_HINT), TINT_GRAY);
+    padhint_draw_centered(FONT_SMALL, 189, T(TXT_MENU_TEXT_HINT), TINT_GRAY);
 }
 
 /* Text ending at x. */
@@ -1551,7 +1551,7 @@ static void draw_scores(void)
                        scores_get(score_skill, score_sel + 1)->done
                            ? game_level_title(score_sel + 1) : "???",
                        TINT_GOLD);
-    font_draw_centered(FONT_SMALL, 167, T(TXT_SCORES_HINT), TINT_GRAY);
+    padhint_draw_centered(FONT_SMALL, 167, T(TXT_SCORES_HINT), TINT_GRAY);
 }
 
 /* Every action and what it is bound to. */
@@ -1609,8 +1609,8 @@ static void draw_keys(void)
     int track = KEY_ROWS * step, all = NUM_ACTIONS + 1;
     fill_box(SCREEN_W - 10, y0 - 2, 4, track, col_dark);
     fill_box(SCREEN_W - 10, y0 - 2 + track * key_top / all, 4, track * KEY_ROWS / all, col_light);
-    font_draw_centered(FONT_SMALL, 183, T(key_waiting ? TXT_KEYS_PRESS : TXT_KEYS_HINT),
-                       key_waiting ? TINT_GOLD : TINT_GRAY);
+    padhint_draw_centered(FONT_SMALL, 183, T(key_waiting ? TXT_KEYS_PRESS : TXT_KEYS_HINT),
+                          key_waiting ? TINT_GOLD : TINT_GRAY);
 }
 
 void menu_draw(const gfx_color *palette)
