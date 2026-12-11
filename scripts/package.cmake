@@ -1,10 +1,15 @@
 # Builds release packages into dist/.
 #
-#   cmake -P scripts/package.cmake [dos-486dx|dos-pentium|dos-386|windows|linux|macos|all]...
+#   cmake -P scripts/package.cmake [dos-486dx|dos-pentium|dos-386|windows|linux|macos|
+#                                   web|psp|vita|3ds|android|all]...
 #
 # (or scripts/package.cmd / scripts/package.sh, which call this). With no
 # target, or "all", it packages everything this machine can build: the host
-# platform, plus the DOS builds if the DJGPP cross-compiler is installed.
+# platform, the DOS builds if the DJGPP cross-compiler is installed, and
+# the web, PSP, Vita, 3DS and Android packages if their toolchains are (see
+# "Cross toolchains" below). On Windows, Linux and the toolchains that only
+# exist for Linux (web, PSP, Vita, 3DS) are built in WSL, through
+# scripts/package-wsl.sh, if there is a WSL distribution with them.
 #
 # The version in the file names comes from $FJ_VERSION, else from
 # `git describe`, else "dev". $FJ_VERSION is also the version the game shows
@@ -15,19 +20,31 @@
 #   dist/fjones-<version>-dos-pentium.zip  the same, compiled for the Pentium
 #   dist/fjones-<version>-dos-386.zip      the same, for the 386 (best effort)
 #   dist/fjones-<version>-windows.zip
-#   dist/fjones-<version>-linux.tar.gz
+#   dist/fjones-<version>-linux.tar.gz    (-linux-arm64 when built on an ARM machine)
+#   dist/fjones-<version>-freebsd.tar.gz  (also openbsd, netbsd; -arm64 likewise)
 #   dist/fjones-<version>-macos.tar.gz   Frankie Jones 3D.app, ...
+#   dist/fjones-<version>-web.zip         fjones.html, .js, .wasm, .data: serve them
+#   dist/fjones-<version>-psp.zip         fjones/EBOOT.PBP, DATA.PAK: unzip in ms0:/PSP/GAME/
+#   dist/fjones-<version>-vita.vpk        install with VitaShell
+#   dist/fjones-<version>-3ds.zip         fjones/fjones.3dsx, DATA.PAK: unzip in sdmc:/3ds/
+#   dist/fjones-<version>-android.apk     signed with a debug key (sideload)
+# ($FJ_DIST, if set, is the output folder instead of dist/.)
 
 cmake_minimum_required(VERSION 3.25)
 
 get_filename_component(root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(dist "${root}/dist")
+if(NOT "$ENV{FJ_DIST}" STREQUAL "")
+    set(dist "$ENV{FJ_DIST}")
+endif()
 set(source_url "https://github.com/axelei/fjones")
 
 if(CMAKE_HOST_WIN32)
     set(host windows)
 elseif(CMAKE_HOST_APPLE)
     set(host macos)
+elseif(CMAKE_HOST_SYSTEM_NAME MATCHES "^(FreeBSD|OpenBSD|NetBSD)$")
+    string(TOLOWER "${CMAKE_HOST_SYSTEM_NAME}" host)
 else()
     set(host linux)
 endif()
@@ -51,6 +68,76 @@ find_program(djgpp_gcc i586-pc-msdosdjgpp-gcc
     NO_CACHE
 )
 
+# --- Cross toolchains --------------------------------------------------------
+# Found from the environment (EMSDK, PSPDEV, VITASDK, DEVKITPRO, ANDROID_HOME)
+# or in ~/fj-toolchains. Each sets its variables for the commands run below.
+set(tc_home "$ENV{HOME}/fj-toolchains")
+set(cross_targets web psp vita 3ds android)
+set(have_web OFF)
+set(have_psp OFF)
+set(have_vita OFF)
+set(have_3ds OFF)
+set(have_android OFF)
+
+find_program(emcmake emcmake
+    HINTS "$ENV{EMSDK}/upstream/emscripten" "${tc_home}/emsdk/upstream/emscripten"
+    NO_CACHE)
+if(emcmake)
+    set(have_web ON)
+    get_filename_component(emdir "${emcmake}" DIRECTORY)
+    set(ENV{PATH} "${emdir}:$ENV{PATH}")
+endif()
+
+foreach(var_dir "PSPDEV;pspdev;psp;psp/share/pspdev.cmake"
+                "VITASDK;vitasdk;vita;share/vita.toolchain.cmake"
+                "DEVKITPRO;devkitpro;3ds;cmake/3DS.cmake")
+    list(GET var_dir 0 var)
+    list(GET var_dir 1 dir)
+    list(GET var_dir 2 name)
+    list(GET var_dir 3 file)
+    if(NOT "$ENV{${var}}" STREQUAL "")
+        set(base "$ENV{${var}}")
+    else()
+        set(base "${tc_home}/${dir}")
+    endif()
+    if(EXISTS "${base}/${file}")
+        set(have_${name} ON)
+        set(${name}_toolchain "${base}/${file}")
+        set(ENV{${var}} "${base}")
+        set(ENV{PATH} "${base}/bin:${base}/tools/bin:$ENV{PATH}")
+        if(name STREQUAL "3ds")
+            set(ENV{DEVKITARM} "${base}/devkitARM")
+            set(ENV{PATH} "${base}/devkitARM/bin:$ENV{PATH}")
+        endif()
+    endif()
+endforeach()
+
+set(sdk "$ENV{ANDROID_HOME}")
+if(sdk STREQUAL "")
+    set(sdk "$ENV{ANDROID_SDK_ROOT}")
+endif()
+if(NOT sdk STREQUAL "")
+    file(GLOB ndks "${sdk}/ndk/*")
+    find_program(python NAMES python3 python NO_CACHE)
+    if((ndks OR EXISTS "$ENV{ANDROID_NDK_HOME}") AND python)
+        set(have_android ON)
+    endif()
+endif()
+
+# Linux and the Linux-only toolchains can be had in WSL from Windows.
+set(wsl_targets)
+set(wsl_ready OFF)
+if(CMAKE_HOST_WIN32)
+    find_program(wsl_exe wsl NO_CACHE)
+    if(wsl_exe)
+        execute_process(COMMAND "${wsl_exe}" -- bash -c "command -v cmake gcc >/dev/null && test -d \"$HOME/fj-toolchains\""
+            RESULT_VARIABLE wsl_result OUTPUT_QUIET ERROR_QUIET)
+        if(wsl_result EQUAL 0)
+            set(wsl_ready ON)
+        endif()
+    endif()
+endif()
+
 set(targets)
 foreach(t IN LISTS requested)
     if(t STREQUAL "all")
@@ -60,21 +147,50 @@ foreach(t IN LISTS requested)
         else()
             message(WARNING "DJGPP not found; skipping the DOS packages.")
         endif()
+        foreach(c IN LISTS cross_targets)
+            if(have_${c})
+                list(APPEND targets ${c})
+            else()
+                message(STATUS "No ${c} toolchain found; skipping the ${c} package.")
+            endif()
+        endforeach()
+        if(CMAKE_HOST_WIN32)
+            if(wsl_ready)
+                list(APPEND wsl_targets linux web psp vita 3ds)
+            else()
+                message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita and 3ds packages.")
+            endif()
+        endif()
+    elseif(t MATCHES "^(web|psp|vita|3ds|android)$")
+        if(have_${t})
+            list(APPEND targets ${t})
+        elseif(CMAKE_HOST_WIN32 AND wsl_ready AND NOT t STREQUAL "android")
+            list(APPEND wsl_targets ${t})
+        else()
+            message(FATAL_ERROR "No toolchain for the ${t} package (see the top of scripts/package.cmake).")
+        endif()
+    elseif(t STREQUAL "linux" AND CMAKE_HOST_WIN32 AND wsl_ready)
+        list(APPEND wsl_targets linux)
     elseif(t MATCHES "^dos-(486dx|pentium|386)$")
         if(NOT djgpp_gcc)
             message(FATAL_ERROR "DOS needs the DJGPP cross-compiler (set DJGPP_PREFIX).")
         endif()
         list(APPEND targets ${t})
-    elseif(t MATCHES "^(windows|linux|macos)$")
+    elseif(t MATCHES "^(windows|linux|macos|freebsd|openbsd|netbsd)$")
         if(NOT t STREQUAL host)
             message(FATAL_ERROR "The ${t} package must be built on ${t} (this is ${host}).")
         endif()
         list(APPEND targets ${t})
     else()
-        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, linux, macos or all.")
+        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, linux, macos, freebsd, openbsd, netbsd, web, psp, vita, 3ds, android or all.")
     endif()
 endforeach()
 list(REMOVE_DUPLICATES targets)
+list(REMOVE_DUPLICATES wsl_targets)
+# On Windows the "all" above leaves out the host's own Linux-only targets.
+if(wsl_targets)
+    list(REMOVE_ITEM targets ${wsl_targets})
+endif()
 
 # --- version ---------------------------------------------------------------
 
@@ -95,6 +211,66 @@ else()
 endif()
 # Tags like "release/1.0" would otherwise become directories.
 string(REGEX REPLACE "[/\\\\]" "-" version "${version}")
+
+# --- DATA.PAK, once ----------------------------------------------------------
+# The data pack is the same on every platform: it is made first, here, and
+# every build uses that file (FJ_PAK, see cmake/DataPak.cmake), WSL's too.
+# If FJ_PAK is already set (the CI does it) that pack is used as it is.
+if(NOT "$ENV{FJ_PAK}" STREQUAL "")
+    file(REAL_PATH "$ENV{FJ_PAK}" shared_pak BASE_DIRECTORY "${root}")
+    set(ENV{FJ_PAK} "${shared_pak}")
+elseif(targets OR wsl_targets)
+    find_program(python NAMES python3 python NO_CACHE)
+    if(python)
+        set(shared_pak "${root}/build/pak/DATA.PAK")
+        file(MAKE_DIRECTORY "${root}/build/pak")
+        message(STATUS "=== DATA.PAK (${version})")
+        execute_process(COMMAND "${python}" "${root}/tools/mkpak.py" build "${shared_pak}" "${root}/data"
+            WORKING_DIRECTORY "${root}" RESULT_VARIABLE pak_result)
+        if(pak_result)
+            message(FATAL_ERROR "Could not build DATA.PAK")
+        endif()
+        set(ENV{FJ_PAK} "${shared_pak}")
+    else()
+        message(WARNING "No Python: every build packs the data on its own.")
+    endif()
+endif()
+
+# --- one platform at a time --------------------------------------------------
+# With several packages to build, each one is built by a separate run of this
+# script, so one that fails (no NDK, a broken toolchain, ...) is skipped and
+# the others carry on. The summary at the end says what was and wasn't built;
+# the exit status is only an error if a platform asked for by name failed
+# (with "all", a platform that fails is just left out).
+set(jobs ${targets} ${wsl_targets})
+list(LENGTH jobs job_count)
+if(job_count GREATER 1 AND NOT "$ENV{FJ_PACKAGE_CHILD}" STREQUAL "1")
+    set(ENV{FJ_PACKAGE_CHILD} 1)
+    set(ENV{FJ_VERSION} "${version}")
+    set(built)
+    set(failed)
+    foreach(job IN LISTS jobs)
+        execute_process(COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_LIST_FILE}" ${job}
+            RESULT_VARIABLE job_result)
+        if(job_result)
+            list(APPEND failed ${job})
+            message(STATUS "!!! ${job} FAILED (${job_result}); skipping it")
+        else()
+            list(APPEND built ${job})
+        endif()
+    endforeach()
+    message(STATUS "=== Summary (${version}); packages are in ${dist}")
+    foreach(job IN LISTS built)
+        message(STATUS "  built:   ${job}")
+    endforeach()
+    foreach(job IN LISTS failed)
+        message(STATUS "  SKIPPED: ${job} (failed: see its output above)")
+    endforeach()
+    if(failed AND NOT "all" IN_LIST requested)
+        message(FATAL_ERROR "Failed: ${failed}")
+    endif()
+    return()
+endif()
 
 # --- helpers ---------------------------------------------------------------
 
@@ -119,13 +295,123 @@ function(copy_text src path style)
     file(CONFIGURE OUTPUT "${path}" CONTENT "${text}" @ONLY NEWLINE_STYLE ${style})
 endfunction()
 
+# Zips (or tars) the folder ${folder} of ${stage_root} into dist/${archive}.
+function(make_archive archive format stage_root folder)
+    file(REMOVE "${dist}/${archive}")
+    if(format STREQUAL "zip")
+        set(tar_args cf "${dist}/${archive}" --format=zip)
+    else()
+        set(tar_args czf "${dist}/${archive}")
+    endif()
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E tar ${tar_args} "${folder}"
+        WORKING_DIRECTORY "${stage_root}"
+        RESULT_VARIABLE result
+    )
+    if(result)
+        message(FATAL_ERROR "Could not create ${archive}")
+    endif()
+endfunction()
+
+# The packages built with a cross toolchain: web, psp, vita, 3ds and android.
+function(package_cross target)
+    set(build "${root}/build/${target}")
+    set(archive)
+    if(target STREQUAL "android")
+        # The script signs and packs the APK itself, into dist/.
+        set(ENV{FJ_VERSION} "${version}")
+        run("${python}" "${root}/scripts/build-android.py")
+        set(archive "fjones-${version}-android.apk")
+        if(NOT "${dist}" STREQUAL "${root}/dist")
+            file(COPY_FILE "${root}/dist/${archive}" "${dist}/${archive}")
+        endif()
+    elseif(target STREQUAL "vita")
+        run("${CMAKE_COMMAND}" -S "${root}" -B "${build}" -G Ninja -DCMAKE_BUILD_TYPE=Release
+            "-DCMAKE_TOOLCHAIN_FILE=${vita_toolchain}")
+        run("${CMAKE_COMMAND}" --build "${build}")
+        set(archive "fjones-${version}-vita.vpk")
+        file(COPY_FILE "${build}/fjones.vpk" "${dist}/${archive}")
+    else()
+        if(target STREQUAL "web")
+            run("${emcmake}" "${CMAKE_COMMAND}" -S "${root}" -B "${build}" -G Ninja -DCMAKE_BUILD_TYPE=Release)
+        else()
+            run("${CMAKE_COMMAND}" -S "${root}" -B "${build}" -G Ninja -DCMAKE_BUILD_TYPE=Release
+                "-DCMAKE_TOOLCHAIN_FILE=${${target}_toolchain}")
+        endif()
+        run("${CMAKE_COMMAND}" --build "${build}")
+
+        set(stage_root "${dist}/stage/${target}")
+        file(REMOVE_RECURSE "${stage_root}")
+        if(target STREQUAL "web")
+            set(folder "fjones-${version}-web")
+            set(files fjones.html fjones.js fjones.wasm fjones.data)
+            set(where "Serve this folder with any web server (python -m http.server will do) and open fjones.html. ?lang=es picks Spanish.")
+            set(extra "The SoundFont inside fjones.data is TimGM6mb (GPL v2).")
+        elseif(target STREQUAL "psp")
+            set(folder fjones)
+            set(files EBOOT.PBP DATA.PAK)
+            set(where "Unzip this folder into ms0:/PSP/GAME/ on the memory stick.")
+            set(extra "")
+        else()
+            set(folder fjones)
+            set(files fjones.3dsx DATA.PAK)
+            set(where "Unzip this folder into sdmc:/3ds/ and start it from the Homebrew Launcher.")
+            set(extra "")
+        endif()
+        set(stage "${stage_root}/${folder}")
+        file(MAKE_DIRECTORY "${stage}")
+        foreach(f IN LISTS files)
+            file(COPY_FILE "${build}/${f}" "${stage}/${f}")
+        endforeach()
+        file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE.txt")
+        copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.txt" LF)
+        if(target STREQUAL "web")
+            copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/TIMGM6MB-LICENSE.txt" LF)
+        endif()
+        write_text("${stage}/README.txt" LF
+            "Frankie Jones 3D ${version} for ${target}"
+            ""
+            "${where}"
+            "${extra}"
+            ""
+            "Free software under the GNU GPL v3 (see LICENSE.txt)."
+            "Source code: ${source_url}"
+            "Uses SDL3 (zlib license), emu8950 (MIT) and fonts from Freedoom; see CREDITS.txt."
+        )
+        set(archive "fjones-${version}-${target}.zip")
+        make_archive("${archive}" zip "${stage_root}" "${folder}")
+    endif()
+    set(archives ${archives} "${archive}" PARENT_SCOPE)
+endfunction()
+
 # --- packaging -------------------------------------------------------------
 
 file(MAKE_DIRECTORY "${dist}")
 set(archives)
 
+# What WSL builds (the Linux package and the Linux-only toolchains); the
+# packages go straight into dist/.
+if(wsl_targets)
+    message(STATUS "=== ${wsl_targets} in WSL (${version})")
+    set(ENV{FJ_VERSION} "${version}")
+    # /p turns the pack's Windows path into WSL's.
+    set(ENV{WSLENV} "FJ_VERSION:FJ_PAK/p")
+    string(REGEX REPLACE "^([A-Za-z]):" "/mnt/\\1" wsl_root "${root}")
+    string(REGEX MATCH "^/mnt/[A-Za-z]" drive "${wsl_root}")
+    string(TOLOWER "${drive}" drive_lower)
+    string(REGEX REPLACE "^/mnt/[A-Za-z]" "${drive_lower}" wsl_root "${wsl_root}")
+    run("${wsl_exe}" -- bash "${wsl_root}/scripts/package-wsl.sh" ${wsl_targets})
+    foreach(t IN LISTS wsl_targets)
+        list(APPEND archives "(${t}: see above)")
+    endforeach()
+endif()
+
 foreach(target IN LISTS targets)
     message(STATUS "=== ${target} (${version})")
+    if(target IN_LIST cross_targets)
+        package_cross(${target})
+        continue()
+    endif()
     run("${CMAKE_COMMAND}" --preset ${target})
     run("${CMAKE_COMMAND}" --build --preset ${target}-release)
 
@@ -185,7 +471,12 @@ foreach(target IN LISTS targets)
         set(archive "fjones-${version}-${target}.zip")
         set(format zip)
     else()
-        set(folder "fjones-${version}-${target}")
+        # Packages for ARM machines say so in their names.
+        set(label "${target}")
+        if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
+            set(label "${target}-arm64")
+        endif()
+        set(folder "fjones-${version}-${label}")
         set(stage "${stage_root}/${folder}")
         file(MAKE_DIRECTORY "${stage}")
         if(target STREQUAL "macos")
@@ -233,7 +524,7 @@ foreach(target IN LISTS targets)
         endif()
         copy_text("${root}/controllers/LICENSE" "${stage}/GAMECONTROLLERDB-LICENSE.txt" ${eol})
         write_text("${readme}" ${eol}
-            "Frankie Jones 3D ${version} for ${target}"
+            "Frankie Jones 3D ${version} for ${label}"
             ""
             "${run_hint}"
             "Arrows move, Ctrl fires, Space opens doors, Esc opens the menu (Help lists all keys). Alt+Enter: fullscreen."

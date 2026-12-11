@@ -29,6 +29,9 @@ enum {
     KEY_A      = 0x1E,
     KEY_S      = 0x1F,
     KEY_D      = 0x20,
+    KEY_F      = 0x21,
+    KEY_C      = 0x2E,
+    KEY_M      = 0x32,
     KEY_LSHIFT = 0x2A,
     KEY_COMMA  = 0x33,
     KEY_PERIOD = 0x34,
@@ -120,20 +123,32 @@ void plat_rumble(unsigned heavy, unsigned light, unsigned ms);
 enum { PAD_STYLE_NONE, PAD_STYLE_XBOX, PAD_STYLE_PLAYSTATION, PAD_STYLE_NINTENDO };
 int plat_pad_style(void);
 
+/* Touch screens get an on-screen gamepad: a stick to move with, a drag to
+   look, and buttons that press the pad's own (so the bindings apply). The
+   game says which buttons are wanted: those for playing, or the ones that
+   steer a menu. Nothing on DOS. */
+enum { TOUCH_NONE, TOUCH_PLAY, TOUCH_MENU };
+void plat_touch_layout(int layout);
+
 /* Screen resolutions, in the order the options show them. 320x200 is the
    one the game is made for; the others are best effort. */
 typedef enum {
     RES_320X200, RES_320X240, RES_640X400, RES_640X480, RES_800X600,
     RES_ADAPTIVE, /* whatever the window or the screen is (not on DOS) */
+    /* After the adaptive one so that the numbers in saved settings stay the
+       same. Half the Vita's screen; the PSP's is 480x272 itself. */
+    RES_480X272,
     NUM_RES
 } resolution_t;
 /* Size of a fixed resolution. */
 static inline void plat_res_size(int res, int *w, int *h)
 {
     static const short sizes[][2] = { { 320, 200 }, { 320, 240 }, { 640, 400 }, { 640, 480 },
-                                      { 800, 600 } };
-    *w = sizes[res < RES_ADAPTIVE ? res : 0][0];
-    *h = sizes[res < RES_ADAPTIVE ? res : 0][1];
+                                      { 800, 600 }, { 320, 200 } /* adaptive: not a size */,
+                                      { 480, 272 } };
+    int i = res >= 0 && res < NUM_RES && res != RES_ADAPTIVE ? res : 0;
+    *w = sizes[i][0];
+    *h = sizes[i][1];
 }
 /* The resolution works on this system (as far as can be found out). */
 bool plat_res_available(int res);

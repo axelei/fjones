@@ -159,6 +159,14 @@ void input_default_bindings(void)
     memset(binds, 0, sizeof binds);
     for (int a = 0; a < NUM_ACTIONS; a++)
         memcpy(binds[a], keys[a], BIND_KEYS);
+#ifdef __EMSCRIPTEN__
+    /* In a browser Ctrl+W closes the tab (and W is forward), and Alt opens
+       the browser's menu: F and C do the same without the risk (the cover
+       page, web/shell.html, says so). */
+    binds[ACT_FIRE][2] = KEY_F;
+    binds[ACT_STRAFE][1] = KEY_C;
+    binds[ACT_MAP][1] = KEY_M; /* Tab moves the browser's focus */
+#endif
 #ifdef FJ_PLATFORM_DOS
     /* A PC joystick has two to four buttons. */
     binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_A;

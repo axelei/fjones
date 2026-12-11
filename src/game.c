@@ -25,6 +25,7 @@
 #include "sound.h"
 #include "pak.h"
 #include "platform.h"
+#include "profile.h"
 #include "ambient.h"
 #include "fx.h"
 #include "marks.h"
@@ -498,6 +499,8 @@ static void load_language_setting(void)
 static void load_settings(void)
 {
     char path[512], line[64];
+    /* What this platform starts with; the file, if any, changes it. */
+    profile_apply(&settings);
     input_default_bindings();
     settings_path(path, sizeof path);
     FILE *f = fopen(path, "r");
@@ -1173,6 +1176,10 @@ bool game_update(void)
        the pointer go. */
     plat_mouse_capture(menu_capturing() || /* a mouse button may be bound */
                        (settings.mouse && scene == SCENE_PLAY && !menu_active() && !am_active()));
+    plat_touch_layout(scene == SCENE_PLAY && !menu_active() && !am_active() && !player.dead &&
+                              !menu_capturing()
+                          ? TOUCH_PLAY
+                          : TOUCH_MENU);
     read_keys();
     scene_tick++;
     if (disk_tics > 0)

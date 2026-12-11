@@ -5,17 +5,24 @@ project(fjones VERSION 0.1.0 LANGUAGES C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
+if(EMSCRIPTEN)
+    set(CMAKE_C_EXTENSIONS ON) # SDL's JavaScript snippets need the GNU dialect
+endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-# DJGPP is set by cmake/djgpp-toolchain.cmake.
+# DJGPP is set by cmake/djgpp-toolchain.cmake; the 3DS toolchain names its system.
+set(FJ_3DS OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "Nintendo3DS")
+    set(FJ_3DS ON)
+endif()
 if(DJGPP)
     set(FJ_PLATFORM dos)
 else()
     set(FJ_PLATFORM sdl3)
 endif()
 
-add_executable(fjones
+set(fj_sources
     src/main.c
     src/game.c
     src/gfx.c
@@ -23,6 +30,8 @@ add_executable(fjones
     src/font.c
     src/lang.c
     src/music.c
+    src/profile.c
+    src/opl_synth.c
     src/platform/mus_${FJ_PLATFORM}.c
     src/sound.c
     src/frankie.c
@@ -60,6 +69,13 @@ add_executable(fjones
     src/p_enemy.c
     src/platform/plat_${FJ_PLATFORM}.c
 )
+if(ANDROID)
+    # The app's activity loads this as libmain.so (and SDL as libSDL3.so).
+    add_library(fjones SHARED ${fj_sources})
+    set_target_properties(fjones PROPERTIES OUTPUT_NAME main)
+else()
+    add_executable(fjones ${fj_sources})
+endif()
 # The version shown on the title screen: $FJ_VERSION if set when configuring
 # (CI sets it to the tag being released; a leading "v" is dropped), else the
 # project's above.
@@ -144,6 +160,12 @@ if(FJ_PLATFORM STREQUAL "dos")
     )
     fj_copy_cwsdpmi(fjones)
 else()
+    # The emulated FM chips (see mus_sdl3.c): other people's code, built
+    # without warnings of its own.
+    set(fj_chips src/third_party/emu8950.c src/third_party/emuadpcm.c)
+    target_sources(fjones PRIVATE ${fj_chips})
+    set_source_files_properties(${fj_chips}
+        PROPERTIES COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/w,-w>")
     include(SDL3)
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_SDL3)
     target_link_libraries(fjones PRIVATE SDL3::SDL3)
@@ -173,12 +195,15 @@ else()
     endif()
     fj_data_dir(fjones data_dest)
     # The SoundFont synth's instruments (TimGM6mb, GPL v2: see soundfont/).
-    add_custom_command(TARGET fjones POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2"
-            "${data_dest}/TIMGM6MB.SF2"
-        VERBATIM
-    )
+    # The handhelds have no room for them and play the FM music instead.
+    if(NOT PSP AND NOT VITA AND NOT FJ_3DS)
+        add_custom_command(TARGET fjones POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2"
+                "${data_dest}/TIMGM6MB.SF2"
+            VERBATIM
+        )
+    endif()
     # Gamepad mappings (SDL_GameControllerDB, zlib license: see controllers/).
     add_custom_command(TARGET fjones POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -186,6 +211,22 @@ else()
             "${data_dest}/gamecontrollerdb.txt"
         VERBATIM
     )
+    if(EMSCRIPTEN)
+        include(Web)
+        fj_web(fjones)
+    endif()
+    if(PSP)
+        include(PSP)
+        fj_psp(fjones)
+    endif()
+    if(VITA)
+        include(Vita)
+        fj_vita(fjones)
+    endif()
+    if(FJ_3DS)
+        include(N3DS)
+        fj_3ds(fjones)
+    endif()
     set_target_properties(fjones PROPERTIES WIN32_EXECUTABLE ON)
     if(MINGW)
         # Avoid shipping libgcc / libwinpthread DLLs next to the executable.

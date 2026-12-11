@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Frankie Jones 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
+               font: 18px monospace; color: #ddd; }
+  /* !important: SDL sets the canvas's own size; the page decides what it shows at. */
+  canvas { display: block; width: 100% !important; height: 100% !important; outline: none; }
+  #cover { position: fixed; inset: 0; display: flex; flex-direction: column;
+           align-items: center; justify-content: center; gap: 18px; background: #000; }
+  #cover[hidden] { display: none; }
+  h1 { color: #e8c030; margin: 0; }
+  button { font: inherit; font-size: 22px; padding: 10px 32px; cursor: pointer;
+           background: #a01818; color: #fff; border: 0; }
+  button[hidden] { display: none; }
+  small { color: #aaa; text-align: center; line-height: 1.6; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<div id="cover">
+  <h1>Frankie Jones 3D</h1>
+  <div id="status"></div>
+  <button id="play" hidden></button>
+  <small id="help"></small>
+</div>
+<script>
+  var cover = document.getElementById('cover');
+  var status_ = document.getElementById('status');
+  var play = document.getElementById('play');
+  var canvas = document.getElementById('canvas');
+  var params = new URLSearchParams(location.search);
+  var started = false;
+
+  // The cover's words, in the languages of the game, picked from the browser's
+  // (?lang=es overrides it).
+  var TEXT = {
+    en: {
+      loading: 'Loading...', play: 'PLAY',
+      help: [
+        'Move: arrows or {KeyW}{KeyA}{KeyS}{KeyD}. Fire: mouse, Ctrl or {KeyF}. Use: Space or {KeyE}.',
+        'Strafe (held): Alt or {KeyC}. Run: Shift. Weapons: 1-6 or the mouse wheel.',
+        'Menu (save, load, options, help): Esc, F10 or {Backquote} (the key under Esc). Map: Tab or {KeyM} (+ and - zoom it).',
+        'Quick save: F6 or {KeyK}. Quick load: F9 or {KeyL}. Detail level: F5 or {KeyH}. Frame rate: F12 or {KeyG}. Full screen: F11 or Alt+Enter.',
+        'Click the game to take the mouse.',
+        'Ctrl+W, Ctrl+T and Ctrl+N belong to the browser and close the tab: F fires without that risk.',
+        '?res=1280x720 draws more pixels (the default is 960x540).'
+      ]
+    },
+    es: {
+      loading: 'Cargando...', play: 'JUGAR',
+      help: [
+        'Moverse: flechas o {KeyW}{KeyA}{KeyS}{KeyD}. Disparar: rat\u00f3n, Ctrl o {KeyF}. Usar: Espacio o {KeyE}.',
+        'Desplazarse de lado (mantener): Alt o {KeyC}. Correr: May\u00fas. Armas: 1-6 o la rueda del rat\u00f3n.',
+        'Men\u00fa (guardar, cargar, opciones, ayuda): Esc, F10 o {Backquote} (la tecla bajo Esc). Mapa: Tab o {KeyM} (+ y - lo acercan).',
+        'Guardado r\u00e1pido: F6 o {KeyK}. Carga r\u00e1pida: F9 o {KeyL}. Nivel de detalle: F5 o {KeyH}. Fotogramas: F12 o {KeyG}. Pantalla completa: F11 o Alt+Intro.',
+        'Haz clic en el juego para capturar el rat\u00f3n.',
+        'Ctrl+W, Ctrl+T y Ctrl+N son del navegador y cierran la pesta\u00f1a: F dispara sin ese riesgo.',
+        '?res=1280x720 dibuja m\u00e1s p\u00edxeles (por defecto 960x540).'
+      ]
+    }
+  };
+  var lang = (params.get('lang') || (navigator.languages && navigator.languages[0]) ||
+              navigator.language || 'en').slice(0, 2).toLowerCase();
+  var T = TEXT[lang] || TEXT.en;
+  document.documentElement.lang = TEXT[lang] ? lang : 'en';
+  play.textContent = T.play;
+  // Keys are by position, so a letter is shown as the player's keyboard names
+  // it where the browser can tell (Chrome): on an AZERTY keyboard the key at
+  // the US 'W' is printed Z. Elsewhere the US letters are shown and a note says
+  // the keys are by position.
+  var NOTE = {
+    en: 'Keys are by position on a US keyboard: on other layouts, use the keys in the same places.',
+    es: 'Las teclas son por posici\u00f3n en un teclado estadounidense: en otras distribuciones, usa las teclas en los mismos sitios.'
+  };
+  function showHelp(layout) {
+    var lines = T.help.slice();
+    if (!layout) lines.push(NOTE[TEXT[lang] ? lang : 'en']);
+    document.getElementById('help').innerHTML = lines.join('<br>').replace(/\{(\w+)\}/g, function (m, code) {
+      var name = layout && layout.get(code);
+      if (name) return name.toUpperCase();
+      return code === 'Backquote' ? '`' : code.slice(-1);
+    });
+  }
+  showHelp(null);
+  if (navigator.keyboard && navigator.keyboard.getLayoutMap)
+    navigator.keyboard.getLayoutMap().then(showHelp).catch(function () {});
+  status_.textContent = T.loading;
+
+  // How many pixels the game draws at most (the picture is scaled to the page):
+  // ?res=WxH sets it to that many, else 960x540, about 800x600.
+  var res = /^(\d+)x(\d+)$/.exec(params.get('res') || '');
+  var Module = {
+    fjPixels: res ? res[1] * res[2] : 960 * 540,
+    canvas: canvas,
+    // ?lang=es picks the language, as -lang does.
+    arguments: params.get('lang') ? ['-lang', params.get('lang')] : [],
+    noInitialRun: true,
+    // Emscripten's own words are English: keep its "(done/total)" as a percentage.
+    setStatus: function (text) {
+      if (!text || started) return;
+      var m = /\((\d+)\/(\d+)\)/.exec(text);
+      status_.textContent = T.loading + (m && +m[2] ? ' ' + Math.floor(100 * m[1] / m[2]) + '%' : '');
+    },
+    onRuntimeInitialized: function () {
+      status_.textContent = '';
+      play.hidden = false;
+      play.focus();
+      if (params.has('autostart')) play.click();
+    },
+    fjQuit: function (thanks) {
+      started = false;
+      cover.hidden = false;
+      play.hidden = true;
+      status_.textContent = thanks;
+    }
+  };
+  // The click also lets the browser play sound.
+  play.onclick = function () {
+    started = true;
+    cover.hidden = true;
+    canvas.focus();
+    Module.callMain(Module.arguments);
+  };
+  // Ctrl+W closes the tab: ask first.
+  window.addEventListener('beforeunload', function (e) {
+    if (started) e.preventDefault();
+  });
+
+  // Keys the browser would use for itself while playing: scrolling (arrows,
+  // space, Page Up/Down, Home, End), Tab, Backspace, '/' (quick find), the
+  // function keys (F5 reloads, F11 is the browser's full screen), Alt (the
+  // menu bar) and the Ctrl combinations that can be stopped. F12 is left to
+  // the developer tools. Ctrl+W/T/N can't be stopped by a page.
+  var browserKeys = /^(Arrow(Up|Down|Left|Right)|Space|Page(Up|Down)|Home|End|Tab|Backspace|Slash|Quote|F([1-9]|1[01])|Alt(Left|Right))$/;
+  function grab(e) {
+    if (!started) return;
+    if (browserKeys.test(e.code) || (e.ctrlKey && /^(Key[A-Z]|Digit\d)$/.test(e.code)))
+      e.preventDefault();
+  }
+  window.addEventListener('keydown', grab, true);
+  window.addEventListener('keyup', grab, true);
+
+  // The browser takes Esc to let go of the mouse, and doesn't tell the page it
+  // was pressed. If the game had the mouse, that is the menu key: send it.
+  document.addEventListener('pointerlockchange', function () {
+    if (document.pointerLockElement || !started || !Module.fjWantLock) return;
+    ['keydown', 'keyup'].forEach(function (type) {
+      window.dispatchEvent(new KeyboardEvent(type, { code: 'Escape', key: 'Escape', bubbles: true }));
+    });
+  });
+
+  // In full screen, where Chrome allows it, the page takes Esc, Tab and the
+  // like for itself.
+  document.addEventListener('fullscreenchange', function () {
+    if (!navigator.keyboard) return;
+    if (document.fullscreenElement) navigator.keyboard.lock().catch(function () {});
+    else navigator.keyboard.unlock();
+  });
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

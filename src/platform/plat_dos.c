@@ -372,6 +372,11 @@ static int joystick_axis(int raw, int centre, int *reach)
     return v < -PAD_AXIS_MAX ? -PAD_AXIS_MAX : v > PAD_AXIS_MAX ? PAD_AXIS_MAX : v;
 }
 
+void plat_touch_layout(int layout)
+{
+    (void)layout;
+}
+
 int plat_pad_style(void)
 {
     return PAD_STYLE_NONE;

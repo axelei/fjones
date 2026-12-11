@@ -1,5 +1,5 @@
 /*
- * SDL3 backend for Windows, Linux and macOS.
+ * SDL3 backend for Windows, Linux, macOS and the web (Emscripten).
  *
  * The indexed framebuffer is expanded through the palette into a streaming
  * texture. In the fixed resolutions it is shown at 4:3 using the largest
@@ -15,6 +15,16 @@
 #include "platform.h"
 
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+#ifdef __PSP__
+#include <pspkernel.h>
+/* The default heap is a few dozen KB: ask for all the memory there is (what
+   is left after the system's share), and a stack for the renderer. */
+PSP_HEAP_SIZE_KB(-1);
+PSP_MAIN_THREAD_STACK_SIZE_KB(512);
+#endif
 
 #define ASPECT_H 240 /* SCREEN_H stretched to 4:3 */
 
@@ -51,6 +61,7 @@ static void init_keymap(void)
     map_row("asdfghjkl", 0x1E);
     map_row("zxcvbnm", 0x2C);
     sdl_to_pc[SDL_SCANCODE_ESCAPE] = KEY_ESCAPE;
+    sdl_to_pc[SDL_SCANCODE_AC_BACK] = KEY_ESCAPE; /* Android's back button */
     sdl_to_pc[SDL_SCANCODE_TAB] = KEY_TAB;
     sdl_to_pc[SDL_SCANCODE_RETURN] = KEY_ENTER;
     sdl_to_pc[SDL_SCANCODE_KP_ENTER] = KEY_ENTER;
@@ -100,6 +111,18 @@ static void init_keymap(void)
     };
     for (size_t i = 0; i < SDL_arraysize(more); i++)
         sdl_to_pc[more[i].sc] = more[i].pc;
+#ifdef __EMSCRIPTEN__
+    /* A browser takes Esc (to let go of the mouse, to leave full screen), and
+       keeps F5, F6, F9, F11 and F12 for itself: each has a letter that does
+       the same, the one under Esc included. (The cover page, web/shell.html,
+       lists them; these letters can't be bound to anything else.) */
+    sdl_to_pc[SDL_SCANCODE_GRAVE] = KEY_ESCAPE;
+    sdl_to_pc[SDL_SCANCODE_F10] = KEY_ESCAPE; /* not every layout has the key under Esc */
+    sdl_to_pc[SDL_SCANCODE_H] = KEY_F1 + 4;  /* F5: detail level */
+    sdl_to_pc[SDL_SCANCODE_K] = KEY_F1 + 5;  /* F6: quick save */
+    sdl_to_pc[SDL_SCANCODE_L] = KEY_F1 + 8;  /* F9: quick load */
+    sdl_to_pc[SDL_SCANCODE_G] = KEY_F12;     /* frame rate */
+#endif
 }
 
 static bool mouse_captured;
@@ -119,6 +142,11 @@ void plat_mouse_capture(bool on)
     if (on == mouse_captured || !window)
         return;
     mouse_captured = on;
+#ifdef __EMSCRIPTEN__
+    /* web/shell.html turns the browser letting go of the mouse (Esc) into
+       an Esc press for the game, but only if the game wanted the mouse. */
+    EM_ASM({ Module.fjWantLock = $0 != 0; }, on);
+#endif
     SDL_SetWindowRelativeMouseMode(window, on);
     mouse_dx = mouse_dy = mouse_wheel = 0;
     mouse_held = mouse_clicked = 0;
@@ -134,6 +162,289 @@ void plat_mouse(plat_mouse_t *m)
     mouse_clicked = 0;
     m->wheel = (int)mouse_wheel;
     mouse_wheel -= (float)m->wheel;
+}
+
+/* --- Touch screens ------------------------------------------------------------------
+ *
+ * An on-screen gamepad, shown once a finger has touched the screen (from the
+ * start on Android) and hidden again when a key or a pad is used. On the left
+ * a stick appears wherever the thumb lands; dragging anywhere else on the
+ * right looks around; the buttons press the pad's buttons, so the bindings
+ * apply to them too. In menus there is a D-pad and OK / Back instead.
+ */
+
+enum { T_NONE, T_STICK, T_LOOK, T_BUTTON };
+enum { IC_FIRE, IC_USE, IC_NEXT, IC_PREV, IC_MENU, IC_MAP, IC_UP, IC_DOWN, IC_LEFT, IC_RIGHT,
+       IC_OK, IC_BACK };
+typedef struct { float x, y, r; int pad, icon; } touch_button;
+
+/* Positions are fractions of the screen's width and height; the size is a
+   fraction of its height. */
+static const touch_button play_buttons[] = {
+    { 0.87f, 0.66f, 0.15f, PAD_RT, IC_FIRE },  { 0.69f, 0.84f, 0.10f, PAD_A, IC_USE },
+    { 0.93f, 0.28f, 0.08f, PAD_RB, IC_NEXT },  { 0.79f, 0.28f, 0.08f, PAD_LB, IC_PREV },
+    { 0.50f, 0.08f, 0.07f, PAD_START, IC_MENU }, { 0.62f, 0.08f, 0.07f, PAD_BACK, IC_MAP },
+};
+static const touch_button menu_buttons[] = {
+    { 0.16f, 0.50f, 0.10f, PAD_UP, IC_UP },    { 0.16f, 0.86f, 0.10f, PAD_DOWN, IC_DOWN },
+    { 0.06f, 0.68f, 0.10f, PAD_LEFT, IC_LEFT }, { 0.26f, 0.68f, 0.10f, PAD_RIGHT, IC_RIGHT },
+    { 0.88f, 0.68f, 0.13f, PAD_A, IC_OK },     { 0.72f, 0.86f, 0.09f, PAD_B, IC_BACK },
+};
+#define STICK_RADIUS 0.17f /* of the height: how far the thumb goes */
+#define LOOK_SPEED   0.45f /* mouse pixels for a pixel of dragging */
+#define MAX_FINGERS  6
+
+static struct {
+    bool used;
+    SDL_FingerID id;
+    int role, button;
+    float ox, oy, x, y; /* where it landed, where it is */
+} fingers[MAX_FINGERS];
+static bool touch_seen;
+static int touch_layout = TOUCH_NONE;
+
+static const touch_button *touch_buttons(int *n)
+{
+    if (touch_layout == TOUCH_PLAY) {
+        *n = (int)SDL_arraysize(play_buttons);
+        return play_buttons;
+    }
+    *n = touch_layout == TOUCH_MENU ? (int)SDL_arraysize(menu_buttons) : 0;
+    return menu_buttons;
+}
+
+void plat_touch_layout(int layout)
+{
+    if (layout == touch_layout)
+        return;
+    touch_layout = layout;
+    /* Fingers don't carry over to buttons that aren't there any more. */
+    SDL_memset(fingers, 0, sizeof fingers);
+}
+
+static float aspect(void)
+{
+    int w = 1, h = 1;
+    if (renderer)
+        SDL_GetRenderOutputSize(renderer, &w, &h);
+    return (float)w / (float)(h ? h : 1);
+}
+
+static void finger_down(const SDL_TouchFingerEvent *f)
+{
+    touch_seen = true;
+    int n;
+    const touch_button *b = touch_buttons(&n);
+    int slot = -1;
+    for (int i = 0; i < MAX_FINGERS; i++)
+        if (!fingers[i].used) {
+            slot = i;
+            break;
+        }
+    if (slot < 0 || n == 0)
+        return;
+    int role = T_NONE, button = 0;
+    float a = aspect();
+    for (int i = 0; i < n; i++) {
+        float dx = (f->x - b[i].x) * a, dy = f->y - b[i].y;
+        if (dx * dx + dy * dy <= b[i].r * b[i].r * 1.6f) {
+            role = T_BUTTON;
+            button = b[i].pad;
+            break;
+        }
+    }
+    if (role == T_NONE && touch_layout == TOUCH_PLAY)
+        role = f->x < 0.42f ? T_STICK : T_LOOK;
+    if (role == T_NONE)
+        return;
+    fingers[slot].used = true;
+    fingers[slot].id = f->fingerID;
+    fingers[slot].role = role;
+    fingers[slot].button = button;
+    fingers[slot].ox = fingers[slot].x = f->x;
+    fingers[slot].oy = fingers[slot].y = f->y;
+}
+
+static void finger_moved(const SDL_TouchFingerEvent *f)
+{
+    for (int i = 0; i < MAX_FINGERS; i++) {
+        if (!fingers[i].used || fingers[i].id != f->fingerID)
+            continue;
+        fingers[i].x = f->x;
+        fingers[i].y = f->y;
+        if (fingers[i].role == T_LOOK) {
+            int w = 1, h = 1;
+            SDL_GetRenderOutputSize(renderer, &w, &h);
+            mouse_dx += f->dx * (float)w * LOOK_SPEED;
+            mouse_dy += f->dy * (float)h * LOOK_SPEED;
+        }
+    }
+}
+
+static void finger_up(const SDL_TouchFingerEvent *f)
+{
+    for (int i = 0; i < MAX_FINGERS; i++)
+        if (fingers[i].used && fingers[i].id == f->fingerID)
+            fingers[i].used = false;
+}
+
+/* Adds what the fingers are doing to the pad. */
+static void touch_to_pad(plat_pad_t *p)
+{
+    p->two_sticks = true;
+    float a = aspect();
+    for (int i = 0; i < MAX_FINGERS; i++) {
+        if (!fingers[i].used)
+            continue;
+        if (fingers[i].role == T_BUTTON) {
+            p->buttons |= 1u << fingers[i].button;
+        } else if (fingers[i].role == T_STICK) {
+            float vx = (fingers[i].x - fingers[i].ox) * a / STICK_RADIUS;
+            float vy = (fingers[i].y - fingers[i].oy) / STICK_RADIUS;
+            float len = SDL_sqrtf(vx * vx + vy * vy);
+            if (len > 1.0f) {
+                vx /= len;
+                vy /= len;
+            }
+            p->lx = (int)(vx * PAD_AXIS_MAX);
+            p->ly = (int)(vy * PAD_AXIS_MAX);
+        }
+    }
+}
+
+static void tri(float x0, float y0, float x1, float y1, float x2, float y2, SDL_FColor c)
+{
+    SDL_Vertex v[3] = { { { x0, y0 }, c, { 0, 0 } }, { { x1, y1 }, c, { 0, 0 } },
+                        { { x2, y2 }, c, { 0, 0 } } };
+    SDL_RenderGeometry(renderer, NULL, v, 3, NULL, 0);
+}
+
+static void quad(float x0, float y0, float x1, float y1, SDL_FColor c)
+{
+    tri(x0, y0, x1, y0, x1, y1, c);
+    tri(x0, y0, x1, y1, x0, y1, c);
+}
+
+static void disc(float cx, float cy, float r, SDL_FColor c)
+{
+    enum { SIDES = 28 };
+    for (int i = 0; i < SIDES; i++) {
+        float a0 = 6.2831853f * (float)i / SIDES, a1 = 6.2831853f * (float)(i + 1) / SIDES;
+        tri(cx, cy, cx + r * SDL_cosf(a0), cy + r * SDL_sinf(a0), cx + r * SDL_cosf(a1),
+            cy + r * SDL_sinf(a1), c);
+    }
+}
+
+/* A thick line. */
+static void stroke(float x0, float y0, float x1, float y1, float w, SDL_FColor c)
+{
+    float dx = x1 - x0, dy = y1 - y0, len = SDL_sqrtf(dx * dx + dy * dy);
+    if (len <= 0)
+        return;
+    float nx = -dy / len * w / 2, ny = dx / len * w / 2;
+    tri(x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, c);
+    tri(x0 + nx, y0 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, c);
+}
+
+static void draw_icon(int icon, float x, float y, float r, SDL_FColor c)
+{
+    float s = r * 0.5f;
+    switch (icon) {
+    case IC_FIRE:
+        disc(x, y, r * 0.2f, c);
+        stroke(x - r * 0.62f, y, x - r * 0.32f, y, r * 0.1f, c);
+        stroke(x + r * 0.32f, y, x + r * 0.62f, y, r * 0.1f, c);
+        stroke(x, y - r * 0.62f, x, y - r * 0.32f, r * 0.1f, c);
+        stroke(x, y + r * 0.32f, x, y + r * 0.62f, r * 0.1f, c);
+        break;
+    case IC_USE: /* an E */
+        stroke(x - s * 0.6f, y - s, x - s * 0.6f, y + s, r * 0.14f, c);
+        stroke(x - s * 0.6f, y - s, x + s * 0.7f, y - s, r * 0.14f, c);
+        stroke(x - s * 0.6f, y, x + s * 0.5f, y, r * 0.14f, c);
+        stroke(x - s * 0.6f, y + s, x + s * 0.7f, y + s, r * 0.14f, c);
+        break;
+    case IC_NEXT:
+    case IC_RIGHT:
+        tri(x - s * 0.6f, y - s, x - s * 0.6f, y + s, x + s, y, c);
+        break;
+    case IC_PREV:
+    case IC_LEFT:
+        tri(x + s * 0.6f, y - s, x + s * 0.6f, y + s, x - s, y, c);
+        break;
+    case IC_UP:
+        tri(x - s, y + s * 0.6f, x + s, y + s * 0.6f, x, y - s, c);
+        break;
+    case IC_DOWN:
+        tri(x - s, y - s * 0.6f, x + s, y - s * 0.6f, x, y + s, c);
+        break;
+    case IC_MENU: /* pause */
+        quad(x - s * 0.7f, y - s, x - s * 0.2f, y + s, c);
+        quad(x + s * 0.2f, y - s, x + s * 0.7f, y + s, c);
+        break;
+    case IC_MAP: /* a grid */
+        quad(x - s, y - s, x - s * 0.1f, y - s * 0.1f, c);
+        quad(x + s * 0.1f, y - s, x + s, y - s * 0.1f, c);
+        quad(x - s, y + s * 0.1f, x - s * 0.1f, y + s, c);
+        quad(x + s * 0.1f, y + s * 0.1f, x + s, y + s, c);
+        break;
+    case IC_OK: /* a tick */
+        stroke(x - s, y, x - s * 0.25f, y + s * 0.75f, r * 0.16f, c);
+        stroke(x - s * 0.25f, y + s * 0.75f, x + s, y - s * 0.7f, r * 0.16f, c);
+        break;
+    case IC_BACK: /* a cross */
+        stroke(x - s * 0.8f, y - s * 0.8f, x + s * 0.8f, y + s * 0.8f, r * 0.16f, c);
+        stroke(x - s * 0.8f, y + s * 0.8f, x + s * 0.8f, y - s * 0.8f, r * 0.16f, c);
+        break;
+    }
+}
+
+static void draw_touch_controls(void)
+{
+    if (!touch_seen || touch_layout == TOUCH_NONE)
+        return;
+    int w, h;
+    SDL_GetRenderOutputSize(renderer, &w, &h);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    int n;
+    const touch_button *b = touch_buttons(&n);
+    for (int i = 0; i < n; i++) {
+        bool held = false;
+        for (int k = 0; k < MAX_FINGERS; k++)
+            if (fingers[k].used && fingers[k].role == T_BUTTON && fingers[k].button == b[i].pad)
+                held = true;
+        float cx = b[i].x * (float)w, cy = b[i].y * (float)h, r = b[i].r * (float)h;
+        SDL_FColor base = b[i].icon == IC_FIRE ? (SDL_FColor){ 0.85f, 0.15f, 0.15f, 0.30f }
+                        : b[i].icon == IC_USE ? (SDL_FColor){ 0.90f, 0.70f, 0.10f, 0.30f }
+                        : b[i].icon == IC_OK ? (SDL_FColor){ 0.20f, 0.75f, 0.25f, 0.30f }
+                        : b[i].icon == IC_BACK ? (SDL_FColor){ 0.80f, 0.25f, 0.25f, 0.30f }
+                        : (SDL_FColor){ 0.60f, 0.62f, 0.70f, 0.28f };
+        if (held)
+            base.a = 0.6f;
+        disc(cx, cy, r, base);
+        draw_icon(b[i].icon, cx, cy, r, (SDL_FColor){ 1, 1, 1, held ? 0.95f : 0.65f });
+    }
+    if (touch_layout == TOUCH_PLAY) {
+        bool active = false;
+        for (int k = 0; k < MAX_FINGERS; k++) {
+            if (!fingers[k].used || fingers[k].role != T_STICK)
+                continue;
+            active = true;
+            float r = STICK_RADIUS * (float)h;
+            disc(fingers[k].ox * (float)w, fingers[k].oy * (float)h, r, (SDL_FColor){ 0.6f, 0.6f, 0.7f, 0.18f });
+            float vx = (fingers[k].x - fingers[k].ox) * (float)w, vy = (fingers[k].y - fingers[k].oy) * (float)h;
+            float len = SDL_sqrtf(vx * vx + vy * vy);
+            if (len > r) {
+                vx *= r / len;
+                vy *= r / len;
+            }
+            disc(fingers[k].ox * (float)w + vx, fingers[k].oy * (float)h + vy, r * 0.45f,
+                 (SDL_FColor){ 0.9f, 0.9f, 1, 0.45f });
+        }
+        if (!active) /* where to put the thumb */
+            disc(0.17f * (float)w, 0.72f * (float)h, STICK_RADIUS * (float)h * 0.5f,
+                 (SDL_FColor){ 0.6f, 0.6f, 0.7f, 0.15f });
+    }
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 }
 
 int plat_pad_style(void)
@@ -173,9 +484,13 @@ bool plat_pad(plat_pad_t *p)
         [PAD_LEFT] = SDL_GAMEPAD_BUTTON_DPAD_LEFT, [PAD_RIGHT] = SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
     };
     SDL_memset(p, 0, sizeof *p);
+    bool touch = touch_seen && touch_layout != TOUCH_NONE;
     /* Nothing while another window has the keyboard. */
-    if (!gamepad || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS))
-        return false;
+    if (!gamepad || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS)) {
+        if (touch)
+            touch_to_pad(p);
+        return touch;
+    }
     p->two_sticks = true;
     p->lx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
     p->ly = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY);
@@ -189,19 +504,69 @@ bool plat_pad(plat_pad_t *p)
         p->buttons |= 1u << PAD_LT;
     if (SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > PAD_AXIS_MAX / 4)
         p->buttons |= 1u << PAD_RT;
+    if (touch)
+        touch_to_pad(p);
     return true;
+}
+
+/* The size the window opens at: 90% of the monitor's, with the monitor's
+   proportions (so it is 16:9 on a 16:9 screen), but never more than the
+   desktop's usable area. 960x720 where there is no desktop to ask about (the
+   consoles and the phones have no window, the browser sizes its canvas). */
+static void start_window_size(int *w, int *h)
+{
+    *w = SCREEN_W * 3;
+    *h = ASPECT_H * 3;
+#ifdef __EMSCRIPTEN__
+    *w = 960; /* web_fit_canvas() takes it from the page */
+    *h = 540;
+#endif
+#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(__PSP__) && \
+    !defined(__vita__) && !defined(__3DS__)
+    SDL_DisplayID d = SDL_GetPrimaryDisplay();
+    SDL_Rect full, usable;
+    if (!d || !SDL_GetDisplayBounds(d, &full) || full.w <= 0 || full.h <= 0)
+        return;
+    int ww = full.w * 9 / 10, hh = full.h * 9 / 10;
+    if (SDL_GetDisplayUsableBounds(d, &usable) && usable.w > 0 && usable.h > 0) {
+        if (ww > usable.w) {
+            hh = hh * usable.w / ww;
+            ww = usable.w;
+        }
+        if (hh > usable.h) {
+            ww = ww * usable.h / hh;
+            hh = usable.h;
+        }
+    }
+    if (ww >= SCREEN_W && hh >= ASPECT_H) {
+        *w = ww;
+        *h = hh;
+    }
+#endif
 }
 
 bool plat_init(const char *title)
 {
+    /* Fingers are the on-screen pad's, not a mouse. */
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+#ifdef __ANDROID__
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+    touch_seen = true; /* no keyboard to expect */
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("SDL_Init failed: %s", SDL_GetError());
         return false;
     }
 
-    if (!SDL_CreateWindowAndRenderer(title, SCREEN_W * 3, ASPECT_H * 3,
-                                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY,
-                                     &window, &renderer)) {
+    int win_w, win_h;
+    start_window_size(&win_w, &win_h);
+#ifdef __EMSCRIPTEN__
+    /* One canvas pixel per CSS pixel: web_fit_canvas() sizes it. */
+    const SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE;
+#else
+    const SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
+    if (!SDL_CreateWindowAndRenderer(title, win_w, win_h, win_flags, &window, &renderer)) {
         SDL_Log("Could not create window: %s", SDL_GetError());
         SDL_Quit();
         return false;
@@ -291,6 +656,9 @@ void plat_screen_size(int *w, int *h)
 
 void plat_set_vsync(bool on)
 {
+#ifdef __EMSCRIPTEN__
+    on = true; /* a browser draws with the screen, whatever the setting */
+#endif
     if (renderer)
         SDL_SetRenderVSync(renderer, on ? 1 : 0);
 }
@@ -327,14 +695,72 @@ void plat_shutdown(void)
     SDL_Quit();
 }
 
+#ifdef __ANDROID__
+/* The game's files are inside the app package, where fopen can't read them:
+   they are copied to the app's own storage, when they aren't there yet or
+   this is another version. */
+static void copy_asset(const char *name, const char *dir, bool force)
+{
+    char path[1024];
+    SDL_snprintf(path, sizeof path, "%s%s", dir, name);
+    SDL_IOStream *in = SDL_IOFromFile(name, "rb");
+    if (!in)
+        return;
+    SDL_PathInfo info;
+    Sint64 size = SDL_GetIOSize(in);
+    if (!force && SDL_GetPathInfo(path, &info) && info.size == (Uint64)size) {
+        SDL_CloseIO(in);
+        return;
+    }
+    SDL_IOStream *out = SDL_IOFromFile(path, "wb");
+    static char buf[1 << 16];
+    size_t got;
+    while (out && (got = SDL_ReadIO(in, buf, sizeof buf)) > 0)
+        SDL_WriteIO(out, buf, got);
+    if (out)
+        SDL_CloseIO(out);
+    SDL_CloseIO(in);
+}
+#endif
+
 const char *plat_base_dir(void)
 {
+#ifdef __ANDROID__
+    static char dir[512];
+    if (!dir[0]) {
+        const char *internal = SDL_GetAndroidInternalStoragePath();
+        SDL_snprintf(dir, sizeof dir, "%s/", internal ? internal : ".");
+        /* A new version of the app brings its files again. */
+        char stamp[1024];
+        SDL_snprintf(stamp, sizeof stamp, "%sversion.txt", dir);
+        char old[64] = "";
+        SDL_IOStream *f = SDL_IOFromFile(stamp, "rb");
+        if (f) {
+            SDL_ReadIO(f, old, sizeof old - 1);
+            SDL_CloseIO(f);
+        }
+        bool force = SDL_strcmp(old, FJ_VERSION " " __DATE__) != 0;
+        copy_asset("DATA.PAK", dir, force);
+        copy_asset("TIMGM6MB.SF2", dir, force);
+        if (force && (f = SDL_IOFromFile(stamp, "wb")) != NULL) {
+            SDL_WriteIO(f, FJ_VERSION " " __DATE__, SDL_strlen(FJ_VERSION " " __DATE__));
+            SDL_CloseIO(f);
+        }
+    }
+    return dir;
+#elif defined(__3DS__)
+    return "sdmc:/3ds/fjones/"; /* SDL says romfs:/, where nothing of ours is */
+#else
     const char *dir = SDL_GetBasePath();
     return dir ? dir : "";
+#endif
 }
 
 const char *plat_save_dir(void)
 {
+#ifdef __EMSCRIPTEN__
+    return "/save/"; /* kept in the browser's storage: see web/pre.js */
+#endif
     static char dir[512];
     if (!dir[0]) {
         char *pref = SDL_GetPrefPath(NULL, "Frankie Jones 3D");
@@ -364,8 +790,13 @@ void plat_error(const char *message)
 
 void plat_goodbye(const char *thanks, const char *credits)
 {
-    (void)thanks; /* the window just closes */
     (void)credits;
+#ifdef __EMSCRIPTEN__
+    /* There is no window to close: the page says so. */
+    EM_ASM({ Module.fjQuit(UTF8ToString($0)); }, thanks);
+#else
+    (void)thanks; /* the window just closes */
+#endif
 }
 
 int plat_fullscreen(void)
@@ -384,8 +815,50 @@ static void toggle_fullscreen(void)
     plat_set_fullscreen(!plat_fullscreen());
 }
 
+#ifdef __EMSCRIPTEN__
+/* The canvas is stretched over the whole page by the page's CSS, so what is
+   drawn has to have the page's proportions or it comes out squashed. It is
+   drawn at the page's size, but never with more pixels than a budget
+   (960x540, about 800x600, unless the page's ?res=WxH says otherwise): the
+   web has no assembly loops and its processor time is shared with the page.
+   The browser scales the picture up to the page. */
+static void web_fit_canvas(void)
+{
+    int cw = EM_ASM_INT({ return Module.canvas.clientWidth; });
+    int ch = EM_ASM_INT({ return Module.canvas.clientHeight; });
+    int budget = EM_ASM_INT({ return Module.fjPixels || 518400; });
+    if (cw < 16 || ch < 16 || !window)
+        return;
+    int w = cw, h = ch;
+    if ((double)cw * ch > budget) {
+        double k = SDL_sqrt((double)budget / ((double)cw * ch));
+        w = (int)(cw * k);
+        h = (int)(ch * k);
+    }
+    w &= ~3;
+    if (w < SCREEN_W)
+        w = SCREEN_W;
+    if (h < SCREEN_H)
+        h = SCREEN_H;
+    int now_w, now_h;
+    SDL_GetWindowSize(window, &now_w, &now_h);
+    if (w != now_w || h != now_h)
+        SDL_SetWindowSize(window, w, h);
+}
+#endif
+
 void plat_poll(void)
 {
+#ifdef __EMSCRIPTEN__
+    /* Saved games and settings are written in memory; now and then they are
+       copied to the browser's storage. */
+    static uint64_t synced;
+    if (SDL_GetTicks() - synced > 2000) {
+        synced = SDL_GetTicks();
+        EM_ASM({ Module.fjSync(); });
+    }
+    web_fit_canvas();
+#endif
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
         switch (ev.type) {
@@ -425,8 +898,24 @@ void plat_poll(void)
             SDL_Gamepad *used = SDL_GetGamepadFromID(ev.gbutton.which);
             if (used)
                 gamepad = used;
+#ifndef __ANDROID__
+            touch_seen = false;
+#endif
             break;
         }
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
+            if (ev.tfinger.touchID == SDL_MOUSE_TOUCHID || ev.tfinger.touchID == SDL_PEN_TOUCHID)
+                break;
+            if (ev.type == SDL_EVENT_FINGER_DOWN)
+                finger_down(&ev.tfinger);
+            else if (ev.type == SDL_EVENT_FINGER_MOTION)
+                finger_moved(&ev.tfinger);
+            else
+                finger_up(&ev.tfinger);
+            break;
         case SDL_EVENT_MOUSE_WHEEL:
             if (mouse_captured)
                 mouse_wheel += ev.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -ev.wheel.y
@@ -449,6 +938,10 @@ void plat_poll(void)
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
+#ifndef __ANDROID__
+            if (ev.key.down && ev.key.scancode != SDL_SCANCODE_AC_BACK)
+                touch_seen = false; /* a keyboard is in use */
+#endif
             if (ev.key.down && !ev.key.repeat &&
                 (ev.key.scancode == SDL_SCANCODE_F11 ||
                  (ev.key.scancode == SDL_SCANCODE_RETURN && (ev.key.mod & SDL_KMOD_ALT)))) {
@@ -559,6 +1052,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
                            (float)(w * k), (float)(disp_h * k) };
     }
     SDL_RenderTexture(renderer, src, NULL, &dst);
+    draw_touch_controls();
     SDL_RenderPresent(renderer);
 }
 

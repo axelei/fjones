@@ -16,9 +16,90 @@
 /* Lets SDL provide the real entry point where needed (WinMain on Windows). */
 #include <SDL3/SDL_main.h>
 #endif
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 /* Never simulate more than this many ticks per frame after a stall. */
 #define MAX_CATCH_UP_TICKS 10
+
+/* One turn of the main loop; false when the game is to end. */
+static bool run_frame(void)
+{
+    /* Fixed timestep: `acc` counts elapsed time in 1/(1000*GAME_TICK_HZ) s
+       units so ticks stay exact without floating point. */
+    static bool started;
+    static uint32_t prev, acc;
+    static uint32_t next_us; /* with a frame cap, when the next frame is due */
+    static bool running = true;
+    if (!started) {
+        started = true;
+        prev = plat_ticks_ms();
+        next_us = prev * 1000u;
+    }
+    if (!running || plat_quit_requested())
+        return false;
+
+#ifndef __EMSCRIPTEN__ /* a browser paces the frames itself */
+    if (settings.fps_cap > 0) {
+        uint32_t step = 1000000u / (uint32_t)settings.fps_cap;
+        while ((int32_t)(next_us - plat_ticks_ms() * 1000u) > 0)
+            plat_sleep_ms(1);
+        /* Keep the rhythm, unless it has fallen well behind. */
+        uint32_t now_us = plat_ticks_ms() * 1000u;
+        next_us = (int32_t)(now_us - next_us) < (int32_t)step ? next_us + step : now_us + step;
+    }
+#endif
+    plat_poll();
+
+    uint32_t now = plat_ticks_ms();
+    acc += (now - prev) * GAME_TICK_HZ;
+    prev = now;
+    if (acc > MAX_CATCH_UP_TICKS * 1000)
+        acc = MAX_CATCH_UP_TICKS * 1000;
+
+    while (running && acc >= 1000) {
+        running = game_update();
+        acc -= 1000;
+    }
+
+    game_draw();
+    plat_present(gfx_framebuffer, gfx_width, gfx_height);
+    return true;
+}
+
+/* Everything after the last frame; main's result. */
+static int finish(void)
+{
+    plat_shutdown();
+    const char *err = game_error();
+    if (err) {
+        plat_error(err);
+    } else {
+        char credits[96];
+        snprintf(credits, sizeof credits, T(TXT_TITLE_VERSION), FJ_VERSION);
+#ifdef FJ_BEST_EFFORT
+        size_t n = strlen(credits);
+        snprintf(credits + n, sizeof credits - n, " (386)");
+        plat_goodbye(T(TXT_TITLE_386), credits);
+#else
+        plat_goodbye(T(TXT_BYE_THANKS), credits);
+#endif
+    }
+    game_shutdown();
+    pak_close();
+    return err ? 1 : 0;
+}
+
+#ifdef __EMSCRIPTEN__
+static void web_frame(void)
+{
+    if (!run_frame()) {
+        emscripten_cancel_main_loop();
+        finish();
+    }
+}
+#endif
 
 int main(int argc, char *argv[])
 {
@@ -137,56 +218,13 @@ int main(int argc, char *argv[])
         return 0;
     }
 
-    /* Fixed timestep: `acc` counts elapsed time in 1/(1000*GAME_TICK_HZ) s
-       units so ticks stay exact without floating point. */
-    uint32_t prev = plat_ticks_ms();
-    uint32_t acc = 0;
-    bool running = true;
-    uint32_t next_us = plat_ticks_ms() * 1000u; /* with a frame cap, when the
-                                                    next frame is due */
-
-    while (running && !plat_quit_requested()) {
-        if (settings.fps_cap > 0) {
-            uint32_t step = 1000000u / (uint32_t)settings.fps_cap;
-            while ((int32_t)(next_us - plat_ticks_ms() * 1000u) > 0)
-                plat_sleep_ms(1);
-            /* Keep the rhythm, unless it has fallen well behind. */
-            uint32_t now_us = plat_ticks_ms() * 1000u;
-            next_us = (int32_t)(now_us - next_us) < (int32_t)step ? next_us + step : now_us + step;
-        }
-        plat_poll();
-
-        uint32_t now = plat_ticks_ms();
-        acc += (now - prev) * GAME_TICK_HZ;
-        prev = now;
-        if (acc > MAX_CATCH_UP_TICKS * 1000)
-            acc = MAX_CATCH_UP_TICKS * 1000;
-
-        while (running && acc >= 1000) {
-            running = game_update();
-            acc -= 1000;
-        }
-
-        game_draw();
-        plat_present(gfx_framebuffer, gfx_width, gfx_height);
-    }
-
-    plat_shutdown();
-    err = game_error();
-    if (err) {
-        plat_error(err);
-    } else {
-        char credits[96];
-        snprintf(credits, sizeof credits, T(TXT_TITLE_VERSION), FJ_VERSION);
-#ifdef FJ_BEST_EFFORT
-        size_t n = strlen(credits);
-        snprintf(credits + n, sizeof credits - n, " (386)");
-        plat_goodbye(T(TXT_TITLE_386), credits);
+#ifdef __EMSCRIPTEN__
+    /* The browser calls for each frame; this doesn't return. */
+    emscripten_set_main_loop(web_frame, 0, 1);
+    return 0;
 #else
-        plat_goodbye(T(TXT_BYE_THANKS), credits);
+    while (run_frame())
+        ;
+    return finish();
 #endif
-    }
-    game_shutdown();
-    pak_close();
-    return err ? 1 : 0;
 }

@@ -208,6 +208,7 @@ after 320x200's.
 | 320x240    | VGA Mode X (square pixels), always | always |
 | 640x400, 640x480, 800x600 | on a Pentium or better only: VESA (VBE 2.0) 8-bit modes the card reports, if it has the memory | if the screen can show them 1:1 |
 | Adaptive   | - | the whole window or screen, at its size |
+| 480x272    | - | the Vita's choice (half its screen); the PSP's screen is this size |
 
 Only the modes found to work on the machine are listed. The 3D view fills
 the screen at the chosen resolution (always a 90-degree field of view; the
@@ -215,8 +216,17 @@ picture is not corrected for aspect). Menus, the status bar and the weapon
 are drawn for a 320x200 page and scaled up by **HUD scaling**:
 
 - **None**: 1:1, small in the middle of a large screen.
-- **Integer**: by the largest whole number that fits; crisp (the default).
+- **Integer**: by the largest whole number that fits; crisp.
 - **Exact**: by as much as fits; bigger, with uneven pixels.
+
+What a platform starts with (`src/profile.c`; the saved settings change it):
+
+| Platform | Resolution | Detail / amount | HUD scaling | Sound |
+|---|---|---|---|---|
+| DOS | 320x200 | high / normal | integer | 11025 Hz, 4 channels |
+| PSP, 3DS | the screen's own (480x272, 400x240) | high / high | integer | 22050 Hz, 8 channels |
+| Vita | 480x272, shown at twice the size | high / high | integer | 44100 Hz, 16 channels |
+| Windows, Linux, macOS, BSD, web, Android | adaptive (the window's size) | high / high | exact | 44100 Hz, 16 channels |
 
 The status bar sits centred at the bottom, its sides filled in. On Windows,
 Linux and macOS the fixed resolutions are shown at the largest whole
@@ -262,8 +272,9 @@ AUTO takes the first one found, in this order:
 
 | System | Devices |
 |---|---|
-| Windows | Windows MIDI (the system synth, normally the Microsoft GS Wavetable Synth), SoundFont |
-| Linux, macOS | SoundFont |
+| Windows | Windows MIDI (the system synth, normally the Microsoft GS Wavetable Synth), SoundFont, OPL3, OPL2 |
+| Linux, macOS, BSD, Android | SoundFont, OPL3, OPL2 |
+| Web | SoundFont, OPL3, OPL2 |
 | DOS | AWE32/AWE64, OPL3, OPL2; MPU-401 only when picked |
 
 - **SoundFont**: [TinySoundFont](https://github.com/schellingb/TinySoundFont)
@@ -276,7 +287,14 @@ AUTO takes the first one found, in this order:
   `tools/build_awe_bank.py` (run it after changing the songs' instruments).
   Uploading takes about a second on a 486.
 - **OPL3 / OPL2** (AdLib, Sound Blaster, ...): FM with the DMXOPL instrument
-  bank (`music/genmidi.op2`), 18 or 9 voices.
+  bank (`music/genmidi.op2`), 18 or 9 voices. The player (`src/opl_synth.c`)
+  only writes the chip's registers, so on DOS it drives the sound card, and
+  everywhere else emulated chips: [emu8950](https://github.com/digital-sound-antiques/emu8950),
+  one for OPL2 and two (with the OPL3's left/right panning) for OPL3; the
+  bank only uses what the OPL2 has, so nothing is lost, and emu8950 is far
+  lighter than an exact OPL3 emulation. They need no sample bank (a few KB of instruments instead of the 6 MB
+  SoundFont) and little processor, which makes them the music for
+  handhelds; the sound is the AdLib one.
 - **MPU-401**: MIDI to an external or daughterboard synth (Sound Canvas,
   Wave Blaster, ...) in UART mode.
 
@@ -394,7 +412,7 @@ src/
                   first-person weapon, messages
   platform.h      the host interface: input, timing, palette, present
   platform/
-    plat_sdl3.c   Windows, Linux, macOS (SDL3)
+    plat_sdl3.c   Windows, Linux, the BSDs, macOS, web, Android, PSP, Vita, 3DS (SDL3)
     plat_dos.c    MS-DOS (DJGPP): VGA mode 13h, INT 9 keyboard, uclock timer
     mus_*.c       music devices (SoundFont, Windows MIDI; AWE32, OPL, MPU-401)
     snd_*.c       sound output (SDL; Sound Blaster)
@@ -1343,6 +1361,64 @@ SDL3 needs the usual X11/Wayland/audio development packages; see
 | DOS, 486DX | `cmake --preset dos-486dx` | `cmake --build --preset dos-486dx-release` | `build/dos-486dx/Release/FJONES.exe` + `CWSDPMI.EXE` |
 | DOS, Pentium | `cmake --preset dos-pentium` | `cmake --build --preset dos-pentium-release` | `build/dos-pentium/Release/FJONES.exe` + `CWSDPMI.EXE` |
 | DOS, 386 (best effort) | `cmake --preset dos-386` | `cmake --build --preset dos-386-release` | `build/dos-386/Release/FJONES.exe` + `CWSDPMI.EXE` |
+| FreeBSD, OpenBSD, NetBSD | `cmake --preset freebsd` (`openbsd`, `netbsd`) | `cmake --build --preset freebsd-release` | `build/freebsd/Release/fjones` |
+| Web (browser) | `emcmake cmake -S . -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release` | `cmake --build build/web` | `build/web/fjones.html` (+ `.js`, `.wasm`, `.data`) |
+| Android | | `python scripts/build-android.py` | `dist/fjones-<ver>-android.apk` |
+| PS Vita (vitasdk) | `cmake -S . -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake` | `cmake --build build/vita` | `build/vita/fjones.vpk` |
+| PSP (pspdev) | `cmake -S . -B build/psp -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PSPDEV/psp/share/pspdev.cmake` | `cmake --build build/psp` | `build/psp/EBOOT.PBP` + `DATA.PAK` |
+| Nintendo 3DS (devkitPro) | `cmake -S . -B build/3ds -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake` | `cmake --build build/3ds` | `build/3ds/fjones.3dsx` + `DATA.PAK` |
+
+The same SDL3 backend serves every one of them except DOS. The **BSDs** and
+**ARM Linux** (Raspberry Pi, Steam Deck-like handhelds) need nothing special:
+install SDL3's development packages and use the Linux or BSD preset.
+
+The **web** build needs the Emscripten SDK (`emcmake` on the `PATH`). Serve the
+files from any web server (`python -m http.server` will do) and open
+`fjones.html`; `?lang=es` picks the language. Saved games and settings are
+kept in the browser's storage, and the game's files travel in `fjones.data`.
+The picture is drawn at the page's proportions with at most 960x540 pixels
+(about 800x600) and scaled to the page; `?res=1280x720` allows more. A browser
+would use some keys for itself, so the page keeps them (arrows, Space, Tab,
+the function keys, Alt) and the cover page lists the keys, in the browser's
+language (English or Spanish): fire is the mouse, Ctrl or F, and strafing is
+Alt or C, because Ctrl+W closes the tab and Alt opens the browser's menu
+(the page can't stop Ctrl+W, Ctrl+T and Ctrl+N, so F is the safer fire key).
+Keys a browser takes have a letter instead: the menu is Esc, F10 or the key under Esc (`),
+the map Tab or M, quick save F6 or K, quick load F9 or L, detail F5 or H, frame
+rate F12 or G. When the browser takes the mouse back with Esc, the game opens its menu.
+
+The **Android** app is plain native code: CMake and the NDK build it, SDL's
+Java files are compiled with `javac` and `d8`, and `aapt2`, `zipalign` and
+`apksigner` pack and sign it, with no Gradle (see the top of
+`scripts/build-android.py` for what it needs). It runs in landscape and draws
+an on-screen gamepad: touch the left half to get a stick, drag the right half
+to look, and use the buttons for fire, use, weapons, map and menu (they press
+the gamepad's own buttons, so the bindings apply). In menus the screen shows a
+D-pad and OK / Back. The same controls appear on any touch screen, and go
+away when a key or a gamepad is used. The Back button is Esc.
+
+The **handhelds** (PSP, Vita, 3DS) are built from the same sources with their
+toolchains' own SDL3 (the 3DS one is built from source). They play the music
+with the FM emulation (see Music), as there is no room for the SoundFont. The
+PSP's `EBOOT.PBP` and `DATA.PAK` go in `ms0:/PSP/GAME/fjones/`, the 3DS's
+`fjones.3dsx` and `DATA.PAK` in `sdmc:/3ds/fjones/`; the Vita's VPK installs
+with VitaShell and carries its data. These three builds compile and link but
+have not been run on a console or an emulator.
+
+DATA.PAK does not depend on the platform, so it is built once and kept in
+`build/pakcache/` (or `$FJ_PAK_CACHE`), keyed by a hash of `data/` and the
+tools: every other build directory or platform reuses it. The packing itself
+runs on all the processors. The package scripts go further and make it the
+first step: `scripts/package.cmake` builds `build/pak/DATA.PAK` once and every
+platform's build copies that file (set `FJ_PAK` to a DATA.PAK to do the same by
+hand); the CI does it too, with a first job that builds and caches the pack and
+the others downloading it.
+
+`scripts/package.cmd` / `package.sh` (all of `all`) builds every package this
+machine can: Windows, the three DOS builds, and, with their toolchains, web,
+PSP, Vita, 3DS and Android; on Windows, Linux and the Linux-only toolchains
+are built in WSL (`scripts/package-wsl.sh`). A platform that fails (no NDK, a
+missing library) is skipped, and the summary at the end says which.
 
 ### The 386 build
 
@@ -1475,6 +1551,8 @@ build gains on real hardware.
   free to redistribute unmodified with programs.
 - [TinySoundFont](https://github.com/schellingb/TinySoundFont) by Bernhard
   Schelling — MIT (`src/third_party/`).
+- [emu8950](https://github.com/digital-sound-antiques/emu8950) by Mitsutaka
+  Okazaki — MIT (`src/third_party/`).
 - [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) by
   its contributors — zlib (`controllers/`).
 - TimGM6mb SoundFont by Tim Brechbill — GPL v2 (`soundfont/`). The AWE32

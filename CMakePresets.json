@@ -21,6 +21,24 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
     },
     {
+      "name": "freebsd",
+      "displayName": "FreeBSD (SDL3)",
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "FreeBSD" }
+    },
+    {
+      "name": "openbsd",
+      "displayName": "OpenBSD (SDL3)",
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "OpenBSD" }
+    },
+    {
+      "name": "netbsd",
+      "displayName": "NetBSD (SDL3)",
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "NetBSD" }
+    },
+    {
       "name": "macos",
       "displayName": "macOS (SDL3)",
       "inherits": "base",
@@ -52,6 +70,12 @@
     { "name": "windows-release", "configurePreset": "windows", "configuration": "Release" },
     { "name": "linux-debug",     "configurePreset": "linux",   "configuration": "Debug" },
     { "name": "linux-release",   "configurePreset": "linux",   "configuration": "Release" },
+    { "name": "freebsd-debug",   "configurePreset": "freebsd", "configuration": "Debug" },
+    { "name": "freebsd-release", "configurePreset": "freebsd", "configuration": "Release" },
+    { "name": "openbsd-debug",   "configurePreset": "openbsd", "configuration": "Debug" },
+    { "name": "openbsd-release", "configurePreset": "openbsd", "configuration": "Release" },
+    { "name": "netbsd-debug",    "configurePreset": "netbsd",  "configuration": "Debug" },
+    { "name": "netbsd-release",  "configurePreset": "netbsd",  "configuration": "Release" },
     { "name": "macos-debug",     "configurePreset": "macos",   "configuration": "Debug" },
     { "name": "macos-release",   "configurePreset": "macos",   "configuration": "Release" },
     { "name": "dos-486dx-debug",   "configurePreset": "dos-486dx",   "configuration": "Debug" },

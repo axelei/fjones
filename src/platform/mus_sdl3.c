@@ -7,12 +7,21 @@
  *   MUS_SOUNDFONT  TinySoundFont rendering TIMGM6MB.SF2 (next to the
  *                  program) into an SDL audio stream; the song advances
  *                  inside the audio callback, so timing is sample-exact.
+ *   MUS_OPL3       emulated FM chips (emu8950): two for the 18 voices and
+ *   MUS_OPL2       the stereo of an OPL3, one for the 9 voices and mono of
+ *                  an OPL2. The songs play with the DMXOPL instruments, as
+ *                  on DOS, which only use what the OPL2 has. They need next
+ *                  to nothing in memory and little processor, so they are
+ *                  what the handhelds use.
  */
 
 #include <SDL3/SDL.h>
+#include <stdio.h>
 
 #include "music.h"
+#include "opl_synth.h"
 #include "platform.h"
+#include "third_party/emu8950.h"
 
 #define TSF_IMPLEMENTATION
 #include "third_party/tsf.h"
@@ -114,6 +123,112 @@ static void soundfont_send(uint8_t status, uint8_t d1, uint8_t d2)
     }
 }
 
+/* --- Emulated FM chips ---------------------------------------------------------------- */
+
+#define OPL_RATE  49716 /* what the chips run at; SDL converts it for the device */
+#define OPL_CLOCK 3579545
+/* emu8950 is quiet; with two chips adding up, half the lift does. */
+#define OPL_GAIN(stereo) ((stereo) ? 2 : 4)
+
+static OPL *emu[2]; /* the second is the OPL3's upper nine voices */
+static bool fm_stereo;
+static SDL_AudioStream *fm_stream;
+static uint64_t fm_frac_us;
+
+static void fm_write(unsigned reg, uint8_t val)
+{
+    OPL *chip = emu[(reg >> 8) & 1];
+    unsigned r = reg & 0xFF;
+    if (r >= 0xC0 && r <= 0xC8 && fm_stereo) {
+        /* The OPL3's output selection: bit 4 left, bit 5 right. */
+        OPL_setPan(chip, r - 0xC0, (uint8_t)(((val >> 4) & 1) << 1 | ((val >> 5) & 1)));
+    }
+    if (reg == 0x105)
+        return; /* the OPL3 mode switch has no meaning here */
+    OPL_writeReg(chip, r, val);
+    /* The global registers (waveform select, rhythm) are one set on the
+       OPL3, so both chips get them. */
+    if (fm_stereo && reg < 0x100 && (r == 0x01 || r == 0x08 || r == 0xBD))
+        OPL_writeReg(emu[1], r, val);
+}
+
+static void SDLCALL fm_callback(void *userdata, SDL_AudioStream *s, int additional, int total)
+{
+    (void)userdata;
+    (void)total;
+    int16_t buf[BLOCK * 2];
+    int frames = additional / (int)sizeof buf[0] / 2;
+    while (frames > 0) {
+        int n = frames < BLOCK ? frames : BLOCK;
+        /* Under the stream's lock, which is the music lock. */
+        fm_frac_us += (uint64_t)n * 1000000u;
+        music_advance((uint32_t)(fm_frac_us / OPL_RATE));
+        fm_frac_us %= OPL_RATE;
+        for (int i = 0; i < n; i++) {
+            int32_t a[2], b[2];
+            OPL_calcStereo(emu[0], a);
+            if (fm_stereo) {
+                OPL_calcStereo(emu[1], b);
+                a[0] += b[0];
+                a[1] += b[1];
+            }
+            a[0] *= OPL_GAIN(fm_stereo);
+            a[1] *= OPL_GAIN(fm_stereo);
+            buf[2 * i] = (int16_t)(a[0] > 32767 ? 32767 : a[0] < -32768 ? -32768 : a[0]);
+            buf[2 * i + 1] = (int16_t)(a[1] > 32767 ? 32767 : a[1] < -32768 ? -32768 : a[1]);
+        }
+        SDL_PutAudioStreamData(s, buf, n * 2 * (int)sizeof buf[0]);
+        frames -= n;
+    }
+}
+
+static void close_chips(void)
+{
+    for (int i = 0; i < 2; i++) {
+        if (emu[i])
+            OPL_delete(emu[i]);
+        emu[i] = NULL;
+    }
+}
+
+static bool open_fm(bool stereo)
+{
+    if (!opl_synth_load())
+        return false;
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
+        return false;
+    fm_stereo = stereo;
+    for (int i = 0; i < (stereo ? 2 : 1); i++) {
+        emu[i] = OPL_new(OPL_CLOCK, OPL_RATE);
+        if (!emu[i]) {
+            close_chips();
+            SDL_QuitSubSystem(SDL_INIT_AUDIO);
+            return false;
+        }
+        OPL_setChipType(emu[i], 2); /* YM3812, the OPL2 */
+        OPL_reset(emu[i]);
+    }
+    opl_synth_start(stereo, fm_write);
+    SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, OPL_RATE };
+    fm_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, fm_callback, NULL);
+    if (!fm_stream) {
+        close_chips();
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
+        return false;
+    }
+    fm_frac_us = 0;
+    SDL_ResumeAudioStreamDevice(fm_stream);
+    return true;
+}
+
+static void close_fm(void)
+{
+    SDL_DestroyAudioStream(fm_stream);
+    fm_stream = NULL;
+    SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    close_chips();
+}
+
 /* --- Windows MIDI -------------------------------------------------------------------- */
 
 #ifdef _WIN32
@@ -177,6 +292,8 @@ bool plat_music_available(int d)
     if (d == MUS_MIDI)
         return midiOutGetNumDevs() > 0;
 #endif
+    if (d == MUS_OPL3 || d == MUS_OPL2)
+        return opl_synth_load();
     if (d == MUS_SOUNDFONT) {
         char path[1024];
         SDL_snprintf(path, sizeof path, "%s%s", plat_base_dir(), SOUNDFONT);
@@ -195,6 +312,8 @@ bool plat_music_open(int d)
 #endif
     if (d == MUS_SOUNDFONT)
         ok = open_soundfont();
+    if (d == MUS_OPL3 || d == MUS_OPL2)
+        ok = open_fm(d == MUS_OPL3);
     device = ok ? d : MUS_NONE;
     return ok;
 }
@@ -207,6 +326,8 @@ void plat_music_close(void)
 #endif
     if (device == MUS_SOUNDFONT)
         close_soundfont();
+    if (device == MUS_OPL3 || device == MUS_OPL2)
+        close_fm();
     device = MUS_NONE;
 }
 
@@ -218,6 +339,8 @@ void plat_music_lock(void)
 #endif
     if (device == MUS_SOUNDFONT)
         SDL_LockAudioStream(stream);
+    if (device == MUS_OPL3 || device == MUS_OPL2)
+        SDL_LockAudioStream(fm_stream);
 }
 
 void plat_music_unlock(void)
@@ -228,6 +351,8 @@ void plat_music_unlock(void)
 #endif
     if (device == MUS_SOUNDFONT)
         SDL_UnlockAudioStream(stream);
+    if (device == MUS_OPL3 || device == MUS_OPL2)
+        SDL_UnlockAudioStream(fm_stream);
 }
 
 void plat_music_send(uint8_t status, uint8_t d1, uint8_t d2)
@@ -240,6 +365,8 @@ void plat_music_send(uint8_t status, uint8_t d1, uint8_t d2)
 #endif
     if (device == MUS_SOUNDFONT)
         soundfont_send(status, d1, d2);
+    if (device == MUS_OPL3 || device == MUS_OPL2)
+        opl_synth_send(status, d1, d2);
 }
 
 void plat_music_lock_memory(const void *p, size_t size)

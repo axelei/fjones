@@ -1,5 +1,10 @@
 # Packs a data directory into DATA.PAK with tools/mkpak.py and places it
 # next to the executable (in Contents/Resources of a macOS app bundle).
+#
+# The pack is the same on every platform, so it can be made once and shared:
+# if the environment variable FJ_PAK names a DATA.PAK (a path, relative to
+# the source folder if not absolute), that file is copied instead of packing
+# again. scripts/package.cmake and the CI make it the first step.
 
 # Where the game looks for its data files: SDL_GetBasePath() is the
 # executable's directory, or the bundle's Resources on macOS.
@@ -21,13 +26,31 @@ function(fj_add_data_pak target data_dir)
     file(GLOB tool_files CONFIGURE_DEPENDS "${FJ_TOOLS_DIR}/*.py")
     set(pak "${CMAKE_BINARY_DIR}/DATA.PAK")
 
-    add_custom_command(
-        OUTPUT "${pak}"
-        COMMAND Python3::Interpreter "${FJ_MKPAK}" build "${pak}" "${data_dir}"
-        DEPENDS ${tool_files} ${data_files}
-        COMMENT "Packing DATA.PAK"
-        VERBATIM
-    )
+    set(shared "")
+    if(NOT "$ENV{FJ_PAK}" STREQUAL "")
+        file(REAL_PATH "$ENV{FJ_PAK}" shared BASE_DIRECTORY "${CMAKE_SOURCE_DIR}")
+        if(NOT EXISTS "${shared}")
+            message(FATAL_ERROR "FJ_PAK is set to ${shared}, which does not exist")
+        endif()
+    endif()
+    if(shared)
+        message(STATUS "Using the DATA.PAK made before: ${shared}")
+        add_custom_command(
+            OUTPUT "${pak}"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${shared}" "${pak}"
+            DEPENDS "${shared}"
+            COMMENT "Using the shared DATA.PAK"
+            VERBATIM
+        )
+    else()
+        add_custom_command(
+            OUTPUT "${pak}"
+            COMMAND Python3::Interpreter "${FJ_MKPAK}" build "${pak}" "${data_dir}"
+            DEPENDS ${tool_files} ${data_files}
+            COMMENT "Packing DATA.PAK"
+            VERBATIM
+        )
+    endif()
 
     # A separate target (rather than POST_BUILD) so data-only changes still
     # reach the executable's directory without relinking.

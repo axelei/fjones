@@ -4,8 +4,21 @@ include(FetchContent)
 
 set(FJ_SDL3_VERSION 3.4.20)
 
-set(SDL_SHARED OFF CACHE BOOL "" FORCE)
-set(SDL_STATIC ON CACHE BOOL "" FORCE)
+if(PSP OR VITA)
+    # The console toolchains (pspdev, vitasdk) bring their own SDL3, built
+    # for the machine.
+    find_package(SDL3 REQUIRED CONFIG)
+    return()
+endif()
+
+if(ANDROID)
+    # The Java side loads libSDL3.so itself.
+    set(SDL_SHARED ON CACHE BOOL "" FORCE)
+    set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+else()
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+endif()
 set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
 set(SDL_TESTS OFF CACHE BOOL "" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)

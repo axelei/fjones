@@ -74,8 +74,12 @@ Usage:
     mkpak.py list PAK
 """
 
+import concurrent.futures
+import hashlib
 import json
+import os
 import re
+import shutil
 import struct
 import sys
 import zlib
@@ -677,21 +681,103 @@ def collect(data_dir):
     return dict(sorted(files.items()))
 
 
+_worker_ctx = {}
+
+
+def _convert(job):
+    """Converts one file in a worker process; (blob, None), or (None,
+    message) where a converter gave up."""
+    path, convert, data_dir = job
+    ctx = _worker_ctx.get(data_dir)
+    if ctx is None:
+        ctx = _worker_ctx[data_dir] = Context(data_dir)
+    try:
+        return convert(path, ctx), None
+    except SystemExit as e:
+        return None, str(e.code)
+
+
+def convert_all(files, data_dir):
+    """The packed contents of every entry, in order. The conversions take
+    a while (they are plain Python), so they run on all the processors,
+    the slowest files first."""
+    todo = [(name, path, converter[1]) for name, (path, converter) in files.items() if converter]
+    todo.sort(key=lambda t: -sum(f.stat().st_size for f in
+                                 (t[1].iterdir() if t[1].is_dir() else [t[1]])))
+    blobs = {}
+    jobs = len(todo) > 8 and (os.cpu_count() or 1) > 1
+    if jobs:
+        with concurrent.futures.ProcessPoolExecutor() as pool:
+            results = pool.map(_convert, [(p, c, data_dir) for _, p, c in todo], chunksize=1)
+            for (name, _, _), (blob, error) in zip(todo, results):
+                if error is not None:
+                    fail(error)
+                blobs[name] = blob
+    else:
+        ctx = Context(data_dir)
+        for name, path, convert in todo:
+            blobs[name] = convert(path, ctx)
+    for name, (path, converter) in files.items():
+        if not converter:
+            blobs[name] = path.read_bytes()
+    return [blobs[name] for name in files]
+
+
+KEEP_CACHED = 3 # packs kept in the cache, the newest
+
+
+def inputs_hash(data_dir):
+    """What the pack is made from: the data files, and the tools that
+    convert them."""
+    h = hashlib.sha256()
+    h.update(f"{MAGIC!r} {VERSION}".encode())
+    for base in (data_dir, Path(__file__).parent):
+        for path in sorted(p for p in base.rglob("*") if p.is_file() and "__pycache__" not in p.parts
+                           and (base == data_dir or p.suffix == ".py")):
+            h.update(path.relative_to(base).as_posix().encode() + b"\0")
+            h.update(hashlib.sha256(path.read_bytes()).digest())
+    return h.hexdigest()[:24]
+
+
+def cache_dir():
+    """Where finished packs are kept, so that every build of the same data
+    (any platform, any build directory) reuses one: $FJ_PAK_CACHE, or
+    build/pakcache in the source tree."""
+    env = os.environ.get("FJ_PAK_CACHE")
+    return Path(env) if env else Path(__file__).resolve().parent.parent / "build" / "pakcache"
+
+
 def build(output, data_dir):
+    cached = cache_dir() / f"{inputs_hash(data_dir)}.pak"
+    if cached.is_file():
+        shutil.copyfile(cached, output)
+        print(f"mkpak: {output.name}: from the cache ({cached.name})")
+        return
+    build_new(output, data_dir)
+    try:
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cached.with_name(cached.name + f".{os.getpid()}.tmp")
+        shutil.copyfile(output, tmp)
+        tmp.replace(cached)
+        for old in sorted(cached.parent.glob("*.pak"), key=lambda p: p.stat().st_mtime)[:-KEEP_CACHED]:
+            old.unlink()
+    except OSError:
+        pass # a cache that can't be written is only slower
+
+
+def build_new(output, data_dir):
     files = collect(data_dir)
     for name in files:
         parts = name.split("/")
         if parts[0] == "lang" and len(parts) > 2 and "/".join(parts[2:]) not in files:
             fail(f"{files[name][0]} translates {'/'.join(parts[2:])}, which does not exist")
-    ctx = Context(data_dir)
     dir_offset = HEADER.size
     offset = dir_offset + ENTRY.size * len(files)
 
-    directory, blobs = [], []
-    for name, (path, converter) in files.items():
-        blob = converter[1](path, ctx) if converter else path.read_bytes()
+    directory = []
+    blobs = convert_all(files, data_dir)
+    for name, blob in zip(files, blobs):
         directory.append(ENTRY.pack(offset, len(blob), name.encode("ascii")))
-        blobs.append(blob)
         offset += len(blob)
 
     # Write to a temporary file first so a failed build never leaves a
