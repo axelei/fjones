@@ -21,6 +21,25 @@ find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
 set(FJ_TOOLS_DIR "${CMAKE_CURRENT_LIST_DIR}/../tools")
 set(FJ_MKPAK "${FJ_TOOLS_DIR}/mkpak.py")
 
+# Whose spoken lines go in (tools/mkpak.py --voices): "all", or a list such as
+# "es,fr". The texts and pictures of every language are always in, and English's
+# voices are the game's own. By default the modern platforms (Windows, Linux, macOS
+# and the BSDs) carry every language's voices and the others (DOS, web, Android, PSP,
+# Vita, 3DS), which are short of space or download time, Spanish's only. Set
+# -DFJ_VOICES=... (or the environment variable FJ_VOICES) to change it.
+set(FJ_VOICES "" CACHE STRING "Languages whose voices go into DATA.PAK: all, or a list (es,fr); empty is the platform's default")
+function(fj_default_voices out_var)
+    if(NOT FJ_VOICES STREQUAL "")
+        set(${out_var} "${FJ_VOICES}" PARENT_SCOPE)
+    elseif(NOT "$ENV{FJ_VOICES}" STREQUAL "")
+        set(${out_var} "$ENV{FJ_VOICES}" PARENT_SCOPE)
+    elseif(DJGPP OR EMSCRIPTEN OR ANDROID OR PSP OR VITA OR FJ_3DS)
+        set(${out_var} "es" PARENT_SCOPE)
+    else()
+        set(${out_var} "all" PARENT_SCOPE)
+    endif()
+endfunction()
+
 function(fj_add_data_pak target data_dir)
     file(GLOB_RECURSE data_files CONFIGURE_DEPENDS "${data_dir}/*")
     file(GLOB tool_files CONFIGURE_DEPENDS "${FJ_TOOLS_DIR}/*.py")
@@ -43,10 +62,15 @@ function(fj_add_data_pak target data_dir)
             VERBATIM
         )
     else()
+        fj_default_voices(voices)
+        message(STATUS "DATA.PAK voices: ${voices}")
+        # Changing the list rebuilds the pack.
+        set(voices_stamp "${CMAKE_BINARY_DIR}/voices.txt")
+        file(CONFIGURE OUTPUT "${voices_stamp}" CONTENT "${voices}\n" @ONLY)
         add_custom_command(
             OUTPUT "${pak}"
-            COMMAND Python3::Interpreter "${FJ_MKPAK}" build "${pak}" "${data_dir}"
-            DEPENDS ${tool_files} ${data_files}
+            COMMAND Python3::Interpreter "${FJ_MKPAK}" build "${pak}" "${data_dir}" --voices "${voices}"
+            DEPENDS ${tool_files} ${data_files} "${voices_stamp}"
             COMMENT "Packing DATA.PAK"
             VERBATIM
         )

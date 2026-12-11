@@ -32,15 +32,25 @@ jobs:
           path: build/pakcache
           key: pak-${{ hashFiles('data/**', 'tools/*.py') }}
 
+      # Two packs: the modern platforms (Windows, Linux, macOS, FreeBSD) carry the
+      # spoken lines of every language, the others (DOS, web, Android, PSP, Vita,
+      # 3DS) Spanish's only. The texts and pictures of every language are in both.
       - name: Build DATA.PAK
         run: |
-          mkdir -p pak
+          mkdir -p pak pak-small
           FJ_PAK_CACHE=build/pakcache python3 tools/mkpak.py build pak/DATA.PAK data
+          FJ_PAK_CACHE=build/pakcache python3 tools/mkpak.py build pak-small/DATA.PAK data --voices es
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: data-pak
           path: pak/DATA.PAK
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: data-pak-small
+          path: pak-small/DATA.PAK
           if-no-files-found: error
 
   package:
@@ -55,16 +65,16 @@ jobs:
           - { os: ubuntu-latest,  target: linux }
           - { os: ubuntu-24.04-arm, target: linux, name: linux-arm64 }
           - { os: macos-latest,   target: macos }
-          - { os: ubuntu-latest,  target: dos-486dx }
-          - { os: ubuntu-latest,  target: dos-pentium }
-          - { os: ubuntu-latest,  target: dos-386 }
+          - { os: ubuntu-latest,  target: dos-486dx, pak: data-pak-small }
+          - { os: ubuntu-latest,  target: dos-pentium, pak: data-pak-small }
+          - { os: ubuntu-latest,  target: dos-386, pak: data-pak-small }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: data-pak
+          name: ${{ matrix.pak || 'data-pak' }}
           path: pak
 
       - name: Install dependencies (Linux)
@@ -155,7 +165,7 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: data-pak
+          name: data-pak-small
           path: pak
 
       - name: Install dependencies
@@ -182,7 +192,7 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: data-pak
+          name: data-pak-small
           path: pak
 
       - name: Build the VPK
@@ -211,7 +221,7 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: data-pak
+          name: data-pak-small
           path: pak
 
       - name: Build the EBOOT
@@ -242,7 +252,7 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: data-pak
+          name: data-pak-small
           path: pak
 
       - name: Build the 3DSX
@@ -300,7 +310,7 @@ jobs:
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: data-pak
+          name: data-pak-small
           path: pak
 
       - uses: mymindstorm/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021 # v14

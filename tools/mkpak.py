@@ -69,8 +69,15 @@ onto black.
                               pixel's brightness) or 0xFF transparent.
                               Missing lowercase falls back to capitals.
 
+Voices: the texts and pictures of every language in data/lang always go into the
+pack, but the spoken lines (lang/<code>/sounds, the bulk of a language) only
+for the languages in a list: --voices es,fr or the environment variable
+FJ_VOICES ("all", or nothing, is every one). English's are the game's own and
+always in. A language without its voices is still offered, and Frankie speaks
+English in it.
+
 Usage:
-    mkpak.py build OUTPUT DATA_DIR
+    mkpak.py build OUTPUT DATA_DIR [--voices CODES]
     mkpak.py list PAK
 """
 
@@ -657,10 +664,38 @@ def converter_for(rel):
     return None
 
 
-def collect(data_dir):
+def voice_language(rel):
+    """The language of a spoken line (lang/<code>/sounds/...), or None for any other file."""
+    if len(rel.parts) >= 4 and rel.parts[0].lower() == "lang" and rel.parts[2].lower() == "sounds":
+        return rel.parts[1].lower()
+    return None
+
+
+def voice_languages(data_dir):
+    return sorted({voice_language(p.relative_to(data_dir)) for p in data_dir.rglob("*")
+                   if p.is_file() and voice_language(p.relative_to(data_dir))})
+
+
+def parse_voices(text, data_dir):
+    """Which languages' spoken lines go in: 'all' (or nothing) is every one, else a
+    comma list. English's (the game's own) are always in, and so is every
+    language's text and pictures: only the voices are optional."""
+    if text is None or text.strip().lower() in ("", "all"):
+        return None
+    wanted = {c.strip().lower() for c in text.split(",") if c.strip()} - {"en"}
+    unknown = wanted - set(voice_languages(data_dir))
+    if unknown:
+        fail(f"no voices for: {', '.join(sorted(unknown))} "
+             f"(there are voices for {', '.join(voice_languages(data_dir))})")
+    return sorted(wanted)
+
+
+def collect(data_dir, voices=None):
     files = {}
     for path in sorted(p for p in data_dir.rglob("*") if p.is_file()):
         rel = path.relative_to(data_dir)
+        if voices is not None and voice_language(rel) not in (None, *voices):
+            continue
         name = rel.as_posix().lower()
         if len(rel.parts) == 3 and rel.parts[0].lower() == "fonts":
             # A font folder becomes one entry; its files are read together.
@@ -726,11 +761,11 @@ def convert_all(files, data_dir):
 KEEP_CACHED = 3 # packs kept in the cache, the newest
 
 
-def inputs_hash(data_dir):
-    """What the pack is made from: the data files, and the tools that
-    convert them."""
+def inputs_hash(data_dir, voices=None):
+    """What the pack is made from: the data files, the voices in it, and the
+    tools that convert them."""
     h = hashlib.sha256()
-    h.update(f"{MAGIC!r} {VERSION}".encode())
+    h.update(f"{MAGIC!r} {VERSION} {voices}".encode())
     for base in (data_dir, Path(__file__).parent):
         for path in sorted(p for p in base.rglob("*") if p.is_file() and "__pycache__" not in p.parts
                            and (base == data_dir or p.suffix == ".py")):
@@ -747,13 +782,13 @@ def cache_dir():
     return Path(env) if env else Path(__file__).resolve().parent.parent / "build" / "pakcache"
 
 
-def build(output, data_dir):
-    cached = cache_dir() / f"{inputs_hash(data_dir)}.pak"
+def build(output, data_dir, voices=None):
+    cached = cache_dir() / f"{inputs_hash(data_dir, voices)}.pak"
     if cached.is_file():
         shutil.copyfile(cached, output)
         print(f"mkpak: {output.name}: from the cache ({cached.name})")
         return
-    build_new(output, data_dir)
+    build_new(output, data_dir, voices)
     try:
         cached.parent.mkdir(parents=True, exist_ok=True)
         tmp = cached.with_name(cached.name + f".{os.getpid()}.tmp")
@@ -765,8 +800,8 @@ def build(output, data_dir):
         pass # a cache that can't be written is only slower
 
 
-def build_new(output, data_dir):
-    files = collect(data_dir)
+def build_new(output, data_dir, voices=None):
+    files = collect(data_dir, voices)
     for name in files:
         parts = name.split("/")
         if parts[0] == "lang" and len(parts) > 2 and "/".join(parts[2:]) not in files:
@@ -804,8 +839,14 @@ def list_pak(pak):
 
 
 def main(argv):
-    if len(argv) == 4 and argv[1] == "build":
-        build(Path(argv[2]), Path(argv[3]))
+    if len(argv) >= 4 and argv[1] == "build":
+        rest = argv[4:]
+        text = os.environ.get("FJ_VOICES")
+        if rest[:1] == ["--voices"] and len(rest) == 2:
+            text = rest[1]
+        elif rest:
+            fail(__doc__.split("Usage:", 1)[1].rstrip())
+        build(Path(argv[2]), Path(argv[3]), parse_voices(text, Path(argv[3])))
     elif len(argv) == 3 and argv[1] == "list":
         list_pak(Path(argv[2]))
     else:

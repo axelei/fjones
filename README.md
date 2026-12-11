@@ -782,6 +782,34 @@ rebuild. On DOS, detection by country code only knows Spanish-speaking
 countries; extend `plat_language()` in `src/platform/plat_dos.c` for others
 (`-lang` and `SET LANG=` work regardless).
 
+**Which voices go into DATA.PAK.** The texts and pictures of every language are always
+in the pack (they are small), but the spoken lines of Frankie, `lang/<code>/sounds/`, are the
+bulk of a language, so they are optional. A language whose voices are not in the pack is
+still offered, and Frankie speaks English in it (the sound falls back like any other
+translated file). The default depends on the platform:
+
+| Platform | Voices in DATA.PAK |
+|----------|--------------------|
+| Windows, Linux, macOS, FreeBSD, OpenBSD, NetBSD | every language's |
+| DOS, web, Android, PSP, Vita, 3DS | English's and Spanish's only |
+
+Each platform needs a language's voices only if it is to speak it, so on the small ones
+(short of disk space, download time or memory) the rest are left out. To build a pack
+with other voices, pass the list (English's are always in):
+
+```sh
+python tools/mkpak.py build DATA.PAK data --voices es,fr     # these
+python tools/mkpak.py build DATA.PAK data --voices all       # all of them
+cmake -S . -B build/web -DFJ_VOICES=es,fr ...                # a CMake build of any platform
+FJ_VOICES=es,fr cmake -P scripts/package.cmake web android   # the package script
+```
+
+`FJ_VOICES` (an environment variable, or the CMake variable of that name) is read by the
+build and by `scripts/package.cmake`, which otherwise makes the two packs of the table
+(`build/pak/DATA-all.PAK` and `build/pak/DATA-es.PAK`) and gives each platform its own. The
+CI makes both, `data-pak` and `data-pak-small`, and each job downloads the one for its
+platform; edit the `pak` job in `.github/workflows/ci.yml` to change the list.
+
 ### Fonts
 
 Text uses two bitmap fonts, both based on Freedoom's (BSD license; see
