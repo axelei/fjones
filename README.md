@@ -30,7 +30,7 @@ the game:
 |---|---|---|
 | Windows | `fjones-<ver>-windows.zip` | `fjones.exe` |
 | Linux | `fjones-<ver>-linux.tar.gz` | `./fjones` |
-| macOS | `fjones-<ver>-macos.tar.gz` | `Frankie Jones 3D.app` (see below) |
+| macOS | `fjones-<ver>-macos.tar.gz` (`-macos-arm64` on Apple Silicon) | `Frankie Jones 3D.app` (see below) |
 | MS-DOS, 486DX or better | `fjones-<ver>-dos-486dx.zip` | `FJONES` |
 | MS-DOS, Pentium or better | `fjones-<ver>-dos-pentium.zip` | `FJONES` |
 | MS-DOS, 386 (best effort, no guarantees, atrociously slow: see [The 386 build](#the-386-build)) | `fjones-<ver>-dos-386.zip` | `FJONES` |

@@ -171,7 +171,7 @@ jobs:
     needs: pak
     continue-on-error: true
     runs-on: ubuntu-latest
-    container: ghcr.io/vitasdk/vitasdk:latest
+    container: vitasdk/vitasdk:latest # on Docker Hub (there is no ghcr.io image)
     steps:
       - uses: actions/checkout@v4
 
@@ -280,7 +280,7 @@ jobs:
         run: |
           missing=""
           for p in windows:'*-windows.zip' linux:'*-linux.tar.gz' linux-arm64:'*-linux-arm64.tar.gz' \
-                   macos:'*-macos.tar.gz' freebsd:'*-freebsd.tar.gz' \
+                   macos:'*-macos*.tar.gz' freebsd:'*-freebsd.tar.gz' \
                    dos-486dx:'*-dos-486dx.zip' dos-pentium:'*-dos-pentium.zip' dos-386:'*-dos-386.zip' \
                    android:'*-android.apk' vita:'*-vita.vpk' psp:'*-psp.zip' 3ds:'*-3ds.zip'; do
             name=${p%%:*}; pattern=${p#*:}

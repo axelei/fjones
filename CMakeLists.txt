@@ -100,13 +100,14 @@ if(DJGPP OR (UNIX AND NOT APPLE))
 endif()
 
 # The inner drawing loops in assembly, where the processor and the compiler
-# allow: DOS, and x86-64 with GCC or Clang. Everything else (macOS, ARM,
+# allow: DOS, and x86-64 with GCC or Clang (not Android: its libraries are
+# position independent, which the assembly isn't). Everything else (macOS, ARM,
 # MSVC) draws with the C versions in src/r_draw.c.
 option(FJ_ASM "Draw with the x86 assembly loops where the target allows" ON)
 set(fj_asm_target OFF)
 if(DJGPP)
     set(fj_asm_target ON)
-elseif(NOT MSVC AND NOT APPLE AND CMAKE_SIZEOF_VOID_P EQUAL 8
+elseif(NOT MSVC AND NOT APPLE AND NOT ANDROID AND CMAKE_SIZEOF_VOID_P EQUAL 8
        AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
     set(fj_asm_target ON)
 endif()
