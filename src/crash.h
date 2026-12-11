@@ -1,6 +1,7 @@
-/* Crash reports (Windows): a crash writes fjones-crash.log in the saved
-   games folder and says so in a message box, instead of the program just
-   disappearing. */
+/* Crash reports (Windows, Linux, macOS, the BSDs, Android, DOS, PSP and 3DS;
+   the browser has its own in web/shell.html): a crash writes fjones-crash.log
+   (FJCRASH.LOG on DOS) in the saved games folder and says so, instead of the
+   program just disappearing. The Vita's system makes its own crash dump. */
 #ifndef FJ_CRASH_H
 #define FJ_CRASH_H
 

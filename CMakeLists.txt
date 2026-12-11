@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(fjones VERSION 0.1.0 LANGUAGES C)
+project(fjones VERSION 0.3.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -159,6 +159,8 @@ if(FJ_PLATFORM STREQUAL "dos")
         SUFFIX .exe
     )
     fj_copy_cwsdpmi(fjones)
+    target_sources(fjones PRIVATE src/platform/crash_dos.c)
+    target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
 else()
     # The emulated FM chips (see mus_sdl3.c): other people's code, built
     # without warnings of its own.
@@ -173,6 +175,7 @@ else()
         target_link_libraries(fjones PRIVATE winmm)
         # A message box and a log file if the game crashes.
         target_sources(fjones PRIVATE src/platform/crash_win.c)
+        target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
         # The program icon (the hero's face), built by tools/build_icon.py.
         enable_language(RC)
         target_sources(fjones PRIVATE res/fjones.rc)
@@ -192,6 +195,19 @@ else()
             MACOSX_BUNDLE_BUNDLE_VERSION "${fj_version_number}"
             MACOSX_BUNDLE_COPYRIGHT "GNU GPL v3"
         )
+    endif()
+    # The same on the platforms with a way to catch a crash (the browser's is in
+    # web/shell.html; the Vita's system makes its own dump).
+    if(PSP)
+        target_sources(fjones PRIVATE src/platform/crash_psp.c)
+        target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
+    elseif(FJ_3DS)
+        target_sources(fjones PRIVATE src/platform/crash_3ds.c)
+        target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
+    elseif(NOT WIN32 AND NOT VITA AND NOT EMSCRIPTEN)
+        target_sources(fjones PRIVATE src/platform/crash_posix.c)
+        target_link_libraries(fjones PRIVATE ${CMAKE_DL_LIBS})
+        target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
     endif()
     fj_data_dir(fjones data_dest)
     # The SoundFont synth's instruments (TimGM6mb, GPL v2: see soundfont/).

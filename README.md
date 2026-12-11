@@ -248,13 +248,23 @@ the user's data folder (`%APPDATA%\Frankie Jones 3D` on Windows,
 Saves made before the levels were converted again (save format 7) are of the old
 levels and no longer load.
 
-### Crashes (Windows)
+### Crashes
 
-If the game crashes it says so in a message box and appends the details to
-`fjones-crash.log` in that same folder: the error, the chain of calls as
-`module+offset`, and the level and position being played. With the same
-`fjones.exe`, `addr2line -f -e fjones.exe 0x140000000+offset` (or `nm -n`)
-names the function.
+If the game crashes it says so and appends the details to `fjones-crash.log`
+in that same folder (`FJCRASH.LOG` next to `FJONES.EXE` on DOS): the error, the
+chain of calls, and the level and position being played. It works on Windows,
+Linux, macOS, the BSDs, Android, DOS, the PSP and the 3DS, each in the way its
+system allows: a message box (desktop), the text screen (DOS, with DJGPP's own
+report after it), the screen until a button is pressed (PSP) or the system's
+error screen (3DS). In the browser a page shows the report to copy, and keeps
+it in the browser's storage. The Vita's system writes its own crash dump.
+
+Addresses are `module+offset` (plain addresses on DOS and the 3DS): with the
+same executable, `addr2line -f -e fjones 0xoffset` names the function
+(Windows: `addr2line -f -e fjones.exe 0x140000000+offset`, or `nm -n`; on the
+PSP, `psp-addr2line` with the `.prx`; on the 3DS, `arm-none-eabi-addr2line`
+with the `.elf`). The DOS chain of calls follows the frame pointers, so with
+the optimiser on, frames in the middle can be missing.
 
 ## Music
 
@@ -1488,14 +1498,16 @@ Windows, Linux, macOS and the three DOS builds (486, Pentium, 386), and publishe
 Release named after the tag:
 
 ```sh
-git tag 0.2.0
-git push origin 0.2.0
+git tag 0.3.0
+git push origin 0.3.0
 ```
 
 The tag also becomes the version the game shows (on the title screen, and on
 DOS when quitting), so there is nothing to edit first: a leading `v` is
-dropped, so `v0.2.0` shows as 0.2.0. Other builds show the version in
-`CMakeLists.txt`, unless `FJ_VERSION` is set when configuring.
+dropped, so `v0.3.0` shows as 0.3.0. Other builds show the version in
+`CMakeLists.txt`, unless `FJ_VERSION` is set when configuring. To change that
+version (and the Vita's and Android's, which follow it) run
+`python tools/bump_version.py 0.3.0`, then commit and tag.
 
 ## Running the DOS build
 

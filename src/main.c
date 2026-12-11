@@ -152,7 +152,7 @@ int main(int argc, char *argv[])
         pak_close();
         return 1;
     }
-#if defined(_WIN32) && defined(FJ_PLATFORM_SDL3)
+#ifdef FJ_CRASH_REPORT
     crash_install(game_describe);
 #endif
 

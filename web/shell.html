@@ -17,10 +17,22 @@
            background: #a01818; color: #fff; border: 0; }
   button[hidden] { display: none; }
   small { color: #aaa; text-align: center; line-height: 1.6; }
+  #crash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+           justify-content: center; gap: 14px; background: rgba(0, 0, 0, 0.92); padding: 24px; }
+  #crash[hidden] { display: none; }
+  #crash h2 { color: #e84030; margin: 0; }
+  #crash textarea { width: min(900px, 100%); height: 40%; background: #111; color: #ccc;
+                    font: 13px monospace; border: 1px solid #444; }
 </style>
 </head>
 <body>
 <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<div id="crash" hidden>
+  <h2 id="crash_title"></h2>
+  <div id="crash_text"></div>
+  <textarea id="crash_report" readonly></textarea>
+  <div><button id="crash_copy"></button> <button id="crash_reload"></button></div>
+</div>
 <div id="cover">
   <h1>Frankie Jones 3D</h1>
   <div id="status"></div>
@@ -40,6 +52,8 @@
   var TEXT = {
     en: {
       loading: 'Loading...', play: 'PLAY',
+      crash: 'The game has crashed', crash_text: 'Sorry. Please send this report with what you were doing.',
+      copy: 'COPY', reload: 'RELOAD',
       help: [
         'Move: arrows or {KeyW}{KeyA}{KeyS}{KeyD}. Fire: mouse, Ctrl or {KeyF}. Use: Space or {KeyE}.',
         'Strafe (held): Alt or {KeyC}. Run: Shift. Weapons: 1-6 or the mouse wheel.',
@@ -52,6 +66,8 @@
     },
     es: {
       loading: 'Cargando...', play: 'JUGAR',
+      crash: 'El juego ha fallado', crash_text: 'Lo sentimos. Env\u00eda este informe junto con lo que estabas haciendo.',
+      copy: 'COPIAR', reload: 'RECARGAR',
       help: [
         'Moverse: flechas o {KeyW}{KeyA}{KeyS}{KeyD}. Disparar: rat\u00f3n, Ctrl o {KeyF}. Usar: Espacio o {KeyE}.',
         'Desplazarse de lado (mantener): Alt o {KeyC}. Correr: May\u00fas. Armas: 1-6 o la rueda del rat\u00f3n.',
@@ -125,6 +141,43 @@
     canvas.focus();
     Module.callMain(Module.arguments);
   };
+  // A crash (a script error, or the game aborting or trapping in the browser's
+  // virtual machine): say so and show the details, which are also kept in the
+  // browser (localStorage "fjones-crash") for the next visit.
+  var crashed = false;
+  function crash(kind, detail) {
+    if (crashed) return;
+    crashed = true;
+    var report = 'Frankie Jones 3D (web), ' + new Date().toISOString() + '\n' + kind + '\n' + detail +
+                 '\n\n' + navigator.userAgent + '\n' + location.href;
+    try { localStorage.setItem('fjones-crash', report); } catch (e) {}
+    console.error(report);
+    document.getElementById('crash_title').textContent = T.crash;
+    document.getElementById('crash_text').textContent = T.crash_text;
+    document.getElementById('crash_report').value = report;
+    document.getElementById('crash_copy').textContent = T.copy;
+    document.getElementById('crash_reload').textContent = T.reload;
+    document.getElementById('crash').hidden = false;
+    if (document.exitPointerLock) document.exitPointerLock();
+    started = false; // no more "leave this page?" question
+  }
+  document.getElementById('crash_copy').onclick = function () {
+    var box = document.getElementById('crash_report');
+    box.select();
+    if (navigator.clipboard) navigator.clipboard.writeText(box.value).catch(function () {});
+    else document.execCommand('copy');
+  };
+  document.getElementById('crash_reload').onclick = function () { location.reload(); };
+  window.addEventListener('error', function (e) {
+    if (/ResizeObserver/.test(e.message)) return;
+    crash('error: ' + e.message + ' (' + e.filename + ':' + e.lineno + ')',
+          e.error && e.error.stack ? e.error.stack : '');
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    crash('unhandled promise: ' + e.reason, e.reason && e.reason.stack ? e.reason.stack : '');
+  });
+  Module.onAbort = function (what) { crash('abort: ' + what, new Error().stack); };
+
   // Ctrl+W closes the tab: ask first.
   window.addEventListener('beforeunload', function (e) {
     if (started) e.preventDefault();

@@ -7,10 +7,18 @@
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
 function(fj_vita target)
+    # The Vita wants MM.mm: 0.3.0 is 00.30.
+    set(fj_vita_major "00${PROJECT_VERSION_MAJOR}")
+    string(LENGTH "${fj_vita_major}" fj_len)
+    math(EXPR fj_from "${fj_len} - 2")
+    string(SUBSTRING "${fj_vita_major}" ${fj_from} 2 fj_vita_major)
+    set(fj_vita_minor "${PROJECT_VERSION_MINOR}0")
+    string(SUBSTRING "${fj_vita_minor}" 0 2 fj_vita_minor)
+    set(fj_vita_version "${fj_vita_major}.${fj_vita_minor}")
     target_link_libraries(${target} PRIVATE m)
     vita_create_self(${target}.self ${target} UNSAFE)
     vita_create_vpk(${target}.vpk FJNS00001 ${target}.self
-        VERSION "00.10"
+        VERSION "${fj_vita_version}"
         NAME "Frankie Jones 3D"
         FILE "${CMAKE_BINARY_DIR}/DATA.PAK" DATA.PAK
         FILE "${CMAKE_CURRENT_SOURCE_DIR}/res/vita/icon0.png" sce_sys/icon0.png
