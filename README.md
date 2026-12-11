@@ -364,7 +364,8 @@ src/
   r_segs.c          walls, drawn as textured columns
   r_plane.c         floors/ceilings (visplanes to spans) and sky
   r_things.c        sprites, sorted and clipped against walls
-  r_draw.c          column/span inner loops per detail level
+  r_draw.c          column/span inner loops per detail level, in C
+  r_draw_x86.S      the same loops in x86 assembly
   r_data.c          textures, flats and sprites, loaded on demand
   p_mobj.c        things: spawning, sector links, level setup
   p_map.c           collision against lines and things
@@ -418,29 +419,64 @@ spans of constant depth; lighting uses 32 precomputed light tables
 (`colormap.lmp`) indexed by sector light and distance. Low and potato detail
 render half or a quarter of the columns and widen each pixel.
 
+### The assembly drawing loops
+
+The loops that paint walls, sprites and floors are where most of the time
+goes, so there is a second version of them in assembly, `src/r_draw_x86.S`:
+
+| Build | Draws with |
+|-------|------------|
+| DOS (all three) | assembly |
+| Windows or Linux on x86-64, GCC or Clang | assembly |
+| macOS, ARM, Windows built with MSVC (the released one) | C |
+
+CMake picks; `-DFJ_ASM=OFF` forces C. On a build with assembly, `-noasm`
+draws with the C loops, to compare speed or to rule the assembly out when
+chasing a drawing bug.
+
+On a 486 or Pentium it takes a fifth to two fifths off the drawing time,
+because GCC for DOS runs short of registers and keeps the loop's variables in
+memory. On a modern PC it makes little difference: the C is compiled well
+there, and a frame takes under a millisecond either way.
+
+**The C is the reference.** To change how a column or span is drawn, change
+`r_draw.c`, then make `r_draw_x86.S` do the same, then run
+
+    fjones -drawtest
+
+which draws thousands of random columns and spans with each pair, including
+empty, single-pixel and odd-length ones, and checks that every byte of the
+two screens matches. It writes the result to `FJBENCH.TXT` and exits with 1
+if any loop differs. Run it on DOS and on x86-64 if both matter: they share
+the loops but not all the instructions. The recoloured-sprite loops are only
+in C.
+
 ### Performance
 
 Measured in DOSBox-X with `-bench` (below): a full turn at the start of the
-first level, plain C so far. Each figure is drawing + copying to the screen,
-and the frames per second that gives.
+first level, with the assembly loops. Each figure is drawing + copying to the
+screen, and the frames per second that gives.
 
 On the 486DX2-66 profile (`scripts/dosbox-486.conf`), at 320x200:
 
 | Detail | ms per frame | frames per second |
 |--------|--------------|-------------------|
-| high   | 45 + 12      | ~17               |
-| low    | 28 + 15      | ~23               |
-| potato | 19 + 10      | ~34               |
+| high   | 30 + 13      | ~23               |
+| low    | 20 + 8       | ~35               |
+| potato | 15 + 13      | ~35               |
+
+With the C loops (`-noasm`) drawing takes 45, 28 and 19 ms: ~17, ~23 and
+~35 fps.
 
 On the Pentium 133 profile (`scripts/dosbox-pentium.conf`, PCI S3 Trio64V+):
 
 | Resolution | high | low | potato |
 |------------|------|-----|--------|
-| 320x200    | 17 + 12 ms, ~34 fps | 10 + 4 ms, ~68 fps | 7 + 8 ms, ~68 fps |
-| 320x240    | 20 + 14 ms, ~29 fps | 12 + 21 ms, ~29 fps | 8 + 9 ms, ~58 fps |
-| 640x400    | 70 + 13 ms, ~11 fps | 44 + 14 ms, ~17 fps | 30 + 13 ms, ~23 fps |
-| 640x480    | 83 + 11 ms, ~10 fps | 51 + 8 ms, ~17 fps | 34 + 9 ms, ~23 fps |
-| 800x600    | 124 + 14 ms, ~7 fps | 72 + 14 ms, ~11 fps | 46 + 11 ms, ~17 fps |
+| 320x200    | 12 + 5 ms, ~61 fps | 8 + 6 ms, ~69 fps | 6 + 9 ms, ~69 fps |
+| 320x240    | 14 + 20 ms, ~29 fps | 9 + 11 ms, ~51 fps | 7 + 10 ms, ~59 fps |
+| 640x400    | 46 + 12 ms, ~17 fps | 32 + 12 ms, ~23 fps | 25 + 8 ms, ~30 fps |
+| 640x480    | 53 + 12 ms, ~15 fps | 36 + 7 ms, ~23 fps | 27 + 16 ms, ~23 fps |
+| 800x600    | 76 + 12 ms, ~11 fps | 48 + 11 ms, ~16 fps | 35 + 10 ms, ~22 fps |
 
 So the higher resolutions want a fast Pentium or better, and low or potato
 detail. The DOS build waits for vertical retrace before copying a frame, so
@@ -456,6 +492,12 @@ the frame rate moves in steps (70/n at 320x200: 70, 35, 23.3, 17.5, ...).
 | `-detail N` | detail for the run: 0 high, 1 low, 2 potato |
 | `-lang CODE` | language (`en`, `es`) |
 | `-skill N` | difficulty for `-bench`: 0 easy, 1 normal (default), 2 hard |
+| `-drawtest` | checks that the assembly and C drawing loops give the same pixels, writes the result to `FJBENCH.TXT` and quits (builds with assembly only) |
+| `-noasm` | draws with the C loops (builds with assembly only) |
+
+On Windows, Linux and macOS, `-bench`, `-checkmaps` and `-drawtest` play any
+music with TinySoundFont, so a run with `SDL_VIDEO_DRIVER=dummy` and
+`SDL_AUDIO_DRIVER=dummy` in the environment shows and plays nothing.
 
 For example `FJONES -bench 140 -res 3 -detail 1`. In a DOSBox-X batch file,
 end with `EXIT` so the window closes by itself.

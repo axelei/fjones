@@ -77,6 +77,23 @@ if(DJGPP OR (UNIX AND NOT APPLE))
     target_link_libraries(fjones PRIVATE m)
 endif()
 
+# The inner drawing loops in assembly, where the processor and the compiler
+# allow: DOS, and x86-64 with GCC or Clang. Everything else (macOS, ARM,
+# MSVC) draws with the C versions in src/r_draw.c.
+option(FJ_ASM "Draw with the x86 assembly loops where the target allows" ON)
+set(fj_asm_target OFF)
+if(DJGPP)
+    set(fj_asm_target ON)
+elseif(NOT MSVC AND NOT APPLE AND CMAKE_SIZEOF_VOID_P EQUAL 8
+       AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+    set(fj_asm_target ON)
+endif()
+if(FJ_ASM AND fj_asm_target)
+    enable_language(ASM)
+    target_sources(fjones PRIVATE src/r_draw_x86.S)
+    target_compile_definitions(fjones PRIVATE FJ_ASM)
+endif()
+
 include(DataPak)
 fj_add_data_pak(fjones "${CMAKE_CURRENT_SOURCE_DIR}/data")
 

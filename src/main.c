@@ -7,8 +7,10 @@
 #include "gfx.h"
 #include "lang.h"
 #include "menu.h"
+#include "music.h"
 #include "pak.h"
 #include "platform.h"
+#include "render.h"
 
 #ifdef FJ_PLATFORM_SDL3
 /* Lets SDL provide the real entry point where needed (WinMain on Windows). */
@@ -27,12 +29,23 @@ int main(int argc, char *argv[])
        for it; -skill N the difficulty (0 easy, 1 normal, 2 hard). */
     int bench = 0, res = -1, detail = -1, skill = 1;
     bool checkmaps = false;
+#ifdef FJ_ASM
+    /* -noasm draws with the C loops; -drawtest compares them with the
+       assembly ones and quits. */
+    bool drawtest = false;
+#endif
     for (int i = 1; i < argc; i++) {
         const char *next = i + 1 < argc ? argv[i + 1] : NULL;
         if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)
             lang = next;
         else if (strcmp(argv[i], "-checkmaps") == 0)
             checkmaps = true;
+#ifdef FJ_ASM
+        else if (strcmp(argv[i], "-noasm") == 0)
+            r_set_asm(false);
+        else if (strcmp(argv[i], "-drawtest") == 0)
+            drawtest = true;
+#endif
         else if (strcmp(argv[i], "-bench") == 0)
             bench = next && atoi(next) > 0 ? atoi(next) : 140;
         else if (strcmp(argv[i], "-res") == 0 && next)
@@ -69,6 +82,35 @@ int main(int argc, char *argv[])
         pak_close();
         return 1;
     }
+
+#ifdef FJ_PLATFORM_SDL3
+    /* The developer runs play their music with TinySoundFont, never the
+       system's MIDI synth: it goes through SDL's audio, so a test that sets
+       SDL_AUDIO_DRIVER=dummy is silent. Not saved to the settings. */
+    bool developer_run = bench || checkmaps;
+#ifdef FJ_ASM
+    developer_run = developer_run || drawtest;
+#endif
+    if (developer_run)
+        settings.music_device = MUS_SOUNDFONT;
+#endif
+
+#ifdef FJ_ASM
+    if (drawtest) {
+        char path[512];
+        snprintf(path, sizeof path, "%sFJBENCH.TXT", plat_save_dir());
+        const char *bad = r_draw_selftest();
+        FILE *f = fopen(path, "a");
+        if (f) {
+            fprintf(f, "drawtest: %s\n", bad ? bad : "assembly and C draw the same");
+            fclose(f);
+        }
+        plat_shutdown();
+        game_shutdown();
+        pak_close();
+        return bad ? 1 : 0;
+    }
+#endif
 
     if (checkmaps) {
         char path[512];

@@ -36,6 +36,14 @@ typedef struct {
 const char *r_init(void);
 void r_shutdown(void);
 void r_set_detail(int detail);
+#ifdef FJ_ASM
+/* The assembly drawing loops (the default) or the C ones (-noasm). Call
+   before r_set_detail. */
+void r_set_asm(bool on);
+/* Draws the same things with both: NULL if the pixels match, or which loop's
+   don't. Leaves the renderer's tables changed, so quit afterwards. */
+const char *r_draw_selftest(void);
+#endif
 /* The field of view, across, in degrees (90 is what the game is made for). */
 void r_set_fov(int degrees);
 /* Sizes the view: the top h rows of the screen, all w = gfx_width columns

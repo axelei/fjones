@@ -18,6 +18,7 @@ find_program(DJGPP_GCC
 get_filename_component(_djgpp_bin "${DJGPP_GCC}" DIRECTORY)
 
 set(CMAKE_C_COMPILER "${DJGPP_GCC}")
+set(CMAKE_ASM_COMPILER "${DJGPP_GCC}")
 find_program(CMAKE_AR i586-pc-msdosdjgpp-ar HINTS "${_djgpp_bin}" REQUIRED)
 find_program(CMAKE_RANLIB i586-pc-msdosdjgpp-ranlib HINTS "${_djgpp_bin}" REQUIRED)
 find_program(CMAKE_STRIP i586-pc-msdosdjgpp-strip HINTS "${_djgpp_bin}" REQUIRED)

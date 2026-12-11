@@ -2,13 +2,19 @@
  * Inner loops. Columns step down the screen through a texture column;
  * spans step across a row through a 64x64 flat. Low and potato detail write
  * each computed pixel 2 or 4 times horizontally.
+ *
+ * Where it can (FJ_ASM: DOS and x86-64) the game runs the assembly versions
+ * in r_draw_x86.S instead. These are the reference for them, and what every
+ * other processor runs: change one, change both, and run -drawtest.
  */
 
 #include "r_local.h"
 
 #include "gfx.h"
 
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 int dc_x, dc_yl, dc_yh;
 fixed_t dc_iscale, dc_texturemid;
@@ -156,6 +162,25 @@ static void draw_span_potato(void)
     } while (count--);
 }
 
+#ifdef FJ_ASM
+void asm_column_high(void);
+void asm_column_low(void);
+void asm_column_potato(void);
+void asm_column_high_any(void);
+void asm_column_low_any(void);
+void asm_column_potato_any(void);
+void asm_span_high(void);
+void asm_span_low(void);
+void asm_span_potato(void);
+
+static bool use_asm = true;
+
+void r_set_asm(bool on)
+{
+    use_asm = on;
+}
+#endif
+
 bool r_draw_resize(int w, int h)
 {
     return TABLE_SIZE(ylookup, h) && TABLE_SIZE(columnofs, w);
@@ -182,4 +207,132 @@ void r_init_draw(void)
     };
     transcolfunc = transcolumns[detailshift];
     spanfunc = spans[detailshift];
+
+#ifdef FJ_ASM
+    static void (*const asm_columns[2][DETAIL_COUNT])(void) = {
+        { asm_column_high, asm_column_low, asm_column_potato },
+        { asm_column_high_any, asm_column_low_any, asm_column_potato_any }
+    };
+    static void (*const asm_spans[DETAIL_COUNT])(void) = {
+        asm_span_high, asm_span_low, asm_span_potato
+    };
+    if (use_asm) {
+        colfunc = asm_columns[r_pitch != SCREEN_W][detailshift];
+        spanfunc = asm_spans[detailshift];
+    }
+#endif
 }
+
+#ifdef FJ_ASM
+/* --- -drawtest: the assembly must draw exactly what the C draws -------------------- */
+
+#define TEST_H 200
+#define TEST_MAX_PITCH 800
+#define TEST_BYTES (TEST_MAX_PITCH * (TEST_H + 2)) /* a spare row each side */
+#define TEST_ROUNDS 3000
+
+static uint32_t test_seed;
+
+static int test_random(int n)
+{
+    test_seed = test_seed * 1664525u + 1013904223u;
+    return (int)((test_seed >> 8) % (uint32_t)n);
+}
+
+static uint32_t test_random32(void)
+{
+    uint32_t high = (uint32_t)test_random(0x10000);
+    return high << 16 | (uint32_t)test_random(0x10000);
+}
+
+/* Draws TEST_ROUNDS random columns or spans into `screen` with `draw`. */
+static void test_draw(void (*draw)(void), bool span, int width, int pitch, uint8_t *screen,
+                      const uint8_t *pixels, const uint8_t *maps)
+{
+    int columns = SCREEN_W / width;
+    r_pitch = pitch;
+    for (int y = 0; y < TEST_H; y++)
+        ylookup[y] = screen + (y + 1) * pitch;
+    for (int x = 0; x < columns; x++)
+        columnofs[x] = x * width;
+    test_seed = 12345; /* the same ones each time */
+    for (int i = 0; i < TEST_ROUNDS; i++) {
+        if (span) {
+            ds_y = test_random(TEST_H);
+            ds_x1 = test_random(columns);
+            /* every other one short: odd and even lengths, and single pixels */
+            int room = columns - ds_x1;
+            ds_x2 = ds_x1 + test_random(i & 1 || room < 8 ? room : 8);
+            ds_xfrac = (fixed_t)test_random32();
+            ds_yfrac = (fixed_t)test_random32();
+            ds_xstep = (fixed_t)test_random32() >> test_random(16);
+            ds_ystep = (fixed_t)test_random32() >> test_random(16);
+            ds_source = pixels + test_random(256);
+            ds_colormap = maps + 256 * test_random(4);
+        } else {
+            dc_x = test_random(columns);
+            dc_yl = test_random(TEST_H);
+            int room = TEST_H - dc_yl;
+            /* -1: an empty column, which must draw nothing */
+            dc_yh = dc_yl + test_random((i & 1 || room < 8 ? room : 8) + 1) - 1;
+            centery = test_random(TEST_H);
+            dc_iscale = test_random(8 * FRACUNIT) - 4 * FRACUNIT; /* the sky's is negative */
+            dc_texturemid = test_random(1024 * FRACUNIT) - 512 * FRACUNIT;
+            dc_mask = (16 << test_random(5)) - 1;
+            dc_source = pixels + test_random(256);
+            dc_colormap = maps + 256 * test_random(4);
+        }
+        draw();
+    }
+}
+
+const char *r_draw_selftest(void)
+{
+    static const struct {
+        const char *name;
+        void (*c)(void), (*assembly)(void);
+        bool span;
+        int width, pitch;
+    } tests[] = {
+        { "column_high", draw_column_high, asm_column_high, false, 1, SCREEN_W },
+        { "column_low", draw_column_low, asm_column_low, false, 2, SCREEN_W },
+        { "column_potato", draw_column_potato, asm_column_potato, false, 4, SCREEN_W },
+        { "column_high_any", draw_column_high_any, asm_column_high_any, false, 1, TEST_MAX_PITCH },
+        { "column_low_any", draw_column_low_any, asm_column_low_any, false, 2, 640 },
+        { "column_potato_any", draw_column_potato_any, asm_column_potato_any, false, 4, 640 },
+        { "span_high", draw_span_high, asm_span_high, true, 1, SCREEN_W },
+        { "span_low", draw_span_low, asm_span_low, true, 2, SCREEN_W },
+        { "span_potato", draw_span_potato, asm_span_potato, true, 4, 640 },
+    };
+    static char message[64];
+    uint8_t *with_c = malloc(TEST_BYTES), *with_asm = malloc(TEST_BYTES);
+    uint8_t *pixels = malloc(4096 + 256), *maps = malloc(4 * 256);
+    const char *result = NULL;
+    if (!with_c || !with_asm || !pixels || !maps || !r_draw_resize(SCREEN_W, TEST_H)) {
+        result = "not enough memory";
+    } else {
+        test_seed = 1;
+        for (int i = 0; i < 4096 + 256; i++)
+            pixels[i] = (uint8_t)test_random(256);
+        for (int i = 0; i < 4 * 256; i++)
+            maps[i] = (uint8_t)test_random(256);
+        for (size_t i = 0; i < sizeof tests / sizeof *tests && !result; i++) {
+            memset(with_c, 0, TEST_BYTES);
+            memset(with_asm, 0, TEST_BYTES);
+            test_draw(tests[i].c, tests[i].span, tests[i].width, tests[i].pitch, with_c,
+                      pixels, maps);
+            test_draw(tests[i].assembly, tests[i].span, tests[i].width, tests[i].pitch,
+                      with_asm, pixels, maps);
+            if (memcmp(with_c, with_asm, TEST_BYTES) != 0) {
+                snprintf(message, sizeof message, "asm_%s draws differently", tests[i].name);
+                result = message;
+            }
+        }
+    }
+    free(with_c);
+    free(with_asm);
+    free(pixels);
+    free(maps);
+    return result;
+}
+#endif
