@@ -25,6 +25,11 @@
 PSP_HEAP_SIZE_KB(-1);
 PSP_MAIN_THREAD_STACK_SIZE_KB(512);
 #endif
+#ifdef __3DS__
+#include <sys/stat.h>
+#include <stdio.h>
+#include <3ds/romfs.h> /* only this one: <3ds.h> would clash with the KEY_ names */
+#endif
 
 #define ASPECT_H 240 /* SCREEN_H stretched to 4:3 */
 
@@ -859,7 +864,20 @@ const char *plat_base_dir(void)
     }
     return dir;
 #elif defined(__3DS__)
-    return "sdmc:/3ds/fjones/"; /* SDL says romfs:/, where nothing of ours is */
+    /* Installed as a CIA the data is inside the app (romfs:/); as a .3dsx it
+       is beside the app on the SD card. SDL always says romfs:/, which only
+       the CIA has. */
+    static const char *dir;
+    if (!dir) {
+        dir = "sdmc:/3ds/fjones/";
+        romfsInit(); /* fails (harmlessly) without a romfs, or if SDL did it already */
+        FILE *f = fopen("romfs:/DATA.PAK", "rb");
+        if (f) {
+            fclose(f);
+            dir = "romfs:/";
+        }
+    }
+    return dir;
 #else
     const char *dir = SDL_GetBasePath();
     return dir ? dir : "";
@@ -870,6 +888,16 @@ const char *plat_save_dir(void)
 {
 #ifdef __EMSCRIPTEN__
     return "/save/"; /* kept in the browser's storage: see web/pre.js */
+#endif
+#ifdef __3DS__
+    /* The romfs of a CIA can't be written to: saves are always on the SD card. */
+    static bool made;
+    if (!made) {
+        made = true;
+        mkdir("sdmc:/3ds", 0777);
+        mkdir("sdmc:/3ds/fjones", 0777);
+    }
+    return "sdmc:/3ds/fjones/";
 #endif
     static char dir[512];
     if (!dir[0]) {

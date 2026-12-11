@@ -252,6 +252,30 @@ jobs:
           cp build/3ds/fjones.3dsx build/3ds/DATA.PAK dist/fjones/
           (cd dist && zip -r "fjones-${FJ_VERSION}-3ds.zip" fjones)
 
+      # The same game as an installable CIA (for FBI), its own zip. A bonus: if
+      # makerom or bannertool can't be had, the .3dsx package still goes out.
+      - name: Build the CIA
+        continue-on-error: true
+        run: |
+          python3 tools/make_cia.py --fetch build/ciatools
+          mkdir -p dist/fjones-cia
+          python3 tools/make_cia.py --tools build/ciatools --elf build/3ds/fjones.elf \
+            --smdh build/3ds/fjones.smdh --pak build/3ds/DATA.PAK --version "${FJ_VERSION}" \
+            --out dist/fjones-cia/fjones.cia
+          cp LICENSE dist/fjones-cia/LICENSE.txt
+          cp CREDITS.txt dist/fjones-cia/CREDITS.txt
+          printf '%s\n' \
+            "Frankie Jones 3D ${FJ_VERSION} for the 3DS, as an installable CIA" "" \
+            "Install fjones.cia with FBI (or any CIA installer); the game appears on the HOME menu." \
+            "Everything, DATA.PAK included, is inside it. Saves and settings go in sdmc:/3ds/fjones/." \
+            "The same game as a .3dsx for the Homebrew Launcher is in fjones-${FJ_VERSION}-3ds.zip." "" \
+            "Free software under the GNU GPL v3 (see LICENSE.txt)." \
+            "Source code: https://github.com/axelei/fjones" \
+            "Uses SDL3 (zlib license), emu8950 (MIT) and fonts from Freedoom; see CREDITS.txt." \
+            "Packed with makerom and bannertool (MIT); res/n3ds.rsf is based on Steveice10's buildtools (MIT)." \
+            > dist/fjones-cia/README.txt
+          (cd dist && zip -r "fjones-${FJ_VERSION}-3ds-cia.zip" fjones-cia)
+
       - uses: actions/upload-artifact@v4
         with:
           name: package-3ds
@@ -260,8 +284,64 @@ jobs:
 
   # Publishes whatever was built. A platform that failed is not in the
   # release, and the notes say so.
+  # The browser version: a package for the release, and the live page (below).
+  web:
+    name: web
+    needs: pak
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: data-pak
+          path: pak
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 7.0.5
+          actions-cache-folder: emsdk-cache
+
+      - name: Build and package
+        run: |
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          cmake -P scripts/package.cmake web
+          mkdir site
+          cp build/web/fjones.html site/index.html
+          cp build/web/fjones.js build/web/fjones.wasm build/web/fjones.data site/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-web
+          path: dist/*.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  # Puts the web build on GitHub Pages (https://<owner>.github.io/fjones/). Needs
+  # Settings > Pages > Source: GitHub Actions, and the github-pages environment
+  # (Settings > Environments) to allow tags, as this runs on a tag.
+  pages:
+    name: pages
+    needs: web
+    if: ${{ !cancelled() && needs.web.result == 'success' }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
   release:
-    needs: [pak, package, freebsd, android, vita, psp, n3ds]
+    needs: [pak, package, freebsd, android, vita, psp, n3ds, web]
     if: ${{ !cancelled() && needs.pak.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
@@ -282,7 +362,7 @@ jobs:
           for p in windows:'*-windows.zip' linux:'*-linux.tar.gz' linux-arm64:'*-linux-arm64.tar.gz' \
                    macos:'*-macos*.tar.gz' freebsd:'*-freebsd.tar.gz' \
                    dos-486dx:'*-dos-486dx.zip' dos-pentium:'*-dos-pentium.zip' dos-386:'*-dos-386.zip' \
-                   android:'*-android.apk' vita:'*-vita.vpk' psp:'*-psp.zip' 3ds:'*-3ds.zip'; do
+                   android:'*-android.apk' vita:'*-vita.vpk' psp:'*-psp.zip' 3ds:'*-3ds.zip' 3ds-cia:'*-3ds-cia.zip' web:'*-web.zip'; do
             name=${p%%:*}; pattern=${p#*:}
             if ! compgen -G "dist/$pattern" >/dev/null; then
               missing="$missing $name"

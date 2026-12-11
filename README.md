@@ -39,10 +39,11 @@ the game:
 | Android | `fjones-<ver>-android.apk` (signed with a debug key: sideload it) | touch controls |
 | PS Vita | `fjones-<ver>-vita.vpk` | install with VitaShell |
 | PSP | `fjones-<ver>-psp.zip` | unzip in `ms0:/PSP/GAME/` |
-| Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/` |
+| Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/`, start from the Homebrew Launcher |
+| Nintendo 3DS, installable | `fjones-<ver>-3ds-cia.zip` | install `fjones.cia` with FBI; it appears on the HOME menu |
 
-The web version is built by the package script (`fjones-<ver>-web.zip`) and the
-release does not include it; see [Building](#building). The Android, Vita, PSP and 3DS
+The web version is `fjones-<ver>-web.zip` (serve its files from any web server), and
+it is also put online as a page, see [Releases](#releases); see [Building](#building). The Android, Vita, PSP and 3DS
 ports, and macOS and FreeBSD, have not all been run on real hardware: see
 [Building](#building) for what has been tested.
 
@@ -1457,7 +1458,12 @@ toolchains' own SDL3 (the 3DS one is built from source). They play the music
 with the FM emulation (see Music), as there is no room for the SoundFont. The
 PSP's `EBOOT.PBP` and `DATA.PAK` go in `ms0:/PSP/GAME/fjones/`, the 3DS's
 `fjones.3dsx` and `DATA.PAK` in `sdmc:/3ds/fjones/`; the Vita's VPK installs
-with VitaShell and carries its data. These three builds compile and link but
+with VitaShell and carries its data. The 3DS also comes as a CIA to install with FBI,
+with `DATA.PAK` inside it (the game looks in its own romfs first); its saves and
+settings go to `sdmc:/3ds/fjones/` either way. `tools/make_cia.py` makes it (downloading
+makerom and bannertool, pinned and checked), from `res/n3ds.rsf`, `res/n3ds_banner.png`
+and `res/n3ds_banner.wav`; the package script does it after the 3DS build. The title
+version has room for the minor number only, so 0.3.0 is 3. These three builds compile and link but
 have not been run on a console or an emulator.
 
 On the 3DS the upper screen (400x240) shows the whole view and the lower one the
@@ -1541,6 +1547,7 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 | PS Vita | `fjones-<ver>-vita.vpk`         | install with VitaShell |
 | PSP     | `fjones-<ver>-psp.zip`          | `fjones/EBOOT.PBP`, `DATA.PAK` |
 | 3DS     | `fjones-<ver>-3ds.zip`          | `fjones/fjones.3dsx`, `DATA.PAK` |
+| 3DS, CIA | `fjones-<ver>-3ds-cia.zip`     | `fjones-cia/fjones.cia` (`DATA.PAK` is inside it) |
 
 `<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
 
@@ -1549,9 +1556,12 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 CI (`.github/workflows/ci.yml`) runs only when a tag is pushed (a push to `main` does
 nothing). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
 macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita and 3DS
-builds (in the toolchains' own containers), and publishes them as a GitHub Release named
-after the tag. A platform whose build fails is left out and the release notes say which; the
-web build is not part of it:
+builds (in the toolchains' own containers; the 3DS comes twice, as a `.3dsx` and as a CIA), and publishes them as a GitHub Release named
+after the tag. A platform whose build fails is left out and the release notes say which. The web
+build goes in the release as a zip and is also published as a GitHub Pages site (the page of
+the latest tag, at `https://<owner>.github.io/fjones/`); that needs **Settings > Pages > Source:
+GitHub Actions** in the repository, and the `github-pages` environment (Settings > Environments)
+to allow deployments from tags, once:
 
 ```sh
 git tag 0.3.0

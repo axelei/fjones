@@ -313,8 +313,55 @@ function(make_archive archive format stage_root folder)
     endif()
 endfunction()
 
+# The 3DS's second package: an installable CIA (for FBI), made from the build just
+# done with makerom and bannertool (tools/make_cia.py downloads them). It is a bonus: if
+# it can't be made, it says so and the other packages carry on.
+function(package_3ds_cia build out_var)
+    set(${out_var} "" PARENT_SCOPE)
+    find_program(cia_python NAMES python3 python NO_CACHE)
+    if(NOT cia_python)
+        message(WARNING "No Python: skipping the 3DS CIA")
+        return()
+    endif()
+    set(tools "${root}/build/ciatools")
+    set(stage_root "${dist}/stage/3ds-cia")
+    set(folder fjones-cia)
+    file(REMOVE_RECURSE "${stage_root}")
+    file(MAKE_DIRECTORY "${stage_root}/${folder}")
+    execute_process(COMMAND "${cia_python}" "${root}/tools/make_cia.py" --fetch "${tools}"
+        RESULT_VARIABLE fetched)
+    if(fetched EQUAL 0)
+        execute_process(COMMAND "${cia_python}" "${root}/tools/make_cia.py" --tools "${tools}"
+            --elf "${build}/fjones.elf" --smdh "${build}/fjones.smdh" --pak "${build}/DATA.PAK"
+            --version "${version}" --out "${stage_root}/${folder}/fjones.cia"
+            RESULT_VARIABLE made)
+    endif()
+    if(NOT fetched EQUAL 0 OR NOT made EQUAL 0)
+        message(WARNING "The 3DS CIA could not be made: skipping it")
+        return()
+    endif()
+    file(COPY_FILE "${root}/LICENSE" "${stage_root}/${folder}/LICENSE.txt")
+    copy_text("${root}/CREDITS.txt" "${stage_root}/${folder}/CREDITS.txt" LF)
+    write_text("${stage_root}/${folder}/README.txt" LF
+        "Frankie Jones 3D ${version} for the 3DS, as an installable CIA"
+        ""
+        "Install fjones.cia with FBI (or any CIA installer); the game appears on the HOME menu."
+        "Everything, DATA.PAK included, is inside it. Saves and settings go in sdmc:/3ds/fjones/."
+        "The same game as a .3dsx for the Homebrew Launcher is in fjones-${version}-3ds.zip."
+        ""
+        "Free software under the GNU GPL v3 (see LICENSE.txt)."
+        "Source code: ${source_url}"
+        "Uses SDL3 (zlib license), emu8950 (MIT) and fonts from Freedoom; see CREDITS.txt."
+        "Packed with makerom and bannertool (MIT); the settings file res/n3ds.rsf is based on Steveice10's buildtools (MIT)."
+    )
+    set(cia_name "fjones-${version}-3ds-cia.zip")
+    make_archive("${cia_name}" zip "${stage_root}" "${folder}")
+    set(${out_var} "${cia_name}" PARENT_SCOPE)
+endfunction()
+
 # The packages built with a cross toolchain: web, psp, vita, 3ds and android.
 function(package_cross target)
+    set(cia_archive)
     set(build "${root}/build/${target}")
     set(archive)
     if(target STREQUAL "android")
@@ -380,8 +427,11 @@ function(package_cross target)
         )
         set(archive "fjones-${version}-${target}.zip")
         make_archive("${archive}" zip "${stage_root}" "${folder}")
+        if(target STREQUAL "3ds")
+            package_3ds_cia("${build}" cia_archive)
+        endif()
     endif()
-    set(archives ${archives} "${archive}" PARENT_SCOPE)
+    set(archives ${archives} "${archive}" ${cia_archive} PARENT_SCOPE)
 endfunction()
 
 # --- packaging -------------------------------------------------------------
