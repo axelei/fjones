@@ -36,6 +36,17 @@ static VIEW_TABLE(fixed_t, cachedxstep, R_MAX_H);
 static VIEW_TABLE(fixed_t, cachedystep, R_MAX_H);
 static int planewidth; /* columns + 2 in each visplane array */
 
+/* Gives back the planes' column arrays (they are made again as views need them):
+   the next level loads into that memory, which on DOS is the difference. */
+void r_plane_release(void)
+{
+    for (int i = 0; i < MAXVISPLANES; i++) {
+        free(visplanes[i].top); /* top and bottom are one block */
+        visplanes[i].top = visplanes[i].bottom = NULL;
+    }
+    lastvisplane = visplanes;
+}
+
 bool r_plane_resize(int w, int h)
 {
     /* The big ones (planes, openings) are allocated everywhere: 800 wide

@@ -1477,6 +1477,10 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
                  frames, r_overflow_planes - planes, r_overflow_segs - segs_over,
                  r_overflow_sprites - sprites, r_peak_planes, r_peak_segs);
         r_peak_planes = r_peak_segs = 0;
+        plat_memory(&used, &spare);
+        test_log(path, "level %02d:   after drawing, memory %lu KB (%lu KB free)\n", n, used, spare);
+        if (spare && (!min_spare || spare < min_spare))
+            min_spare = spare;
 
         /* The world running: first as it starts, then with every monster after the player. */
         ticcmd_t idle;

@@ -274,6 +274,7 @@ void r_purge_level(void)
     for (int i = 0; i < numsprites; i++)
         if (sprites[i].loaded && !sprites[i].pinned)
             unload_sprite(&sprites[i]);
+    r_plane_release();
 }
 
 void r_free_resources(void)

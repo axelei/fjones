@@ -159,6 +159,7 @@ extern VIEW_TABLE(int16_t, ceilingclip, R_MAX_W);
 extern int16_t *openings, *lastopening;  /* [maxopenings] */
 extern int maxopenings;
 bool r_plane_resize(int w, int h);
+void r_plane_release(void);
 void r_clear_planes(void);
 visplane_t *r_find_plane(fixed_t height, int picnum, int lightlevel, fixed_t scrollx, fixed_t scrolly);
 /* Where a texture that slides `speed` eighths of a unit a tic has got to (wraps seamlessly). */

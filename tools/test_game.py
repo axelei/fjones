@@ -101,10 +101,14 @@ def parse_log(text, dos):
             problems.append(l.strip())
     loaded = {}
     freed = {}
+    drawn = {}
     for l in lines:
         m = re.match(r"level (\d+): .* loaded, memory (\d+) KB \((\d+) KB free\)", l)
         if m:
             loaded[int(m.group(1))] = (int(m.group(2)), int(m.group(3)), l)
+        m = re.match(r"level (\d+):\s+after drawing, memory (\d+) KB \((\d+) KB free\)", l)
+        if m:
+            drawn[int(m.group(1))] = (int(m.group(2)), int(m.group(3)))
         m = re.match(r"level (\d+): freed, memory (\d+) KB \((\d+) KB free\)", l)
         if m:
             freed[int(m.group(1))] = (int(m.group(2)), int(m.group(3)))
@@ -124,13 +128,13 @@ def parse_log(text, dos):
         peak = max(loaded.values(), key=lambda v: v[0])
         peak_level = [k for k, v in loaded.items() if v is peak][0]
         notes.append("memory in use at its highest: %d KB (level %d)" % (peak[0], peak_level))
-    spares = [v[1] for v in list(loaded.values()) if v[1]] + [v[1] for v in freed.values() if v[1]]
+    spares = [v[1] for v in list(loaded.values()) + list(drawn.values()) + list(freed.values()) if v[1]]
     if spares:
         notes.append("least free memory seen: %d KB" % min(spares))
         if min(spares) < 256 and dos:
             problems.append("the machine nearly ran out of memory (%d KB free)" % min(spares))
     if dos and loaded:
-        top = max(v[0] for v in loaded.values())
+        top = max(v[0] for v in list(loaded.values()) + list(drawn.values()))
         if top > DOS_HEAP_LIMIT_KB:
             problems.append("the heap reached %d KB (limit %d KB)" % (top, DOS_HEAP_LIMIT_KB))
     if not dos and freed and 1 in freed:
