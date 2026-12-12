@@ -929,12 +929,16 @@ class Builder:
             self.put("turkey", rng.choices(wa, ww)[0], jitter=10)
         for _ in range(max(1, min(20, len(areas) // 6))):
             self.put("beer", rng.choice(areas), jitter=10)
-        for _ in range(max(3, len(areas) // 2)):
-            kind = rng.choice(("bills", "coins", "moneybag", "goldbar", "bills", "coins"))
-            if kind in ("moneybag", "goldbar"):
-                self.put_hidden(kind, self.remote_area())
-            else:
-                self.put(kind, rng.choice(areas), jitter=10)
+        if self.secrets:  # the treasure is in them (place_secret_contents): small change only
+            for _ in range(max(2, len(areas) // 8)):
+                self.put(rng.choice(("bills", "coins")), rng.choice(areas), jitter=10)
+        else:
+            for _ in range(max(3, len(areas) // 2)):
+                kind = rng.choice(("bills", "coins", "moneybag", "goldbar", "bills", "coins"))
+                if kind in ("moneybag", "goldbar"):
+                    self.put_hidden(kind, self.remote_area())
+                else:
+                    self.put(kind, rng.choice(areas), jitter=10)
         if self.pools:
             self.put_boots()
         if n >= 4 and n % 3 == 1:
@@ -1004,9 +1008,10 @@ class Builder:
                 c = [u for u in self.free_tiles(a) if abs(u[0] - t[0]) + abs(u[1] - t[1]) in (2, 3)]
                 if c:
                     self.put("barrel", a, tile=c[0])
-            first = rng.choice(["goldbar", "moneybag", "turkey", "shells", "clip"] +
+            first = rng.choice(["turkey", "shells", "clip"] +
                                (["lifeforce"] if i % 4 == 0 else []) + (["berserker"] if i % 5 == 1 else []))
-            picks = [first] + rng.choices(["bills", "coins", "turkey", "clip", "shells"], k=min(3, 1 + len(R) // 6))
+            picks = [first, rng.choice(("goldbar", "moneybag"))] + rng.choices(
+                ["goldbar", "moneybag", "coins", "bills"], k=min(4, 2 + len(R) // 6))
             for kind, tile in zip(picks, R):
                 x, y = self.tile_pos(tile)
                 self.things.append(dict(type=kind, x=x, y=y, _secret=True))

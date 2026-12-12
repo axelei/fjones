@@ -937,7 +937,9 @@ the map to check), crusher corridors (from 14), 3 secrets growing to 12 (hidden
 and breakable doors to closets holding treasure and power-ups; converted levels can also have
 illusory walls: edge attribute `illusory`, a wall that looks, shoots and maps as solid but can be
 walked through), monsters by
-tier, and pickups. A level grows from about 3000x3000 units at level 1 to
+tier, and pickups. In every level with secrets, converted or generated, the
+gold and money bags are in the secret sectors, and only a little loose change
+lies in the open. A level grows from about 3000x3000 units at level 1 to
 9000x9000 at 31; level 32 puts the demon in the biggest far room, with its ammo
 around it, and no exit: killing it ends the game. `tools/levelgen/check.py`
 verifies, for each level, that the ammo lying in the open (secrets and drops
