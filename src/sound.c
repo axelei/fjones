@@ -151,8 +151,16 @@ static bool want_stereo = true;
 static bool open_now;
 static int open_rate;
 static bool open_stereo;
-static bool detected, have_device;
-static plat_sound_caps_t caps;
+#define SOUND_DEVICES_MAX 4
+static bool detected;
+static plat_sound_caps_t devices[SOUND_DEVICES_MAX];
+static int num_devices;
+static int current;    /* of devices: the one in use */
+static int wanted_id;  /* 0: the best */
+static int open_id;
+static int voices;     /* 0: mixed here; else the device mixes, on this many */
+static bool on_device[NUM_SFX]; /* the device keeps it: not in RAM */
+static bool sounds_wanted;      /* sound_init has run */
 static unsigned start_count;
 static uint32_t rng_state = 0x1234567u;
 /* The spoken lines are too much to keep in memory: the one being said is
@@ -219,19 +227,71 @@ void sound_mix(void *buf, int frames, const sound_format_t *fmt)
 
 /* --- devices ----------------------------------------------------------------------- */
 
+static void load_samples(void);
+
 static void close_output(void)
 {
     if (open_now) {
         plat_sound_close();
         open_now = false;
     }
+    voices = 0;
+    memset(on_device, 0, sizeof on_device);
     for (int i = 0; i < SOUND_CHANNELS_MAX; i++)
         channels[i].s = NULL;
 }
 
+/* Ends what a channel plays. */
+static void silence(int c)
+{
+    channels[c].s = NULL;
+    if (voices && open_now)
+        plat_sound_stop(c);
+}
+
+/* Frees the channels whose sound the device has finished. */
+static void reap(void)
+{
+    if (!voices || !open_now)
+        return;
+    for (int i = 0; i < num_channels; i++)
+        if (channels[i].s && !plat_sound_playing(i))
+            channels[i].s = NULL;
+}
+
+/* Where the device numbered id is in the list; the best if it isn't there. */
+static int device_index(int id)
+{
+    for (int i = 0; i < num_devices; i++)
+        if (devices[i].id == id)
+            return i;
+    return 0;
+}
+
+bool sound_device_mixes(void)
+{
+    return num_devices && devices[current].voices > 0;
+}
+
 const char *sound_device_name(void)
 {
-    return have_device ? caps.name : NULL;
+    return num_devices ? devices[current].name : NULL;
+}
+
+void sound_set_device(int id)
+{
+    wanted_id = id;
+}
+
+void sound_next_device(bool *on, int *id, int dir)
+{
+    if (!num_devices)
+        return;
+    int i = *on ? device_index(*id) + 1 : 0; /* 0: off */
+    i = (i + (dir < 0 ? -1 : 1) + num_devices + 1) % (num_devices + 1);
+    *on = i > 0;
+    if (i > 0)
+        *id = devices[i - 1].id;
 }
 
 bool sound_active(void)
@@ -241,14 +301,14 @@ bool sound_active(void)
 
 bool sound_can_stereo(void)
 {
-    return have_device && caps.max_rate_stereo > 0;
+    return num_devices && devices[current].max_rate_stereo > 0;
 }
 
 bool sound_rate_ok(int rate, bool stereo)
 {
-    if (!have_device)
+    if (!num_devices)
         return false;
-    int max = stereo ? caps.max_rate_stereo : caps.max_rate_mono;
+    int max = stereo ? devices[current].max_rate_stereo : devices[current].max_rate_mono;
     /* A little slack: 22050 on a card that does 22222, ... */
     return rate <= max + max / 50;
 }
@@ -260,8 +320,33 @@ bool sound_rate_ok(int rate, bool stereo)
    copy allocated right after the last one, so memory does not fragment. */
 #define SMALL_RATE 11025
 
+/* The device in use mixes by itself and holds every sound. */
+static bool device_has_room(void)
+{
+    if (!open_now || !voices)
+        return false;
+    uint32_t total = 0;
+    int count = 0;
+    for (int i = 1; i < NUM_SFX; i++) {
+        char name[48];
+        snprintf(name, sizeof name, "sounds/%s.snd", defs[i].name);
+        int index = pak_find(name);
+        if (index < 0)
+            continue;
+        uint8_t h[4];
+        uint32_t size = pak_entry_size(index);
+        if (size < 8 || !pak_read_part(index, 0, sizeof h, h))
+            continue;
+        uint32_t rate = (uint32_t)(h[0] | h[1] << 8), len = size - 8;
+        total += rate > SMALL_RATE ? (uint32_t)((uint64_t)len * SMALL_RATE / rate) : len;
+        count++;
+    }
+    return plat_sound_room(total, count);
+}
+
 static void load_samples(void)
 {
+    bool hand_over = device_has_room();
     uint32_t biggest = 0;
     int index[NUM_SFX];
     for (int i = 1; i < NUM_SFX; i++) {
@@ -275,8 +360,10 @@ static void load_samples(void)
     if (!tmp)
         return;
     for (int i = 1; i < NUM_SFX; i++) {
-        if (index[i] < 0)
+        if (index[i] < 0 || on_device[i] || (samples[i].data && !hand_over))
             continue;
+        free(samples[i].data);
+        samples[i].data = NULL;
         uint32_t size = pak_entry_size(index[i]);
         if (size < 8 || !pak_read(index[i], tmp))
             continue;
@@ -306,7 +393,13 @@ static void load_samples(void)
             }
         }
         samples[i] = (sample_t){ d, n, (int)(n == len ? rate : SMALL_RATE) };
-        plat_sound_lock_memory(d, 8 + n);
+        if (hand_over && plat_sound_keep(i, d + 8, n, samples[i].rate)) {
+            on_device[i] = true;
+            free(d);
+            samples[i].data = NULL;
+        } else {
+            plat_sound_lock_memory(d, 8 + n);
+        }
     }
     free(tmp);
 }
@@ -314,6 +407,8 @@ static void load_samples(void)
 static void load_samples(void)
 {
     for (int i = 1; i < NUM_SFX; i++) {
+        if (samples[i].data)
+            continue;
         char name[48];
         uint32_t size;
         snprintf(name, sizeof name, "sounds/%s.snd", defs[i].name);
@@ -343,9 +438,10 @@ void sound_configure(bool on, int rate, bool stereo, int channels_wanted, int vo
                                                                           : channels_wanted;
     if (!detected) {
         detected = true;
-        have_device = plat_sound_detect(&caps);
+        num_devices = plat_sound_detect(devices, SOUND_DEVICES_MAX);
     }
-    if (!have_device)
+    current = device_index(wanted_id);
+    if (!num_devices)
         on = false;
     if (on) {
         if (stereo && !sound_can_stereo())
@@ -358,21 +454,34 @@ void sound_configure(bool on, int rate, bool stereo, int channels_wanted, int vo
         rate = r;
     }
     want_stereo = stereo;
-    if (open_now && (!on || rate != open_rate || stereo != open_stereo))
+    if (open_now && (!on || (!voices && (rate != open_rate || stereo != open_stereo)) ||
+                     devices[current].id != open_id))
         close_output();
+    if (num_devices && devices[current].voices && nc > devices[current].voices)
+        nc = devices[current].voices;
     if (open_now) {
         plat_sound_lock();
         for (int i = nc; i < SOUND_CHANNELS_MAX; i++)
-            channels[i].s = NULL;
+            silence(i);
         num_channels = nc;
         plat_sound_unlock();
     } else {
         num_channels = nc;
     }
-    if (on && !open_now) {
-        open_now = plat_sound_open(rate, stereo);
+    if (open_now && voices) { /* neither matters to a device that mixes */
         open_rate = rate;
         open_stereo = stereo;
+    }
+    if (on && !open_now) {
+        open_id = devices[current].id;
+        open_now = plat_sound_open(open_id, rate, stereo);
+        open_rate = rate;
+        open_stereo = stereo;
+        if (open_now) {
+            voices = devices[current].voices;
+            if (sounds_wanted)
+                load_samples(); /* to the device, or back into RAM */
+        }
     }
 }
 
@@ -391,14 +500,17 @@ void sound_init(bool on, int rate, bool stereo, int channels_wanted, int volume)
     plat_sound_lock_memory(channels, sizeof channels);
     plat_sound_lock_memory(acc, sizeof acc);
     plat_sound_lock_memory(samples, sizeof samples);
-    load_samples();
     init_voice();
+    /* The device first: one that keeps the sounds saves their memory. */
     sound_configure(on, rate, stereo, channels_wanted, volume);
+    sounds_wanted = true;
+    load_samples();
 }
 
 void sound_shutdown(void)
 {
     close_output();
+    sounds_wanted = false;
     samples[SFX_VOICE].data = NULL; /* it is voice_buf */
     free(voice_buf);
     voice_buf = NULL;
@@ -450,7 +562,8 @@ static int base_volume(sfx_id id)
 static void start(const void *key, const mobj_t *origin, bool positional, fixed_t x, fixed_t y,
                   sfx_id id)
 {
-    if (!open_now || id <= SFX_NONE || id >= NUM_SFX || !samples[id].data || master == 0)
+    if (!open_now || id <= SFX_NONE || id >= NUM_SFX || (!samples[id].data && !on_device[id]) ||
+        master == 0)
         return;
     int vl, vr, base = base_volume(id);
     if (positional) {
@@ -462,6 +575,7 @@ static void start(const void *key, const mobj_t *origin, bool positional, fixed_
     int prio = defs[id].priority;
 
     plat_sound_lock();
+    reap();
     /* The same source: replace its sound. Else a free channel, else the
        least important (the oldest of those) if not more important. */
     int pick = -1;
@@ -503,6 +617,9 @@ static void start(const void *key, const mobj_t *origin, bool positional, fixed_
         c->started = ++start_count;
         c->priority = prio;
         c->s = &samples[id]; /* last: now the mixer plays it */
+        if (voices)
+            plat_sound_play(pick, id == SFX_VOICE ? 0 : (int)id, c->s->data ? c->s->data + 8 : NULL,
+                            c->s->length, c->s->rate, vl, vr);
     }
     plat_sound_unlock();
 }
@@ -535,7 +652,7 @@ void sound_say(const char *line)
     plat_sound_lock();
     for (int i = 0; i < SOUND_CHANNELS_MAX; i++)
         if (channels[i].s == &samples[SFX_VOICE])
-            channels[i].s = NULL;
+            silence(i);
     plat_sound_unlock();
     if (!pak_read(index, voice_buf))
         return;
@@ -566,8 +683,8 @@ void sound_stop_level(void)
         return;
     plat_sound_lock();
     for (int i = 0; i < SOUND_CHANNELS_MAX; i++)
-        if (channels[i].level)
-            channels[i].s = NULL;
+        if (channels[i].level && channels[i].s)
+            silence(i);
     plat_sound_unlock();
 }
 
@@ -575,6 +692,7 @@ void sound_update(void)
 {
     if (!open_now)
         return;
+    reap();
     for (int i = 0; i < num_channels; i++) {
         channel_t *c = &channels[i];
         if (!c->s || !c->positional)
@@ -588,6 +706,8 @@ void sound_update(void)
             vl = vr = 0;
         plat_sound_lock();
         if (c->s) {
+            if (voices && (c->vol_l != vl || c->vol_r != vr))
+                plat_sound_volume(i, vl, vr);
             c->vol_l = vl;
             c->vol_r = vr;
         }

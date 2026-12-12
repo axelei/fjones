@@ -572,6 +572,8 @@ static void load_settings(void)
                 settings.music_volume = v;
             else if (sscanf(line, "sound = %d", &v) == 1)
                 settings.sound_on = v != 0;
+            else if (sscanf(line, "sound_device = %d", &v) == 1 && v >= 0)
+                settings.sound_device = v;
             else if (sscanf(line, "sound_volume = %d", &v) == 1 && v >= 0 && v <= SOUND_VOLUME_MAX)
                 settings.sound_volume = v;
             else if (sscanf(line, "sound_channels = %d", &v) == 1 && v >= 1 && v <= SOUND_CHANNELS_MAX)
@@ -686,6 +688,7 @@ void game_apply_settings(void)
     if ((music_device)settings.music_device != music_device_chosen())
         music_set_device((music_device)settings.music_device);
     music_set_volume(settings.music_volume);
+    sound_set_device(settings.sound_device);
     sound_configure(settings.sound_on, settings.sound_rate, settings.sound_stereo,
                     settings.sound_channels, settings.sound_volume);
     if (plat_fullscreen() >= 0 && settings.fullscreen != (plat_fullscreen() == 1))
@@ -696,12 +699,13 @@ void game_apply_settings(void)
     if (f) {
         fprintf(f, "detail = %d\nalways_run = %d\nshow_fps = %d\nfullscreen = %d\n"
                    "music_device = %d\nmusic_volume = %d\nsound = %d\nsound_volume = %d\n"
-                   "sound_channels = %d\nsound_rate = %d\nsound_stereo = %d\n"
+                   "sound_channels = %d\nsound_rate = %d\nsound_stereo = %d\nsound_device = %d\n"
                    "resolution = %d\nhud_scale = %d\n",
                 settings.detail, settings.always_run, settings.show_fps, settings.fullscreen,
                 settings.music_device, settings.music_volume, settings.sound_on,
                 settings.sound_volume, settings.sound_channels, settings.sound_rate,
-                settings.sound_stereo, saved_res >= 0 ? saved_res : settings.resolution,
+                settings.sound_stereo, settings.sound_device,
+                saved_res >= 0 ? saved_res : settings.resolution,
                 settings.hud_scale);
         fprintf(f, "mouse = %d\nmouse_look = %d\nmouse_sensitivity = %d\nmouse_invert = %d\n"
                    "crosshair = %d\nfrankie = %d\n",
@@ -1293,6 +1297,7 @@ bool game_update(void)
         set_resolution();
         /* Sound needs the platform up too. */
         music_init((music_device)settings.music_device, settings.music_volume);
+        sound_set_device(settings.sound_device);
         sound_init(settings.sound_on, settings.sound_rate, settings.sound_stereo,
                    settings.sound_channels, settings.sound_volume);
     }

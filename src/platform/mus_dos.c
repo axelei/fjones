@@ -9,6 +9,9 @@
  *               (music/genmidi.op2, the DMX "GENMIDI" format).
  *   MUS_MPU401  MIDI bytes to an MPU-401 in UART mode, for any General MIDI
  *               device (Sound Canvas, wavetable daughterboard, ...).
+ *   MUS_GUS     a Gravis Ultrasound, with the AWE32's bank (mus_gus.c).
+ *   MUS_OPL2LPT an OPL2 or OPL3 on the printer port (OPL2LPT, OPL3LPT).
+ *   MUS_OPL3LPT They can't be detected: the OPLLPT variable names the port.
  *
  * Ports come from the BLASTER variable (A220 P330 E620 ...) or the usual
  * defaults. The song is advanced by the real-time clock's periodic
@@ -17,6 +20,8 @@
  * interrupt can touch anything.
  */
 
+#include "gus.h"
+#include "mus_dos.h"
 #include "music.h"
 #include "opl_synth.h"
 #include "pak.h"
@@ -30,12 +35,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/farptr.h>
 #include <time.h>
 
 static int device = MUS_NONE;
 static int lock_depth;
 
 static void (*send_fn)(uint8_t status, uint8_t d1, uint8_t d2);
+static void (*tick_fn)(void); /* more to do 256 times a second */
 
 /* --- BLASTER ------------------------------------------------------------------------- */
 
@@ -98,6 +105,8 @@ static void rtc_handler(void)
         rtc_frac += 15625;
         music_advance(rtc_frac / 4);
         rtc_frac %= 4;
+        if (tick_fn)
+            tick_fn();
     }
     outportb(0xA0, 0x20);
     outportb(0x20, 0x20);
@@ -205,13 +214,8 @@ static void mpu_close(void)
 }
 
 /* The state of the 16 MIDI channels, for the voices below. */
-typedef struct {
-    uint8_t program, volume, expression, pan;
-    bool sustain;
-    int bend; /* 1/32 semitones */
-} midi_chan;
-
-static midi_chan chans[16];
+midi_chan mus_chans[16];
+#define chans mus_chans
 static uint32_t voice_clock;
 
 /* --- OPL2 / OPL3 ---------------------------------------------------------------------- */
@@ -306,6 +310,72 @@ static void opl_close(void)
     if (opl3)
         opl_write(0x105, 0);
     fm_volume(false);
+}
+
+/* --- OPL2LPT / OPL3LPT ---------------------------------------------------------------- */
+
+/* The chip hangs from the printer port: a byte goes on the data lines and a
+   pulse of INIT writes it, STROBE and SELECT saying whether it is a register
+   number (and in which of the OPL3's two banks) or a value. The sequences
+   are those of pdewacht's ADLiPT. */
+
+static unsigned lpt_port;
+
+/* The port the OPLLPT variable names (1 to 3), 0 if it isn't set or the
+   machine has no such port. It has to be asked for: whatever else is on the
+   port, a printer say, would take the music as its own. */
+static unsigned lpt_find(void)
+{
+    const char *env = getenv("OPLLPT");
+    if (!env || env[0] < '1' || env[0] > '3')
+        return 0;
+    return _farpeekw(_dos_ds, 0x408 + 2 * (unsigned)(env[0] - '1')); /* the BIOS's list */
+}
+
+static void lpt_latch(uint8_t lines)
+{
+    outportb(lpt_port + 2, lines);
+    outportb(lpt_port + 2, lines ^ 0x04); /* INIT low: write */
+    outportb(lpt_port + 2, lines);
+}
+
+/* Each read of the port takes about a microsecond. */
+static void lpt_wait(int reads)
+{
+    while (reads--)
+        inportb(lpt_port + 2);
+}
+
+static void lpt_write(unsigned reg, uint8_t val)
+{
+    outportb(lpt_port, (uint8_t)reg);
+    lpt_latch((reg & 0x100) ? 0x05 : 0x0D);
+    lpt_wait(6); /* 3.3 us */
+    outportb(lpt_port, val);
+    lpt_latch(0x0C);
+    lpt_wait(opl3 ? 6 : 35); /* an OPL2 needs 23 us here */
+}
+
+static bool lpt_open(bool want_opl3)
+{
+    lpt_port = lpt_find();
+    if (!lpt_port || !opl_synth_load())
+        return false;
+    opl3 = want_opl3;
+    if (opl3) {
+        lpt_write(0x105, 1); /* OPL3 mode */
+        lpt_write(0x104, 0); /* no four-operator voices */
+    }
+    opl_synth_start(want_opl3, lpt_write);
+    send_fn = opl_synth_send;
+    return true;
+}
+
+static void lpt_close(void)
+{
+    opl_synth_silence();
+    if (opl3)
+        lpt_write(0x105, 0);
 }
 
 /* --- AWE32 / EMU8000 ------------------------------------------------------------------ */
@@ -750,13 +820,18 @@ static const awe_preset *awe_find(int ch)
     return ch == 9 ? NULL : &awe_presets[0];
 }
 
+int mus_attenuation(int volume, int velocity, int expression, int zone)
+{
+    int vol = voltab1[volume] + voltab2[velocity];
+    vol = vol * 8 / 3 + zone;
+    vol += ((0x100 - vol) * expressiontab[expression]) / 128;
+    return vol < 0 ? 0 : vol > 255 ? 255 : vol;
+}
+
 static int awe_atten(const awe_voice *v)
 {
     const midi_chan *c = &chans[v->ch];
-    int vol = voltab1[c->volume] + voltab2[v->vel];
-    vol = vol * 8 / 3 + v->z->atten;
-    vol += ((0x100 - vol) * expressiontab[c->expression]) / 128;
-    return vol < 0 ? 0 : vol > 255 ? 255 : vol;
+    return mus_attenuation(c->volume, v->vel, c->expression, v->z->atten);
 }
 
 static int awe_pitch(const awe_voice *v)
@@ -983,6 +1058,11 @@ bool plat_music_available(int d)
         return opl >= 2;
     case MUS_MPU401:
         return inportb(blaster('P', 0x330) + 1) != 0xFF; /* no card reads FFh */
+    case MUS_OPL2LPT:
+    case MUS_OPL3LPT:
+        return lpt_find() != 0;
+    case MUS_GUS:
+        return gus_detect();
     default:
         return false;
     }
@@ -1012,8 +1092,20 @@ bool plat_music_open(int d)
     case MUS_MPU401:
         ok = mpu_open();
         break;
+    case MUS_OPL2LPT:
+    case MUS_OPL3LPT:
+        ok = lpt_open(d == MUS_OPL3LPT);
+        break;
+    case MUS_GUS:
+        ok = mus_gus_open();
+        if (ok) {
+            send_fn = mus_gus_send;
+            tick_fn = mus_gus_tick;
+        }
+        break;
     }
     if (ok && !start_clock()) {
+        device = d;
         plat_music_close();
         ok = false;
     }
@@ -1024,6 +1116,7 @@ bool plat_music_open(int d)
 void plat_music_close(void)
 {
     stop_clock();
+    tick_fn = NULL;
     switch (device) {
     case MUS_AWE32:
         awe_close();
@@ -1034,6 +1127,13 @@ void plat_music_close(void)
         break;
     case MUS_MPU401:
         mpu_close();
+        break;
+    case MUS_OPL2LPT:
+    case MUS_OPL3LPT:
+        lpt_close();
+        break;
+    case MUS_GUS:
+        mus_gus_close();
         break;
     }
     device = MUS_NONE;

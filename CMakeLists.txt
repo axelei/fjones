@@ -69,6 +69,10 @@ set(fj_sources
     src/p_enemy.c
     src/platform/plat_${FJ_PLATFORM}.c
 )
+if(FJ_PLATFORM STREQUAL "dos")
+    list(APPEND fj_sources src/platform/snd_sb.c src/platform/snd_gus.c
+         src/platform/gus.c src/platform/mus_gus.c) # the cards' drivers
+endif()
 if(ANDROID)
     # The app's activity loads this as libmain.so (and SDL as libSDL3.so).
     add_library(fjones SHARED ${fj_sources})

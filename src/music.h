@@ -30,6 +30,9 @@ typedef enum {
     MUS_OPL3,
     MUS_OPL2,
     MUS_MPU401,
+    MUS_OPL2LPT,   /* an FM chip on the printer port (DOS) */
+    MUS_OPL3LPT,
+    MUS_GUS,       /* a Gravis Ultrasound (DOS) */
     NUM_MUSIC_DEVICES
 } music_device;
 

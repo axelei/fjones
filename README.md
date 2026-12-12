@@ -313,7 +313,7 @@ AUTO takes the first one found, in this order:
 | Windows | Windows MIDI (the system synth, normally the Microsoft GS Wavetable Synth), SoundFont, OPL3, OPL2 |
 | Linux, macOS, BSD, Android | SoundFont, OPL3, OPL2 |
 | Web | SoundFont, OPL3, OPL2 |
-| DOS | AWE32/AWE64, OPL3, OPL2; MPU-401 only when picked |
+| DOS | AWE32/AWE64, Gravis Ultrasound, OPL3, OPL2; MPU-401, OPL2LPT and OPL3LPT only when picked |
 
 - **SoundFont**: [TinySoundFont](https://github.com/schellingb/TinySoundFont)
   plays `TIMGM6MB.SF2` (TimGM6mb, an AWE32-like 6 MB General MIDI bank),
@@ -324,6 +324,10 @@ AUTO takes the first one found, in this order:
   instruments and drums the songs use, cut from TimGM6mb by
   `tools/build_awe_bank.py` (run it after changing the songs' instruments).
   Uploading takes about a second on a 486.
+- **Gravis Ultrasound** (DOS): the AWE32's bank, turned into 8-bit samples
+  on the way into the card (about 250 KB; every other sample on a 256 KB
+  card), played on 16 of its voices. The card is found through `ULTRASND`,
+  which its installer sets; no IRQ or DMA channel is used.
 - **OPL3 / OPL2** (AdLib, Sound Blaster, ...): FM with the DMXOPL instrument
   bank (`music/genmidi.op2`), 18 or 9 voices. The player (`src/opl_synth.c`)
   only writes the chip's registers, so on DOS it drives the sound card, and
@@ -335,6 +339,10 @@ AUTO takes the first one found, in this order:
   handhelds; the sound is the AdLib one.
 - **MPU-401**: MIDI to an external or daughterboard synth (Sound Canvas,
   Wave Blaster, ...) in UART mode.
+- **OPL2LPT / OPL3LPT** (DOS): the FM music on an adapter that plugs into the
+  printer port. They can't be detected, so say which port it is on before
+  starting the game (`set OPLLPT=1` for LPT1); they are then offered in
+  Sound setup. Don't set it with a printer on that port.
 
 On DOS the ports come from the `BLASTER` variable (`E620` for the EMU8000,
 `P330` for the MPU-401), and the song is timed by the real-time clock's
@@ -360,8 +368,9 @@ once (4 by default), at 11 kHz (default), 22 kHz or 44 kHz, in stereo
 (default) or mono. Stereo comes from where a sound is: things to the left
 sound on the left, and farther things are quieter. The mix goes to SDL on
 Windows, Linux and macOS, and to the Sound Blaster on DOS, found through
-`BLASTER` (`A220 I7 D1 H5`). Options > Sound setup only offers what the card
-can do:
+`BLASTER` (`A220 I7 D1 H5`). Where it doesn't give the IRQ or the DMA
+channel, an SB16 is asked for them and older cards are tried one channel at a
+time. Options > Sound setup only offers what the card Options > Sound setup only offers what the card can do:
 
 | Card (DSP version) | Mixing |
 |---|---|
@@ -369,6 +378,11 @@ can do:
 | Sound Blaster 2.0 (2.00 / 2.01+) | 8-bit mono, up to 22 / 44 kHz |
 | Sound Blaster Pro (3.xx) | 8-bit, mono up to 44 kHz, stereo up to 22 kHz |
 | Sound Blaster 16, AWE32/64 (4.xx) | 16-bit, mono or stereo up to 44 kHz |
+
+A **Gravis Ultrasound** (found through `ULTRASND`, and preferred to a Sound
+Blaster) mixes the sounds itself, on 8 voices. A card with 1 MB holds them all
+beside the music, which frees about 700 KB of RAM; a smaller one is given them
+as they are wanted. Options > Sound steps through off and each card found.
 
 On a 486, 11 kHz and a few channels leave the most time for drawing.
 

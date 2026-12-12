@@ -101,6 +101,7 @@ typedef struct {
     int music_device;  /* music_device (music.h) */
     int music_volume;  /* 0..MUSIC_VOLUME_MAX */
     bool sound_on;     /* sound effects */
+    int sound_device;  /* the platform's number for it, 0 = the best found */
     int sound_volume;  /* 0..SOUND_VOLUME_MAX */
     int sound_channels; /* sounds at once, 1..SOUND_CHANNELS_MAX */
     int sound_rate;    /* mixing rate: one of sound_rates (sound.h) */

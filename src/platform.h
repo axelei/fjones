@@ -225,14 +225,30 @@ void plat_music_lock_memory(const void *p, size_t size);
    sound_mix() (sound.h) mixes, calling it from its audio callback or
    interrupt. */
 typedef struct {
+    int id;              /* the platform's number for the device, above 0 */
     char name[32];       /* shown in the options: "SB PRO", ...; "" for just ON */
     int max_rate_mono;   /* highest mixing rate it can play */
     int max_rate_stereo; /* in stereo; 0 if it can't */
+    int voices;          /* 0: plays sound_mix()'s mix; else mixes this many itself */
 } plat_sound_caps_t;
-/* Looks for the device; false if there is none. */
-bool plat_sound_detect(plat_sound_caps_t *caps);
-bool plat_sound_open(int rate, bool stereo);
+/* Looks for the devices: writes up to max of them, the best first, and
+   returns how many there are. */
+int plat_sound_detect(plat_sound_caps_t *list, int max);
+bool plat_sound_open(int id, int rate, bool stereo);
 void plat_sound_close(void);
+/* For a device that mixes by itself, while it is open. Samples are unsigned
+   8-bit, numbered from 1; number 0 is a sound that is never the same twice
+   (speech). */
+/* Its memory holds all `count` sounds, `length` samples in total. */
+bool plat_sound_room(uint32_t length, int count);
+/* It takes a copy of the sound: the caller needn't keep it. */
+bool plat_sound_keep(int sample, const uint8_t *data, uint32_t length, int rate);
+/* data: NULL for a sound it keeps. */
+void plat_sound_play(int voice, int sample, const uint8_t *data, uint32_t length, int rate,
+                     int vol_l, int vol_r); /* volumes 0..256 */
+void plat_sound_stop(int voice);
+void plat_sound_volume(int voice, int vol_l, int vol_r);
+bool plat_sound_playing(int voice);
 /* Keeps sound_mix() from running meanwhile. */
 void plat_sound_lock(void);
 void plat_sound_unlock(void);

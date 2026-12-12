@@ -59,8 +59,16 @@ void sound_configure(bool on, int rate, bool stereo, int channels, int volume);
 /* Spoken lines have a volume of their own, 0..SOUND_VOLUME_MAX. */
 void sound_set_voice_volume(int volume);
 
-/* The device found ("SB PRO", ...; "" if it has no name), or NULL if none. */
+/* The device in use ("SB PRO", ...; "" if it has no name), or NULL if none
+   was found. */
 const char *sound_device_name(void);
+/* Which device sound_configure() is to use: its platform number, or 0 for
+   the best one. */
+void sound_set_device(int id);
+/* Steps the options through off and each device found (dir: -1 or 1). */
+void sound_next_device(bool *on, int *id, int dir);
+/* The device mixes the sounds itself: no mixing rate to choose. */
+bool sound_device_mixes(void);
 /* Output is open and playing. */
 bool sound_active(void);
 /* What the device can do. */

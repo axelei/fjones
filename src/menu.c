@@ -402,7 +402,8 @@ static void sound_page(void)
     if (sound_device_name()) {
         options[numoptions++] = OPT_SOUND_VOLUME;
         options[numoptions++] = OPT_SOUND_CHANNELS;
-        options[numoptions++] = OPT_SOUND_RATE;
+        if (!sound_device_mixes())
+            options[numoptions++] = OPT_SOUND_RATE;
         if (sound_can_stereo())
             options[numoptions++] = OPT_SOUND_STEREO;
     }
@@ -654,7 +655,7 @@ static void change_option(int dir)
     case OPT_SOUND:
         if (!sound_device_name())
             return;
-        settings.sound_on = !settings.sound_on;
+        sound_next_device(&settings.sound_on, &settings.sound_device, dir);
         break;
     case OPT_SOUND_VOLUME:
         settings.sound_volume += dir;
@@ -1209,6 +1210,9 @@ static const char *device_name(music_device d)
     case MUS_OPL3:      return "OPL3";
     case MUS_OPL2:      return "OPL2";
     case MUS_MPU401:    return "MPU-401";
+    case MUS_OPL2LPT:   return "OPL2LPT";
+    case MUS_OPL3LPT:   return "OPL3LPT";
+    case MUS_GUS:       return "GUS";
     default:            return T(TXT_OPT_OFF);
     }
 }

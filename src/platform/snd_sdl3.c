@@ -28,24 +28,27 @@ static void SDLCALL callback(void *userdata, SDL_AudioStream *s, int additional,
     }
 }
 
-bool plat_sound_detect(plat_sound_caps_t *caps)
+int plat_sound_detect(plat_sound_caps_t *list, int max)
 {
-    if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
-        return false;
+    if (max < 1 || !SDL_InitSubSystem(SDL_INIT_AUDIO))
+        return 0;
     int count = 0;
     SDL_AudioDeviceID *devs = SDL_GetAudioPlaybackDevices(&count);
     SDL_free(devs);
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
     if (count <= 0)
-        return false;
-    caps->name[0] = '\0'; /* no name: the options just say ON */
-    caps->max_rate_mono = 44100;
-    caps->max_rate_stereo = 44100;
-    return true;
+        return 0;
+    list->id = 1;
+    list->name[0] = '\0'; /* no name: the options just say ON */
+    list->max_rate_mono = 44100;
+    list->max_rate_stereo = 44100;
+    list->voices = 0;
+    return 1;
 }
 
-bool plat_sound_open(int rate, bool stereo)
+bool plat_sound_open(int id, int rate, bool stereo)
 {
+    (void)id; /* there is only the one */
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
         return false;
     format = (sound_format_t){ rate, stereo, true };
@@ -57,6 +60,41 @@ bool plat_sound_open(int rate, bool stereo)
     }
     SDL_ResumeAudioStreamDevice(stream);
     return true;
+}
+
+/* SDL takes what sound_mix() mixes: there are no voices of its own. */
+bool plat_sound_room(uint32_t length, int count)
+{
+    (void)length, (void)count;
+    return false;
+}
+
+bool plat_sound_keep(int sample, const uint8_t *data, uint32_t length, int rate)
+{
+    (void)sample, (void)data, (void)length, (void)rate;
+    return false;
+}
+
+void plat_sound_play(int voice, int sample, const uint8_t *data, uint32_t length, int rate,
+                     int vol_l, int vol_r)
+{
+    (void)voice, (void)sample, (void)data, (void)length, (void)rate, (void)vol_l, (void)vol_r;
+}
+
+void plat_sound_stop(int voice)
+{
+    (void)voice;
+}
+
+void plat_sound_volume(int voice, int vol_l, int vol_r)
+{
+    (void)voice, (void)vol_l, (void)vol_r;
+}
+
+bool plat_sound_playing(int voice)
+{
+    (void)voice;
+    return false;
 }
 
 void plat_sound_close(void)
