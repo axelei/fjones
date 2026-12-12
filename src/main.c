@@ -120,7 +120,7 @@ int main(int argc, char *argv[])
     for (int i = 1; i < argc; i++) {
         const char *next = i + 1 < argc ? argv[i + 1] : NULL;
         if (strcmp(argv[i], "-gpu") == 0)
-            plat_request_gpu(1);
+            plat_request_gpu(3);
         else if (strcmp(argv[i], "-gpusmooth") == 0)
             plat_request_gpu(3);
         else if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)

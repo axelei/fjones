@@ -1086,7 +1086,9 @@ static int nearest(const gfx_color *pal, int r, int g, int b)
 {
     int best = 0;
     long best_d = -1;
-    for (int i = 0; i < 256; i++) {
+    /* Not 255: with the hardware renderer that index is "nothing drawn here" over the 3D view,
+       so a menu colour mapped to it would show the scene through (the skull's light parts). */
+    for (int i = 0; i < 255; i++) {
         long dr = pal[i].r - r, dg = pal[i].g - g, db = pal[i].b - b;
         long d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
         if (best_d < 0 || d < best_d) {
