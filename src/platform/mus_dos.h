@@ -26,4 +26,9 @@ void mus_gus_tick(void); /* from the music's clock, 256 times a second */
 /* The card memory the music's samples take, whether or not they are there. */
 uint32_t mus_gus_reserve(void);
 
+/* mus_mt32.c: `out` writes a byte to the MPU-401. */
+void mus_mt32_setup(void (*out)(uint8_t));
+void mus_mt32_reset(void (*out)(uint8_t));
+void mus_mt32_send(void (*out)(uint8_t), uint8_t status, uint8_t d1, uint8_t d2);
+
 #endif

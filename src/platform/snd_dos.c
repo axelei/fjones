@@ -7,8 +7,10 @@
 
 #include <dos.h>
 
-/* Best first: the first one found is the one used unless another is picked. */
-static const snd_dos_driver_t *const drivers[] = { &snd_gus, &snd_sb, &snd_speaker };
+/* Best first: the first one found is the one used unless another is picked.
+   A card with a Windows Sound System mode beside its Sound Blaster one is
+   16-bit only in the former. */
+static const snd_dos_driver_t *const drivers[] = { &snd_gus, &snd_wss, &snd_sb, &snd_speaker };
 #define NUM_DRIVERS (int)(sizeof drivers / sizeof drivers[0])
 
 static const snd_dos_driver_t *opened;

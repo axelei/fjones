@@ -11,6 +11,7 @@
  *               (music/genmidi.op2, the DMX "GENMIDI" format).
  *   MUS_MPU401  MIDI bytes to an MPU-401 in UART mode, for any General MIDI
  *               device (Sound Canvas, wavetable daughterboard, ...).
+ *   MUS_MT32    a Roland MT-32 behind the MPU-401 (mus_mt32.c).
  *   MUS_GUS     a Gravis Ultrasound, with the AWE32's bank (mus_gus.c).
  *   MUS_OPL2LPT an OPL2 or OPL3 on the printer port (OPL2LPT, OPL3LPT).
  *   MUS_OPL3LPT They can't be detected: the OPLLPT variable names the port.
@@ -153,6 +154,27 @@ static bool mpu_open(void)
 static void mpu_close(void)
 {
     mpu_command(0xFF);
+}
+
+/* A Roland MT-32 on that port. */
+static void mt32_send(uint8_t status, uint8_t d1, uint8_t d2)
+{
+    mus_mt32_send(mpu_byte, status, d1, d2);
+}
+
+static bool mt32_open(void)
+{
+    if (!mpu_open())
+        return false;
+    mus_mt32_setup(mpu_byte);
+    send_fn = mt32_send;
+    return true;
+}
+
+static void mt32_close(void)
+{
+    mus_mt32_reset(mpu_byte);
+    mpu_close();
 }
 
 /* The state of the 16 MIDI channels, for the voices below. */
@@ -1093,6 +1115,7 @@ bool plat_music_available(int d)
     case MUS_OPL2:
         return opl >= 2;
     case MUS_MPU401:
+    case MUS_MT32:
         return inportb(blaster('P', 0x330) + 1) != 0xFF; /* no card reads FFh */
     case MUS_OPL2LPT:
     case MUS_OPL3LPT:
@@ -1127,6 +1150,9 @@ bool plat_music_open(int d)
         break;
     case MUS_MPU401:
         ok = mpu_open();
+        break;
+    case MUS_MT32:
+        ok = mt32_open();
         break;
     case MUS_OPL2LPT:
     case MUS_OPL3LPT:
@@ -1163,6 +1189,9 @@ void plat_music_close(void)
         break;
     case MUS_MPU401:
         mpu_close();
+        break;
+    case MUS_MT32:
+        mt32_close();
         break;
     case MUS_OPL2LPT:
     case MUS_OPL3LPT:

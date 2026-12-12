@@ -1214,6 +1214,7 @@ static const char *device_name(music_device d)
     case MUS_OPL2LPT:   return "OPL2LPT";
     case MUS_OPL3LPT:   return "OPL3LPT";
     case MUS_GUS:       return "GUS";
+    case MUS_MT32:      return "MT-32";
     default:            return T(TXT_OPT_OFF);
     }
 }

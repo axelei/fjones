@@ -70,8 +70,8 @@ set(fj_sources
     src/platform/plat_${FJ_PLATFORM}.c
 )
 if(FJ_PLATFORM STREQUAL "dos")
-    list(APPEND fj_sources src/platform/snd_sb.c src/platform/snd_gus.c
-         src/platform/gus.c src/platform/mus_gus.c src/platform/awe_sbk.c
+    list(APPEND fj_sources src/platform/snd_sb.c src/platform/snd_isa.c src/platform/snd_wss.c src/platform/snd_gus.c
+         src/platform/gus.c src/platform/mus_gus.c src/platform/mus_mt32.c src/platform/awe_sbk.c
          src/platform/snd_speaker.c src/platform/clock_dos.c) # the cards' drivers
 endif()
 if(ANDROID)

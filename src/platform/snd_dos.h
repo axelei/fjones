@@ -6,7 +6,7 @@
 #include "platform.h"
 
 /* Kept in the settings file: never renumber. */
-enum { SND_DOS_SB = 1, SND_DOS_GUS = 2, SND_DOS_SPEAKER = 3 };
+enum { SND_DOS_SB = 1, SND_DOS_GUS = 2, SND_DOS_SPEAKER = 3, SND_DOS_WSS = 4 };
 
 typedef struct {
     int id;
@@ -24,6 +24,6 @@ typedef struct {
     bool (*playing)(int voice);
 } snd_dos_driver_t;
 
-extern const snd_dos_driver_t snd_sb, snd_gus, snd_speaker;
+extern const snd_dos_driver_t snd_sb, snd_gus, snd_wss, snd_speaker;
 
 #endif

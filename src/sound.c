@@ -151,7 +151,7 @@ static bool want_stereo = true;
 static bool open_now;
 static int open_rate;
 static bool open_stereo;
-#define SOUND_DEVICES_MAX 4
+#define SOUND_DEVICES_MAX 4 /* as many as DOS has drivers */
 static bool detected;
 static plat_sound_caps_t devices[SOUND_DEVICES_MAX];
 static int num_devices;

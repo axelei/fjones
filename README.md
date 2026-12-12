@@ -313,7 +313,7 @@ AUTO takes the first one found, in this order:
 | Windows | Windows MIDI (the system synth, normally the Microsoft GS Wavetable Synth), SoundFont, OPL3, OPL2 |
 | Linux, macOS, BSD, Android | SoundFont, OPL3, OPL2 |
 | Web | SoundFont, OPL3, OPL2 |
-| DOS | AWE32/AWE64, Gravis Ultrasound, OPL3, OPL2; MPU-401, OPL2LPT and OPL3LPT only when picked |
+| DOS | AWE32/AWE64, Gravis Ultrasound, OPL3, OPL2; MPU-401, MT-32, OPL2LPT and OPL3LPT only when picked |
 
 - **SoundFont**: [TinySoundFont](https://github.com/schellingb/TinySoundFont)
   plays `TIMGM6MB.SF2` (TimGM6mb, an AWE32-like 6 MB General MIDI bank),
@@ -344,6 +344,11 @@ AUTO takes the first one found, in this order:
   handhelds; the sound is the AdLib one.
 - **MPU-401**: MIDI to an external or daughterboard synth (Sound Canvas,
   Wave Blaster, ...) in UART mode.
+- **MT-32** (DOS): a Roland MT-32 or CM-32L behind the MPU-401. It isn't
+  General MIDI and can't be told apart from other synths, so pick it by hand.
+  The game loads its patch memory with the MT-32 instruments closest to the
+  songs' and mirrors the pan, which runs the other way there; the unit is
+  reset when the music is closed.
 - **OPL2LPT / OPL3LPT** (DOS): the FM music on an adapter that plugs into the
   printer port. They can't be detected, so say which port it is on before
   starting the game (`set OPLLPT=1` for LPT1); they are then offered in
@@ -375,7 +380,7 @@ sound on the left, and farther things are quieter. The mix goes to SDL on
 Windows, Linux and macOS, and to the Sound Blaster on DOS, found through
 `BLASTER` (`A220 I7 D1 H5`). Where it doesn't give the IRQ or the DMA
 channel, an SB16 is asked for them and older cards are tried one channel at a
-time. Options > Sound setup only offers what the card Options > Sound setup only offers what the card can do:
+time. Options > Sound setup only offers what the card can do:
 
 | Card (DSP version) | Mixing |
 |---|---|
@@ -383,6 +388,13 @@ time. Options > Sound setup only offers what the card Options > Sound setup only
 | Sound Blaster 2.0 (2.00 / 2.01+) | 8-bit mono, up to 22 / 44 kHz |
 | Sound Blaster Pro (3.xx) | 8-bit, mono up to 44 kHz, stereo up to 22 kHz |
 | Sound Blaster 16, AWE32/64 (4.xx) | 16-bit, mono or stereo up to 44 kHz |
+| ESS AudioDrive (ES688, ES1688, ES18xx) | 16-bit, mono or stereo up to 44 kHz, in its own mode |
+| Windows Sound System (AD1848, CS4231 codecs) | 16-bit, mono or stereo up to 44 kHz |
+
+A **Windows Sound System** card, or one with such a mode beside its Sound
+Blaster one, is looked for at 530h, 604h, E80h and F40h and preferred to the
+Sound Blaster mode, which is only 8-bit on most of them. Its IRQ and DMA
+channel are found by trying. It has not been tried on a card yet.
 
 A **Gravis Ultrasound** (found through `ULTRASND`, and preferred to a Sound
 Blaster) mixes the sounds itself, on 8 voices. A card with 1 MB holds them all

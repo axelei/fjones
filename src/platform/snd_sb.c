@@ -12,6 +12,10 @@
  *   4.xx  Sound Blaster 16 / AWE  16-bit (8-bit without a 16-bit DMA
  *                                 channel), mono or stereo up to 44 kHz
  *
+ * ESS AudioDrive chips (ES688, ES1688, ES18xx) say they are a Sound Blaster
+ * Pro, and have a mode of their own with 16-bit samples, mono or stereo up
+ * to 44 kHz, on the 8-bit DMA channel: that is used.
+ *
  * A DMA buffer in conventional memory is played over and over in two
  * halves; at the end of each half the card interrupts and the half just
  * played is mixed again. All program memory is locked (plat_dos.c), so
@@ -19,6 +23,7 @@
  */
 
 #include "snd_dos.h"
+#include "snd_isa.h"
 #include "sound.h"
 
 #include <dos.h>
@@ -29,12 +34,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/farptr.h>
-#include <sys/movedata.h>
 #include <time.h>
 
 static unsigned sb_port;
 static int sb_irq, sb_dma8, sb_dma16;
 static int dsp_major, dsp_minor;
+static bool ess; /* an AudioDrive: played in its own mode */
 
 /* Playing */
 static sound_format_t format;
@@ -45,9 +50,7 @@ static unsigned half_bytes, half_frames;
 static int dos_selector;
 static volatile int half;          /* the half the card plays now */
 static volatile bool priming, primed;
-static uint8_t mixbuf[8192];       /* one half, mixed before copying */
-static _go32_dpmi_seginfo old_isr, new_isr;
-static uint8_t old_mask;
+static isa_irq irq_line;
 static uint8_t old_mixer_0e;
 
 /* --- the BLASTER variable ------------------------------------------------------------- */
@@ -120,74 +123,71 @@ static uint8_t mixer_read(uint8_t reg)
     return inportb(sb_port + 5);
 }
 
-/* --- DMA ------------------------------------------------------------------------------- */
+/* --- ESS AudioDrive ------------------------------------------------------------------- */
 
-/* Programs a DMA channel to read `bytes` from `linear` (auto-init: over
-   and over). */
-static void dma_start(int ch, unsigned long linear, unsigned bytes, bool auto_init)
+/* Only they answer this, with 68h 8xh. */
+static bool ess_identify(void)
 {
-    uint8_t mode = (uint8_t)(0x48 | (auto_init ? 0x10 : 0)); /* single, read */
-    if (ch < 4) {
-        static const uint8_t page[4] = { 0x87, 0x83, 0x81, 0x82 };
-        unsigned count = bytes - 1;
-        outportb(0x0A, (uint8_t)(0x04 | ch));
-        outportb(0x0C, 0);
-        outportb(0x0B, (uint8_t)(mode | ch));
-        outportb(ch * 2, (uint8_t)linear);
-        outportb(ch * 2, (uint8_t)(linear >> 8));
-        outportb(page[ch], (uint8_t)(linear >> 16));
-        outportb(ch * 2 + 1, (uint8_t)count);
-        outportb(ch * 2 + 1, (uint8_t)(count >> 8));
-        outportb(0x0A, (uint8_t)ch);
-    } else {
-        static const uint8_t page[4] = { 0, 0x8B, 0x89, 0x8A };
-        int c = ch - 4;
-        unsigned words = bytes / 2 - 1;
-        unsigned offset = (unsigned)(linear >> 1);
-        outportb(0xD4, (uint8_t)(0x04 | c));
-        outportb(0xD8, 0);
-        outportb(0xD6, (uint8_t)(mode | c));
-        outportb(0xC0 + c * 4, (uint8_t)offset);
-        outportb(0xC0 + c * 4, (uint8_t)(offset >> 8));
-        outportb(page[c], (uint8_t)((linear >> 16) & 0xFE));
-        outportb(0xC2 + c * 4, (uint8_t)words);
-        outportb(0xC2 + c * 4, (uint8_t)(words >> 8));
-        outportb(0xD4, (uint8_t)c);
-    }
+    if (!dsp_reset() || !dsp_write(0xE7))
+        return false;
+    int a = dsp_read(), b = a == 0x68 ? dsp_read() : -1;
+    return b >= 0 && (b & 0xF0) == 0x80;
 }
 
-static void dma_stop(int ch)
+/* The registers of the extended mode (command C6h turns it on). */
+static void ess_write(uint8_t reg, uint8_t v)
 {
-    if (ch < 4)
-        outportb(0x0A, (uint8_t)(0x04 | ch));
-    else
-        outportb(0xD4, (uint8_t)(0x04 | (ch - 4)));
+    dsp_write(reg);
+    dsp_write(v);
+}
+
+static uint8_t ess_read(uint8_t reg)
+{
+    dsp_write(0xC0);
+    dsp_write(reg);
+    return (uint8_t)dsp_read();
+}
+
+/* The sample rate register for `rate`, and the rate it gives. */
+static uint8_t ess_rate(int rate, int *actual)
+{
+    int clock = rate > 22000 ? 795500 : 397700, top = rate > 22000 ? 256 : 128;
+    int div = (clock + rate / 2) / rate;
+    *actual = clock / div;
+    return (uint8_t)(top - div);
+}
+
+/* Starts the DMA buffer, set up already, playing. */
+static void ess_start(uint8_t rate_reg)
+{
+    /* The interrupt line and DMA channel, as the card's registers name them. */
+    int irq_sel = sb_irq == 5 ? 1 : sb_irq == 7 ? 2 : sb_irq == 10 ? 3 : 0; /* 0: 9 */
+    int dma_sel = sb_dma8 == 0 ? 1 : sb_dma8 == 1 ? 2 : 3;
+    unsigned count = 0x10000u - half_bytes; /* counts up to an interrupt */
+
+    dsp_write(0xC6);
+    ess_write(0xA1, rate_reg);
+    /* The low-pass filter, at 0.4 of the rate. */
+    ess_write(0xA2, (uint8_t)(256 - 7160000 * 20 / (8 * 82 * format.rate)));
+    ess_write(0xB8, 0x04); /* auto-init, playing, not yet */
+    ess_write(0xA8, (uint8_t)((ess_read(0xA8) & ~0x03) | (format.stereo ? 1 : 2)));
+    ess_write(0xB9, 0x02); /* four bytes a DMA request */
+    ess_write(0xB6, 0x00); /* signed silence */
+    ess_write(0xB7, 0x71);
+    ess_write(0xB7, format.stereo ? 0xBC : 0xF4); /* 16-bit */
+    ess_write(0xB1, (uint8_t)((ess_read(0xB1) & 0x03) | 0x50 | irq_sel << 2));
+    ess_write(0xB2, (uint8_t)((ess_read(0xB2) & 0x03) | 0x50 | dma_sel << 2));
+    ess_write(0xA4, (uint8_t)count);
+    ess_write(0xA5, (uint8_t)(count >> 8));
+    dsp_write(0xD1); /* speaker on */
+    ess_write(0xB8, 0x05);
 }
 
 /* --- finding the IRQ and DMA channel --------------------------------------------------- */
 
-/* The IRQ lines a card may use, as bits of the two interrupt controllers'
-   request registers: IRQ 5 and 7 on the first, 9 and 10 on the second. */
-#define PROBE_MASK1 0xA0
-#define PROBE_MASK2 0x06
+/* The IRQ lines a card may use (bit n: IRQ n): 5, 7, 9 and 10. */
+#define PROBE_LINES 0x06A0
 #define PROBE_BYTES 32
-
-/* Lines asking for service now, the second controller's in the high byte. */
-static unsigned irq_requests(void)
-{
-    outportb(0x20, 0x0A); /* read the request register */
-    outportb(0xA0, 0x0A);
-    return (unsigned)(inportb(0x20) & PROBE_MASK1) | (unsigned)(inportb(0xA0) & PROBE_MASK2) << 8;
-}
-
-static void wait_us(unsigned us)
-{
-    uclock_t end = uclock() + (uclock_t)us * UCLOCKS_PER_SEC / 1000000;
-    while (uclock() < end)
-        ;
-}
-
-static bool alloc_buffer(unsigned bytes);
 
 /* Plays a few silent samples on each 8-bit DMA channel in turn (or on
    `*dma`, if known): the transfer only ends on the card's own channel, and
@@ -196,21 +196,21 @@ static bool alloc_buffer(unsigned bytes);
 static void sb_probe(int *irq, int *dma)
 {
     static const int channels[] = { 1, 3, 0 };
-    bits16 = false;
-    if (!alloc_buffer(PROBE_BYTES))
+    buf_linear = isa_dma_alloc(PROBE_BYTES, 0x10000ul, &dos_selector);
+    if (!buf_linear)
         return;
     for (int i = 0; i < PROBE_BYTES; i++)
         _farpokeb(_dos_ds, buf_linear + i, 0x80);
     uint8_t mask1 = inportb(0x21), mask2 = inportb(0xA1);
-    outportb(0x21, (uint8_t)(mask1 | PROBE_MASK1));
-    outportb(0xA1, (uint8_t)(mask2 | PROBE_MASK2));
+    outportb(0x21, (uint8_t)(mask1 | (PROBE_LINES & 0xFF)));
+    outportb(0xA1, (uint8_t)(mask2 | PROBE_LINES >> 8));
     for (int i = 0; i < 3; i++) {
         int ch = *dma >= 0 ? *dma : channels[i];
         if (!dsp_reset())
             break;
         dsp_write(0xD3); /* speaker off */
-        unsigned before = irq_requests();
-        dma_start(ch, buf_linear, PROBE_BYTES, false);
+        unsigned before = isa_irq_requests(PROBE_LINES);
+        isa_dma_start(ch, buf_linear, PROBE_BYTES, false);
         dsp_write(0x40); /* 8000 Hz */
         dsp_write(256 - 125);
         dsp_write(0x14);
@@ -219,10 +219,10 @@ static void sb_probe(int *irq, int *dma)
         unsigned seen = 0;
         uclock_t end = uclock() + UCLOCKS_PER_SEC / 50;
         while (!seen && uclock() < end)
-            seen = irq_requests() & ~before;
+            seen = isa_irq_requests(PROBE_LINES) & ~before;
         inportb(sb_port + 0xE); /* acknowledge */
-        dma_stop(ch);
-        wait_us(10);
+        isa_dma_stop(ch);
+        isa_wait_us(10);
         if (seen) {
             *irq = seen & 0x20 ? 5 : seen & 0x80 ? 7 : seen & 0x200 ? 9 : 10;
             *dma = ch;
@@ -277,9 +277,7 @@ static void start_block(void)
 
 static void fill_half(int which)
 {
-    sound_mix(mixbuf, (int)half_frames, &format);
-    movedata(_my_ds(), (unsigned)mixbuf, _dos_ds, buf_linear + (unsigned long)which * half_bytes,
-             half_bytes);
+    isa_fill(buf_linear + (unsigned long)which * half_bytes, (int)half_frames, half_bytes, &format);
 }
 
 static void sb_isr(void)
@@ -295,46 +293,7 @@ static void sb_isr(void)
         fill_half(done);
     }
     inportb(sb_port + (bits16 ? 0xF : 0xE)); /* acknowledge */
-    if (sb_irq >= 8)
-        outportb(0xA0, 0x20);
-    outportb(0x20, 0x20);
-}
-
-static int irq_vector(void)
-{
-    return sb_irq < 8 ? 8 + sb_irq : 0x70 + sb_irq - 8;
-}
-
-static unsigned pic_port(void)
-{
-    return sb_irq < 8 ? 0x21 : 0xA1;
-}
-
-static bool install_isr(void)
-{
-    _go32_dpmi_get_protected_mode_interrupt_vector(irq_vector(), &old_isr);
-    new_isr.pm_offset = (unsigned long)sb_isr;
-    new_isr.pm_selector = _go32_my_cs();
-    if (_go32_dpmi_allocate_iret_wrapper(&new_isr) != 0)
-        return false;
-    disable();
-    _go32_dpmi_set_protected_mode_interrupt_vector(irq_vector(), &new_isr);
-    old_mask = inportb(pic_port());
-    outportb(pic_port(), (uint8_t)(old_mask & ~(1 << (sb_irq & 7))));
-    if (sb_irq >= 8)
-        outportb(0x21, (uint8_t)(inportb(0x21) & ~0x04)); /* the cascade */
-    enable();
-    return true;
-}
-
-static void remove_isr(void)
-{
-    disable();
-    uint8_t m = inportb(pic_port());
-    outportb(pic_port(), (uint8_t)((m & ~(1 << (sb_irq & 7))) | (old_mask & (1 << (sb_irq & 7)))));
-    _go32_dpmi_set_protected_mode_interrupt_vector(irq_vector(), &old_isr);
-    enable();
-    _go32_dpmi_free_iret_wrapper(&new_isr);
+    isa_irq_end(sb_irq);
 }
 
 /* --- the driver ------------------------------------------------------------------------ */
@@ -358,7 +317,12 @@ static bool sb_detect(plat_sound_caps_t *caps)
         return false;
     if (sb_dma16 < 5 || sb_dma16 > 7)
         sb_dma16 = -1;
-    if (dsp_major == 1) {
+    ess = dsp_major == 3 && ess_identify();
+    if (ess) {
+        snprintf(caps->name, sizeof caps->name, "ESS");
+        caps->max_rate_mono = 44100;
+        caps->max_rate_stereo = 44100;
+    } else if (dsp_major == 1) {
         snprintf(caps->name, sizeof caps->name, "SB 1.0");
         caps->max_rate_mono = 22050;
         caps->max_rate_stereo = 0;
@@ -378,21 +342,6 @@ static bool sb_detect(plat_sound_caps_t *caps)
     return true;
 }
 
-/* Conventional memory for `bytes` of DMA buffer that doesn't cross a 64 KB
-   (8-bit DMA) or 128 KB (16-bit) boundary. */
-static bool alloc_buffer(unsigned bytes)
-{
-    unsigned long boundary = bits16 ? 0x20000ul : 0x10000ul;
-    int seg = __dpmi_allocate_dos_memory((int)((bytes * 2 + 15) / 16), &dos_selector);
-    if (seg < 0)
-        return false;
-    unsigned long lin = (unsigned long)seg * 16;
-    if ((lin & ~(boundary - 1)) != ((lin + bytes - 1) & ~(boundary - 1)))
-        lin = (lin + bytes - 1) & ~(boundary - 1); /* the next boundary, still inside */
-    buf_linear = lin;
-    return true;
-}
-
 static bool sb_open(int rate, bool stereo)
 {
     if (opened || !dsp_reset())
@@ -408,28 +357,31 @@ static bool sb_open(int rate, bool stereo)
     /* The rate as the card will play it. */
     int actual = rate;
     uint8_t tc = 0;
-    if (dsp_major < 4) {
+    if (ess) {
+        tc = ess_rate(rate, &actual);
+    } else if (dsp_major < 4) {
         tc = (uint8_t)(256 - 1000000 / (nch * rate));
         actual = 1000000 / (256 - tc) / nch;
         high_speed = nch * rate > 22050 + 1000;
     }
-    format = (sound_format_t){ actual, stereo, bits16 };
+    format = (sound_format_t){ actual, stereo, bits16 || ess }; /* ESS: 16 bits on an 8-bit channel */
 
     /* About 1/50 s per half. */
     half_frames = (unsigned)(actual / 50) & ~31u;
     if (half_frames < 64)
         half_frames = 64;
-    half_bytes = half_frames * (unsigned)nch * (bits16 ? 2 : 1);
-    if (half_bytes > sizeof mixbuf)
+    half_bytes = half_frames * (unsigned)nch * (format.bits16 ? 2 : 1);
+    if (half_bytes > ISA_BLOCK_MAX)
         return false;
-    if (!alloc_buffer(half_bytes * 2))
+    buf_linear = isa_dma_alloc(half_bytes * 2, bits16 ? 0x20000ul : 0x10000ul, &dos_selector);
+    if (!buf_linear)
         return false;
-    if (!install_isr()) {
+    if (!isa_irq_install(&irq_line, sb_irq, sb_isr)) {
         __dpmi_free_dos_memory(dos_selector);
         return false;
     }
 
-    if (dsp_major == 3) {
+    if (dsp_major == 3 && !ess) {
         old_mixer_0e = mixer_read(0x0E);
         /* Stereo bit, and the output filter off (it would muffle stereo). */
         mixer_write(0x0E, (uint8_t)(stereo ? (old_mixer_0e | 0x22) : (old_mixer_0e & ~0x02)));
@@ -439,7 +391,7 @@ static bool sb_open(int rate, bool stereo)
             _farpokeb(_dos_ds, buf_linear, 0x80);
             primed = false;
             priming = true;
-            dma_start(dma_chan, buf_linear, 1, false);
+            isa_dma_start(dma_chan, buf_linear, 1, false);
             dsp_write(0x14);
             dsp_write(0);
             dsp_write(0);
@@ -453,11 +405,13 @@ static bool sb_open(int rate, bool stereo)
     half = 0;
     fill_half(0);
     fill_half(1);
-    dma_start(dma_chan, buf_linear, half_bytes * 2, true);
+    isa_dma_start(dma_chan, buf_linear, half_bytes * 2, true);
 
-    if (dsp_major < 4)
+    if (dsp_major < 4 && !ess)
         dsp_write(0xD1); /* speaker on */
-    if (dsp_major >= 4) {
+    if (ess) {
+        ess_start(tc);
+    } else if (dsp_major >= 4) {
         unsigned samples = half_frames * (unsigned)nch - 1;
         dsp_write(0x41); /* output rate */
         dsp_write((uint8_t)(actual >> 8));
@@ -492,7 +446,9 @@ static void sb_close(void)
 {
     if (!opened)
         return;
-    if (dsp_major >= 4) {
+    if (ess) {
+        ess_write(0xB8, 0x04); /* stop; the reset below leaves its mode */
+    } else if (dsp_major >= 4) {
         dsp_write(bits16 ? 0xD5 : 0xD0); /* pause */
         dsp_write(bits16 ? 0xD9 : 0xDA); /* end auto-init */
     } else if (!high_speed) {
@@ -501,10 +457,10 @@ static void sb_close(void)
     dsp_reset(); /* the only way out of high-speed mode */
     if (dsp_major < 4)
         dsp_write(0xD3); /* speaker off */
-    if (dsp_major == 3)
+    if (dsp_major == 3 && !ess)
         mixer_write(0x0E, old_mixer_0e);
-    dma_stop(dma_chan);
-    remove_isr();
+    isa_dma_stop(dma_chan);
+    isa_irq_remove(&irq_line);
     __dpmi_free_dos_memory(dos_selector);
     opened = false;
 }
