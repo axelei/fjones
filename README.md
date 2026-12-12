@@ -1791,13 +1791,13 @@ GitHub Actions** in the repository, and the `github-pages` environment (Settings
 to allow deployments from tags, once:
 
 ```sh
-git tag 0.4.0
-git push origin 0.4.0
+git tag 0.4.1
+git push origin 0.4.1
 ```
 
 The tag also becomes the version the game shows (on the title screen, and on
 DOS when quitting), so there is nothing to edit first: a leading `v` is
-dropped, so `v0.4.0` shows as 0.4.0. Other builds show the version in
+dropped, so `v0.4.1` shows as 0.4.1. Other builds show the version in
 `CMakeLists.txt`, unless `FJ_VERSION` is set when configuring. To change that
 version (and the Vita's and Android's, which follow it) run
 `python tools/bump_version.py 0.4.0`, then commit and tag.
