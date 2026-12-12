@@ -870,7 +870,7 @@ found (100% when the level has none), and names the next level. After the last o
 from PixelLab, made into `gfx/win.png` by `build_art.py`) of Frankie shaking
 hands with the President, a caricature of a certain real politician, under
 which the ending text (`text/ending.txt`, one file a language) scrolls up,
-12 pixels a second, with the number of levels and the final score at the
+7 pixels a second, with the number of levels and the final score at the
 end; Enter skips it. Health carries over
 between levels. At startup only each level's name is read (from the
 map's header); `-checkmaps` loads every level to report a missing or broken

@@ -20,6 +20,9 @@ typedef struct {
 
 /* Returns NULL on success, or an error message. */
 const char *image_load(const char *name, image *img);
+/* The same, into the level zone: for a picture up only while no level is
+   being played, whose room the next level then takes. */
+const char *image_load_zone(const char *name, image *img);
 void image_free(image *img);
 
 #endif

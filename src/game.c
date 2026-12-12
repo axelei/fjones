@@ -238,8 +238,11 @@ static int level_weather(int n)
 
 /* Loads next_level, giving the player what they carried from the last one
    (or a fresh kit for a new game). */
+static void drop_pictures(scene_id id);
+
 static const char *start_level(void)
 {
+    drop_pictures(SCENE_PLAY);
     static char msg[80];
     char path[32];
     level = next_level;
@@ -270,6 +273,7 @@ static bool load_level(void)
     int slot = pending_load, lvl;
     player_stats_t entered;
     pending_load = NO_LOAD;
+    drop_pictures(SCENE_PLAY);
     game_save_path(slot, path, sizeof path);
     if (p_load_game(path, &lvl, &entered) != NULL || lvl > NUM_LEVELS) {
         p_free_level();
@@ -343,6 +347,33 @@ static char *load_text(const char *name)
 }
 
 /* Loads the ending text; NULL, or an error message. */
+/* The full-screen pictures are in memory only while their screen is up: a
+   level needs their room. Lets go of those that `id` doesn't show. */
+static void drop_pictures(scene_id id)
+{
+    if (id != SCENE_TITLE) {
+        image_free(&title);
+        image_free(&logo);
+        z_free(half_logo);
+        half_logo = NULL;
+    }
+    if (id != SCENE_WIN)
+        image_free(&win);
+}
+
+/* Loads those `id` shows; NULL, or an error message. */
+static const char *load_pictures(scene_id id)
+{
+    const char *err = NULL;
+    if (id == SCENE_TITLE && !title.data)
+        err = image_load_zone("gfx/title.img", &title);
+    if (!err && id == SCENE_TITLE && !logo.data)
+        err = image_load_zone("gfx/logo.img", &logo);
+    if (!err && id == SCENE_WIN && !win.data)
+        err = image_load_zone("gfx/win.img", &win);
+    return err;
+}
+
 static const char *load_ending(void)
 {
     free(ending_text);
@@ -396,6 +427,20 @@ static void enter_scene(scene_id id)
     } else if (id == SCENE_PLAY && (fatal_error = start_level()) != NULL) {
         /* Every level loaded at startup, so this only fails if the data
            changed underneath us: fade out and report it. */
+        quitting = true;
+        leaving = true;
+        scene = SCENE_TITLE;
+        fade = 1;
+        return;
+    }
+    drop_pictures(id);
+    if (id == SCENE_TITLE || id == SCENE_WIN) {
+        /* No level is played here: its room is given back first, so the pictures
+           always go into an empty zone rather than between a level's blocks. */
+        p_free_level();
+        r_purge_level();
+    }
+    if ((fatal_error = load_pictures(id)) != NULL) {
         quitting = true;
         leaving = true;
         scene = SCENE_TITLE;
@@ -751,10 +796,10 @@ void game_quit(void)
 }
 
 /* What must be free as the game starts. Played through to the end it takes
-   up to about 4.9 MB more, which is nearly all of an 8 MB PC: with a disk
+   up to about 4.75 MB more, which is nearly all of an 8 MB PC: with a disk
    cache or the like taking its share it would crash halfway through, so it
    says so now instead. */
-#define NEEDED_KB 5000
+#define NEEDED_KB 4850
 
 static const char *check_memory(void)
 {
@@ -777,9 +822,6 @@ const char *game_init(const char *lang)
         (err = load_palette("palette.pal", game_palette)) ||
         (err = loading_screen()) ||
         (err = font_init(game_palette)) ||
-        (err = image_load("gfx/title.img", &title)) ||
-        (err = image_load("gfx/logo.img", &logo)) ||
-        (err = image_load("gfx/win.img", &win)) ||
         (err = load_ending()) ||
         (err = r_init()) ||
         (err = hud_init()) ||
@@ -816,9 +858,12 @@ void game_set_language(const char *code)
     if (lang_init(code) != NULL)
         return; /* only if en.ini went missing: keep going as we are */
     snprintf(settings.language, sizeof settings.language, "%s", lang_code());
-    reload_image("gfx/title.img", &title);
-    reload_image("gfx/logo.img", &logo);
-    reload_image("gfx/win.img", &win);
+    if (title.data)
+        reload_image("gfx/title.img", &title);
+    if (logo.data)
+        reload_image("gfx/logo.img", &logo);
+    if (win.data)
+        reload_image("gfx/win.img", &win);
     if (scene == SCENE_COMIC)
         load_comic(level);
     char *ending = load_text("text/ending.txt");
@@ -826,7 +871,7 @@ void game_set_language(const char *code)
         free(ending_text);
         ending_text = ending;
     }
-    free(half_logo);
+    z_free(half_logo);
     half_logo = NULL;
     hud_free();
     if ((fatal_error = hud_init()) != NULL) {
@@ -842,7 +887,7 @@ void game_set_language(const char *code)
 
 void game_shutdown(void)
 {
-    free(half_logo);
+    z_free(half_logo);
     half_logo = NULL;
     music_shutdown();
     p_free_level();
@@ -1732,6 +1777,10 @@ static void draw_image(const image *img)
 
 static void draw_title(void)
 {
+    if (!title.data || !logo.data) { /* (quitting: they couldn't be loaded) */
+        gfx_clear(COL_BLACK);
+        return;
+    }
     draw_image(&title);
     /* The game's name, a separate picture so each language can have its
        own (lang/<code>/gfx/logo.png). It uses the title's palette, with
@@ -1741,7 +1790,7 @@ static void draw_title(void)
     } else {
         /* Half size, leaving room for the menu under it. */
         int w = logo.width / 2, h = logo.height / 2;
-        if (!half_logo && (half_logo = malloc((size_t)w * h)) != NULL)
+        if (!half_logo && (half_logo = z_malloc((size_t)w * h)) != NULL)
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                     half_logo[y * w + x] = logo.pixels[(y * 2) * logo.width + x * 2];
@@ -1789,11 +1838,11 @@ static void draw_intermission(void)
 }
 
 /* The ending: the picture (the hero shaking hands with the President) and
-   in the dark band under it the ending text scrolling up, 12 pixels a second, from below the
+   in the dark band under it the ending text scrolling up, 7 pixels a second, from below the
    window to where it all shows at once; then the result and the prompt. */
 #define WIN_TOP    142
 #define WIN_BOTTOM 184
-#define WIN_SPEED  12
+#define WIN_SPEED  7
 
 /* A picture with a dark band under it, and in the band the text scrolling
    up, from below the window to where it all shows at once. */

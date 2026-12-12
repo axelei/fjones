@@ -931,8 +931,6 @@ static void frame_action(mobj_t *mo)
                 break;
             }
             face(mo, mo->target);
-            if (mo->waittics > 0)
-                mo->waittics--; /* between bursts (or just woken): watching */
             if (p_check_sight(mo, mo->target)) {
                 mo->movecount = 0;
                 if (mo->waittics <= 0 && wants_to_shoot(mo)) {
@@ -1102,6 +1100,10 @@ void p_run_monsters(void)
                 continue;
             }
         }
+        /* A turret's pause, between bursts or just woken, is counted here in tics:
+           its frames are long, and counting those made it seconds long. */
+        if (mo->info->monster->turret && (mo->mstate == MS_CHASE || mo->mstate == MS_ATTACK) && mo->waittics > 0)
+            mo->waittics--;
         if (mo->mstate >= MS_WINDUP && mo->mstate <= MS_STUN)
             charger_think(mo);
         /* The boss dead: the level is over a few seconds later (unless
