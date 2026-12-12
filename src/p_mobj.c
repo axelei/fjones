@@ -222,6 +222,9 @@ static const mobjinfo_t mobjinfo[] = {
       .anim = orb_anim, .numanim = 4, .anim_tics = 5, .glow = 3, .pulse = true, .hover = true },
     /* Where a teleporter sends you: not drawn. */
     { .name = "teleportdest", .sprite = "p_clip", .flags = MF_NODRAW, .message = TXT_NONE },
+    /* Unseen points that push or pull what is near (their tag: how hard). */
+    { .name = "pusher", .sprite = "p_clip", .flags = MF_NODRAW, .message = TXT_NONE },
+    { .name = "puller", .sprite = "p_clip", .flags = MF_NODRAW, .message = TXT_NONE },
     { .name = "spark", .sprite = "spark1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = spark_anim, .numanim = 4, .anim_tics = 3 },
     { .name = "blood", .sprite = "blood1", .message = TXT_NONE,
@@ -591,8 +594,11 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     if (err)
         return err;
 
-    for (int i = 0; i < numlines; i++)
+    for (int i = 0; i < numlines; i++) {
         lines[i].flags &= ~ML_MAPPED;
+        if (lines[i].flags & ML_PREMAPPED)
+            lines[i].flags |= ML_MAPPED;
+    }
     total_kills = total_items = total_treasure = total_secrets = 0;
     for (int i = 0; i < numsectors; i++) {
         sectors[i].flags &= ~SF_FOUND;
@@ -625,6 +631,8 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         mo->angle = mt->angle;
         if (info->monster) {
             p_spawn_monster(mo);
+            if (mt->deaf)
+                mo->flags |= MF_AMBUSH;
             total_kills++;
         } else {
             mo->health = info->health;
@@ -695,6 +703,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     leveltime = 0;
     rndseed = 0;
     level_exited = false;
+    level_exit_to = 0;
     frankie_reset();
     player.stats = carry ? *carry : p_new_game_stats();
     memset(player.cards, 0, sizeof player.cards); /* keycards don't carry over */

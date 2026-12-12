@@ -17,6 +17,7 @@ typedef struct {
     int x1, x2;
     fixed_t gx, gy;        /* for line side tests */
     fixed_t gz, gzt;       /* bottom and top in world space */
+    fixed_t water;         /* the surface it stands under, or NO_WATER */
     fixed_t startfrac, xiscale;
     fixed_t scale;
     fixed_t texturemid;
@@ -98,6 +99,12 @@ static void project_sprite(const mobj_t *thing)
     vis->gx = thing->x;
     vis->gy = thing->y;
     vis->gz = thing->z;
+    {
+        const sector_t *s = point_in_subsector(thing->x, thing->y)->sector;
+        /* (the floor is the surface while the eye is above it) */
+        vis->water = s->water != NO_WATER && s->floorheight == s->water && thing->z < s->water ? s->water
+                                                                                            : NO_WATER;
+    }
     vis->gzt = thing->z + spr->topoffset * FRACUNIT;
     vis->texturemid = vis->gzt - viewz;
     vis->x1 = x1 < 0 ? 0 : x1;
@@ -199,6 +206,18 @@ void r_add_particles(void)
 
 static void (*maskedcolfunc)(void);
 
+/* A see-through grate: every other pixel of the column, in a checkerboard. */
+static void dither_column(void)
+{
+    int top = dc_yl, bottom = dc_yh;
+    for (int y = top + ((top ^ dc_x) & 1); y <= bottom; y += 2) {
+        dc_yl = dc_yh = y;
+        colfunc();
+    }
+    dc_yl = top;
+    dc_yh = bottom;
+}
+
 static void draw_masked_column(const uint8_t *column)
 {
     fixed_t basetexturemid = dc_texturemid;
@@ -285,7 +304,7 @@ static void draw_grate(const drawseg_t *ds, int x1, int x2)
 
     mfloorclip = ds->sprbottomclip;
     mceilingclip = ds->sprtopclip;
-    maskedcolfunc = colfunc;
+    maskedcolfunc = (seg->linedef->flags & ML_TRANSLUCENT) ? dither_column : colfunc;
     dc_mask = 255;
     fixed_t scale = ds->scale1 + (x1 - ds->x1) * ds->scalestep;
     for (int x = x1; x <= x2; x++, scale += ds->scalestep) {
@@ -350,6 +369,12 @@ static void draw_sprite(const vissprite_t *spr)
             clipbot[x] = (int16_t)viewheight;
         if (cliptop[x] == -2)
             cliptop[x] = -1;
+    }
+    if (spr->water != NO_WATER) { /* what is under the water isn't seen */
+        int y = (centeryfrac - fixed_mul(spr->water - viewz, spr->scale)) >> FRACBITS;
+        for (int x = spr->x1; x <= spr->x2; x++)
+            if (clipbot[x] > y)
+                clipbot[x] = (int16_t)(y < 0 ? 0 : y);
     }
     mfloorclip = clipbot;
     mceilingclip = cliptop;

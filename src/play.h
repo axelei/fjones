@@ -25,6 +25,8 @@
 #define MF_GRENADE    0x100 /* falls, bounces, and blows up on a fuse or on contact */
 #define MF_COUNTITEM  0x200 /* a pickup placed in the map: counts for the items total */
 #define MF_BREAKABLE  0x800 /* scenery that can be smashed (with MF_SHOOTABLE) */
+#define MF_AMBUSH     0x1000 /* a deaf monster: hearing a gun, it still waits until it sees the player */
+#define MF_HEARD      0x2000 /* a deaf monster that has heard: it will notice the player from any side */
 #define MF_LOBBED     0x400 /* a missile that falls as it flies, like a grenade (acid) */
 
 typedef enum {
@@ -322,6 +324,12 @@ const mobjinfo_t *p_find_mobjinfo(const char *name);
 /* p_map.c */
 bool p_check_position(mobj_t *mo, fixed_t x, fixed_t y);
 bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y);
+/* A monster stopped on its way to (x, y) opens a plain door that is there. */
+bool p_monster_open(mobj_t *mo, fixed_t x, fixed_t y);
+/* Walk-over lines a monster sets off: doors and lifts only. */
+void p_monster_triggers(const mobj_t *mo, fixed_t oldx, fixed_t oldy);
+/* The level the exit used leads to, when not the next one (a secret exit). */
+extern int level_exit_to;
 /* Puts a thing just placed somewhere new on the floor there. */
 void p_stand(mobj_t *mo);
 /* Moves a missile to (x, y) at its z. False if it hits a wall, the floor,

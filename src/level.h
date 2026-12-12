@@ -19,7 +19,11 @@
 #define ML_DONTPEGTOP    8
 #define ML_DONTPEGBOTTOM 16
 #define ML_DONTDRAW      32  /* an unseen line inside a room: not on the map */
+#define ML_SOUNDBLOCK    64  /* a noise crosses one such line, not two */
+#define ML_SECRET        128 /* on the map it looks like a solid wall; monsters don't open it */
 #define ML_MAPPED        256 /* seen by the player: drawn on the map */
+#define ML_TRANSLUCENT   512 /* its grate picture is see-through */
+#define ML_PREMAPPED     1024 /* on the map from the start */
 
 /* Sector types. Floors and ceilings move only from a switch or button. */
 enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT, SECTOR_FLOOR, SECTOR_CEILING };
@@ -35,6 +39,22 @@ enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT, SECTOR_FLOOR, SECTOR_CEILING };
 #define SF_FOUND  16 /* runtime: the secret has been found (not in the map file) */
 #define SF_CLOSET 64 /* monsters waiting here to be teleported in: they stay put
                         until they hear the player, however far off */
+
+/* Sector flags2 */
+#define SF2_ENDHURT   1 /* a damaging floor that ends the level when the player is nearly dead */
+#define SF2_CLOSE30   2 /* closes like a door 30 seconds into the level */
+#define SF2_OPEN300   4 /* opens like a door 5 minutes into the level */
+#define SF2_CURRENT   8 /* its "wind" is a current: it carries what stands on the floor */
+
+/* How a sector's light moves (effect). A plain glow is the "pulse" field. */
+enum { FX_NONE, FX_BLINK, FX_STROBE_FAST, FX_STROBE_SLOW, FX_SYNC_SLOW, FX_SYNC_FAST, FX_FIRE, NUM_LIGHT_FX };
+
+/* A teleport line's action bits (special SPECIAL_TELEPORT). */
+#define TEL_SILENT   1 /* no flash or sound, and the way you face turns with you */
+#define TEL_TO_LINE  2 /* to the other line with the same tag, not to a pad */
+#define TEL_REVERSED 4 /* ...coming out turned round */
+
+#define NO_WATER (-32768 * FRACUNIT)
 
 /* Line specials: used, they move the sectors of the line's tag. A switch
    works once and stays on; a button springs back and works again. */
@@ -81,6 +101,9 @@ enum {
     ACT_LIGHT_ON,       /* full, */
     ACT_LIGHT_BRIGHTEST,/* as the brightest room around, */
     ACT_LIGHT_DARKEST,  /* as the darkest */
+    ACT_FLOOR_PREV,     /* floor down to the next lower floor around */
+    ACT_DONUT,          /* a pillar and the ring round it go to the floor outside */
+    ACT_TELEPORT,       /* (a switch) sends whoever throws it to the tag's pad */
     NUM_LINE_ACTIONS
 };
 #define ACT_FAST 0x80
@@ -123,6 +146,15 @@ typedef struct sector_s {
     int flags;              /* SF_* */
     int health;             /* breakable wall: damage it can still take */
     int damage;             /* hurts what stands on its floor: health lost a second (0: harmless) */
+    uint8_t flags2;         /* SF2_*  (these small: there are up to a thousand sectors in 8 MB) */
+    int16_t newpic;         /* the floor picture it takes when it stops moving (a donut's ring); -1 */
+    uint8_t effect;         /* FX_* */
+    uint8_t darklight;      /* the dimmest room around: where a flickering light drops to */
+    fixed_t water;          /* shallow water: the height of its surface, or NO_WATER */
+    fixed_t bed;            /* (while drawing) the real floor under that water */
+    uint16_t friction;      /* how much speed is kept each tic (16.16); 0: as everywhere */
+    int8_t windx, windy;    /* pushes what is in it (a current: what stands on its floor) */
+    int16_t skypic;         /* the sky over it, when not the level's; -1 */
     int pulse;              /* its light swings this far (light levels, 0-255) up and down, 2 s a cycle; 0: steady */
     int soundlink;          /* the next of a ring of sectors that hear each other without
                                touching; -1 none */
@@ -135,6 +167,13 @@ typedef struct sector_s {
 
 /* Lightning: this much more light on whatever is under the sky. */
 extern int sky_flash;
+
+/* The height a floor is seen at: the surface of its water while the eye is above it. */
+static inline fixed_t sector_seen_floor(const sector_t *s, fixed_t eye)
+{
+    return s->water > s->floorheight && eye > s->water && s->water < s->ceilingheight ? s->water
+                                                                                  : s->floorheight;
+}
 
 /* The light a sector is seen in now. */
 static inline int sector_light(const sector_t *s)
@@ -209,6 +248,7 @@ typedef struct {
     angle_t angle;
     char type[32];
     int tag;                /* when every monster with this tag is dead, its sectors move */
+    bool deaf;              /* a monster that only hearing doesn't move */
 } mapthing_t;
 
 extern int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;

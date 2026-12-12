@@ -1288,8 +1288,12 @@ player who fired it (so a grenade bounced back hurts its owner). One lying
 on the floor goes off when something that can be hurt walks into it.
 
 Gunshots are heard (the knife is silent): they wake every monster within 768
-units that the sound can reach through open doorways (a closed door stops
-it). When the player is hurt the screen flashes red, more for more damage.
+units that the sound can reach: through openings and round corners, not
+through walls or closed doors. Some maps have lines a noise gets through
+only once (`"soundblock"`). A monster marked deaf in the map (`"deaf": true`,
+Doom's ambush flag) hears it but waits until it also sees the player, from any
+side. Those waiting in a monster closet to be teleported in hear from any
+distance, the map's sound links included. When the player is hurt the screen flashes red, more for more damage.
 At 0 health the view sinks to the floor and the weapon drops; a key
 (Space, Enter or fire) then restarts the level with what the player had on
 entering it.
@@ -1304,7 +1308,7 @@ attacking or dead:
   160 units of where it started, and so on. Either way it is looking:
   every 8 tics it notices the player if they are within 1024 units, in
   front of it (or close behind) and in plain sight. A gunshot it can hear,
-  or being hurt, also sets it on the player.
+  or being hurt by the player, also sets it on the player.
 - Chasing works like Doom's: it heads for the player in one of eight
   directions, trying another when blocked and keeping one for a few steps.
   It moves a whole step on each walking frame.
@@ -1331,16 +1335,23 @@ attacking or dead:
   which pushes too). Stepping aside dodges it; nearer than 160 units or
   farther than 448 it doesn't spit, it comes for you. Out to 448 units the
   arc stays under about 120 units, so it clears a 128-unit ceiling.
-- Monsters fight each other. One hurt by another (a stray bullet, a
-  missile, an acid splash, a barrel it set off) turns on that one, turning
+- Monsters that have noticed the player fight each other. One hurt by
+  another (a stray bullet, a missile, an acid splash, a barrel it set off)
+  turns on that one, turning
   right round if need be, and leaves the player alone until the player
   hurts it again or its enemy is dead; then it goes back to the player.
-  An idle one hurt that way wakes up and goes for its attacker. And rarely,
+  One that hasn't noticed the player just takes the damage: it neither wakes
+  nor fights back. And rarely,
   unprovoked, one of two monsters hunting the player within 160 units of
   each other and in sight turns on the other (a chance of 48 in 65536 each
   walking step: about every 100 seconds for a pair side by side), which
   will fight back once hit. Monsters killed by monsters still count for
   the player's score and kills.
+- A monster opens a plain door in its way (not a locked, hidden, remote or
+  secret one) and sets off walk-over lifts and doors. It doesn't step off a
+  drop of more than 24 units unless it floats. A monster's missile does
+  nothing to its own kind; grenades and barrels hurt everyone. Arriving by
+  teleporter, the player kills whatever stands there.
 - Dead, it plays its death frames (seen from the front only), lies there,
   and no longer blocks or takes shots. Some leave an item.
 

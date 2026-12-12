@@ -204,18 +204,19 @@ static void draw_weapon(const player_t *pl)
     }
     int sy = pl->psp.sy >> FRACBITS;
 
-    const sprite_t *spr = r_sprite(num);
-    int x = R_VIEW_W / 2 - spr->leftoffset + bx;
-    int y = R_VIEW_H - spr->topoffset + sy + by;
-    draw_sprite_scaled(spr, weapon_x(x), weapon_y(y),
-                       r_light_colormap(pl->mo->subsector->sector->lightlevel));
-
+    /* The flash first: it comes out of the muzzle, so the weapon is in front of it. */
     int flash = p_flash_sprite(pl);
     if (flash >= 0) {
         const sprite_t *f = r_sprite(flash);
         draw_sprite_scaled(f, weapon_x(R_VIEW_W / 2 - f->leftoffset + bx),
                            weapon_y(R_VIEW_H - f->topoffset + sy + by), r_colormap(0));
     }
+
+    const sprite_t *spr = r_sprite(num);
+    int x = R_VIEW_W / 2 - spr->leftoffset + bx;
+    int y = R_VIEW_H - spr->topoffset + sy + by;
+    draw_sprite_scaled(spr, weapon_x(x), weapon_y(y),
+                       r_light_colormap(pl->mo->subsector->sector->lightlevel));
 }
 
 static void right_text(font_id font, int right, int y, const char *s, tint_id tint)

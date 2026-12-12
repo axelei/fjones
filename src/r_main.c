@@ -338,9 +338,20 @@ void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
     r_clear_planes();
     r_clear_sprites();
 
+    /* Shallow water is drawn as a floor at its surface, while the eye is above it. */
+    for (int i = 0; i < numsectors; i++) {
+        sector_t *s = &sectors[i];
+        if (s->water == NO_WATER)
+            continue;
+        s->bed = s->floorheight;
+        s->floorheight = sector_seen_floor(s, viewz);
+    }
     r_render_bsp_node(level_root_node());
     r_add_particles();
     r_draw_planes();
     r_draw_masked();
+    for (int i = 0; i < numsectors; i++)
+        if (sectors[i].water != NO_WATER)
+            sectors[i].floorheight = sectors[i].bed;
     r_draw_weather();
 }

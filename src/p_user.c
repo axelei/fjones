@@ -16,6 +16,14 @@
 
 static void thrust(mobj_t *mo, angle_t angle, fixed_t move)
 {
+    /* On ice the feet get little purchase (the top speed stays about the same); mud holds them. */
+    const sector_t *sec = mo->subsector->sector;
+    if (sec->friction && mo->z <= mo->floorz) {
+        if (sec->friction > FRICTION)
+            move = (fixed_t)((int64_t)move * (0x10000 - sec->friction) / (0x10000 - FRICTION));
+        else
+            move = (fixed_t)((int64_t)move * sec->friction / FRICTION);
+    }
     angle >>= ANGLETOFINESHIFT;
     mo->momx += fixed_mul(move, finecosine[angle]);
     mo->momy += fixed_mul(move, finesine[angle]);
@@ -31,8 +39,25 @@ static void check_hazard(mobj_t *mo)
     const sector_t *sec = mo->subsector->sector;
     if (sec->damage <= 0 || mo->z > sec->floorheight || player.bootstics > 0)
         return;
-    if (leveltime % 35 == 0)
+    if (leveltime % 35 == 0) {
+        if (sec->flags2 & SF2_ENDHURT) { /* Doom's way out: it can't kill, and ends the level */
+            p_cheats &= ~CHEAT_GOD;
+            int hit = player.stats.health - 1 < sec->damage ? player.stats.health - 1 : sec->damage;
+            if (hit > 0)
+                p_damage_mobj(mo, NULL, hit);
+            if (player.stats.health <= 10)
+                level_exited = true;
+            return;
+        }
         p_damage_mobj(mo, NULL, sec->damage);
+    }
+}
+
+/* How much speed something on the ground here keeps each tic. */
+static fixed_t friction_under(const mobj_t *mo)
+{
+    const sector_t *sec = mo->subsector->sector;
+    return sec->friction && mo->z <= mo->floorz ? sec->friction : FRICTION;
 }
 
 void p_xy_movement(mobj_t *mo, bool pushing)
@@ -79,8 +104,9 @@ void p_xy_movement(mobj_t *mo, bool pushing)
     if (!pushing && abs(mo->momx) < STOPSPEED && abs(mo->momy) < STOPSPEED) {
         mo->momx = mo->momy = 0;
     } else {
-        mo->momx = fixed_mul(mo->momx, FRICTION);
-        mo->momy = fixed_mul(mo->momy, FRICTION);
+        fixed_t keep = friction_under(mo);
+        mo->momx = fixed_mul(mo->momx, keep);
+        mo->momy = fixed_mul(mo->momy, keep);
     }
 }
 

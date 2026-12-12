@@ -11,11 +11,15 @@
  *
  * Idle and wandering monsters notice the player on seeing them (in front,
  * within VIEWRANGE, nothing in the way) or on hearing a gunshot within
- * HEARRANGE that can reach them through open sectors (closed doors stop
- * it). Being hurt also wakes them. Walking moves a whole step per walk
- * frame, as in Doom.
+ * HEARRANGE: the sound goes through openings and round corners, not through
+ * walls or closed doors. A deaf one (the map says so) isn't moved by the
+ * sound until it also sees the player, though then from any side. Those in
+ * monster closets hear from any distance, the map's sound links included.
+ * Being hurt by the player also wakes them. Walking moves a whole step per
+ * walk frame, as in Doom.
  *
- * Infighting: a monster hurt by another monster (a stray shot, a splash, a
+ * Infighting, only among those that have noticed the player: such a monster
+ * hurt by another monster (a stray shot, a splash, a
  * barrel it set off) turns on that one and leaves the player alone until
  * the player hurts it again or its enemy is dead; then it goes back to the
  * player. Now and then, rarely, one of two monsters hunting the player
@@ -415,6 +419,26 @@ static void fall(mobj_t *mo)
     }
 }
 
+/* The monsters' names by sort: colour variants count as one. */
+static const char *const kinds[] = { "zombie", "cop", "dog", "cyborg", "gazer", "beast",
+                                     "goblin", "charger", "turret", "demon" };
+
+static int kind_of(const mobj_t *mo)
+{
+    if (mo && mo != player.mo && mo->info->monster)
+        for (unsigned i = 0; i < sizeof kinds / sizeof *kinds; i++)
+            if (strncmp(mo->info->name, kinds[i], strlen(kinds[i])) == 0)
+                return (int)i;
+    return -1;
+}
+
+/* A monster's missile doesn't hurt its own kind, as in Doom (grenades and barrels do). */
+static bool same_kind(const mobj_t *a, const mobj_t *b)
+{
+    int k = kind_of(a);
+    return k >= 0 && k == kind_of(b);
+}
+
 /* One step in movedir; false if blocked. */
 static bool step(mobj_t *mo)
 {
@@ -423,8 +447,10 @@ static bool step(mobj_t *mo)
     fixed_t speed = p_skill_speed(mo->info->monster->speed) * FRACUNIT;
     fixed_t x = mo->x + fixed_mul(speed, xspeed[mo->movedir]);
     fixed_t y = mo->y + fixed_mul(speed, yspeed[mo->movedir]);
+    fixed_t oldx = mo->x, oldy = mo->y;
     if (!p_try_move(mo, x, y))
-        return false;
+        return p_monster_open(mo, x, y); /* a door in the way: it opens it and waits */
+    p_monster_triggers(mo, oldx, oldy);
     step_up(mo);
     mo->angle = (angle_t)mo->movedir << 29; /* 8 directions, 45 degrees apart */
     return true;
@@ -593,6 +619,14 @@ static bool sees_player(const mobj_t *mo)
             return false; /* behind it */
     }
     return p_check_sight(mo, pmo);
+}
+
+/* A deaf monster that has heard a shot: seeing the player is enough, whichever way it faces. */
+static bool heard_and_sees(const mobj_t *mo)
+{
+    return (mo->flags & MF_HEARD) && !player.dead &&
+           approx_distance(player.mo->x - mo->x, player.mo->y - mo->y) <= VIEWRANGE &&
+           p_check_sight(mo, player.mo);
 }
 
 /* Is it on the player's screen: ahead of them, with nothing in between? */
@@ -1050,7 +1084,7 @@ void p_run_monsters(void)
             frankie_boss_in_view();
         if (mo->mstate == MS_IDLE || mo->mstate == MS_WANDER) {
             /* Looking is the costly part: each monster every LOOKPERIOD tics. */
-            if ((leveltime + (unsigned)(mo->spawnx >> FRACBITS)) % LOOKPERIOD == 0 && sees_player(mo)) {
+            if ((leveltime + (unsigned)(mo->spawnx >> FRACBITS)) % LOOKPERIOD == 0 && (sees_player(mo) || heard_and_sees(mo))) {
                 wake(mo);
                 continue;
             }
@@ -1114,16 +1148,13 @@ static void kill(mobj_t *mo, mobj_t *source)
    the colour variants of a monster sharing its line. */
 static void death_message(const mobj_t *source)
 {
-    static const char *const kinds[] = { "zombie", "cop", "dog", "cyborg", "gazer", "beast",
-                                         "goblin", "charger", "turret", "demon" };
     const char *key = source == player.mo ? "death.self" : "death.world";
     char monster[24];
-    if (source && source != player.mo && source->info->monster)
-        for (unsigned i = 0; i < sizeof kinds / sizeof *kinds; i++)
-            if (strncmp(source->info->name, kinds[i], strlen(kinds[i])) == 0) {
-                snprintf(monster, sizeof monster, "death.%s", kinds[i]);
-                key = monster;
-            }
+    int kind = kind_of(source);
+    if (kind >= 0) {
+        snprintf(monster, sizeof monster, "death.%s", kinds[kind]);
+        key = monster;
+    }
     const char *text = lang_get(key);
     if (text) {
         player.message = text;
@@ -1217,6 +1248,10 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
        dice: the game doesn't change). */
     if (!target->info->monster->boss || sound_chance(6))
         sound_start(target, (sfx_id)target->info->monster->pain_sound);
+    /* One that hasn't noticed the player doesn't get into fights: what another
+       monster (or the floor) does to it hurts, and that is all. */
+    if (source != player.mo && (target->mstate == MS_IDLE || target->mstate == MS_WANDER))
+        return;
     /* It turns on whoever hurt it: the player, or another monster (not
        itself, as with its own acid's splash). */
     if (source && source != target && (source == player.mo || alive(source)) &&
@@ -1261,7 +1296,8 @@ static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
         fixed_t dx = abs(mo->x - bomb->x), dy = abs(mo->y - bomb->y);
         fixed_t dist = (dx > dy ? dx : dy) - mo->radius;
         int d = dist > 0 ? dist >> FRACBITS : 0;
-        if (d >= damage || !p_check_sight(bomb, mo))
+        if (d >= damage || !p_check_sight(bomb, mo) ||
+            ((bomb->flags & MF_MISSILE) && same_kind(source, mo)))
             continue;
         /* Thrown away from the blast as in Doom (P_DamageMobj, mass 100):
            1/8 unit per tic for each point of damage. */
@@ -1409,7 +1445,7 @@ static void burst(mobj_t *mo, mobj_t *hit)
 {
     if (!hit && mo->target == player.mo)
         p_hit_wall(mo->x, mo->y, 32, mo->health); /* the player's missile ended on a wall */
-    if (hit && (hit->flags & MF_SHOOTABLE))
+    if (hit && (hit->flags & MF_SHOOTABLE) && !same_kind(mo->target, hit))
         p_damage_mobj(hit, mo->target, mo->health);
     /* An energy ball scorches what it ends on; acid doesn't burn. */
     if (!hit && !(mo->info->burst && strcmp(mo->info->burst, "acidsplash") == 0))
@@ -1622,6 +1658,47 @@ void p_run_grenades(void)
 static unsigned *heard;   /* per sector: noise number it was reached by */
 static int heard_size;
 static unsigned noise;
+static int *stack;
+static int stack_size;
+static uint8_t *blocks; /* per sector: sound block lines the noise came through */
+
+static void reach(int n, int through, int *top)
+{
+    if (heard[n] != noise || blocks[n] > through) {
+        heard[n] = noise;
+        blocks[n] = (uint8_t)through;
+        stack[(*top)++] = n;
+    }
+}
+
+/* Marks the sectors the player's noise reaches: through openings, round
+   corners, not through closed doors. With `links`, also between sectors the
+   map links for sound (how Doom maps let monsters shut away hear). */
+static void flood_noise(bool links)
+{
+    noise++;
+    int top = 0;
+    int start = (int)(player.mo->subsector->sector - sectors);
+    heard[start] = noise;
+    blocks[start] = 0;
+    stack[top++] = start;
+    while (top > 0) {
+        sector_t *sec = &sectors[stack[--top]];
+        int passed = blocks[sec - sectors]; /* "sound block" lines behind it: one is let through */
+        if (links && sec->soundlink >= 0)
+            reach(sec->soundlink, passed, &top);
+        for (int i = 0; i < sec->linecount; i++) {
+            const line_t *ld = sec->lines[i];
+            if (!ld->backsector || line_opening(ld).range <= 0)
+                continue;
+            int through = passed + ((ld->flags & ML_SOUNDBLOCK) != 0);
+            if (through > 1)
+                continue;
+            sector_t *other = ld->frontsector == sec ? ld->backsector : ld->frontsector;
+            reach((int)(other - sectors), through, &top);
+        }
+    }
+}
 
 void p_noise_alert(void)
 {
@@ -1634,46 +1711,39 @@ void p_noise_alert(void)
             heard[i] = 0;
         heard_size = numsectors;
     }
-    noise++;
-
-    /* Flood the sectors the sound can reach: through openings, not
-       closed doors, and between sectors the map links for sound (how Doom
-       maps let monsters shut away hear the player). */
-    static int *stack;
-    static int stack_size;
     if (stack_size < numsectors) {
-        int *p = realloc(stack, numsectors * sizeof *p);
+        uint8_t *b = realloc(blocks, numsectors * sizeof *b);
+        if (!b)
+            return;
+        blocks = b;
+        int *p = realloc(stack, 2 * numsectors * sizeof *p); /* (each sector at most twice) */
         if (!p)
             return;
         stack = p;
         stack_size = numsectors;
     }
-    int top = 0;
-    int start = (int)(player.mo->subsector->sector - sectors);
-    heard[start] = noise;
-    stack[top++] = start;
-    while (top > 0) {
-        sector_t *sec = &sectors[stack[--top]];
-        if (sec->soundlink >= 0 && heard[sec->soundlink] != noise) {
-            heard[sec->soundlink] = noise;
-            stack[top++] = sec->soundlink;
-        }
-        for (int i = 0; i < sec->linecount; i++) {
-            const line_t *ld = sec->lines[i];
-            if (!ld->backsector || line_opening(ld).range <= 0)
-                continue;
-            sector_t *other = ld->frontsector == sec ? ld->backsector : ld->frontsector;
-            int n = (int)(other - sectors);
-            if (heard[n] != noise) {
-                heard[n] = noise;
-                stack[top++] = n;
-            }
+
+    flood_noise(false);
+    bool closets = false;
+    for (mobj_t *mo = mobjs; mo; mo = mo->next) {
+        if (!mo->info->monster || (mo->mstate != MS_IDLE && mo->mstate != MS_WANDER))
+            continue;
+        if (mo->subsector->sector->flags & SF_CLOSET) {
+            closets = true;
+        } else if (heard[mo->subsector->sector - sectors] == noise &&
+                   approx_distance(player.mo->x - mo->x, player.mo->y - mo->y) < HEARRANGE) {
+            if (!(mo->flags & MF_AMBUSH) || p_check_sight(mo, player.mo))
+                wake(mo);
+            else
+                mo->flags |= MF_HEARD;
         }
     }
-
+    if (!closets)
+        return;
+    /* Those waiting in closets to be teleported in hear from any distance, sound links and all. */
+    flood_noise(true);
     for (mobj_t *mo = mobjs; mo; mo = mo->next)
-        if (mo->info->monster && heard[mo->subsector->sector - sectors] == noise &&
-            ((mo->subsector->sector->flags & SF_CLOSET) ||
-             approx_distance(player.mo->x - mo->x, player.mo->y - mo->y) < HEARRANGE))
+        if (mo->info->monster && (mo->subsector->sector->flags & SF_CLOSET) &&
+            heard[mo->subsector->sector - sectors] == noise)
             wake(mo);
 }

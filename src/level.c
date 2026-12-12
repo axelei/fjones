@@ -8,7 +8,7 @@
 #include "zone.h"
 #include "render.h"
 
-#define MAP_VERSION 9
+#define MAP_VERSION 10
 #define NONE16      0xFFFF
 
 int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;
@@ -159,6 +159,17 @@ static bool link_sector_lines(void)
         f->lines[f->linecount++] = &lines[i];
         if (b && b != f)
             b->lines[b->linecount++] = &lines[i];
+    }
+    for (int i = 0; i < numsectors; i++) { /* what a flickering light drops to */
+        sector_t *s = &sectors[i];
+        int low = s->lightlevel;
+        for (int k = 0; k < s->linecount; k++) {
+            const line_t *ld = s->lines[k];
+            const sector_t *o = ld->frontsector == s ? ld->backsector : ld->frontsector;
+            if (o && o->lightlevel < low)
+                low = o->lightlevel;
+        }
+        s->darklight = low < s->lightlevel ? low : 0;
     }
     return true;
 }
@@ -386,6 +397,25 @@ const char *level_load(const char *name)
         s->scrolly = (int8_t)rd_u8(&r);
         unsigned sound = rd_u16(&r);
         s->soundlink = sound < (unsigned)numsectors ? (int)sound : -1;
+        s->effect = rd_u8(&r);
+        s->flags2 = rd_u8(&r);
+        s->water = rd_i16(&r) * FRACUNIT;
+        s->friction = rd_u16(&r);
+        s->windx = (int8_t)rd_u8(&r);
+        s->windy = (int8_t)rd_u8(&r);
+        unsigned sky = rd_u16(&r);
+        s->skypic = -1;
+        s->newpic = -1;
+        if (s->effect >= NUM_LIGHT_FX || (sky != NONE16 && sky >= numnames)) {
+            bad = true;
+        } else if (sky != NONE16) {
+            int tex;
+            if (!resolve((const char (*)[32])names, numnames, sky, false, &tex)) {
+                z_free(names);
+                return fail("%s", r_error());
+            }
+            s->skypic = (int16_t)tex;
+        }
         s->health = (s->flags & SF_BREAKABLE) ? WALL_HEALTH : 0;
         if (s->lock > LOCK_BLUE || s->type > SECTOR_CEILING)
             bad = true;
@@ -510,7 +540,9 @@ const char *level_load(const char *name)
         mapthing_t *t = &mapthings[i];
         t->x = rd_i16(&r) * FRACUNIT;
         t->y = rd_i16(&r) * FRACUNIT;
-        t->angle = (angle_t)(((uint64_t)rd_u16(&r) << 32) / 360);
+        unsigned deg = rd_u16(&r); /* the top bit: deaf */
+        t->deaf = (deg & 0x8000) != 0;
+        t->angle = (angle_t)(((uint64_t)(deg & 0x7FFF) << 32) / 360);
         unsigned type = rd_u16(&r);
         if (type >= numnames) {
             bad = true;

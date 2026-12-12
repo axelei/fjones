@@ -274,6 +274,8 @@ static void draw_map(const gfx_color *pal)
         if (!(ld->flags & ML_MAPPED) || (ld->flags & ML_DONTDRAW))
             continue;
         const sector_t *front = ld->frontsector, *back = ld->backsector;
+        if (ld->flags & ML_SECRET)
+            back = NULL; /* looks like a solid wall */
         const sector_t *moving = front && front->type != SECTOR_NORMAL ? front
                                : back && back->type != SECTOR_NORMAL   ? back
                                                                        : NULL;

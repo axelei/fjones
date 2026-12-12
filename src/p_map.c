@@ -10,6 +10,7 @@
 #define MAX_SPECIAL 8
 
 fixed_t tmfloorz, tmceilingz;
+static fixed_t tmdropoffz; /* the lowest floor under the box */
 
 static mobj_t *tmthing;
 static fixed_t tmx, tmy;
@@ -48,13 +49,17 @@ static bool check_line(const line_t *ld)
         tmceilingz = o.top;
     if (o.bottom > tmfloorz)
         tmfloorz = o.bottom;
+    fixed_t low = ld->frontsector->floorheight < ld->backsector->floorheight ? ld->frontsector->floorheight
+                                                                            : ld->backsector->floorheight;
+    if (low < tmdropoffz)
+        tmdropoffz = low;
     return true;
 }
 
 static bool check_lines(void)
 {
     sector_t *sec = point_in_subsector(tmx, tmy)->sector;
-    tmfloorz = sec->floorheight;
+    tmfloorz = tmdropoffz = sec->floorheight;
     tmceilingz = sec->ceilingheight;
     bool ok = true;
     lineiter_t it;
@@ -155,6 +160,10 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
                 grab_from_below(mo);
             return false; /* too high to step up */
         }
+        /* A walking monster doesn't go over a drop (a charging one can't stop). */
+        if (mo->info->monster && mo->mstate != MS_DEAD && mo->mstate != MS_CHARGE &&
+            !mo->info->monster->floats && tmfloorz - tmdropoffz > MAXSTEP)
+            return false;
     }
 
     fixed_t oldx = mo->x, oldy = mo->y;

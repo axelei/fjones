@@ -47,6 +47,13 @@ typedef struct mover_s {
 
 static mover_t *movers;
 static int pressed_buttons; /* buttons waiting to spring back */
+int level_exit_to;
+static int death_tag(fixed_t x, fixed_t y);
+static const mobj_t *pad_of(int tag);
+static angle_t turned_by(const line_t *ld, const mobj_t *dest);
+static void arrive(mobj_t *mo, fixed_t x, fixed_t y, angle_t angle, angle_t turn, bool silent);
+static void open_door(sector_t *sec, bool stay, fixed_t speed);
+static void close_door(sector_t *sec, bool reopens, fixed_t speed);
 
 /* A sound from the middle of a moving sector. */
 static void sector_sound(const sector_t *sec, sfx_id id)
@@ -161,6 +168,67 @@ static bool occupied(const mobj_t *mo, fixed_t x, fixed_t y)
     return false;
 }
 
+/* Whatever is alive where the player arrives by teleporter dies of it, as in Doom. */
+static void telefrag(mobj_t *who, fixed_t x, fixed_t y)
+{
+    mobj_t *hit[8];
+    int n = 0;
+    thingiter_t ti;
+    thingiter_box(&ti, x - who->radius, y - who->radius, x + who->radius, y + who->radius);
+    for (mobj_t *t; (t = thingiter_next(&ti)) && n < 8;) {
+        fixed_t apart = t->radius + who->radius;
+        if (t != who && (t->flags & MF_SHOOTABLE) && abs(t->x - x) < apart && abs(t->y - y) < apart)
+            hit[n++] = t;
+    }
+    for (int i = 0; i < n; i++)
+        p_damage_mobj(hit[i], who, 10000);
+}
+
+static const mobj_t *pad_of(int tag)
+{
+    for (const mobj_t *t = mobjs; t; t = t->next)
+        if (strcmp(t->info->name, "teleportdest") == 0 && t->subsector && t->subsector->sector->tag == tag)
+            return t;
+    return NULL;
+}
+
+/* How far a silent teleport turns you: from the way into the line to the way the pad faces. */
+static angle_t turned_by(const line_t *ld, const mobj_t *dest)
+{
+    return dest->angle - (vector_to_angle(ld->dx, ld->dy) + ANG90);
+}
+
+/* Puts `mo` down at (x, y). A silent arrival keeps its speed, turned by `turn`, with no
+   flash or sound. The player kills whatever stands there. */
+static void arrive(mobj_t *mo, fixed_t x, fixed_t y, angle_t angle, angle_t turn, bool silent)
+{
+    if (mo == player.mo)
+        telefrag(mo, x, y);
+    if (!silent)
+        p_effect_at(mo->x, mo->y, mo->z);
+    fixed_t momx = mo->momx, momy = mo->momy;
+    p_unset_thing_position(mo);
+    mo->x = x;
+    mo->y = y;
+    mo->angle = angle;
+    mo->momx = mo->momy = 0;
+    if (silent) {
+        unsigned f = turn >> ANGLETOFINESHIFT;
+        mo->momx = fixed_mul(momx, finecosine[f]) - fixed_mul(momy, finesine[f]);
+        mo->momy = fixed_mul(momx, finesine[f]) + fixed_mul(momy, finecosine[f]);
+    }
+    p_set_thing_position(mo);
+    p_stand(mo); /* the floor here, not the one left behind */
+    if (mo == player.mo) {
+        player.viewz = mo->z + player.viewheight;
+        player.deltaviewheight = 0;
+    }
+    if (!silent) {
+        p_effect_at(mo->x, mo->y, mo->z);
+        sound_start(mo, SFX_TELEPORT);
+    }
+}
+
 bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
 {
     /* Only monsters that are after someone use the monsters' teleporters. */
@@ -177,42 +245,143 @@ bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
         if (point_on_line_side(oldx, oldy, ld) != 0 || !crosses_line(ld, oldx, oldy, mo->x, mo->y))
             continue;
         const mobj_t *dest = NULL;
-        for (const mobj_t *t = mobjs; t; t = t->next)
-            if (strcmp(t->info->name, "teleportdest") == 0 && t->subsector &&
-                t->subsector->sector->tag == ld->tag) {
-                dest = t;
-                break;
+        const line_t *to = NULL;
+        bool silent = false;
+        fixed_t x, y;
+        angle_t angle, turn = 0;
+        if (ld->action & TEL_TO_LINE) {
+            for (int i = 0; i < numlines; i++)
+                if (&lines[i] != ld && lines[i].special == SPECIAL_NONE && lines[i].tag == ld->tag) {
+                    to = &lines[i];
+                    break;
+                }
+            if (!to)
+                continue;
+            /* The same spot along the other line, turned as the lines are. */
+            double len2 = (double)ld->dx * ld->dx + (double)ld->dy * ld->dy;
+            double u = len2 > 0 ? ((double)(mo->x - ld->v1->x) * ld->dx + (double)(mo->y - ld->v1->y) * ld->dy) / len2
+                                : 0.5;
+            u = u < 0 ? 0 : u > 1 ? 1 : u;
+            bool reversed = ld->action & TEL_REVERSED;
+            if (!reversed)
+                u = 1 - u;
+            turn = vector_to_angle(to->dx, to->dy) - vector_to_angle(ld->dx, ld->dy) + (reversed ? 0 : ANG180);
+            angle = mo->angle + turn;
+            /* just off the line, on the side one comes out of */
+            angle_t out = vector_to_angle(to->dx, to->dy) + (reversed ? ANG90 : 0u - ANG90);
+            fixed_t off = mo->radius + FRACUNIT;
+            x = to->v1->x + (fixed_t)(to->dx * u) + fixed_mul(off, finecosine[out >> ANGLETOFINESHIFT]);
+            y = to->v1->y + (fixed_t)(to->dy * u) + fixed_mul(off, finesine[out >> ANGLETOFINESHIFT]);
+            silent = true;
+        } else {
+            dest = pad_of(ld->tag);
+            if (!dest)
+                continue;
+            x = dest->x;
+            y = dest->y;
+            angle = dest->angle;
+            silent = ld->action & TEL_SILENT;
+            if (silent) { /* you go on the way you were going, turned as the pad is */
+                turn = turned_by(ld, dest);
+                angle = mo->angle + turn;
             }
-        if (!dest)
-            continue;
-        fixed_t x = dest->x, y = dest->y;
-        angle_t angle = dest->angle;
+        }
         if (mo != player.mo && occupied(mo, x, y))
             return false; /* it waits its turn */
         if (ld->special == SPECIAL_MTELE_ONCE)
             ld->switchtics = -1;
-        p_effect_at(mo->x, mo->y, mo->z);
-        p_unset_thing_position(mo);
-        mo->x = x;
-        mo->y = y;
-        mo->angle = angle;
-        mo->momx = mo->momy = 0;
-        p_set_thing_position(mo);
-        p_stand(mo); /* the floor here, not the one left behind */
-        if (mo == player.mo) {
-            player.viewz = mo->z + player.viewheight;
-            player.deltaviewheight = 0;
-        }
-        p_effect_at(mo->x, mo->y, mo->z);
-        sound_start(mo, SFX_TELEPORT);
+        arrive(mo, x, y, angle, turn, silent);
         return true;
     }
     return false;
 }
 
+/* Doors the level's own clock works (Doom's sector types 10 and 14). */
+static void timed_doors(void)
+{
+    bool shut = leveltime == 30 * 35, open = leveltime == 300 * 35;
+    if (!shut && !open)
+        return;
+    for (int i = 0; i < numsectors; i++) {
+        if (shut && (sectors[i].flags2 & SF2_CLOSE30))
+            close_door(&sectors[i], false, DOOR_SPEED);
+        if (open && (sectors[i].flags2 & SF2_OPEN300))
+            open_door(&sectors[i], false, DOOR_SPEED);
+    }
+}
+
+/* Whether wind, current, or a push or pull moves it. */
+static bool blown(const mobj_t *mo)
+{
+    return mo == player.mo || (mo->info->monster && mo->mstate != MS_DEAD) ||
+           ((mo->flags & MF_SHOOTABLE) && !(mo->flags & MF_BREAKABLE));
+}
+
+/* Wind (half as strong on the ground), currents (only on the ground) and the
+   point sources that push or pull. */
+static void winds(void)
+{
+    for (mobj_t *mo = mobjs; mo; mo = mo->next) {
+        if (!mo->subsector || !blown(mo))
+            continue;
+        const sector_t *sec = mo->subsector->sector;
+        if (!sec->windx && !sec->windy)
+            continue;
+        bool floor = mo->z <= mo->floorz;
+        if ((sec->flags2 & SF2_CURRENT) && !floor)
+            continue;
+        fixed_t unit = floor && !(sec->flags2 & SF2_CURRENT) ? FRACUNIT / 32 : FRACUNIT / 16;
+        mo->momx += sec->windx * unit;
+        mo->momy += sec->windy * unit;
+    }
+    for (int i = 0; i < nummapthings; i++) {
+        const mapthing_t *mt = &mapthings[i];
+        bool push = strcmp(mt->type, "pusher") == 0;
+        if (!push && strcmp(mt->type, "puller") != 0)
+            continue;
+        thingiter_t ti;
+        fixed_t reach = 2 * mt->tag * FRACUNIT;
+        thingiter_box(&ti, mt->x - reach, mt->y - reach, mt->x + reach, mt->y + reach);
+        for (mobj_t *mo; (mo = thingiter_next(&ti));) {
+            if (!blown(mo))
+                continue;
+            int64_t dist = approx_distance(mo->x - mt->x, mo->y - mt->y);
+            int force = mt->tag - (int)(dist >> FRACBITS) / 2;
+            if (force <= 0)
+                continue;
+            angle_t an = vector_to_angle(mo->x - mt->x, mo->y - mt->y) + (push ? 0 : ANG180);
+            mo->momx += fixed_mul(force << (FRACBITS - 7), finecosine[an >> ANGLETOFINESHIFT]);
+            mo->momy += fixed_mul(force << (FRACBITS - 7), finesine[an >> ANGLETOFINESHIFT]);
+        }
+    }
+}
+
+bool p_monster_open(mobj_t *mo, fixed_t x, fixed_t y)
+{
+    lineiter_t it;
+    lineiter_box(&it, x - mo->radius, y - mo->radius, x + mo->radius, y + mo->radius);
+    sector_t *door = NULL;
+    for (line_t *ld; (ld = lineiter_next(&it));) {
+        if (!ld->backsector || (ld->flags & ML_SECRET) || line_opening(ld).range >= mo->height)
+            continue;
+        for (int side = 0; side < 2; side++) {
+            sector_t *s = side ? ld->backsector : ld->frontsector;
+            if (s->type == SECTOR_DOOR && !(s->flags & (SF_REMOTE | SF_HIDDEN | SF_BREAKABLE)) && !s->lock)
+                door = s;
+        }
+    }
+    if (!door || (door->mover && door->mover->state == MOVE_WAITING))
+        return false; /* none, or open as far as it goes */
+    if (!door->mover || door->mover->state == MOVE_CLOSING) /* (one already opening: it waits) */
+        open_door(door, false, DOOR_SPEED); /* after the iteration: it uses iterators too */
+    return true;
+}
+
 void p_run_movers(void)
 {
     conveyors();
+    winds();
+    timed_doors();
     if (!cyclers_started)
         start_cyclers();
     mover_t **link = &movers;
@@ -312,6 +481,11 @@ void p_run_movers(void)
             if (r == MOVE_DONE) {
                 sector_sound(sec, SFX_FLOOR_STOP);
                 finished = true;
+                if (floor && sec->newpic >= 0) {
+                    sec->floorpic = sec->newpic;
+                    sec->damage = 0;
+                    sec->newpic = -1;
+                }
             } else if (r == MOVE_BLOCKED && m->wait) {
                 p_crush(leveltime % CRUSH_TICS == 0 ? CRUSH_DAMAGE : 0);
             }
@@ -614,6 +788,37 @@ static void apply(sector_t *sec, int action)
     case ACT_FLOOR_NEXT:
         move_to(sec, true, next_floor(sec), plane, false);
         break;
+    case ACT_FLOOR_PREV: { /* down to the highest floor that is lower */
+        h = 0;
+        bool found = false;
+        for (int i = 0; i < sec->linecount; i++) {
+            const sector_t *other = neighbour(sec->lines[i], sec);
+            if (other && other->floorheight < floor && (!found || other->floorheight > h)) {
+                h = other->floorheight;
+                found = true;
+            }
+        }
+        if (found)
+            move_to(sec, true, h, plane, false);
+        break;
+    }
+    case ACT_DONUT: { /* a pillar sinks and the ring round it rises, both to the floor outside */
+        sector_t *ring = NULL, *out = NULL;
+        for (int i = 0; i < sec->linecount && !ring; i++)
+            ring = (sector_t *)neighbour(sec->lines[i], sec);
+        for (int i = 0; ring && i < ring->linecount && !out; i++) {
+            const sector_t *other = neighbour(ring->lines[i], ring);
+            if (other && other != sec)
+                out = (sector_t *)other;
+        }
+        if (!out)
+            break;
+        move_to(ring, true, out->floorheight, plane / 2, false);
+        if (ring->mover) /* when it gets there, it is floor like the one outside */
+            ring->newpic = out->floorpic;
+        move_to(sec, true, out->floorheight, plane / 2, false);
+        break;
+    }
     case ACT_FLOOR_CEILING:
     case ACT_FLOOR_CRUSH:
         h = around(sec, false, false, ceiling);
@@ -785,6 +990,23 @@ void p_cross_triggers(const mobj_t *mo, fixed_t oldx, fixed_t oldy)
     fire_lines(oldx, oldy, mo->x, mo->y, false);
 }
 
+void p_monster_triggers(const mobj_t *mo, fixed_t oldx, fixed_t oldy)
+{
+    lineiter_t it;
+    lineiter_segment(&it, oldx, oldy, mo->x, mo->y);
+    line_t *found = NULL;
+    for (line_t *ld; (ld = lineiter_next(&it)) && !found;)
+        if ((ld->special == SPECIAL_WALK || ld->special == SPECIAL_REWALK) &&
+            (ld->action == ACT_DOOR || ld->action == ACT_LIFT) &&
+            (ld->special == SPECIAL_REWALK || ld->switchtics == 0) && crosses_line(ld, oldx, oldy, mo->x, mo->y))
+            found = ld;
+    if (!found)
+        return;
+    if (found->special == SPECIAL_WALK)
+        found->switchtics = -1;
+    fire_tag(found->tag, found->action, found->special == SPECIAL_WALK, true);
+}
+
 void p_shoot_triggers(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
 {
     fire_lines(x1, y1, x2, y2, true);
@@ -815,6 +1037,12 @@ static void use_switch(player_t *pl, line_t *ld)
     if (button)
         pressed_buttons++;
     sound_start_at(ld, ld->v1->x + ld->dx / 2, ld->v1->y + ld->dy / 2, button ? SFX_BUTTON : SFX_SWITCH);
+    if (ld->action == ACT_TELEPORT) {
+        const mobj_t *dest = pad_of(ld->tag);
+        if (dest)
+            arrive(pl->mo, dest->x, dest->y, pl->mo->angle + turned_by(ld, dest), turned_by(ld, dest), true);
+        return;
+    }
     fire_tag(ld->tag, ld->action, !button, false);
 }
 
@@ -1002,6 +1230,7 @@ static bool use_things(double px, double py, double cosa, double sina)
     }
     if (!best)
         return false;
+    level_exit_to = death_tag(best->spawnx, best->spawny); /* an exit's tag: where it leads */
     level_exited = true;
     sound_start(NULL, SFX_EXIT_SWITCH);
     return true;

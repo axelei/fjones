@@ -21,12 +21,13 @@
 #include "render.h"
 
 #define SAVE_MAGIC   "FJSV"
-#define SAVE_VERSION 7 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
+#define SAVE_VERSION 8 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
                           the plasma blaster in 6, plasma, a fourth ammo type;
                           4: cheated; 5: the difficulty, after the level;
                           6: a third keycard, the blue one;
                           7: new levels (older saves are of the old ones), lights
-                          that change, more kinds of moving floors */
+                          that change, more kinds of moving floors;
+                          8: each sector's floor picture and damage (donuts) */
 #define SAVE_OLDEST  7
 #define NAME_LEN     16 /* thing type names, stored padded */
 #define MAP_TAG      "MAP1" /* optional section at the end: the walls seen */
@@ -104,6 +105,9 @@ bool p_save_game(const char *path, const char *description, int level,
         w32(sectors[i].floorheight);
         w32(sectors[i].ceilingheight);
         w32(sectors[i].lightlevel);
+        w32(sectors[i].floorpic); /* (a donut's ring changes both) */
+        w32(sectors[i].damage);
+        w32(sectors[i].newpic);
     }
 
     int n = p_num_movers();
@@ -360,6 +364,15 @@ typedef struct {
     int32_t target;
 } loaded_t;
 
+/* Whether a saved floor picture is one the map has (a damaged file must not point elsewhere). */
+static bool floor_in_map(int pic)
+{
+    for (int i = 0; i < numsectors; i++)
+        if (sectors[i].floorpic == pic)
+            return true;
+    return false;
+}
+
 const char *p_load_game(const char *path, int *level, player_stats_t *entered)
 {
     size_t size;
@@ -403,6 +416,13 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
         sectors[i].floorheight = r32();
         sectors[i].ceilingheight = r32();
         sectors[i].lightlevel = r32() & 255;
+        if (version >= 8) {
+            int pic = r32(), damage = r32(), newpic = r32();
+            if (floor_in_map(pic))
+                sectors[i].floorpic = pic;
+            sectors[i].damage = damage & 255;
+            sectors[i].newpic = floor_in_map(newpic) ? newpic : -1;
+        }
     }
 
     int n = r32();

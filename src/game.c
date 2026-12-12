@@ -80,6 +80,9 @@ static int disk_tics; /* left to show it over the game, after saving */
 
 static int level;                         /* 1..NUM_LEVELS, the one played */
 static int next_level;                    /* started on entering SCENE_PLAY */
+
+/* The level that follows the one just finished: the next, unless its exit led elsewhere. */
+static int level_after(void);
 static char map_names[NUM_LEVELS][32];
 static const char *level_names[NUM_LEVELS]; /* translated, or the map's */
 static player_stats_t carried;            /* kept from the previous level */
@@ -1299,7 +1302,7 @@ bool game_update(void)
             menu_open();
         } else if (confirm_pressed()) {
             /* `level` stays as it is while this screen fades out. */
-            next_level = level + 1;
+            next_level = level_after();
             leave_to(level % COMIC_EVERY == 0 ? SCENE_COMIC : SCENE_PLAY);
         }
         break;
@@ -1774,7 +1777,7 @@ static void draw_intermission(void)
     font_draw_centered(FONT_SMALL, 102, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_INTER_SECRETS), inter_secrets);
     font_draw_centered(FONT_SMALL, 112, buf, TINT_CHROME);
-    snprintf(buf, sizeof buf, T(TXT_INTER_NEXT), level + 1);
+    snprintf(buf, sizeof buf, T(TXT_INTER_NEXT), level_after());
     font_draw_centered(FONT_SMALL, 128, buf, TINT_DEFAULT);
     draw_heading(140, level_names[level], TINT_CHROME);
     if (inter_record && scene_tick / 12 % 2 == 0)
@@ -1808,6 +1811,11 @@ static void draw_story_page(const image *picture, const char *text)
     font_draw_wrapped_clipped(FONT_SMALL, x, WIN_BOTTOM - scrolled, width, text, TINT_CHROME,
                               WIN_TOP, WIN_BOTTOM);
     draw_prompt(190);
+}
+
+static int level_after(void)
+{
+    return level_exit_to > 0 && level_exit_to <= NUM_LEVELS ? level_exit_to : level + 1;
 }
 
 static void draw_win(void)
@@ -1886,6 +1894,36 @@ static void light_glows(bool on)
             int levels = 2 + sectors[i].damage / 5;
             add_glow(added, &sectors[i], (levels > 4 ? 4 : levels) * 16);
         }
+    /* Lights that blink, strobe or flicker: down to the dimmest room around, and back. */
+    for (int i = 0; i < numsectors; i++) {
+        const sector_t *s = &sectors[i];
+        if (!s->effect)
+            continue;
+        unsigned t = leveltime, own = (unsigned)i * 2654435761u >> 16;
+        bool dark = false;
+        switch (s->effect) {
+        case FX_BLINK: /* mostly lit, now and then out for a moment */
+            dark = (((t / 8 + own) * 2654435761u) >> 29) == 0;
+            break;
+        case FX_STROBE_FAST:
+        case FX_STROBE_SLOW: /* a short flash in the dark, out of step with the others */
+        case FX_SYNC_FAST:
+        case FX_SYNC_SLOW: {
+            unsigned period = s->effect == FX_STROBE_FAST || s->effect == FX_SYNC_FAST ? 20 : 40;
+            unsigned phase = s->effect == FX_STROBE_FAST || s->effect == FX_STROBE_SLOW ? own : 0;
+            dark = (t + phase) % period >= 5;
+            break;
+        }
+        case FX_FIRE: {
+            int drop = (int)((((t / 4 + own) * 2654435761u) >> 30) * 16);
+            int most = s->lightlevel - s->darklight - 16;
+            added[i] -= drop < most ? drop : most > 0 ? most : 0;
+            break;
+        }
+        }
+        if (dark && s->lightlevel > s->darklight)
+            added[i] -= s->lightlevel - s->darklight;
+    }
     /* Sectors whose light swings: lit by a number of levels either way. */
     for (int i = 0; i < numsectors; i++) {
         if (sectors[i].pulse)

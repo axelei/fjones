@@ -245,7 +245,9 @@ static void render_subsector(int num)
                : NULL;
     ceilingplane = (frontsector->ceilingheight > viewz || frontsector->ceilingpic == FLAT_SKY)
                  ? r_find_plane(frontsector->ceilingheight, frontsector->ceilingpic,
-                                sector_light(frontsector), 0, 0)
+                                frontsector->ceilingpic == FLAT_SKY ? frontsector->skypic + 1
+                                                                    : sector_light(frontsector),
+                                0, 0)
                  : NULL;
 
     r_add_sprites(frontsector);
