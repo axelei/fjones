@@ -31,6 +31,13 @@ extern gfx_color gfx_palette[256];
 /* The game's own palette with the gamma, but not the red flash or the menus' colours:
    what the hardware renderer's textures are made with. gfx_tint_red is that flash, 0 to 255. */
 extern gfx_color gfx_base_palette[256];
+/* Hardware renderer: the top `rows` rows of the picture are left empty (colour `key`) for the 3D view
+   to show through. A box dimmed over such pixels (gfx_remap_rect) keeps the key and is noted in a
+   plane instead, which the platform draws as see-through black. NULL when not in use. */
+void gfx_key_begin(int rows, uint8_t key);
+void gfx_key_end(void); /* the hardware renderer is off: back to plain remapping */
+extern uint8_t *gfx_dim_plane;
+extern uint8_t gfx_key;
 extern int gfx_tint_red;
 
 /* Sets the screen size (at least SCREEN_W x SCREEN_H). False if out of

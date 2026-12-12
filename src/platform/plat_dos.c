@@ -457,6 +457,11 @@ void plat_request_gpu(int mode)
     (void)mode;
 }
 
+void plat_gpu_motion_blur(bool on)
+{
+    (void)on;
+}
+
 int plat_gpu_mode(void)
 {
     return 0;
@@ -467,11 +472,13 @@ bool plat_gpu_available(void)
     return false;
 }
 
-bool plat_set_gpu(bool on, bool smooth, bool mipmaps)
+bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
 {
     (void)on;
-    (void)smooth;
+    (void)texmode;
     (void)mipmaps;
+    (void)effects;
+    (void)antialias;
     return false;
 }
 

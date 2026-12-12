@@ -579,9 +579,14 @@ The desktop builds (Windows, Linux, macOS; not DOS, the web, Android or the
 consoles) can draw the 3D view with the graphics card through SDL_GPU, which
 is Vulkan on Windows and Linux and Metal on macOS. Turn it on in
 OPTIONS, VIDEO SETUP, RENDERER (it switches at once; the setting is saved),
-with TEXTURES (crisp, as the software renderer looks, or smooth) and MIPMAPS
+with TEXTURES (crisp, as the software renderer looks; balanced, which keeps the square
+pixels but softens their edges so they do not shimmer; or smooth), MIPMAPS
 (smaller sizes of the textures at a distance, made when the level loads, not
-kept in DATA.PAK, which is the same as the DOS one). `-gpu` and `-gpusmooth`
+kept in DATA.PAK, which is the same as the DOS one; with them on, surfaces seen
+at a slant are filtered anisotropically), EFFECTS (ambient occlusion in corners
+and where things meet the floor, a glow round very bright things, a vignette) and
+ANTI-ALIASING (4 samples a pixel, if the card can) and MOTION BLUR (off by default: a smear
+along quick turns of the view). Floors that hurt (lava, sludge) also shimmer, as part of EFFECTS. `-gpu` and `-gpusmooth`
 start the game with it on. If the machine has no usable GPU the ordinary
 renderer stays.
 The status bar, menus, fonts, automap and the weapon are still drawn in
@@ -595,7 +600,9 @@ other marks on walls and floors, grates, rain and snow (real drops in the world,
 by walls), and the red hurt flash. Things that glow are see-through (plasma
 balls, acid, teleporter orbs, blasts, sparks and smoke: `alpha` in the monster
 table of `p_mobj.c`) and light what is round them (shots, blasts, flames, the
-muzzle flash; the nearest 16), on top of the sectors' own light.
+muzzle flash; the nearest 16), on top of the sectors' own light. Such a light only
+reaches the rooms joined to its own by openings within its radius, so a blast does not
+light the room behind the wall.
 
 The shaders are in `shaders/` and are compiled by `python tools/build_shaders.py`
 (needs `glslangValidator` and `spirv-cross`; on Windows it runs them through

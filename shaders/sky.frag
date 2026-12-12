@@ -16,6 +16,7 @@ layout(set = 3, binding = 0) uniform Cam {
 } cam;
 
 layout(location = 0) out vec4 out_color;
+layout(location = 1) out float out_depth;
 
 void main()
 {
@@ -31,4 +32,5 @@ void main()
     vec4 c = texture(sky, (vec2(col, row) + 0.5) / cam.size.xy);
     float k = cam.size.z;
     out_color = vec4(c.r + (1.0 - c.r) * k, c.g * (1.0 - k), c.b * (1.0 - k), 1.0);
+    out_depth = 1.0e6; // beyond everything
 }

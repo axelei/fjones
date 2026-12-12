@@ -122,8 +122,11 @@ typedef struct {
     int fov;           /* field of view, degrees: FOV_MIN..FOV_MAX */
     bool vsync;
     bool hardware;     /* the 3D view drawn by the graphics card (gpu.h) */
-    bool smooth;       /* ... with smoothed textures */
-    bool mipmaps;      /* ... and mipmaps */
+    int textures;      /* ... textures sampled crisp (0), balanced (1) or smooth (2) */
+    bool mipmaps;      /* ... mipmaps */
+    bool effects;      /* ... ambient occlusion, glow, vignette */
+    bool antialias;    /* ... smoothed polygon edges */
+    bool motion_blur;  /* ... a smear along quick turns */
     int fps_cap;       /* frames a second at most; 0: no limit */
     int voice_volume;  /* Frankie's, 0..SOUND_VOLUME_MAX */
     bool subtitles;    /* what he says, written too */

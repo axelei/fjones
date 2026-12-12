@@ -337,7 +337,7 @@ void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
         viewz = z;
         viewangle = angle;
         r_gpu_view(x, y, z, angle, r_look);
-        memset(gfx_framebuffer, GPU_KEY_COLOR, (size_t)gfx_width * (size_t)r_view_h);
+        gfx_key_begin(r_view_h, GPU_KEY_COLOR);
         return;
     }
     if (!view_ok)

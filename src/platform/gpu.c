@@ -25,6 +25,7 @@ typedef struct {
     float rx, ry, rw, rh; /* the texture's rectangle in the atlas */
     float light;
     float alpha;
+    float mask;   /* bits: the moving lights that reach this surface's sector */
 } vertex_gpu;
 
 typedef struct {
@@ -87,20 +88,17 @@ static int *poly_count;     /* ... how many */
 static int poly_total;
 
 static bool ok;
-static bool smooth;
-
-void gpu_set_filter(bool on)
-{
-    smooth = on;
-}
+static int texture_mode; /* 0 crisp, 1 balanced, 2 smooth */
+static void release_targets(void);
+static bool make_pipeline(void);
+static int scene_msaa = -1;
+static uint32_t *sec_mask;
+static int sec_mask_cap;
+static int *flood_queue;
+static float eye_x, eye_y, eye_z; /* of the frame being made: only what faces it is drawn */
 
 static SDL_GPUGraphicsPipeline *sky_pipeline, *blend_pipeline;
 static bool use_mips = true;
-
-void gpu_set_mips(bool on)
-{
-    use_mips = on;
-}
 static SDL_GPUTexture *sky_tex;
 static int sky_w, sky_h;
 
@@ -135,8 +133,25 @@ static SDL_GPUShader *make_shader(SDL_GPUShaderStage stage, const unsigned char 
     return SDL_CreateGPUShader(device, &info);
 }
 
+static int msaa_count = 1; /* samples a pixel: 1, or 4 with anti-aliasing */
+static bool want_aa;
+static SDL_GPUGraphicsPipeline *post_pipeline;
+
+static void release_pipelines(void)
+{
+    if (!device)
+        return;
+    SDL_GPUGraphicsPipeline **all[] = { &pipeline, &blend_pipeline, &sky_pipeline, &post_pipeline };
+    for (int i = 0; i < 4; i++) {
+        if (*all[i])
+            SDL_ReleaseGPUGraphicsPipeline(device, *all[i]);
+        *all[i] = NULL;
+    }
+}
+
 static bool make_pipeline(void)
 {
+    release_pipelines();
     SDL_GPUShader *vs = make_shader(SDL_GPU_SHADERSTAGE_VERTEX, scene_vert_spv, sizeof scene_vert_spv,
                                     scene_vert_msl, sizeof scene_vert_msl, 0, 1);
     SDL_GPUShader *fs = make_shader(SDL_GPU_SHADERSTAGE_FRAGMENT, scene_frag_spv, sizeof scene_frag_spv,
@@ -147,16 +162,19 @@ static bool make_pipeline(void)
     }
     SDL_GPUVertexBufferDescription vb = { .slot = 0, .pitch = sizeof(vertex_gpu),
                                           .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX };
-    SDL_GPUVertexAttribute attrs[5] = {
+    SDL_GPUVertexAttribute attrs[6] = {
         { .location = 0, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, .offset = 0 },
         { .location = 1, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, .offset = 12 },
         { .location = 2, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, .offset = 20 },
         { .location = 3, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, .offset = 36 },
         { .location = 4, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, .offset = 40 },
+        { .location = 5, .buffer_slot = 0, .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, .offset = 44 },
     };
-    SDL_GPUColorTargetDescription ct;
+    /* Two targets: the colour, and how far each pixel is (for the ambient occlusion). */
+    SDL_GPUColorTargetDescription ct[2];
     SDL_zero(ct);
-    ct.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ct[0].format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ct[1].format = SDL_GPU_TEXTUREFORMAT_R32_FLOAT;
     SDL_GPUGraphicsPipelineCreateInfo pi;
     SDL_zero(pi);
     pi.vertex_shader = vs;
@@ -164,32 +182,33 @@ static bool make_pipeline(void)
     pi.vertex_input_state.vertex_buffer_descriptions = &vb;
     pi.vertex_input_state.num_vertex_buffers = 1;
     pi.vertex_input_state.vertex_attributes = attrs;
-    pi.vertex_input_state.num_vertex_attributes = 5;
+    pi.vertex_input_state.num_vertex_attributes = 6;
     pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
     pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
     pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
     pi.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
-    pi.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
-    pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
+    pi.multisample_state.sample_count = msaa_count == 4 ? SDL_GPU_SAMPLECOUNT_4 : SDL_GPU_SAMPLECOUNT_1;
+    pi.depth_stencil_state.compare_op =
+        SDL_getenv("FJ_GPULEQUAL") ? SDL_GPU_COMPAREOP_LESS_OR_EQUAL : SDL_GPU_COMPAREOP_LESS; /* the variable: test, see which pixels two polygons share */
     pi.depth_stencil_state.enable_depth_test = true;
     pi.depth_stencil_state.enable_depth_write = true;
-    pi.target_info.color_target_descriptions = &ct;
-    pi.target_info.num_color_targets = 1;
+    pi.target_info.color_target_descriptions = ct;
+    pi.target_info.num_color_targets = 2;
     pi.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     pi.target_info.has_depth_stencil_target = true;
     pipeline = SDL_CreateGPUGraphicsPipeline(device, &pi);
     /* The same, blending over what is there and leaving the depth alone: for what is see-through. */
-    ct.blend_state.enable_blend = true;
-    ct.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
-    ct.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-    ct.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
-    ct.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-    ct.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-    ct.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+    ct[0].blend_state.enable_blend = true;
+    ct[0].blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+    ct[0].blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    ct[0].blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+    ct[0].blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+    ct[0].blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    ct[0].blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+    ct[1].blend_state.enable_color_write_mask = true; /* nothing: it does not move the distances */
+    ct[1].blend_state.color_write_mask = 0;
     pi.depth_stencil_state.enable_depth_write = false;
     blend_pipeline = SDL_CreateGPUGraphicsPipeline(device, &pi);
-    ct.blend_state.enable_blend = false;
-    pi.depth_stencil_state.enable_depth_write = true;
     SDL_ReleaseGPUShader(device, vs);
     SDL_ReleaseGPUShader(device, fs);
     if (!pipeline || !blend_pipeline) {
@@ -201,10 +220,14 @@ static bool make_pipeline(void)
                                          sky_vert_msl, sizeof sky_vert_msl, 0, 0);
         SDL_GPUShader *sfs = make_shader(SDL_GPU_SHADERSTAGE_FRAGMENT, sky_frag_spv, sizeof sky_frag_spv,
                                          sky_frag_msl, sizeof sky_frag_msl, 1, 1);
-        if (!svs || !sfs) {
+        SDL_GPUShader *pfs = make_shader(SDL_GPU_SHADERSTAGE_FRAGMENT, post_frag_spv, sizeof post_frag_spv,
+                                         post_frag_msl, sizeof post_frag_msl, 2, 1);
+        if (!svs || !sfs || !pfs) {
             SDL_Log("GPU sky shaders: %s", SDL_GetError());
             return false;
         }
+        ct[0].blend_state.enable_blend = false;
+        ct[1].blend_state.enable_color_write_mask = false;
         SDL_GPUGraphicsPipelineCreateInfo sp = pi;
         sp.vertex_shader = svs;
         sp.fragment_shader = sfs;
@@ -212,19 +235,30 @@ static bool make_pipeline(void)
         sp.depth_stencil_state.enable_depth_test = false;
         sp.depth_stencil_state.enable_depth_write = false;
         sky_pipeline = SDL_CreateGPUGraphicsPipeline(device, &sp);
+        /* After the view: one target, no depth, one sample a pixel. */
+        SDL_GPUGraphicsPipelineCreateInfo pp = sp;
+        pp.fragment_shader = pfs;
+        pp.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        pp.target_info.num_color_targets = 1;
+        pp.target_info.has_depth_stencil_target = false;
+        pp.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_INVALID;
+        post_pipeline = SDL_CreateGPUGraphicsPipeline(device, &pp);
         SDL_ReleaseGPUShader(device, svs);
         SDL_ReleaseGPUShader(device, sfs);
-        if (!sky_pipeline) {
+        SDL_ReleaseGPUShader(device, pfs);
+        if (!sky_pipeline || !post_pipeline) {
             SDL_Log("GPU sky pipeline: %s", SDL_GetError());
             return false;
         }
     }
-    SDL_GPUSamplerCreateInfo si;
-    SDL_zero(si);
-    si.min_filter = si.mag_filter = SDL_GPU_FILTER_NEAREST;
-    si.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
-    si.address_mode_u = si.address_mode_v = si.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
-    sampler = SDL_CreateGPUSampler(device, &si);
+    if (!sampler) {
+        SDL_GPUSamplerCreateInfo si;
+        SDL_zero(si);
+        si.min_filter = si.mag_filter = SDL_GPU_FILTER_NEAREST;
+        si.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+        si.address_mode_u = si.address_mode_v = si.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+        sampler = SDL_CreateGPUSampler(device, &si);
+    }
     return sampler != NULL;
 }
 
@@ -278,12 +312,21 @@ static void free_level(void)
 
 void gpu_shutdown(void)
 {
+    gfx_key_end();
+    msaa_count = 1;
+    scene_msaa = -1;
     r_gpu_view = NULL;
     r_gpu_level = NULL;
     free_level();
     free(world.v);
     free(sprites.v);
-    world = sprites = (vlist){ 0 };
+    free(trans.v);
+    world = sprites = trans = (vlist){ 0 };
+    free(sec_mask);
+    free(flood_queue);
+    sec_mask = NULL;
+    flood_queue = NULL;
+    sec_mask_cap = 0;
     sprites_reset();
     free(pend);
     pend = NULL;
@@ -292,15 +335,7 @@ void gpu_shutdown(void)
         if (spr_tex)
             SDL_ReleaseGPUTexture(device, spr_tex);
         spr_tex = NULL;
-        if (scene_tex) {
-            SDL_DestroyTexture(scene_tex);
-            scene_tex = NULL;
-        }
-        if (scene_gpu)
-            SDL_ReleaseGPUTexture(device, scene_gpu);
-        if (depth_gpu)
-            SDL_ReleaseGPUTexture(device, depth_gpu);
-        scene_gpu = depth_gpu = NULL;
+        release_targets();
         if (vbuf)
             SDL_ReleaseGPUBuffer(device, vbuf);
         if (tbuf)
@@ -310,16 +345,8 @@ void gpu_shutdown(void)
         vbuf_size = 0;
         if (sampler)
             SDL_ReleaseGPUSampler(device, sampler);
-        if (pipeline)
-            SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
+        release_pipelines();
         sampler = NULL;
-        pipeline = NULL;
-        if (sky_pipeline)
-            SDL_ReleaseGPUGraphicsPipeline(device, sky_pipeline);
-        sky_pipeline = NULL;
-        if (blend_pipeline)
-            SDL_ReleaseGPUGraphicsPipeline(device, blend_pipeline);
-        blend_pipeline = NULL;
         if (gpu_renderer) {
             SDL_DestroyRenderer(gpu_renderer);
             gpu_renderer = NULL;
@@ -564,6 +591,43 @@ static void build_polys(void)
     }
     pt box[4] = { { lo_x - 64, lo_y - 64 }, { hi_x + 64, lo_y - 64 }, { hi_x + 64, hi_y + 64 }, { lo_x - 64, hi_y + 64 } };
     walk(level_root_node(), box, 4, 0);
+    if (SDL_getenv("FJ_GPUCHECK")) { /* test: floors that cover each other */
+        int bad = 0;
+        pt a[64], b[64];
+        for (int i = 0; i < numsubsectors; i++) {
+            if (poly_count[i] < 3)
+                continue;
+            for (int j = i + 1; j < numsubsectors; j++) {
+                if (poly_count[j] < 3)
+                    continue;
+                int na = poly_count[i], nb = poly_count[j];
+                if (na > 60 || nb > 60)
+                    continue;
+                for (int k = 0; k < na; k++)
+                    a[k] = (pt){ poly_xy[(poly_start[i] + k) * 2], poly_xy[(poly_start[i] + k) * 2 + 1] };
+                for (int k = 0; k < nb; k++)
+                    b[k] = (pt){ poly_xy[(poly_start[j] + k) * 2], poly_xy[(poly_start[j] + k) * 2 + 1] };
+                pt t[64];
+                int n = na;
+                pt *cur = a, *oth = t;
+                for (int k = 0; k < nb && n >= 3; k++) {
+                    pt p = b[k], q = b[(k + 1) % nb];
+                    n = clip_poly(cur, n, oth, p.x, p.y, q.x - p.x, q.y - p.y, 1);
+                    pt *sw = cur; cur = oth; oth = sw;
+                }
+                if (n < 3)
+                    continue;
+                double area = 0;
+                for (int k = 0; k < n; k++)
+                    area += cur[k].x * cur[(k + 1) % n].y - cur[(k + 1) % n].x * cur[k].y;
+                area = fabs(area) / 2;
+                if (area > 4.0 && bad++ < 8)
+                    SDL_Log("floor overlap %g: subsector %d (sector %d) and %d (sector %d)", area, i,
+                            (int)(subsectors[i].sector - sectors), j, (int)(subsectors[j].sector - sectors));
+            }
+        }
+        SDL_Log("floor overlaps: %d", bad);
+    }
 }
 
 /* The level has been loaded: its textures and flats become the atlas, its
@@ -634,10 +698,11 @@ static inline float fl(fixed_t v)
 }
 
 static float put_alpha = 1.0f; /* of what is being made now */
+static float put_mask;         /* its moving lights */
 
 static void put(vertex_gpu *v, float x, float y, float z, float u, float tv, rect_f r, float light)
 {
-    *v = (vertex_gpu){ x, y, z, u, tv, r.x, r.y, r.w, r.h, light, put_alpha };
+    *v = (vertex_gpu){ x, y, z, u, tv, r.x, r.y, r.w, r.h, light, put_alpha, put_mask };
 }
 
 /* A vertical piece from (x1, y1) to (x2, y2), between heights zb and zt; the
@@ -745,6 +810,7 @@ static int ntinst, max_tinst;
 
 typedef struct {
     float x, y, z, radius, r, g, b, dist;
+    const sector_t *sec; /* the room it shines in */
 } dlight;
 #define MAX_CANDIDATES 96
 static dlight dlights[MAX_CANDIDATES];
@@ -787,12 +853,90 @@ static void sprite_shine(int num, float out[3])
 }
 
 static void add_light(float x, float y, float z, float radius, const float rgb[3], float strength, float vx,
-                      float vy)
+                      float vy, const sector_t *sec)
 {
     if (ndlights >= MAX_CANDIDATES)
         return;
     dlights[ndlights++] = (dlight){ x, y, z, radius, rgb[0] * strength, rgb[1] * strength, rgb[2] * strength,
-                                    (x - vx) * (x - vx) + (y - vy) * (y - vy) };
+                                    (x - vx) * (x - vx) + (y - vy) * (y - vy), sec };
+}
+
+/* Which moving lights reach each sector: the light's own, and those joined to it by openings
+   (a door that is shut, or a window too small to pass, stops it) within its radius. So a blast
+   in one room does not light the room behind the wall. */
+static float mask_of(const sector_t *s)
+{
+    return s && sec_mask ? (float)sec_mask[s - sectors] : 0.0f;
+}
+
+static void flood_light(int li)
+{
+    const dlight *L = &dlights[li];
+    uint32_t bit = 1u << li;
+    if (!L->sec) {
+        for (int i = 0; i < numsectors; i++)
+            sec_mask[i] |= bit;
+        return;
+    }
+    int head = 0, tail = 0;
+    int start = (int)(L->sec - sectors);
+    flood_queue[tail++] = start;
+    sec_mask[start] |= bit;
+    while (head < tail) {
+        const sector_t *s = &sectors[flood_queue[head++]];
+        for (int i = 0; i < s->linecount; i++) {
+            const line_t *ln = s->lines[i];
+            const sector_t *o = ln->frontsector == s ? ln->backsector : ln->frontsector;
+            if (!o)
+                continue;
+            int oi = (int)(o - sectors);
+            if (sec_mask[oi] & bit)
+                continue;
+            fixed_t top = s->ceilingheight < o->ceilingheight ? s->ceilingheight : o->ceilingheight;
+            fixed_t bottom = s->floorheight > o->floorheight ? s->floorheight : o->floorheight;
+            if (top - bottom < 12 * FRACUNIT)
+                continue;
+            /* near enough: the closest point of the line to the light */
+            float x1 = fl(ln->v1->x), y1 = fl(ln->v1->y), x2 = fl(ln->v2->x), y2 = fl(ln->v2->y);
+            float dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
+            float t = len2 > 0 ? ((L->x - x1) * dx + (L->y - y1) * dy) / len2 : 0;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            float cx = x1 + dx * t - L->x, cy = y1 + dy * t - L->y;
+            if (cx * cx + cy * cy > L->radius * L->radius)
+                continue;
+            sec_mask[oi] |= bit;
+            flood_queue[tail++] = oi;
+        }
+    }
+}
+
+/* The nearest MAX_LIGHTS of the candidates stay, and the sectors they reach are worked out. */
+static void settle_lights(void)
+{
+    int n = 0;
+    while (n < MAX_LIGHTS && n < ndlights) {
+        int best = n;
+        for (int i = n + 1; i < ndlights; i++)
+            if (dlights[i].dist < dlights[best].dist)
+                best = i;
+        dlight t = dlights[n];
+        dlights[n] = dlights[best];
+        dlights[best] = t;
+        n++;
+    }
+    ndlights = n;
+    if (numsectors > sec_mask_cap) {
+        free(sec_mask);
+        free(flood_queue);
+        sec_mask = calloc((size_t)numsectors, sizeof *sec_mask);
+        flood_queue = malloc((size_t)numsectors * sizeof *flood_queue);
+        sec_mask_cap = sec_mask && flood_queue ? numsectors : 0;
+    }
+    if (!sec_mask_cap)
+        return;
+    memset(sec_mask, 0, (size_t)numsectors * sizeof *sec_mask);
+    for (int i = 0; i < ndlights; i++)
+        flood_light(i);
 }
 
 /* A thing stands upright, facing the way the view looks (pitch is ignored). */
@@ -808,20 +952,27 @@ static void emit_one(const r_sprite_inst_t *in, const billboard_ctx *c)
     float lo = flip ? w - (float)spr->leftoffset : (float)spr->leftoffset;
     float px = fl(in->x), py = fl(in->y), top = fl(in->z) + (float)spr->topoffset;
     float light = in->bright ? -1.0f : thing_light(in->sector);
+    put_mask = mask_of(in->sector);
     quad_list(in->alpha ? &trans : &sprites, px - c->rx * lo, py - c->ry * lo, px + c->rx * (w - lo),
               py + c->ry * (w - lo), top - h, top, top, flip ? w : 0.0f, flip ? 0.0f : w, *r, light);
+}
+
+/* Things that glow are lights. */
+static void collect_light(const r_sprite_inst_t *in, void *user)
+{
+    const billboard_ctx *c = user;
+    if (in->glow <= 0)
+        return;
+    const sprite_t *spr = r_sprite(in->sprite & ~SPR_FLIP);
+    float rgb[3];
+    sprite_shine(in->sprite & ~SPR_FLIP, rgb);
+    add_light(fl(in->x), fl(in->y), fl(in->z) + (float)spr->topoffset - (float)spr->height / 2,
+              (float)in->glow * 44.0f, rgb, 0.8f, c->vx, c->vy, in->sector);
 }
 
 static void emit_sprite(const r_sprite_inst_t *in, void *user)
 {
     const billboard_ctx *c = user;
-    if (in->glow > 0) {
-        const sprite_t *spr = r_sprite(in->sprite & ~SPR_FLIP);
-        float rgb[3];
-        sprite_shine(in->sprite & ~SPR_FLIP, rgb);
-        add_light(fl(in->x), fl(in->y), fl(in->z) + (float)spr->topoffset - (float)spr->height / 2,
-                  (float)in->glow * 44.0f, rgb, 0.8f, c->vx, c->vy);
-    }
     if (in->alpha > 0) {
         if (ntinst == max_tinst) {
             int cap = max_tinst ? max_tinst * 2 : 128;
@@ -905,6 +1056,7 @@ static void emit_weather(const billboard_ctx *c)
     if (!r)
         return;
     put_alpha = snow ? 0.9f : 0.75f;
+    put_mask = 0;
     float hw = snow ? 0.9f : 0.5f, len = snow ? 1.8f : 10.0f;
     for (int i = 0; i < numdrops; i++) {
         const drop_t *d = &drops[i];
@@ -989,6 +1141,7 @@ static void emit_floor_marks(void)
         float x0 = fl(m->x) - size / 2, y0 = fl(m->y) + size / 2;
         float z = fl(m->sector->floorheight) + 0.5f;
         float light = (float)sector_light(m->sector);
+        put_mask = mask_of(m->sector);
         vertex_gpu *v = add_verts(&sprites, 6);
         if (!v)
             return;
@@ -1012,11 +1165,16 @@ static void build_walls(void)
         if (!sd || !fs)
             continue;
         float x1 = fl(sg->v1->x), y1 = fl(sg->v1->y), x2 = fl(sg->v2->x), y2 = fl(sg->v2->y);
+        /* A wall is seen from its front only (the right of the line): the two sides of one
+           line, and a door's floor and ceiling, would otherwise cover each other. */
+        if ((x2 - x1) * (eye_y - y1) - (y2 - y1) * (eye_x - x1) > 0)
+            continue;
         float len = hypotf(x2 - x1, y2 - y1);
         float u1 = fl(sd->textureoffset + sg->offset + r_scroll_offset(sd->scrollx));
         float u2 = u1 + len;
         float roff = fl(sd->rowoffset + r_scroll_offset(sd->scrolly));
         float light = (float)sector_light(fs);
+        put_mask = (float)((uint32_t)mask_of(fs) | (uint32_t)mask_of(bs));
         float fc = fl(fs->ceilingheight), ff = fl(fs->floorheight);
         if (!bs) {
             int t = sd->midtexture;
@@ -1072,6 +1230,10 @@ static void build_flats(void)
             if (pic < 0 || pic >= num_flat_rects)
                 continue; /* the sky, or a flat that did not load */
             float z = fl(pass ? sec->ceilingheight : sec->floorheight);
+            /* bit 16: a floor that hurts (lava, sludge) shimmers */
+            put_mask = mask_of(sec) + (!pass && sec->damage > 0 ? 65536.0f : 0.0f);
+            if (pass ? eye_z > z : eye_z < z)
+                continue; /* seen from behind: a closed door's floor and ceiling are one plane */
             rect_f r = flat_rect[pic];
             vertex_gpu *v = add_verts(&world, (n - 2) * 3);
             if (!v)
@@ -1089,32 +1251,64 @@ static void build_flats(void)
 
 /* --- the frame ---------------------------------------------------------------------- */
 
-static bool ensure_scene(int w, int h)
+static SDL_GPUTexture *raw_gpu, *depthc_gpu, *msaa_color, *msaa_depthc;
+static bool fx_on = true;
+static bool motion_on;
+
+void gpu_set_motion_blur(bool on)
 {
-    if (scene_tex && scene_w == w && scene_h == h)
-        return true;
-    if (scene_tex)
-        SDL_DestroyTexture(scene_tex);
-    if (scene_gpu)
-        SDL_ReleaseGPUTexture(device, scene_gpu);
-    if (depth_gpu)
-        SDL_ReleaseGPUTexture(device, depth_gpu);
-    scene_tex = NULL;
-    scene_gpu = depth_gpu = NULL;
+    motion_on = on;
+}
+
+static SDL_GPUTexture *make_target(SDL_GPUTextureFormat fmt, SDL_GPUTextureUsageFlags usage, int w, int h,
+                                   int samples)
+{
     SDL_GPUTextureCreateInfo ci;
     SDL_zero(ci);
     ci.type = SDL_GPU_TEXTURETYPE_2D;
-    ci.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-    ci.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    ci.format = fmt;
+    ci.usage = usage;
     ci.width = (Uint32)w;
     ci.height = (Uint32)h;
     ci.layer_count_or_depth = 1;
     ci.num_levels = 1;
-    scene_gpu = SDL_CreateGPUTexture(device, &ci);
-    ci.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-    ci.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
-    depth_gpu = SDL_CreateGPUTexture(device, &ci);
-    if (!scene_gpu || !depth_gpu)
+    ci.sample_count = samples == 4 ? SDL_GPU_SAMPLECOUNT_4 : SDL_GPU_SAMPLECOUNT_1;
+    return SDL_CreateGPUTexture(device, &ci);
+}
+
+static void release_targets(void)
+{
+    if (scene_tex)
+        SDL_DestroyTexture(scene_tex);
+    scene_tex = NULL;
+    SDL_GPUTexture **all[] = { &scene_gpu, &depth_gpu, &raw_gpu, &depthc_gpu, &msaa_color, &msaa_depthc };
+    for (int i = 0; i < 6; i++) {
+        if (*all[i])
+            SDL_ReleaseGPUTexture(device, *all[i]);
+        *all[i] = NULL;
+    }
+}
+
+static bool ensure_scene(int w, int h)
+{
+    if (scene_tex && scene_w == w && scene_h == h && scene_msaa == msaa_count)
+        return true;
+    release_targets();
+    const SDL_GPUTextureUsageFlags both = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    scene_gpu = make_target(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, both, w, h, 1);
+    raw_gpu = make_target(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, both, w, h, 1);
+    depthc_gpu = make_target(SDL_GPU_TEXTUREFORMAT_R32_FLOAT, both, w, h, 1);
+    depth_gpu = make_target(SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, w, h,
+                            msaa_count);
+    if (msaa_count > 1) {
+        msaa_color = make_target(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, w, h,
+                                 msaa_count);
+        msaa_depthc = make_target(SDL_GPU_TEXTUREFORMAT_R32_FLOAT, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, w, h,
+                                  msaa_count);
+        if (!msaa_color || !msaa_depthc)
+            return false;
+    }
+    if (!scene_gpu || !raw_gpu || !depthc_gpu || !depth_gpu)
         return false;
     SDL_PropertiesID p = SDL_CreateProperties();
     SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32);
@@ -1129,10 +1323,34 @@ static bool ensure_scene(int w, int h)
     SDL_SetTextureScaleMode(scene_tex, SDL_SCALEMODE_LINEAR);
     scene_w = w;
     scene_h = h;
+    scene_msaa = msaa_count;
     return true;
 }
 
-/* Row-major 4x4 times a point's row, written column-major for the shader. */
+/* Settings: how textures are sampled (0 crisp, 1 balanced, 2 smooth), the post effects, and
+   anti-aliasing (4 samples a pixel, if the card can). */
+void gpu_set_options(int texmode, bool mips, bool effects, bool antialias)
+{
+    texture_mode = texmode;
+    use_mips = mips;
+    fx_on = effects;
+    want_aa = antialias;
+    if (!device)
+        return;
+    int n = 1;
+    if (antialias &&
+        SDL_GPUTextureSupportsSampleCount(device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_SAMPLECOUNT_4) &&
+        SDL_GPUTextureSupportsSampleCount(device, SDL_GPU_TEXTUREFORMAT_R32_FLOAT, SDL_GPU_SAMPLECOUNT_4) &&
+        SDL_GPUTextureSupportsSampleCount(device, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_SAMPLECOUNT_4))
+        n = 4;
+    if (n != msaa_count) {
+        SDL_WaitForGPUIdle(device);
+        msaa_count = n;
+        if (!make_pipeline())
+            ok = false;
+    }
+}
+
 static void view_proj(float out[16], double ex, double ey, double ez, double angle, double look,
                       double hfov, double aspect)
 {
@@ -1204,14 +1422,30 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
             return;
     }
 
+    eye_x = fl(x);
+    eye_y = fl(y);
+    eye_z = fl(z);
     world.n = sprites.n = trans.n = 0;
     ndlights = 0;
+    double a = (double)angle * (2.0 * 3.14159265358979 / 4294967296.0);
+    billboard_ctx bc = { (float)sin(a), (float)-cos(a), fl(x), fl(y) };
+    r_for_each_sprite(collect_light, &bc);
+    if (player.psp.flashtics > 0) { /* the muzzle flash */
+        static const float warm[3] = { 1.0f, 0.78f, 0.45f };
+        subsector_t *ss = point_in_subsector(x, y);
+        add_light(fl(x), fl(y), fl(z), 230.0f, warm, 0.7f, fl(x), fl(y), ss ? ss->sector : NULL);
+    }
+    if (SDL_getenv("FJ_GPUDEMO")) { /* test: a bright green light just ahead */
+        static const float green[3] = { 0.3f, 1.0f, 0.3f };
+        subsector_t *ds = point_in_subsector(x, y);
+        add_light(fl(x) + bc.ry * -90.0f, fl(y) - bc.rx * -90.0f, fl(z), 320.0f, green, 1.0f, fl(x), fl(y),
+                  ds ? ds->sector : NULL);
+    }
+    settle_lights();
     build_flats();
     build_walls();
     {
         /* Things stand facing the way the view looks, whatever its pitch. */
-        double a = (double)angle * (2.0 * 3.14159265358979 / 4294967296.0);
-        billboard_ctx bc = { (float)sin(a), (float)-cos(a), fl(x), fl(y) };
         r_for_each_sprite(emit_sprite, &bc);
         emit_floor_marks();
         if (SDL_getenv("FJ_GPUDEMO")) { /* test: see-through and glowing things in front of the eye */
@@ -1241,10 +1475,6 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
         }
         emit_translucent(&bc);
         emit_weather(&bc);
-        if (player.psp.flashtics > 0) { /* the muzzle flash */
-            static const float warm[3] = { 1.0f, 0.78f, 0.45f };
-            add_light(fl(x), fl(y), fl(z), 230.0f, warm, 0.7f, fl(x), fl(y));
-        }
     }
     Uint32 wbytes = (Uint32)world.n * (Uint32)sizeof(vertex_gpu);
     Uint32 sbytes = (Uint32)sprites.n * (Uint32)sizeof(vertex_gpu);
@@ -1307,12 +1537,23 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
     SDL_UploadToGPUBuffer(copy, &src, &dst, true);
     SDL_EndGPUCopyPass(copy);
 
-    SDL_GPUColorTargetInfo ct;
+    /* The picture and, beside it, how far each pixel is. With anti-aliasing they are drawn with
+       several samples a pixel and resolved into the plain ones. */
+    SDL_GPUColorTargetInfo ct[2];
     SDL_zero(ct);
-    ct.texture = scene_gpu;
-    ct.clear_color = (SDL_FColor){ 0.05f, 0.06f, 0.12f, 1.0f };
-    ct.load_op = SDL_GPU_LOADOP_CLEAR;
-    ct.store_op = SDL_GPU_STOREOP_STORE;
+    bool aa = msaa_count > 1;
+    ct[0].texture = aa ? msaa_color : raw_gpu;
+    ct[0].clear_color = (SDL_FColor){ 0.05f, 0.06f, 0.12f, 1.0f };
+    if (SDL_getenv("FJ_GPUCRACKS")) /* test: no sky, magenta behind: holes between polygons show up */
+        ct[0].clear_color = (SDL_FColor){ 1.0f, 0.0f, 1.0f, 1.0f };
+    ct[0].load_op = SDL_GPU_LOADOP_CLEAR;
+    ct[0].store_op = aa ? SDL_GPU_STOREOP_RESOLVE : SDL_GPU_STOREOP_STORE;
+    ct[0].resolve_texture = aa ? raw_gpu : NULL;
+    ct[1].texture = aa ? msaa_depthc : depthc_gpu;
+    ct[1].clear_color = (SDL_FColor){ 1.0e6f, 0, 0, 0 };
+    ct[1].load_op = SDL_GPU_LOADOP_CLEAR;
+    ct[1].store_op = aa ? SDL_GPU_STOREOP_RESOLVE : SDL_GPU_STOREOP_STORE;
+    ct[1].resolve_texture = aa ? depthc_gpu : NULL;
     SDL_GPUDepthStencilTargetInfo ds;
     SDL_zero(ds);
     ds.texture = depth_gpu;
@@ -1321,13 +1562,13 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
     ds.store_op = SDL_GPU_STOREOP_DONT_CARE;
     ds.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
     ds.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
-    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, &ct, 1, &ds);
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(cmd, ct, 2, &ds);
     vert_uniform vu;
     SDL_zero(vu);
     double hfov = (double)r_fov_degrees() * 3.14159265358979 / 180.0;
     double ang = (double)angle * (2.0 * 3.14159265358979 / 4294967296.0);
     view_proj(vu.m, fl(x), fl(y), fl(z), ang, (double)look / 65536.0, hfov, (double)r_view_w / (double)r_view_h);
-    if (sky_tex && sky_pipeline) {
+    if (sky_tex && sky_pipeline && !SDL_getenv("FJ_GPUCRACKS")) {
         double pitch = atan((double)look / 65536.0), cp = cos(pitch), sp = sin(pitch);
         double fx = cos(ang) * cp, fy = sin(ang) * cp, fz = sp, rx = sin(ang), ry = -cos(ang);
         double tx = tan(hfov / 2), ty = tx / ((double)r_view_w / (double)r_view_h);
@@ -1354,10 +1595,11 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
     SDL_zero(fu);
     fu.atlas_size[0] = (float)atlas_w;
     fu.atlas_size[1] = (float)atlas_h;
-    fu.atlas_size[2] = smooth ? 1.0f : 0.0f;
+    fu.atlas_size[2] = (float)texture_mode;
     fu.atlas_size[3] = 1.0f;
     fu.tint[0] = (float)gfx_tint_red / 256.0f;
     fu.tint[1] = use_mips ? 1.0f : 0.0f;
+    fu.tint[3] = fx_on ? (float)(SDL_GetTicks() % 100000) / 1000.0f : -1.0f;
     {
         /* the nearest few lights that move */
         int n = 0;
@@ -1397,6 +1639,42 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
         SDL_DrawGPUPrimitives(pass, (Uint32)trans.n, 1, world.n + sprites.n, 0);
     }
     SDL_EndGPURenderPass(pass);
+
+    /* Then the effects, from the picture and the distances into the one the game shows. */
+    SDL_GPUColorTargetInfo pt;
+    SDL_zero(pt);
+    pt.texture = scene_gpu;
+    pt.load_op = SDL_GPU_LOADOP_DONT_CARE;
+    pt.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPURenderPass *pp = SDL_BeginGPURenderPass(cmd, &pt, 1, NULL);
+    SDL_BindGPUGraphicsPipeline(pp, post_pipeline);
+    SDL_GPUTextureSamplerBinding pb[2] = { { .texture = raw_gpu, .sampler = sampler },
+                                           { .texture = depthc_gpu, .sampler = sampler } };
+    SDL_BindGPUFragmentSamplers(pp, 0, pb, 2);
+    double tyv = tan(hfov / 2) / ((double)r_view_w / (double)r_view_h);
+    /* How far the view turned since the last frame, as pixels on the screen. */
+    static angle_t last_angle;
+    static double last_pitch;
+    static bool have_last;
+    double pitch_now = atan((double)look / 65536.0);
+    double dyaw = (double)(int32_t)(angle - last_angle) * (2.0 * 3.14159265358979 / 4294967296.0);
+    double dpitch = pitch_now - last_pitch;
+    double focal = (double)scene_w / 2.0 / tan(hfov / 2);
+    double mx = have_last ? -dyaw * focal : 0, my = have_last ? dpitch * focal : 0;
+    last_angle = angle;
+    last_pitch = pitch_now;
+    have_last = true;
+    double mlen = sqrt(mx * mx + my * my);
+    if (mlen > 0.04 * scene_w) {
+        mx *= 0.04 * scene_w / mlen;
+        my *= 0.04 * scene_w / mlen;
+    }
+    float post[12] = { (float)scene_w, (float)scene_h, fx_on ? 1.0f : 0.0f, (float)((double)scene_h / 2.0 / tyv),
+                       0.75f, 0.55f, 0.32f, 0,
+                       (float)mx * 0.7f, (float)my * 0.7f, 0, motion_on ? 1.0f : 0.0f };
+    SDL_PushGPUFragmentUniformData(cmd, 0, post, sizeof post);
+    SDL_DrawGPUPrimitives(pp, 3, 1, 0, 0);
+    SDL_EndGPURenderPass(pp);
     SDL_SubmitGPUCommandBuffer(cmd);
 }
 
@@ -1436,4 +1714,6 @@ void gpu_start_hooks(void)
 {
     r_gpu_view = render_view;
     r_gpu_level = level_loaded;
+    if (numsubsectors > 0) /* switched on in the middle of a level: it was loaded without us */
+        level_loaded();
 }

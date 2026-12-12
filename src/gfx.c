@@ -14,6 +14,31 @@ uint8_t *gfx_framebuffer = base_framebuffer;
 int gfx_width = SCREEN_W, gfx_height = SCREEN_H;
 gfx_color gfx_palette[256];
 gfx_color gfx_base_palette[256];
+uint8_t *gfx_dim_plane;
+uint8_t gfx_key;
+static size_t dim_cap;
+
+void gfx_key_end(void)
+{
+    free(gfx_dim_plane);
+    gfx_dim_plane = NULL;
+    dim_cap = 0;
+}
+
+void gfx_key_begin(int rows, uint8_t key)
+{
+    size_t n = (size_t)gfx_width * (size_t)rows;
+    if (n > dim_cap) {
+        free(gfx_dim_plane);
+        gfx_dim_plane = malloc(n);
+        dim_cap = gfx_dim_plane ? n : 0;
+    }
+    gfx_key = key;
+    if (gfx_dim_plane) {
+        memset(gfx_dim_plane, 0, n);
+        memset(gfx_framebuffer, key, n);
+    }
+}
 int gfx_tint_red;
 
 fixed_t gfx_ui_scale = FRACUNIT;
@@ -345,6 +370,16 @@ void gfx_remap_rect(int x, int y, int w, int h, const uint8_t *map)
         return;
     for (; y0 < y1; y0++) {
         uint8_t *p = gfx_framebuffer + y0 * gfx_width;
+        if (gfx_dim_plane && (size_t)(y0 + 1) * (size_t)gfx_width <= dim_cap) {
+            uint8_t *d = gfx_dim_plane + y0 * gfx_width;
+            for (int i = x0; i < x1; i++) {
+                if (p[i] == gfx_key)
+                    d[i] = 1; /* over the 3D view: dimmed by the platform */
+                else
+                    p[i] = map[p[i]];
+            }
+            continue;
+        }
         for (int i = x0; i < x1; i++)
             p[i] = map[p[i]];
     }

@@ -117,8 +117,10 @@ settings_t settings = {
     .hud_scale = UI_SCALE_INTEGER,
     .fov = 90,
     .vsync = true,
-    .smooth = false,
+    .textures = 0,
     .mipmaps = true,
+    .effects = true,
+    .antialias = true,
     .mouse = true,
     .mouse_look = true,
     .mouse_sensitivity = 5,
@@ -570,8 +572,16 @@ static void load_settings(void)
                 settings.vsync = v != 0;
             else if (sscanf(line, "hardware = %d", &v) == 1)
                 settings.hardware = v != 0;
-            else if (sscanf(line, "smooth = %d", &v) == 1)
-                settings.smooth = v != 0;
+            else if (sscanf(line, "smooth = %d", &v) == 1) /* older files */
+                settings.textures = v ? 2 : 0;
+            else if (sscanf(line, "textures = %d", &v) == 1 && v >= 0 && v <= 2)
+                settings.textures = v;
+            else if (sscanf(line, "effects = %d", &v) == 1)
+                settings.effects = v != 0;
+            else if (sscanf(line, "antialias = %d", &v) == 1)
+                settings.antialias = v != 0;
+            else if (sscanf(line, "motionblur = %d", &v) == 1)
+                settings.motion_blur = v != 0;
             else if (sscanf(line, "mipmaps = %d", &v) == 1)
                 settings.mipmaps = v != 0;
             else if (sscanf(line, "fps_cap = %d", &v) == 1 && v >= 0 && v <= 1000)
@@ -605,9 +615,10 @@ static void load_settings(void)
     r_set_fov(settings.fov);
     if (plat_gpu_active()) { /* asked for on the command line: that wins */
         settings.hardware = true;
-        settings.smooth = plat_gpu_mode() == 2;
+        settings.textures = plat_gpu_mode() - 1;
     }
-    settings.hardware = plat_set_gpu(settings.hardware, settings.smooth, settings.mipmaps);
+    settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
+    plat_gpu_motion_blur(settings.motion_blur);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
@@ -637,7 +648,8 @@ void game_apply_settings(void)
     r_set_detail(settings.detail);
     p_set_marks(settings.marks);
     r_set_fov(settings.fov);
-    settings.hardware = plat_set_gpu(settings.hardware, settings.smooth, settings.mipmaps);
+    settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
+    plat_gpu_motion_blur(settings.motion_blur);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
@@ -672,8 +684,9 @@ void game_apply_settings(void)
                    "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\n",
                 settings.crosshair_color, settings.auto_aim, settings.auto_switch, settings.blood,
                 settings.gamma, settings.fov, settings.vsync, settings.fps_cap);
-        fprintf(f, "marks = %d\nhardware = %d\nsmooth = %d\nmipmaps = %d\n", settings.marks,
-                settings.hardware, settings.smooth, settings.mipmaps);
+        fprintf(f, "marks = %d\nhardware = %d\ntextures = %d\nmipmaps = %d\neffects = %d\nantialias = %d\nmotionblur = %d\n",
+                settings.marks, settings.hardware, settings.textures, settings.mipmaps, settings.effects,
+                settings.antialias, settings.motion_blur);
         fprintf(f, "voice_volume = %d\nsubtitles = %d\ngamepad = %d\npad_sensitivity = %d\n",
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);

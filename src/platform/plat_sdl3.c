@@ -47,6 +47,7 @@ static SDL_Texture *scaled_tex;  /* integer upscale of screen_tex, linear */
 static int scaled_w, scaled_h;
 static int resolution = RES_320X200;
 
+static uint32_t key_opaque;       /* the colour the 3D view's key index has outside the view */
 static uint32_t lut[256];        /* palette as XRGB8888 */
 static uint32_t *pixels;         /* tex_w x tex_h */
 
@@ -674,20 +675,24 @@ int plat_gpu_mode(void)
 }
 
 #ifdef FJ_GPU
+void plat_gpu_motion_blur(bool on)
+{
+    gpu_set_motion_blur(on);
+}
+
 bool plat_gpu_available(void)
 {
     return window != NULL;
 }
 
-bool plat_set_gpu(bool on, bool smooth, bool mipmaps)
+bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
 {
     if (!window)
         return false;
     if (on == using_gpu) {
         if (using_gpu) {
-            want_gpu = smooth ? 2 : 1;
-            gpu_set_filter(smooth);
-            gpu_set_mips(mipmaps);
+            want_gpu = 1 + texmode;
+            gpu_set_options(texmode, mipmaps, effects, antialias);
         }
         return using_gpu;
     }
@@ -710,10 +715,9 @@ bool plat_set_gpu(bool on, bool smooth, bool mipmaps)
     if (on) {
         if (gpu_init(window, &renderer)) {
             gpu_start_hooks();
-            want_gpu = smooth ? 2 : 1;
-            gpu_set_filter(smooth);
-            gpu_set_mips(mipmaps);
+            want_gpu = 1 + texmode;
             using_gpu = true;
+            gpu_set_options(texmode, mipmaps, effects, antialias);
         } else {
             renderer = NULL;
         }
@@ -728,16 +732,23 @@ bool plat_set_gpu(bool on, bool smooth, bool mipmaps)
     return using_gpu;
 }
 #else
+void plat_gpu_motion_blur(bool on)
+{
+    (void)on;
+}
+
 bool plat_gpu_available(void)
 {
     return false;
 }
 
-bool plat_set_gpu(bool on, bool smooth, bool mipmaps)
+bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
 {
     (void)on;
-    (void)smooth;
+    (void)texmode;
     (void)mipmaps;
+    (void)effects;
+    (void)antialias;
     return false;
 }
 #endif
@@ -776,8 +787,7 @@ bool plat_init(const char *title)
         window = SDL_CreateWindow(title, win_w, win_h, win_flags);
         if (window && gpu_init(window, &renderer)) {
             gpu_start_hooks();
-            gpu_set_filter(want_gpu == 2);
-            gpu_set_mips(true);
+            gpu_set_options(want_gpu - 1, true, true, true);
             using_gpu = true;
         } else {
             if (window)
@@ -1262,6 +1272,7 @@ void plat_set_palette(const gfx_color palette[256])
     for (int i = 0; i < 256; i++)
         lut[i] = 0xFF000000u | ((uint32_t)palette[i].r << 16) |
                  ((uint32_t)palette[i].g << 8) | palette[i].b;
+    key_opaque = lut[GPU_KEY_COLOR];
     if (using_gpu)
         lut[GPU_KEY_COLOR] = 0; /* the 3D view shows through where nothing was drawn over it */
 }
@@ -1315,6 +1326,20 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
         return;
     for (int i = 0; i < w * h; i++)
         pixels[i] = lut[framebuffer[i]];
+#ifdef FJ_GPU
+    if (using_gpu) {
+        /* Only over the 3D view is the key colour see-through (the status bar may use it as a
+           colour); a box dimmed there is black, partly. */
+        int view = w * r_view_h < w * h ? w * r_view_h : w * h;
+        for (int i = view; i < w * h; i++)
+            if (framebuffer[i] == GPU_KEY_COLOR)
+                pixels[i] = key_opaque;
+        if (gfx_dim_plane)
+            for (int i = 0; i < view; i++)
+                if (gfx_dim_plane[i] && framebuffer[i] == GPU_KEY_COLOR)
+                    pixels[i] = 0xB2000000u;
+    }
+#endif
     SDL_UpdateTexture(screen_tex, NULL, pixels, w * (int)sizeof pixels[0]);
 
     int out_w, out_h;

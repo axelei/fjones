@@ -24,9 +24,10 @@ SDL_Texture *gpu_scene_texture(void);
 bool gpu_save_scene(const char *path);
 /* Makes the renderer's hooks point here (after gpu_init). */
 void gpu_start_hooks(void);
-/* Textures smoothed (bilinear) rather than crisp texels. */
-void gpu_set_filter(bool smooth);
-/* The textures' smaller sizes used at a distance. */
-void gpu_set_mips(bool on);
+/* How textures are sampled (0 crisp, 1 balanced, 2 smooth), mipmaps, the screen effects (ambient
+   occlusion, glow, vignette) and anti-aliasing. */
+void gpu_set_options(int texmode, bool mips, bool effects, bool antialias);
+/* The picture smeared along a quick turn of the view. */
+void gpu_set_motion_blur(bool on);
 
 #endif

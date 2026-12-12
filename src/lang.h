@@ -105,6 +105,10 @@
     X(TXT_OPT_TEXTURES_CRISP,   "options.textures.crisp",   "")  \
     X(TXT_OPT_TEXTURES_SMOOTH,  "options.textures.smooth",  "")  \
     X(TXT_OPT_MIPMAPS,          "options.mipmaps",          "")  \
+    X(TXT_OPT_TEXTURES_BALANCED,"options.textures.balanced","")  \
+    X(TXT_OPT_EFFECTS,          "options.effects",          "")  \
+    X(TXT_OPT_ANTIALIAS,        "options.antialias",        "")  \
+    X(TXT_OPT_MOTION,           "options.motion",           "")  \
     X(TXT_OPT_FPS_CAP,          "options.fps_cap",          "")  \
     X(TXT_OPT_VOICE_VOLUME,     "options.voice_volume",     "")  \
     X(TXT_OPT_SUBTITLES,        "options.subtitles",        "")  \
