@@ -3,7 +3,9 @@
  *
  *   MUS_AWE32   the EMU8000 of an AWE32/AWE64: our sample bank
  *               (music/awe32.bnk) is uploaded to the card's RAM and the
- *               32 voices are driven directly.
+ *               32 voices are driven directly. A card without the RAM for it plays
+ *               Creative's own instruments from the card's ROM, set up by
+ *               the user's SYNTHGM.SBK (awe_sbk.c).
  *   MUS_OPL3    FM synthesis on an OPL3 (18 voices) or
  *   MUS_OPL2    an OPL2 (9 voices), with the DMXOPL instrument bank
  *               (music/genmidi.op2, the DMX "GENMIDI" format).
@@ -21,6 +23,7 @@
  */
 
 #include "gus.h"
+#include "awe_bank.h"
 #include "mus_dos.h"
 #include "music.h"
 #include "opl_synth.h"
@@ -573,18 +576,6 @@ static const uint8_t expressiontab[128] = {
 };
 
 typedef struct {
-    uint8_t key_lo, key_hi, vel_lo, vel_hi, root, pan, atten, loops;
-    int16_t tune, rate_offset;
-    uint32_t start, end, loop_start, loop_end;
-    uint16_t volatkhld, voldcysus, volrelease, excl;
-} awe_zone;
-
-typedef struct {
-    uint8_t bank, program;
-    uint16_t first, count;
-} awe_preset;
-
-typedef struct {
     int8_t ch;
     uint8_t key, vel;
     bool on, held, used;
@@ -721,24 +712,45 @@ static void emu_dma_chan(int ch, int mode) /* 1 write, 0 read, -1 close */
     CCCA(ch, mode ? 0x06000000 : 0x04000000);
 }
 
-/* Copies the samples into the card's RAM. False if the RAM isn't there. */
-static bool emu_upload(const int16_t *words, uint32_t count)
+#define RAM_MARK_STEP 0x8000u /* words */
+
+/* Where the i-th mark of a test for `words` words goes: every 64 KB, and
+   the last word. */
+static uint32_t ram_mark(uint32_t i, uint32_t words)
 {
-    /* Is the RAM there? Write a mark at the start and read it back. */
+    uint32_t at = i * RAM_MARK_STEP;
+    return EMU_DRAM_OFFSET + (at < words ? at : words - 1);
+}
+
+/* Does the card's RAM take `words` words? Many AWE cards have 512 KB, some
+   have none. An address past the end may wrap round to a lower one, so
+   marks all the way up are written first and then all read back. */
+static bool emu_ram_holds(uint32_t words)
+{
+    uint32_t n = (words - 1) / RAM_MARK_STEP + 2;
     emu_dma_chan(0, 1);
     emu_dma_chan(1, 0);
-    SMALW(EMU_DRAM_OFFSET);
-    SMLD(0xA5B9);
+    for (uint32_t i = 0; i < n; i++) {
+        emu_wait_write();
+        SMALW(ram_mark(i, words));
+        SMLD((uint16_t)(0xA5B9 + i * 0x0101));
+    }
     emu_init_fm(); /* the Linux driver found it must be here */
     emu_wait_write();
-    SMALR(EMU_DRAM_OFFSET);
-    SMLD_R(); /* stale */
-    bool ok = SMLD_R() == 0xA5B9;
+    bool ok = true;
+    for (uint32_t i = 0; i < n && ok; i++) {
+        SMALR(ram_mark(i, words));
+        SMLD_R(); /* stale */
+        ok = SMLD_R() == (uint16_t)(0xA5B9 + i * 0x0101);
+    }
     emu_dma_chan(0, -1);
     emu_dma_chan(1, -1);
-    if (!ok)
-        return false;
+    return ok;
+}
 
+/* Copies the samples into the card's RAM. */
+static void emu_upload(const int16_t *words, uint32_t count)
+{
     /* All 30 voices as write channels, the fastest way in. */
     for (int ch = 0; ch < EMU_VOICES; ch++)
         emu_dma_chan(ch, 1);
@@ -755,31 +767,90 @@ static bool emu_upload(const int16_t *words, uint32_t count)
     for (int ch = 0; ch < EMU_VOICES; ch++)
         emu_dma_chan(ch, -1);
     emu_init_fm();
-    return true;
 }
 
-static bool emu_load_bank(void)
+#define BANK        "music/awe32.bnk"
+#define BANK_HEADER 16
+
+/* Our bank's header: presets, zones and sample words. */
+static bool bank_header(int *np, int *nz, uint32_t *words)
+{
+    uint8_t h[BANK_HEADER];
+    int index = pak_find(BANK);
+    if (index < 0 || pak_entry_size(index) < BANK_HEADER ||
+        !pak_read_part(index, 0, BANK_HEADER, h) || memcmp(h, "FJAWE1", 6) != 0)
+        return false;
+    *np = h[8] | h[9] << 8;
+    *nz = h[10] | h[11] << 8;
+    *words = (uint32_t)(h[12] | h[13] << 8 | h[14] << 16 | (uint32_t)h[15] << 24);
+    return *np > 0 && *words > 0 && *words <= 262000 &&
+           pak_entry_size(index) >= BANK_HEADER + (uint32_t)*np * 6 + (uint32_t)*nz * 36 + *words * 2;
+}
+
+/* Creative's General MIDI instruments, which use the card's ROM: beside the
+   game, or where their installer put them (SOUND=C:\SB16). NULL if the file
+   is nowhere. */
+static FILE *open_synthgm(void)
+{
+    FILE *f = fopen("SYNTHGM.SBK", "rb");
+    const char *sound = getenv("SOUND");
+    if (!f && sound) {
+        char path[128];
+        snprintf(path, sizeof path, "%s\\SFBANK\\SYNTHGM.SBK", sound);
+        f = fopen(path, "rb");
+    }
+    return f ? f : fopen("C:\\SB16\\SFBANK\\SYNTHGM.SBK", "rb");
+}
+
+/* For a card that can't take our bank: the programs it holds, played with
+   the ROM's samples. */
+static bool emu_load_rom(int np)
+{
+    FILE *f = open_synthgm();
+    if (!f)
+        return false;
+    long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    uint8_t *file = size > 0 && size <= 256 * 1024 && fseek(f, 0, SEEK_SET) == 0 ? malloc(size) : NULL;
+    if (file && fread(file, 1, size, f) != (size_t)size) {
+        free(file);
+        file = NULL;
+    }
+    fclose(f);
+    int index = pak_find(BANK);
+    uint8_t *table = file ? malloc(np * 6) : NULL;
+    awe_preset *wanted = table ? malloc(np * sizeof *wanted) : NULL;
+    bool ok = wanted && pak_read_part(index, BANK_HEADER, np * 6, table);
+    if (ok) {
+        for (int i = 0; i < np; i++)
+            wanted[i] = (awe_preset){ table[i * 6], table[i * 6 + 1], 0, 0 };
+        int nz;
+        ok = awe_sbk_convert(file, (uint32_t)size, wanted, np, &awe_presets, &awe_num_presets,
+                             &awe_zones, &nz);
+    }
+    free(wanted);
+    free(table);
+    free(file);
+    return ok;
+}
+
+/* Our bank into the card's RAM. */
+static bool emu_load_ram(int np, int nz, uint32_t nw)
 {
     uint32_t size;
-    uint8_t *data = pak_load("music/awe32.bnk", &size);
-    if (!data || size < 16 || memcmp(data, "FJAWE1", 6) != 0) {
-        free(data);
+    uint8_t *data = pak_load(BANK, &size);
+    if (!data)
         return false;
-    }
-    int np = data[8] | data[9] << 8, nz = data[10] | data[11] << 8;
-    uint32_t nw = (uint32_t)(data[12] | data[13] << 8 | data[14] << 16 | (uint32_t)data[15] << 24);
-    uint32_t need = 16 + np * 6 + nz * 36 + nw * 2;
-    if (size < need || nw > 262000) {
-        free(data);
-        return false;
-    }
     awe_presets = malloc(np * sizeof *awe_presets);
     awe_zones = malloc(nz * sizeof *awe_zones);
     if (!awe_presets || !awe_zones) {
+        free(awe_presets);
+        free(awe_zones);
+        awe_presets = NULL;
+        awe_zones = NULL;
         free(data);
         return false;
     }
-    const uint8_t *p = data + 16;
+    const uint8_t *p = data + BANK_HEADER;
     for (int i = 0; i < np; i++, p += 6)
         awe_presets[i] = (awe_preset){ p[0], p[1], (uint16_t)(p[2] | p[3] << 8),
                                        (uint16_t)(p[4] | p[5] << 8) };
@@ -803,11 +874,38 @@ static bool emu_load_bank(void)
         /* Attack values of 0x80 and up are 0x7F to the chip. */
         if ((z->volatkhld & 0xFF) >= 0x80)
             z->volatkhld = (uint16_t)((z->volatkhld & 0xFF00) | 0x7F);
+        awe_zone_plain(z);
     }
     awe_num_presets = np;
-    bool ok = emu_upload((const int16_t *)p, nw);
+    emu_upload((const int16_t *)p, nw);
     free(data);
-    return ok;
+    return true;
+}
+
+/* Can this card play: does our bank fit, or are the ROM's instruments there
+   to be had? Sets the chip up to find out. */
+static bool emu_usable(void)
+{
+    int np, nz;
+    uint32_t nw;
+    if (!emu_detect() || !bank_header(&np, &nz, &nw))
+        return false;
+    emu_init();
+    if (emu_ram_holds(nw))
+        return true;
+    FILE *f = open_synthgm();
+    if (f)
+        fclose(f);
+    return f != NULL;
+}
+
+static bool emu_load_bank(void)
+{
+    int np, nz;
+    uint32_t nw;
+    if (!bank_header(&np, &nz, &nw))
+        return false;
+    return emu_ram_holds(nw) ? emu_load_ram(np, nz, nw) : emu_load_rom(np);
 }
 
 static const awe_preset *awe_find(int ch)
@@ -836,7 +934,7 @@ static int awe_atten(const awe_voice *v)
 
 static int awe_pitch(const awe_voice *v)
 {
-    int off = (v->key - v->z->root) * 4096 / 12 + v->z->tune * 4096 / 1200;
+    int off = (v->key - v->z->root) * v->z->scale * 4096 / 1200 + v->z->tune * 4096 / 1200;
     off += chans[v->ch].bend * 4096 / (12 * 32); /* bend in 1/32 semitones */
     off += 0xE000 + v->z->rate_offset;
     return off < 0 ? 0 : off > 0xFFFF ? 0xFFFF : off;
@@ -844,7 +942,7 @@ static int awe_pitch(const awe_voice *v)
 
 static void awe_release(awe_voice *v, int ch)
 {
-    DCYSUS(ch, 0x807F);
+    DCYSUS(ch, v->z->modrelease);
     DCYSUSV(ch, v->z->volrelease);
     v->on = false;
     v->held = false;
@@ -898,30 +996,29 @@ static void awe_start(int ch, uint8_t key, uint8_t vel, const awe_zone *z)
     CPF(i, 0);
     int pitch = awe_pitch(v);
     IP(i, (unsigned)pitch);
-    /* No modulation envelope or LFOs: the bank doesn't use them. */
-    ENVVAL(i, 0x8000);
-    ATKHLD(i, 0x7F7F);
-    DCYSUS(i, 0x7F7F);
-    ENVVOL(i, 0x8000);
+    ENVVAL(i, z->moddelay);
+    ATKHLD(i, z->modatkhld);
+    DCYSUS(i, z->moddcysus);
+    ENVVOL(i, z->voldelay);
     ATKHLDV(i, z->volatkhld);
-    IFATN(i, 0xFF00 | (unsigned)awe_atten(v));
-    PEFE(i, 0);
-    LFO1VAL(i, 0x8000);
-    LFO2VAL(i, 0x8000);
-    FMMOD(i, 0);
-    TREMFRQ(i, 0);
-    FM2FRQ2(i, 0);
+    IFATN(i, (unsigned)(z->cutoff << 8 | awe_atten(v)));
+    PEFE(i, z->pefe);
+    LFO1VAL(i, z->lfo1delay);
+    LFO2VAL(i, z->lfo2delay);
+    FMMOD(i, z->fmmod);
+    TREMFRQ(i, z->tremfrq);
+    FM2FRQ2(i, z->fm2frq2);
     /* Pan: 0 right .. 255 left. */
     int pan = chans[ch].pan - 64 + z->pan - 64;
     pan = 127 - pan * 2;
     pan = pan < 0 ? 0 : pan > 255 ? 255 : pan;
     PSST(i, (uint32_t)pan << 24 | (z->loop_start - 1));
     CSL(i, z->loop_end - 1);
-    CCCA(i, z->start - 1);
+    CCCA(i, (uint32_t)z->q << 28 | (z->start - 1));
     R00A0(i, 0);
     R0080(i, 0);
-    VTFT(i, 0x0000FF00); /* volume target 0, filter fully open */
-    CVCF(i, 0x0000FF00);
+    VTFT(i, (uint32_t)z->cutoff << 8); /* volume target 0, the filter's */
+    CVCF(i, (uint32_t)z->cutoff << 8);
     /* Pitch target, then go. */
     uint32_t pt = 1u << (pitch >> 12);
     if (pitch & 0x800)
@@ -985,7 +1082,7 @@ static void awe_send(uint8_t status, uint8_t d1, uint8_t d2)
                 c->expression = d2;
             for (int i = 0; i < EMU_VOICES; i++)
                 if (awe_voices[i].on && awe_voices[i].ch == ch)
-                    IFATN(i, 0xFF00 | (unsigned)awe_atten(&awe_voices[i]));
+                    IFATN(i, (unsigned)(awe_voices[i].z->cutoff << 8 | awe_atten(&awe_voices[i])));
             break;
         case 10:
             c->pan = d2;
@@ -1046,7 +1143,7 @@ bool plat_music_available(int d)
     static int awe = -1, opl = -1;
     bool is3 = false;
     if (awe < 0)
-        awe = emu_detect();
+        awe = emu_usable();
     if (opl < 0)
         opl = opl_detect(&is3) ? (is3 ? 3 : 2) : 0;
     switch (d) {

@@ -319,11 +319,16 @@ AUTO takes the first one found, in this order:
   plays `TIMGM6MB.SF2` (TimGM6mb, an AWE32-like 6 MB General MIDI bank),
   which must be next to the program.
 - **AWE32/AWE64**: the game uploads its own bank, `music/awe32.bnk`, into
-  the card's 512 KB of sample RAM and drives the EMU8000 directly, so the
-  card's ROM and SYNTHGM.SBK aren't needed. The bank holds only the
-  instruments and drums the songs use, cut from TimGM6mb by
+  the card's sample RAM and drives the EMU8000 directly. The bank holds only
+  the instruments and drums the songs use, cut from TimGM6mb by
   `tools/build_awe_bank.py` (run it after changing the songs' instruments).
-  Uploading takes about a second on a 486.
+  Uploading takes about a second on a 486. It needs about 500 KB of RAM on
+  the card. **A card with less, or none** (some Sound Blaster 32s), plays the
+  same songs with the General MIDI instruments in its ROM, as Creative's
+  `SYNTHGM.SBK` sets them up: the game looks for that file beside itself,
+  then in `%SOUND%\SFBANK` (where Creative's installer puts it) and
+  `C:\SB16\SFBANK`. The file is Creative's and isn't included. Without it
+  such a card gets FM music.
 - **Gravis Ultrasound** (DOS): the AWE32's bank, turned into 8-bit samples
   on the way into the card (about 250 KB; every other sample on a 256 KB
   card), played on 16 of its voices. The card is found through `ULTRASND`,

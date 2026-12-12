@@ -3,8 +3,9 @@
 
     python tools/build_awe_bank.py
 
-The DOS game uploads this bank into the AWE32/AWE64's sample RAM (512 KB
-on every card) and plays the songs with it on the EMU8000. It holds only
+The DOS game uploads this bank into the AWE32/AWE64's sample RAM (most
+cards have 512 KB; one without enough plays the card's ROM instruments
+instead) and plays the songs with it on the EMU8000. It holds only
 what the songs use: the programs found in data/music/*.mid and the drum
 notes they hit, cut from soundfont/TimGM6mb.sf2 (GPL v2, so this bank is
 too). Envelopes and tuning are converted here to the chip's register
