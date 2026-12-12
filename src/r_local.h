@@ -46,6 +46,8 @@ extern fixed_t viewx, viewy, viewz;
 extern angle_t viewangle;
 extern fixed_t viewcos, viewsin;
 extern int detailshift;
+extern bool r_flat_floors;               /* r_set_flat_floors */
+uint8_t r_flat_colour(int flat);         /* the one colour that stands for a flat */
 extern int viewwidth;   /* rendered columns */
 extern int viewheight;
 extern int centerx, centery;

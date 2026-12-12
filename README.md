@@ -203,7 +203,9 @@ Up/Down and Enter choose, Esc goes back.
   still finds what is in reach), auto-switch to a weapon just picked up,
   crosshair (off to begin with; a cross, a dot, a ring or an X, in five
   colors) and blood.
-- **Video setup**: resolution, HUD scaling, detail level, detail amount
+- **Video setup**: resolution, HUD scaling, detail level, floor textures (off:
+  floors and ceilings in one colour each, still darker with distance, which is
+  faster on slow machines), detail amount
   (bullet holes, blood, debris and other effects: off, low, normal or high;
   see [Detail amount](#detail-amount)), full screen (not
   on DOS), show FPS, field of view (60-110 degrees; 90 is what the game is
@@ -572,6 +574,9 @@ On the Pentium 133 profile (`scripts/dosbox-pentium.conf`, PCI S3 Trio64V+):
 So the higher resolutions want a fast Pentium or better, and low or potato
 detail. The DOS build waits for vertical retrace before copying a frame, so
 the frame rate moves in steps (70/n at 320x200: 70, 35, 23.3, 17.5, ...).
+
+The Pentium DOS build copies each frame to the screen 8 bytes at a time through
+the FPU (320x200 and the linear framebuffer modes).
 
 ### Developer options
 

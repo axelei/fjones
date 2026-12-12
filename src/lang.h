@@ -98,6 +98,7 @@
     X(TXT_OPT_GAMMA,            "options.gamma",            "")  \
     X(TXT_OPT_FOV,              "options.fov",              "")  \
     X(TXT_OPT_VSYNC,            "options.vsync",            "")  \
+    X(TXT_OPT_FLOORS,           "options.floors",           "")  \
     X(TXT_OPT_FPS_CAP,          "options.fps_cap",          "")  \
     X(TXT_OPT_VOICE_VOLUME,     "options.voice_volume",     "")  \
     X(TXT_OPT_SUBTITLES,        "options.subtitles",        "")  \

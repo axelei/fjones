@@ -119,6 +119,7 @@ settings_t settings = {
     .resolution = RES_320X200,
     .hud_scale = UI_SCALE_INTEGER,
     .fov = 90,
+    .floor_textures = true,
     .vsync = true,
     .mouse = true,
     .mouse_look = true,
@@ -612,6 +613,8 @@ static void load_settings(void)
                 settings.gamma = v;
             else if (sscanf(line, "fov = %d", &v) == 1 && v >= FOV_MIN && v <= FOV_MAX)
                 settings.fov = v;
+            else if (sscanf(line, "floor_textures = %d", &v) == 1)
+                settings.floor_textures = v != 0;
             else if (sscanf(line, "vsync = %d", &v) == 1)
                 settings.vsync = v != 0;
             else if (sscanf(line, "fps_cap = %d", &v) == 1 && v >= 0 && v <= 1000)
@@ -643,6 +646,7 @@ static void load_settings(void)
     r_set_detail(settings.detail);
     p_set_marks(settings.marks);
     r_set_fov(settings.fov);
+    r_set_flat_floors(!settings.floor_textures);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
@@ -672,6 +676,7 @@ void game_apply_settings(void)
     r_set_detail(settings.detail);
     p_set_marks(settings.marks);
     r_set_fov(settings.fov);
+    r_set_flat_floors(!settings.floor_textures);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
@@ -703,9 +708,9 @@ void game_apply_settings(void)
                 settings.mouse, settings.mouse_look, settings.mouse_sensitivity,
                 settings.mouse_invert, settings.crosshair, settings.frankie);
         fprintf(f, "crosshair_color = %d\nauto_aim = %d\nauto_switch = %d\nblood = %d\n"
-                   "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\n",
+                   "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\nfloor_textures = %d\n",
                 settings.crosshair_color, settings.auto_aim, settings.auto_switch, settings.blood,
-                settings.gamma, settings.fov, settings.vsync, settings.fps_cap);
+                settings.gamma, settings.fov, settings.vsync, settings.fps_cap, settings.floor_textures);
         fprintf(f, "marks = %d\n", settings.marks);
         fprintf(f, "voice_volume = %d\nsubtitles = %d\ngamepad = %d\npad_sensitivity = %d\n",
                 settings.voice_volume, settings.subtitles, settings.gamepad,

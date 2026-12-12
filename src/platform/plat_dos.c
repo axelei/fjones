@@ -736,6 +736,30 @@ void plat_sleep_ms(uint32_t ms)
     (void)ms; /* nobody else wants the time: the caller keeps asking */
 }
 
+/* Copies the frame to offset `off` of segment `sel` (video memory). */
+static void vram_copy(const uint8_t *src, int sel, unsigned off, size_t n)
+{
+#ifdef __i586__
+    /* A Pentium: 8 bytes a write through the FPU, instead of 4. Loading and
+       storing a 64-bit integer keeps every bit of it. */
+    size_t turns = n / 8;
+    if (turns && !(n % 8)) {
+        __asm__ __volatile__("movw %w3, %%fs\n"
+                             "1:\tfildll (%0)\n\t"
+                             "fistpll %%fs:(%1)\n\t"
+                             "addl $8, %0\n\t"
+                             "addl $8, %1\n\t"
+                             "decl %2\n\t"
+                             "jnz 1b"
+                             : "+r"(src), "+r"(off), "+r"(turns)
+                             : "r"(sel)
+                             : "memory", "cc");
+        return;
+    }
+#endif
+    movedata(_my_ds(), (unsigned)src, sel, off, n);
+}
+
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
     /* A new palette still waits for the retrace, or it would flicker. */
@@ -757,16 +781,15 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
     if (w != rw || h != rh)
         return; /* drawn for another mode: wait for the next frame */
     if (resolution == RES_320X200) {
-        dosmemput(framebuffer, SCREEN_W * SCREEN_H, VGA_MEMORY);
+        vram_copy(framebuffer, _dos_ds, VGA_MEMORY, SCREEN_W * SCREEN_H);
     } else if (resolution == RES_320X240) {
         present_mode_x(framebuffer, w, h);
     } else if (cur_vesa && lfb_sel >= 0) {
         if (cur_vesa->pitch == w)
-            movedata(_my_ds(), (unsigned)framebuffer, lfb_sel, 0, (size_t)w * h);
+            vram_copy(framebuffer, lfb_sel, 0, (size_t)w * h);
         else
             for (int y = 0; y < h; y++)
-                movedata(_my_ds(), (unsigned)(framebuffer + y * w), lfb_sel,
-                         (unsigned)(y * cur_vesa->pitch), (size_t)w);
+                vram_copy(framebuffer + y * w, lfb_sel, (unsigned)(y * cur_vesa->pitch), (size_t)w);
     } else if (cur_vesa) {
         if (cur_vesa->pitch == w)
             bank_put(framebuffer, 0, (uint32_t)w * h);

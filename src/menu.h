@@ -120,6 +120,7 @@ typedef struct {
     int marks;         /* MARKS_* (marks.h): bullet holes and the like */
     int gamma;         /* 0 (none) .. GAMMA_MAX: brighter */
     int fov;           /* field of view, degrees: FOV_MIN..FOV_MAX */
+    bool floor_textures; /* off: floors and ceilings in one colour each, faster */
     bool vsync;
     int fps_cap;       /* frames a second at most; 0: no limit */
     int voice_volume;  /* Frankie's, 0..SOUND_VOLUME_MAX */

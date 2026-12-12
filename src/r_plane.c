@@ -174,6 +174,14 @@ visplane_t *r_check_plane(visplane_t *pl, int start, int stop)
     return copy;
 }
 
+bool r_flat_floors;
+static uint8_t plane_colour; /* the plane being drawn, when floors are flat */
+
+void r_set_flat_floors(bool on)
+{
+    r_flat_floors = on;
+}
+
 static void map_plane(int y, int x1, int x2)
 {
     fixed_t distance;
@@ -202,7 +210,10 @@ static void map_plane(int y, int x1, int x2)
     ds_y = y;
     ds_x1 = x1;
     ds_x2 = x2;
-    spanfunc();
+    if (r_flat_floors)
+        memset(ylookup[y] + columnofs[x1], ds_colormap[plane_colour], (size_t)(x2 - x1 + 1) << detailshift);
+    else
+        spanfunc();
     if (planemarked)
         r_draw_floor_marks(distance);
 }
@@ -282,6 +293,7 @@ void r_draw_planes(void)
         }
 
         ds_source = r_flat_pixels(pl->picnum);
+        plane_colour = r_flat_colour(pl->picnum);
         planeheight = abs(pl->height - viewz);
         planescrollx = pl->scrollx;
         planescrolly = pl->scrolly;
