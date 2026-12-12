@@ -130,6 +130,15 @@ static void init_keymap(void)
 #endif
 }
 
+/* A browser reports the mouse in the page's pixels, after the system has
+   scaled it: much less than the counts other systems give for the same
+   movement of the hand. */
+#ifdef __EMSCRIPTEN__
+#define MOUSE_SCALE 2.5f
+#else
+#define MOUSE_SCALE 1.0f
+#endif
+
 static bool mouse_captured;
 static float mouse_dx, mouse_dy; /* gathered since plat_mouse last took it */
 static unsigned mouse_held, mouse_clicked;
@@ -196,7 +205,12 @@ static const touch_button menu_buttons[] = {
     { 0.88f, 0.68f, 0.13f, PAD_A, IC_OK },     { 0.72f, 0.86f, 0.09f, PAD_B, IC_BACK },
 };
 #define STICK_RADIUS 0.17f /* of the height: how far the thumb goes */
-#define LOOK_SPEED   0.45f /* mouse pixels for a pixel of dragging */
+/* Mouse pixels for a pixel of dragging. */
+#ifdef __ANDROID__
+#define LOOK_SPEED   1.1f /* half a phone's screen is then most of a half turn */
+#else
+#define LOOK_SPEED   0.45f
+#endif
 #define MAX_FINGERS  6
 
 static struct {
@@ -1100,8 +1114,8 @@ void plat_poll(void)
             break;
         case SDL_EVENT_MOUSE_MOTION:
             if (mouse_captured) {
-                mouse_dx += ev.motion.xrel;
-                mouse_dy += ev.motion.yrel;
+                mouse_dx += ev.motion.xrel * MOUSE_SCALE;
+                mouse_dy += ev.motion.yrel * MOUSE_SCALE;
             }
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
