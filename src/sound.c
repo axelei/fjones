@@ -229,6 +229,40 @@ void sound_mix(void *buf, int frames, const sound_format_t *fmt)
 
 static void load_samples(void);
 
+#define TUNES "sounds/pcspeaker.txt"
+
+/* A device that only plays tones keeps, instead of the sounds, the tunes of
+   those that have one (lines "name: steps"); the samples aren't needed. */
+static void load_tunes(void)
+{
+    for (int i = 1; i < NUM_SFX; i++) {
+        if (i != SFX_VOICE)
+            free(samples[i].data);
+        samples[i] = (sample_t){ 0 };
+        on_device[i] = false;
+    }
+    if (pak_find(TUNES) < 0)
+        return;
+    uint32_t size;
+    uint8_t *text = pak_load(TUNES, &size);
+    if (!text)
+        return;
+    for (uint32_t at = 0, next; at < size; at = next) {
+        uint32_t end = at;
+        while (end < size && text[end] != '\n')
+            end++;
+        next = end + 1;
+        const uint8_t *colon = memchr(text + at, ':', end - at);
+        if (!colon || text[at] == '#')
+            continue;
+        size_t len = (size_t)(colon - (text + at));
+        for (int i = 1; i < NUM_SFX; i++)
+            if (defs[i].name[0] && strlen(defs[i].name) == len && !memcmp(defs[i].name, text + at, len))
+                on_device[i] = plat_sound_keep(i, colon + 1, (uint32_t)(text + end - colon - 1), 0);
+    }
+    free(text);
+}
+
 static void close_output(void)
 {
     if (open_now) {
@@ -271,6 +305,11 @@ static int device_index(int id)
 bool sound_device_mixes(void)
 {
     return num_devices && devices[current].voices > 0;
+}
+
+bool sound_device_tones(void)
+{
+    return num_devices && devices[current].tones;
 }
 
 const char *sound_device_name(void)
@@ -346,6 +385,10 @@ static bool device_has_room(void)
 
 static void load_samples(void)
 {
+    if (open_now && sound_device_tones()) {
+        load_tunes();
+        return;
+    }
     bool hand_over = device_has_room();
     uint32_t biggest = 0;
     int index[NUM_SFX];
@@ -406,6 +449,10 @@ static void load_samples(void)
 #else
 static void load_samples(void)
 {
+    if (open_now && sound_device_tones()) {
+        load_tunes();
+        return;
+    }
     for (int i = 1; i < NUM_SFX; i++) {
         if (samples[i].data)
             continue;
@@ -641,7 +688,7 @@ void sound_start_at(const void *key, fixed_t x, fixed_t y, sfx_id id)
 
 void sound_say(const char *line)
 {
-    if (!open_now || !voice_buf || voice_master == 0)
+    if (!open_now || !voice_buf || voice_master == 0 || sound_device_tones())
         return;
     char name[48];
     snprintf(name, sizeof name, "sounds/vo_%s.snd", line);

@@ -8,7 +8,7 @@
 #include <dos.h>
 
 /* Best first: the first one found is the one used unless another is picked. */
-static const snd_dos_driver_t *const drivers[] = { &snd_gus, &snd_sb };
+static const snd_dos_driver_t *const drivers[] = { &snd_gus, &snd_sb, &snd_speaker };
 #define NUM_DRIVERS (int)(sizeof drivers / sizeof drivers[0])
 
 static const snd_dos_driver_t *opened;
@@ -19,6 +19,7 @@ int plat_sound_detect(plat_sound_caps_t *list, int max)
     int n = 0;
     for (int i = 0; i < NUM_DRIVERS && n < max; i++) {
         list[n].voices = 0; /* mixed by sound_mix(), unless the driver says */
+        list[n].tones = false;
         if (drivers[i]->detect(&list[n]))
             list[n++].id = drivers[i]->id;
     }

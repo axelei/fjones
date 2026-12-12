@@ -401,14 +401,15 @@ static void sound_page(void)
     options[numoptions++] = OPT_SOUND;
     if (sound_device_name()) {
         options[numoptions++] = OPT_SOUND_VOLUME;
-        options[numoptions++] = OPT_SOUND_CHANNELS;
+        if (!sound_device_tones())
+            options[numoptions++] = OPT_SOUND_CHANNELS;
         if (!sound_device_mixes())
             options[numoptions++] = OPT_SOUND_RATE;
         if (sound_can_stereo())
             options[numoptions++] = OPT_SOUND_STEREO;
     }
     options[numoptions++] = OPT_FRANKIE;
-    if (sound_device_name())
+    if (sound_device_name() && !sound_device_tones())
         options[numoptions++] = OPT_VOICE_VOLUME;
     options[numoptions++] = OPT_SUBTITLES;
     option = 0;

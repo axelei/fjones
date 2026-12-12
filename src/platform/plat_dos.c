@@ -13,6 +13,8 @@
 
 #include "platform.h"
 
+#include "clock_dos.h"
+
 #include <cpuid.h>
 #include <crt0.h>
 #include <dpmi.h>
@@ -485,6 +487,7 @@ void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
 
 void plat_shutdown(void)
 {
+    dos_clock_shutdown();
     unmap_lfb();
     if (video_set) {
         set_video_mode(0x03);

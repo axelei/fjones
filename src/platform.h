@@ -230,6 +230,9 @@ typedef struct {
     int max_rate_mono;   /* highest mixing rate it can play */
     int max_rate_stereo; /* in stereo; 0 if it can't */
     int voices;          /* 0: plays sound_mix()'s mix; else mixes this many itself */
+    bool tones;          /* it can't play samples (the PC speaker): plat_sound_keep()
+                            takes each sound's tune, as text, and only the sounds
+                            it takes are played */
 } plat_sound_caps_t;
 /* Looks for the devices: writes up to max of them, the best first, and
    returns how many there are. */

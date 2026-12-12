@@ -24,6 +24,7 @@
 
 #include "gus.h"
 #include "awe_bank.h"
+#include "clock_dos.h"
 #include "mus_dos.h"
 #include "music.h"
 #include "opl_synth.h"
@@ -77,82 +78,20 @@ static void wait_ms(unsigned ms)
         ;
 }
 
-/* --- the clock: RTC periodic interrupt ----------------------------------------------- */
+/* --- the music's clock --------------------------------------------------------------- */
 
-#define RTC_VECTOR 0x70
-#define RTC_RATE   8   /* 32768 >> (8 - 1) = 256 Hz */
-#define RTC_HZ     256
+static uint32_t clock_frac;
 
-static _go32_dpmi_seginfo old_rtc, new_rtc;
-static bool rtc_installed;
-static uint8_t old_rtc_a, old_rtc_b, old_pic1, old_pic2;
-static uint32_t rtc_frac;
-
-static uint8_t cmos_read(uint8_t reg)
+static void music_tick(void)
 {
-    outportb(0x70, (uint8_t)(0x80 | reg)); /* bit 7: NMI off while we're here */
-    return inportb(0x71);
-}
-
-static void cmos_write(uint8_t reg, uint8_t v)
-{
-    outportb(0x70, (uint8_t)(0x80 | reg));
-    outportb(0x71, v);
-}
-
-static void rtc_handler(void)
-{
-    cmos_read(0x0C); /* acknowledge, or it won't interrupt again */
-    if (lock_depth == 0) {
-        /* 1e6 / 256 = 3906.25 us: carry the quarters. */
-        rtc_frac += 15625;
-        music_advance(rtc_frac / 4);
-        rtc_frac %= 4;
-        if (tick_fn)
-            tick_fn();
-    }
-    outportb(0xA0, 0x20);
-    outportb(0x20, 0x20);
-}
-
-static bool start_clock(void)
-{
-    _go32_dpmi_get_protected_mode_interrupt_vector(RTC_VECTOR, &old_rtc);
-    new_rtc.pm_offset = (unsigned long)rtc_handler;
-    new_rtc.pm_selector = _go32_my_cs();
-    if (_go32_dpmi_allocate_iret_wrapper(&new_rtc) != 0)
-        return false;
-    disable();
-    _go32_dpmi_set_protected_mode_interrupt_vector(RTC_VECTOR, &new_rtc);
-    old_rtc_a = cmos_read(0x0A);
-    old_rtc_b = cmos_read(0x0B);
-    cmos_write(0x0A, (uint8_t)((old_rtc_a & 0xF0) | RTC_RATE));
-    cmos_write(0x0B, (uint8_t)(old_rtc_b | 0x40)); /* periodic interrupt on */
-    cmos_read(0x0C);
-    outportb(0x70, 0x0D); /* NMI back on */
-    old_pic1 = inportb(0x21);
-    old_pic2 = inportb(0xA1);
-    outportb(0xA1, (uint8_t)(old_pic2 & ~0x01)); /* IRQ 8 */
-    outportb(0x21, (uint8_t)(old_pic1 & ~0x04)); /* the cascade, IRQ 2 */
-    enable();
-    rtc_installed = true;
-    return true;
-}
-
-static void stop_clock(void)
-{
-    if (!rtc_installed)
+    if (lock_depth != 0)
         return;
-    disable();
-    cmos_write(0x0B, old_rtc_b);
-    cmos_write(0x0A, old_rtc_a);
-    cmos_read(0x0C);
-    outportb(0x70, 0x0D);
-    outportb(0xA1, (uint8_t)((inportb(0xA1) & ~0x01) | (old_pic2 & 0x01)));
-    _go32_dpmi_set_protected_mode_interrupt_vector(RTC_VECTOR, &old_rtc);
-    enable();
-    _go32_dpmi_free_iret_wrapper(&new_rtc);
-    rtc_installed = false;
+    /* 1e6 / 256 = 3906.25 us: carry the quarters. */
+    clock_frac += 15625;
+    music_advance(clock_frac / 4);
+    clock_frac %= 4;
+    if (tick_fn)
+        tick_fn();
 }
 
 /* --- MPU-401 -------------------------------------------------------------------------- */
@@ -1201,7 +1140,7 @@ bool plat_music_open(int d)
         }
         break;
     }
-    if (ok && !start_clock()) {
+    if (ok && !dos_clock_add(music_tick)) {
         device = d;
         plat_music_close();
         ok = false;
@@ -1212,7 +1151,7 @@ bool plat_music_open(int d)
 
 void plat_music_close(void)
 {
-    stop_clock();
+    dos_clock_remove(music_tick);
     tick_fn = NULL;
     switch (device) {
     case MUS_AWE32:

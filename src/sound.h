@@ -69,6 +69,8 @@ void sound_set_device(int id);
 void sound_next_device(bool *on, int *id, int dir);
 /* The device mixes the sounds itself: no mixing rate to choose. */
 bool sound_device_mixes(void);
+/* The device plays tunes, not the sounds: one at a time, and no speech. */
+bool sound_device_tones(void);
 /* Output is open and playing. */
 bool sound_active(void);
 /* What the device can do. */

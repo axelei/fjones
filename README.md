@@ -389,6 +389,13 @@ Blaster) mixes the sounds itself, on 8 voices. A card with 1 MB holds them all
 beside the music, which frees about 700 KB of RAM; a smaller one is given them
 as they are wanted. Options > Sound steps through off and each card found.
 
+With no sound card, DOS plays short tunes on the **PC speaker** for the sounds
+that matter: weapons, explosions, your pain and death, monsters seeing you or
+attacking, keys, weapons, secrets, locked doors, doors and switches. It plays
+one at a time, the more important one winning, and runs beside FM or MIDI
+music; Options > Sound can also pick it over a card. The tunes are written in
+`data/sounds/pcspeaker.txt`, one line a sound.
+
 On a 486, 11 kHz and a few channels leave the most time for drawing.
 
 ## Frankie's remarks
