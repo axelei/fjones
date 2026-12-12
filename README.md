@@ -225,7 +225,7 @@ after 320x200's.
 | 320x240    | VGA Mode X (square pixels), always | always |
 | 640x400, 640x480, 800x600 | on a Pentium or better only: VESA (VBE 2.0) 8-bit modes the card reports, if it has the memory | if the screen can show them 1:1 |
 | Adaptive   | - | the whole window or screen, at its size |
-| 480x272    | - | the Vita's choice (half its screen); the PSP's screen is this size |
+| 480x272    | - | half the Vita's screen; the PSP's screen is this size |
 
 Only the modes found to work on the machine are listed. The 3D view fills
 the screen at the chosen resolution (always a 90-degree field of view; the
@@ -242,8 +242,7 @@ What a platform starts with (`src/profile.c`; the saved settings change it):
 |---|---|---|---|---|
 | DOS | 320x200 | high / normal | integer | 11025 Hz, 4 channels |
 | PSP, 3DS | the screen's own (480x272, 400x240) | high / high | integer | 22050 Hz, 8 channels |
-| Vita | 480x272, shown at twice the size | high / high | integer | 44100 Hz, 16 channels |
-| Windows, Linux, macOS, BSD, web, Android | adaptive (the window's size) | high / high | exact | 44100 Hz, 16 channels |
+| Windows, Linux, macOS, BSD, web, Android, Vita | adaptive (the window's or screen's size) | high / high | exact | 44100 Hz, 16 channels |
 
 The status bar sits centred at the bottom, its sides filled in. On Windows,
 Linux and macOS the fixed resolutions are shown at the largest whole
@@ -313,6 +312,8 @@ AUTO takes the first one found, in this order:
 | Windows | Windows MIDI (the system synth, normally the Microsoft GS Wavetable Synth), SoundFont, OPL3, OPL2 |
 | Linux, macOS, BSD, Android | SoundFont, OPL3, OPL2 |
 | Web | SoundFont, OPL3, OPL2 |
+| PS Vita | SoundFont, OPL3, OPL2 |
+| PSP, 3DS | OPL2, OPL3 |
 | DOS | AWE32/AWE64, Gravis Ultrasound, OPL3, OPL2; MPU-401, MT-32, OPL2LPT and OPL3LPT only when picked |
 
 - **SoundFont**: [TinySoundFont](https://github.com/schellingb/TinySoundFont)
@@ -1679,8 +1680,9 @@ D-pad and OK / Back. The same controls appear on any touch screen, and go
 away when a key or a gamepad is used. The Back button is Esc.
 
 The **handhelds** (PSP, Vita, 3DS) are built from the same sources with their
-toolchains' own SDL3 (the 3DS one is built from source). They play the music
-with the FM emulation (see Music), as there is no room for the SoundFont. The
+toolchains' own SDL3 (the 3DS one is built from source). The Vita plays the
+music with the SoundFont, carried in its VPK; the PSP and 3DS with the FM
+emulation (see Music), as there is no room for it there. The
 PSP's `EBOOT.PBP` and `DATA.PAK` go in `ms0:/PSP/GAME/fjones/`, the 3DS's
 `fjones.3dsx` and `DATA.PAK` in `sdmc:/3ds/fjones/`; the Vita's VPK installs
 with VitaShell and carries its data. The 3DS also comes as a CIA to install with FBI,
