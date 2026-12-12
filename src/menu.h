@@ -121,6 +121,9 @@ typedef struct {
     int gamma;         /* 0 (none) .. GAMMA_MAX: brighter */
     int fov;           /* field of view, degrees: FOV_MIN..FOV_MAX */
     bool vsync;
+    bool hardware;     /* the 3D view drawn by the graphics card (gpu.h) */
+    bool smooth;       /* ... with smoothed textures */
+    bool mipmaps;      /* ... and mipmaps */
     int fps_cap;       /* frames a second at most; 0: no limit */
     int voice_volume;  /* Frankie's, 0..SOUND_VOLUME_MAX */
     bool subtitles;    /* what he says, written too */

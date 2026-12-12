@@ -376,3 +376,39 @@ void r_draw_masked(void)
         if (ds->maskedcol)
             draw_grate(ds, ds->x1, ds->x2);
 }
+
+/* The hardware renderer asks for the same things, chosen the same way. */
+void r_for_each_sprite(void (*fn)(const r_sprite_inst_t *inst, void *user), void *user)
+{
+    for (int s = 0; s < numsectors; s++) {
+        const sector_t *sec = &sectors[s];
+        for (const mobj_t *thing = sec->thinglist; thing; thing = thing->snext) {
+            if ((thing->flags & MF_NODRAW) || thing->sprite < 0 || (r_hide_clutter && far_clutter(thing)))
+                continue;
+            int num = thing->sprite;
+            if (thing->rotations) {
+                angle_t an = r_point_to_angle(thing->x, thing->y) - thing->angle + (ANG45 / 2) * 9;
+                num = thing->rotations[an >> 29];
+            }
+            r_sprite_inst_t in = { thing->x, thing->y, thing->z, num, thing->info->translation,
+                                   (thing->flags & MF_FULLBRIGHT) != 0, thing->info->alpha,
+                                   thing->info->glow, sec };
+            fn(&in, user);
+        }
+    }
+    for (int i = 0; i < MAX_PARTICLES; i++) {
+        const particle_t *p = &particles[i];
+        if (!p->tics)
+            continue;
+        r_sprite_inst_t in = { p->x, p->y, p->z, p->sprite, 0, p->bright, 0, 0, p->sector };
+        fn(&in, user);
+    }
+    for (int i = 0; i < MAX_CRITTERS; i++) {
+        const critter_t *c = &critters[i];
+        if (!c->alive)
+            continue;
+        r_sprite_inst_t in = { c->x, c->y, c->sector->floorheight, p_critter_sprite(c, viewangle), 0, false,
+                               0, 0, c->sector };
+        fn(&in, user);
+    }
+}

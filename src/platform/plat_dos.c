@@ -452,6 +452,34 @@ bool plat_pad(plat_pad_t *p)
     return true;
 }
 
+void plat_request_gpu(int mode)
+{
+    (void)mode;
+}
+
+int plat_gpu_mode(void)
+{
+    return 0;
+}
+
+bool plat_gpu_available(void)
+{
+    return false;
+}
+
+bool plat_set_gpu(bool on, bool smooth, bool mipmaps)
+{
+    (void)on;
+    (void)smooth;
+    (void)mipmaps;
+    return false;
+}
+
+bool plat_gpu_active(void)
+{
+    return false;
+}
+
 bool plat_init(const char *title)
 {
     (void)title;

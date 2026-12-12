@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "gfx.h"
 #include "pak.h"
 
 static int fieldofview = FINEANGLES / 4; /* fine angles: 90 degrees */
@@ -320,8 +321,25 @@ const uint8_t *r_colormap(int level)
     return colormaps + level * 256;
 }
 
+void (*r_gpu_view)(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look);
+void (*r_gpu_level)(void);
+
+int r_fov_degrees(void)
+{
+    return fieldofview * 360 / FINEANGLES;
+}
+
 void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
 {
+    if (r_gpu_view) {
+        viewx = x;
+        viewy = y;
+        viewz = z;
+        viewangle = angle;
+        r_gpu_view(x, y, z, angle, r_look);
+        memset(gfx_framebuffer, GPU_KEY_COLOR, (size_t)gfx_width * (size_t)r_view_h);
+        return;
+    }
     if (!view_ok)
         return;
     set_horizon();

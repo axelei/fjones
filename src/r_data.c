@@ -113,6 +113,16 @@ int r_flat_num(const char *name)
     return numflats++;
 }
 
+int r_texture_count(void)
+{
+    return numtextures;
+}
+
+int r_flat_count(void)
+{
+    return numflats;
+}
+
 const uint8_t *r_flat_pixels(int flat)
 {
     return flats[flat].pixels;

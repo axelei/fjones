@@ -28,6 +28,10 @@ typedef struct {
 extern uint8_t *gfx_framebuffer; /* gfx_width x gfx_height, rows gfx_width apart */
 extern int gfx_width, gfx_height;
 extern gfx_color gfx_palette[256];
+/* The game's own palette with the gamma, but not the red flash or the menus' colours:
+   what the hardware renderer's textures are made with. gfx_tint_red is that flash, 0 to 255. */
+extern gfx_color gfx_base_palette[256];
+extern int gfx_tint_red;
 
 /* Sets the screen size (at least SCREEN_W x SCREEN_H). False if out of
    memory; the old size is kept then. */

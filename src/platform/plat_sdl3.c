@@ -15,6 +15,10 @@
 #include "platform.h"
 
 #include <SDL3/SDL.h>
+#ifdef FJ_GPU
+#include "gpu.h"
+#endif
+#include "render.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -35,6 +39,8 @@ PSP_MAIN_THREAD_STACK_SIZE_KB(512);
 
 static SDL_Window *window;
 static SDL_Renderer *renderer;
+static int want_gpu;
+static bool using_gpu;
 static SDL_Texture *screen_tex;  /* tex_w x tex_h, nearest */
 static int tex_w, tex_h;
 static SDL_Texture *scaled_tex;  /* integer upscale of screen_tex, linear */
@@ -657,6 +663,90 @@ void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_col
 }
 #endif
 
+void plat_request_gpu(int mode)
+{
+    want_gpu = mode;
+}
+
+int plat_gpu_mode(void)
+{
+    return using_gpu ? want_gpu : 0;
+}
+
+#ifdef FJ_GPU
+bool plat_gpu_available(void)
+{
+    return window != NULL;
+}
+
+bool plat_set_gpu(bool on, bool smooth, bool mipmaps)
+{
+    if (!window)
+        return false;
+    if (on == using_gpu) {
+        if (using_gpu) {
+            want_gpu = smooth ? 2 : 1;
+            gpu_set_filter(smooth);
+            gpu_set_mips(mipmaps);
+        }
+        return using_gpu;
+    }
+    /* The picture textures belong to the renderer they were made with. */
+    if (scaled_tex)
+        SDL_DestroyTexture(scaled_tex);
+    if (screen_tex)
+        SDL_DestroyTexture(screen_tex);
+    scaled_tex = screen_tex = NULL;
+    SDL_free(pixels);
+    pixels = NULL;
+    tex_w = tex_h = scaled_w = scaled_h = 0;
+    if (using_gpu) {
+        gpu_shutdown(); /* destroys its renderer too */
+        using_gpu = false;
+    } else if (renderer) {
+        SDL_DestroyRenderer(renderer);
+    }
+    renderer = NULL;
+    if (on) {
+        if (gpu_init(window, &renderer)) {
+            gpu_start_hooks();
+            want_gpu = smooth ? 2 : 1;
+            gpu_set_filter(smooth);
+            gpu_set_mips(mipmaps);
+            using_gpu = true;
+        } else {
+            renderer = NULL;
+        }
+    }
+    if (!renderer)
+        renderer = SDL_CreateRenderer(window, NULL);
+    if (!renderer) {
+        SDL_Log("Could not make a renderer: %s", SDL_GetError());
+        return false;
+    }
+    SDL_SetRenderVSync(renderer, 1);
+    return using_gpu;
+}
+#else
+bool plat_gpu_available(void)
+{
+    return false;
+}
+
+bool plat_set_gpu(bool on, bool smooth, bool mipmaps)
+{
+    (void)on;
+    (void)smooth;
+    (void)mipmaps;
+    return false;
+}
+#endif
+
+bool plat_gpu_active(void)
+{
+    return using_gpu;
+}
+
 bool plat_init(const char *title)
 {
     /* Fingers are the on-screen pad's, not a mouse. */
@@ -681,7 +771,23 @@ bool plat_init(const char *title)
 #else
     const SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
-    if (!SDL_CreateWindowAndRenderer(title, win_w, win_h, win_flags, &window, &renderer)) {
+#ifdef FJ_GPU
+    if (want_gpu) {
+        window = SDL_CreateWindow(title, win_w, win_h, win_flags);
+        if (window && gpu_init(window, &renderer)) {
+            gpu_start_hooks();
+            gpu_set_filter(want_gpu == 2);
+            gpu_set_mips(true);
+            using_gpu = true;
+        } else {
+            if (window)
+                SDL_DestroyWindow(window);
+            window = NULL;
+            renderer = NULL;
+        }
+    }
+#endif
+    if (!window && !SDL_CreateWindowAndRenderer(title, win_w, win_h, win_flags, &window, &renderer)) {
         SDL_Log("Could not create window: %s", SDL_GetError());
         SDL_Quit();
         return false;
@@ -802,6 +908,13 @@ void plat_shutdown(void)
     SDL_free(pixels);
     pixels = NULL;
     tex_w = tex_h = scaled_w = scaled_h = 0;
+#ifdef FJ_GPU
+    if (using_gpu) {
+        gpu_shutdown(); /* it made the renderer, and destroys it */
+        renderer = NULL;
+        using_gpu = false;
+    }
+#endif
     if (renderer) SDL_DestroyRenderer(renderer);
     if (window) SDL_DestroyWindow(window);
     scaled_tex = screen_tex = NULL;
@@ -1149,6 +1262,8 @@ void plat_set_palette(const gfx_color palette[256])
     for (int i = 0; i < 256; i++)
         lut[i] = 0xFF000000u | ((uint32_t)palette[i].r << 16) |
                  ((uint32_t)palette[i].g << 8) | palette[i].b;
+    if (using_gpu)
+        lut[GPU_KEY_COLOR] = 0; /* the 3D view shows through where nothing was drawn over it */
 }
 
 /* (Re)creates the framebuffer's texture for a w x h screen. */
@@ -1161,11 +1276,13 @@ static bool ensure_screen_tex(int w, int h)
     SDL_free(pixels);
     tex_w = tex_h = 0;
     pixels = SDL_malloc(sizeof *pixels * (size_t)w * (size_t)h);
-    screen_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888,
+    screen_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                    SDL_TEXTUREACCESS_STREAMING, w, h);
     if (!pixels || !screen_tex)
         return false;
     SDL_SetTextureScaleMode(screen_tex, SDL_SCALEMODE_NEAREST);
+    if (using_gpu)
+        SDL_SetTextureBlendMode(screen_tex, SDL_BLENDMODE_BLEND);
     tex_w = w;
     tex_h = h;
     return true;
@@ -1180,11 +1297,13 @@ static bool ensure_scaled_tex(int w, int h)
     if (scaled_tex)
         SDL_DestroyTexture(scaled_tex);
     scaled_w = scaled_h = 0;
-    scaled_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888,
+    scaled_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
                                    SDL_TEXTUREACCESS_TARGET, w, h);
     if (!scaled_tex)
         return false;
     SDL_SetTextureScaleMode(scaled_tex, SDL_SCALEMODE_LINEAR);
+    if (using_gpu)
+        SDL_SetTextureBlendMode(scaled_tex, SDL_BLENDMODE_BLEND);
     scaled_w = w;
     scaled_h = h;
     return true;
@@ -1221,6 +1340,11 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
         SDL_SetTextureScaleMode(screen_tex, SDL_SCALEMODE_NEAREST);
         if (ensure_scaled_tex(w * k, h * sy)) {
             SDL_SetRenderTarget(renderer, scaled_tex);
+            if (using_gpu) {
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
+                SDL_RenderClear(renderer);
+                SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+            }
             SDL_RenderTexture(renderer, screen_tex, NULL, NULL);
             SDL_SetRenderTarget(renderer, NULL);
             src = scaled_tex;
@@ -1228,8 +1352,33 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
         dst = (SDL_FRect){ (float)((out_w - w * k) / 2), (float)((out_h - disp_h * k) / 2),
                            (float)(w * k), (float)(disp_h * k) };
     }
+#ifdef FJ_GPU
+    if (using_gpu && gpu_scene_texture()) {
+        /* The 3D view, under the picture: the top r_view_h rows of the screen. */
+        SDL_FRect scene = dst;
+        scene.h = dst.h * (float)r_view_h / (float)h;
+        SDL_RenderTexture(renderer, gpu_scene_texture(), NULL, &scene);
+    }
+#endif
     SDL_RenderTexture(renderer, src, NULL, &dst);
     draw_touch_controls();
+#ifdef FJ_GPU
+    if (using_gpu) {
+        const char *dir = SDL_getenv("FJ_GPUSHOT"); /* test: the 3D view of the first frames, as BMPs */
+        static int shots;
+        if (dir && shots < 40) {
+            char name[512];
+            SDL_snprintf(name, sizeof name, "%s/shot%02d.bmp", dir, shots++);
+            gpu_save_scene(name);
+            SDL_snprintf(name, sizeof name, "%s/comp%02d.bmp", dir, shots - 1);
+            SDL_Surface *comp = SDL_RenderReadPixels(renderer, NULL); /* with the HUD over it */
+            if (comp) {
+                SDL_SaveBMP(comp, name);
+                SDL_DestroySurface(comp);
+            }
+        }
+    }
+#endif
     SDL_RenderPresent(renderer);
 }
 

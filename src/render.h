@@ -97,6 +97,29 @@ const uint8_t *r_colormap(int level);
 
 /* Renders the current level from the given viewpoint. */
 void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle);
+/* The hardware renderer (src/platform/gpu.c), when there is one: it draws the 3D
+   view itself, and the software one only leaves the view area in GPU_KEY_COLOR
+   (transparent in the picture the platform lays over it). */
+#define GPU_KEY_COLOR 0xFF
+extern void (*r_gpu_view)(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look);
+/* Called when a level has been loaded (its textures and flats too). */
+extern void (*r_gpu_level)(void);
+/* What the hardware renderer needs to read of the loaded textures and flats. */
+int r_texture_count(void);
+/* Every sprite to draw this frame (things, the bits in flight, the critters), as
+   the software renderer would pick them from the view point set by r_render_view:
+   sprite number (SPR_FLIP when mirrored), position of its foot, colour swap
+   (TR_*), full bright, and the sector whose light it is in. */
+typedef struct {
+    fixed_t x, y, z;
+    int sprite, translation;
+    bool bright;
+    int alpha, glow; /* see mobjinfo_t */
+    const struct sector_s *sector;
+} r_sprite_inst_t;
+void r_for_each_sprite(void (*fn)(const r_sprite_inst_t *inst, void *user), void *user);
+int r_flat_count(void);
+int r_fov_degrees(void);
 /* Light levels added everywhere (a muzzle flash lighting up the room, as
    Doom's extralight); 0 normally. */
 extern int r_extralight;

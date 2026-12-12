@@ -558,6 +558,8 @@ const char *level_load(const char *name)
         return fail("%s is damaged", name);
     if (!link_sector_lines() || !build_blockmap())
         return fail("out of memory loading %s", name);
+    if (r_gpu_level)
+        r_gpu_level(); /* the hardware renderer builds its atlas and floors */
     return NULL;
 }
 

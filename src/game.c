@@ -117,6 +117,8 @@ settings_t settings = {
     .hud_scale = UI_SCALE_INTEGER,
     .fov = 90,
     .vsync = true,
+    .smooth = false,
+    .mipmaps = true,
     .mouse = true,
     .mouse_look = true,
     .mouse_sensitivity = 5,
@@ -566,6 +568,12 @@ static void load_settings(void)
                 settings.fov = v;
             else if (sscanf(line, "vsync = %d", &v) == 1)
                 settings.vsync = v != 0;
+            else if (sscanf(line, "hardware = %d", &v) == 1)
+                settings.hardware = v != 0;
+            else if (sscanf(line, "smooth = %d", &v) == 1)
+                settings.smooth = v != 0;
+            else if (sscanf(line, "mipmaps = %d", &v) == 1)
+                settings.mipmaps = v != 0;
             else if (sscanf(line, "fps_cap = %d", &v) == 1 && v >= 0 && v <= 1000)
                 settings.fps_cap = v;
             else if (sscanf(line, "voice_volume = %d", &v) == 1 && v >= 0 && v <= SOUND_VOLUME_MAX)
@@ -595,6 +603,11 @@ static void load_settings(void)
     r_set_detail(settings.detail);
     p_set_marks(settings.marks);
     r_set_fov(settings.fov);
+    if (plat_gpu_active()) { /* asked for on the command line: that wins */
+        settings.hardware = true;
+        settings.smooth = plat_gpu_mode() == 2;
+    }
+    settings.hardware = plat_set_gpu(settings.hardware, settings.smooth, settings.mipmaps);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
@@ -624,6 +637,7 @@ void game_apply_settings(void)
     r_set_detail(settings.detail);
     p_set_marks(settings.marks);
     r_set_fov(settings.fov);
+    settings.hardware = plat_set_gpu(settings.hardware, settings.smooth, settings.mipmaps);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
@@ -658,7 +672,8 @@ void game_apply_settings(void)
                    "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\n",
                 settings.crosshair_color, settings.auto_aim, settings.auto_switch, settings.blood,
                 settings.gamma, settings.fov, settings.vsync, settings.fps_cap);
-        fprintf(f, "marks = %d\n", settings.marks);
+        fprintf(f, "marks = %d\nhardware = %d\nsmooth = %d\nmipmaps = %d\n", settings.marks,
+                settings.hardware, settings.smooth, settings.mipmaps);
         fprintf(f, "voice_volume = %d\nsubtitles = %d\ngamepad = %d\npad_sensitivity = %d\n",
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);
@@ -772,6 +787,7 @@ const char *game_init(const char *lang)
     if ((err = lang_init(lang ? lang : settings.language)) ||
         (err = check_memory()) ||
         (err = load_palette("palette.pal", game_palette)) ||
+        (memcpy(gfx_base_palette, game_palette, sizeof gfx_base_palette), false) ||
         (err = loading_screen()) ||
         (err = font_init(game_palette)) ||
         (err = image_load("gfx/title.img", &title)) ||
@@ -2183,7 +2199,11 @@ set_palette:;
         gfx_palette[i].r = bright[r];
         gfx_palette[i].g = bright[g];
         gfx_palette[i].b = bright[b];
+        gfx_base_palette[i].r = bright[game_palette[i].r];
+        gfx_base_palette[i].g = bright[game_palette[i].g];
+        gfx_base_palette[i].b = bright[game_palette[i].b];
     }
+    gfx_tint_red = red;
     plat_set_palette(gfx_palette);
     update_second();
 }

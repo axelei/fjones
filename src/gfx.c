@@ -13,6 +13,8 @@ static int base_cols[SCREEN_W];
 uint8_t *gfx_framebuffer = base_framebuffer;
 int gfx_width = SCREEN_W, gfx_height = SCREEN_H;
 gfx_color gfx_palette[256];
+gfx_color gfx_base_palette[256];
+int gfx_tint_red;
 
 fixed_t gfx_ui_scale = FRACUNIT;
 static fixed_t ui_inv = FRACUNIT; /* 1 / gfx_ui_scale */

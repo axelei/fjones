@@ -56,6 +56,19 @@ enum {
     KEY_COUNT  = 0x80
 };
 
+/* Asks for the hardware renderer (SDL3 desktop builds with it: gpu.h) the
+   next time plat_init runs; it falls back to the ordinary one if the machine
+   can't. 0: no, 1: with crisp texels, 2: with smoothed (bilinear) textures. */
+void plat_request_gpu(int mode);
+/* Is it drawing the 3D view? */
+bool plat_gpu_active(void);
+/* 1: asked for crisp textures, 2: smooth ones (while it is active). */
+int plat_gpu_mode(void);
+/* Can this build draw with the graphics card at all? */
+bool plat_gpu_available(void);
+/* Switches to the hardware renderer or back, now; returns whether the hardware one is in use
+   afterwards (it is not if the machine can't). The other two only matter to it. */
+bool plat_set_gpu(bool on, bool smooth, bool mipmaps);
 bool plat_init(const char *title);
 void plat_shutdown(void);
 

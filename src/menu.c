@@ -48,7 +48,7 @@ typedef enum {
     OPT_AUTO_SWITCH, OPT_CROSSHAIR_COLOR, OPT_BLOOD, OPT_GAMMA, OPT_FOV, OPT_VSYNC, OPT_FPS_CAP,
     OPT_VOICE_VOLUME, OPT_SUBTITLES,
     OPT_MARKS, OPT_RUMBLE, OPT_PAD_SETUP, OPT_PAD_LOOK, OPT_PAD_INVERT, OPT_PAD_STICKS,
-    OPT_PAD_DEADZONE, NUM_OPTIONS
+    OPT_PAD_DEADZONE, OPT_RENDERER, OPT_TEXTURES, OPT_MIPMAPS, NUM_OPTIONS
 } option_id;
 
 #define OPTION_ROWS 8 /* of a long page, shown at once */
@@ -431,8 +431,23 @@ static void video_page(void)
     options[numoptions++] = OPT_GAMMA;
     options[numoptions++] = OPT_VSYNC;
     options[numoptions++] = OPT_FPS_CAP;
+    if (plat_gpu_available()) {
+        options[numoptions++] = OPT_RENDERER;
+        if (settings.hardware) {
+            options[numoptions++] = OPT_TEXTURES;
+            options[numoptions++] = OPT_MIPMAPS;
+        }
+    }
     option = 0;
     state = M_VIDEO;
+}
+
+/* The page again, after the renderer changed which rows it has. */
+static void video_page_keep(void)
+{
+    int o = option;
+    video_page();
+    option = o < numoptions ? o : numoptions - 1;
 }
 
 /* The controls page. */
@@ -604,6 +619,18 @@ static void change_option(int dir)
         break;
     case OPT_VSYNC:
         settings.vsync = !settings.vsync;
+        break;
+    case OPT_RENDERER:
+        settings.hardware = plat_set_gpu(!settings.hardware, settings.smooth, settings.mipmaps);
+        video_page_keep();
+        break;
+    case OPT_TEXTURES:
+        settings.smooth = !settings.smooth;
+        plat_set_gpu(true, settings.smooth, settings.mipmaps);
+        break;
+    case OPT_MIPMAPS:
+        settings.mipmaps = !settings.mipmaps;
+        plat_set_gpu(true, settings.smooth, settings.mipmaps);
         break;
     case OPT_FPS_CAP: {
         int i = 0;
@@ -1286,6 +1313,13 @@ static const char *option_value(option_id id)
     case OPT_VSYNC:
         on = settings.vsync;
         break;
+    case OPT_RENDERER:
+        return T(settings.hardware ? TXT_OPT_RENDERER_HW : TXT_OPT_RENDERER_SW);
+    case OPT_TEXTURES:
+        return T(settings.smooth ? TXT_OPT_TEXTURES_SMOOTH : TXT_OPT_TEXTURES_CRISP);
+    case OPT_MIPMAPS:
+        on = settings.mipmaps;
+        break;
     case OPT_FPS_CAP:
         if (!settings.fps_cap)
             return T(TXT_OPT_OFF);
@@ -1396,7 +1430,7 @@ static void draw_options(void)
         TXT_OPT_BLOOD, TXT_OPT_GAMMA, TXT_OPT_FOV, TXT_OPT_VSYNC, TXT_OPT_FPS_CAP,
         TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES, TXT_OPT_MARKS, TXT_OPT_RUMBLE,
         TXT_OPT_PAD_SETUP, TXT_OPT_PAD_LOOK, TXT_OPT_PAD_INVERT, TXT_OPT_PAD_STICKS,
-        TXT_OPT_PAD_DEADZONE
+        TXT_OPT_PAD_DEADZONE, TXT_OPT_RENDERER, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;

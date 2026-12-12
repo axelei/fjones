@@ -141,6 +141,7 @@ typedef struct {
     int splash; /* a blast this strong where it bursts (0: none) */
     int glow;   /* lights up its sector and the next ones by this many light
                    levels (an effect fading over its frames) */
+    int alpha;       /* hardware renderer: 1..255 draws it see-through (plasma, acid, light, smoke); 0: solid */
     int translation; /* drawn with its colours swapped (TR_*, render.h); 0: as drawn */
     bool pulse;      /* its glow throbs (2 s a cycle) instead of staying steady */
     bool hover;      /* shows its anim over and over, bobbing above the floor (teleporters) */

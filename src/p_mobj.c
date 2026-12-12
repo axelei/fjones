@@ -197,45 +197,45 @@ static const mobjinfo_t mobjinfo[] = {
     { .name = "energyball", .sprite = "ball1", .radius = 6, .height = 12,
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = ball_anim, .numanim = 3, .anim_tics = 3,
-      .speed = 10, .burst = "zap", .burst_sound = SFX_BALL_HIT, .glow = 2 },
+      .speed = 10, .burst = "zap", .burst_sound = SFX_BALL_HIT, .glow = 2, .alpha = 190 },
     { .name = "plasmabolt", .sprite = "plas1", .radius = 6, .height = 8,
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = plasma_anim, .numanim = 2, .anim_tics = 2,
-      .speed = 25, .burst = "plasmaboom", .burst_sound = SFX_PLASMA_HIT, .splash = 32, .glow = 2 },
+      .speed = 25, .burst = "plasmaboom", .burst_sound = SFX_PLASMA_HIT, .splash = 32, .glow = 2, .alpha = 200 },
     /* The demon's plasma: big, red and slow enough to dodge; it bursts in
        the plasma blaster's blast, drawn red. */
     { .name = "demonball", .sprite = "dball1", .radius = 10, .height = 16,
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = dball_anim, .numanim = 4, .anim_tics = 2,
-      .speed = 13, .burst = "demonboom", .burst_sound = SFX_PLASMA_HIT, .glow = 3 },
+      .speed = 13, .burst = "demonboom", .burst_sound = SFX_PLASMA_HIT, .glow = 3, .alpha = 190 },
     /* The beast's acid: lobbed like a grenade, but slower, and
        it bursts on whatever it touches, wall and floor included. */
     { .name = "acid", .sprite = "acid1", .radius = 6, .height = 10,
       .flags = MF_MISSILE | MF_LOBBED | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = acid_anim, .numanim = 4, .anim_tics = 3,
-      .speed = 11, .burst = "acidsplash", .burst_sound = SFX_ACID_HIT, .splash = 24 },
+      .speed = 11, .burst = "acidsplash", .burst_sound = SFX_ACID_HIT, .splash = 24, .alpha = 200 },
     /* Effects: not placed in maps, spawned by shots. */
     { .name = "puff", .sprite = "puff1", .message = TXT_NONE,
-      .anim = puff_anim, .numanim = 4, .anim_tics = 4, .rise = FRACUNIT / 2 },
+      .anim = puff_anim, .numanim = 4, .anim_tics = 4, .rise = FRACUNIT / 2, .alpha = 150 },
     /* The light floating over a teleporter: not placed in maps. */
     { .name = "teleorb", .sprite = "tporb1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
-      .anim = orb_anim, .numanim = 4, .anim_tics = 5, .glow = 3, .pulse = true, .hover = true },
+      .anim = orb_anim, .numanim = 4, .anim_tics = 5, .glow = 3, .pulse = true, .hover = true, .alpha = 150 },
     /* Where a teleporter sends you: not drawn. */
     { .name = "teleportdest", .sprite = "p_clip", .flags = MF_NODRAW, .message = TXT_NONE },
     { .name = "spark", .sprite = "spark1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
-      .anim = spark_anim, .numanim = 4, .anim_tics = 3 },
+      .anim = spark_anim, .numanim = 4, .anim_tics = 3, .alpha = 220 },
     { .name = "blood", .sprite = "blood1", .message = TXT_NONE,
       .anim = blood_anim, .numanim = 4, .anim_tics = 4, .rise = -FRACUNIT / 2 },
     { .name = "explosion", .sprite = "boom1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
-      .anim = boom_anim, .numanim = 5, .anim_tics = 5, .glow = 5 },
+      .anim = boom_anim, .numanim = 5, .anim_tics = 5, .glow = 5, .alpha = 210 },
     { .name = "plasmaboom", .sprite = "pboom1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
-      .anim = pboom_anim, .numanim = 4, .anim_tics = 3, .glow = 3 },
+      .anim = pboom_anim, .numanim = 4, .anim_tics = 3, .glow = 3, .alpha = 200 },
     { .name = "demonboom", .sprite = "pboom1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
-      .anim = pboom_anim, .numanim = 4, .anim_tics = 3, .glow = 3, .translation = TR_RED },
+      .anim = pboom_anim, .numanim = 4, .anim_tics = 3, .glow = 3, .translation = TR_RED, .alpha = 200 },
     { .name = "zap", .sprite = "zap1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
-      .anim = zap_anim, .numanim = 4, .anim_tics = 3, .glow = 2 },
+      .anim = zap_anim, .numanim = 4, .anim_tics = 3, .glow = 2, .alpha = 200 },
     { .name = "acidsplash", .sprite = "asplash1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
-      .anim = asplash_anim, .numanim = 4, .anim_tics = 4, .rise = -FRACUNIT / 4 },
+      .anim = asplash_anim, .numanim = 4, .anim_tics = 4, .rise = -FRACUNIT / 4, .alpha = 190 },
 };
 
 #define NUMINFO (int)(sizeof mobjinfo / sizeof mobjinfo[0])

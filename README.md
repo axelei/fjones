@@ -573,6 +573,39 @@ So the higher resolutions want a fast Pentium or better, and low or potato
 detail. The DOS build waits for vertical retrace before copying a frame, so
 the frame rate moves in steps (70/n at 320x200: 70, 35, 23.3, 17.5, ...).
 
+### Hardware rendering
+
+The desktop builds (Windows, Linux, macOS; not DOS, the web, Android or the
+consoles) can draw the 3D view with the graphics card through SDL_GPU, which
+is Vulkan on Windows and Linux and Metal on macOS. Turn it on in
+OPTIONS, VIDEO SETUP, RENDERER (it switches at once; the setting is saved),
+with TEXTURES (crisp, as the software renderer looks, or smooth) and MIPMAPS
+(smaller sizes of the textures at a distance, made when the level loads, not
+kept in DATA.PAK, which is the same as the DOS one). `-gpu` and `-gpusmooth`
+start the game with it on. If the machine has no usable GPU the ordinary
+renderer stays.
+The status bar, menus, fonts, automap and the weapon are still drawn in
+software and laid over the 3D view, so everything in the game looks as it
+does, and the DOS build is untouched.
+
+What the GPU draws: walls, floors and ceilings (lit with the software
+renderer's light tables, distance fade included), the sky, every sprite
+(things, particles, critters) as upright billboards, wall decals, blood and
+other marks on walls and floors, grates, rain and snow (real drops in the world, hidden
+by walls), and the red hurt flash. Things that glow are see-through (plasma
+balls, acid, teleporter orbs, blasts, sparks and smoke: `alpha` in the monster
+table of `p_mobj.c`) and light what is round them (shots, blasts, flames, the
+muzzle flash; the nearest 16), on top of the sectors' own light.
+
+The shaders are in `shaders/` and are compiled by `python tools/build_shaders.py`
+(needs `glslangValidator` and `spirv-cross`; on Windows it runs them through
+WSL) into `src/platform/gpu_shaders.h` as SPIR-V and Metal source. That header
+is committed, so a normal build needs neither tool; CMake warns when the
+shaders are newer than it. With `FJ_GPUSHOT=<folder>` in the environment the
+first 40 frames are saved there as BMPs (`shotNN`: the 3D view, `compNN`: with
+the status bar), which is how the renderer is tested without looking at a
+window.
+
 ### Developer options
 
 | Option | Effect |
@@ -584,6 +617,7 @@ the frame rate moves in steps (70/n at 320x200: 70, 35, 23.3, 17.5, ...).
 | `-lang CODE` | language (`en`, `es`) |
 | `-skill N` | difficulty for `-bench`: 0 easy, 1 normal (default), 2 hard |
 | `-testlevels [places [tics]]` | plays every level for the tests: draws it from `places` points (default 40), runs `tics` tics asleep and awake (350), saves and loads it, and logs the memory to `FJTEST.TXT` (see [Testing](#testing)) |
+| `-gpu`, `-gpusmooth` | draws the 3D view on the graphics card instead of in software (see [Hardware rendering](#hardware-rendering)); `-gpusmooth` also smooths the textures |
 | `-drawtest` | checks that the assembly and C drawing loops give the same pixels, writes the result to `FJBENCH.TXT` and quits (builds with assembly only) |
 | `-noasm` | draws with the C loops (builds with assembly only) |
 

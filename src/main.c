@@ -119,7 +119,11 @@ int main(int argc, char *argv[])
 #endif
     for (int i = 1; i < argc; i++) {
         const char *next = i + 1 < argc ? argv[i + 1] : NULL;
-        if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)
+        if (strcmp(argv[i], "-gpu") == 0)
+            plat_request_gpu(1);
+        else if (strcmp(argv[i], "-gpusmooth") == 0)
+            plat_request_gpu(2);
+        else if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)
             lang = next;
         else if (strcmp(argv[i], "-checkmaps") == 0)
             checkmaps = true;
