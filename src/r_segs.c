@@ -143,6 +143,11 @@ static void render_seg_loop(void)
         int yl = (topfrac + HEIGHTUNIT - 1) >> HEIGHTBITS;
         if (yl < ceilingclip[rw_x] + 1)
             yl = ceilingclip[rw_x] + 1;
+        /* A wall that is wholly off the screen can be thousands of rows
+           away: kept at its edge, or what is stored in the clip arrays wraps
+           and a floor is drawn far past the screen. */
+        if (yl > viewheight)
+            yl = viewheight;
 
         if (markceiling) {
             int top = ceilingclip[rw_x] + 1;
@@ -158,6 +163,8 @@ static void render_seg_loop(void)
         int yh = bottomfrac >> HEIGHTBITS;
         if (yh >= floorclip[rw_x])
             yh = floorclip[rw_x] - 1;
+        if (yh < -1)
+            yh = -1;
 
         if (markfloor) {
             int top = yh + 1;
