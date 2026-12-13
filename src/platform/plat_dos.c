@@ -301,9 +301,10 @@ static void kbd_handler(void)
     /* 0xE0 prefixes extended keys; ignoring it folds them onto the keypad. */
     if (sc != 0xE0) {
         bool down = (sc & 0x80) == 0;
-        keys[sc & 0x7F] = down;
-        if (down)
-            tapped[sc & 0x7F] = true;
+        int key = sc & 0x7F;
+        if (down && !keys[key])
+            tapped[key] = true;
+        keys[key] = down;
     }
     outportb(PIC1_COMMAND, PIC_EOI);
 }
