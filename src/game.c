@@ -76,7 +76,12 @@ static uint8_t disk_map[256], black;
 /* Saving and loading a game are over in a blink on most machines, so the
    diskette stays up at least this long. */
 #define DISK_MIN_MS 1000
-static int disk_tics; /* left to show it over the game, after saving */
+static int disk_tics; /* left to show it over the screen */
+static const uint8_t *disk_over; /* its colours in that screen's palette */
+static uint8_t busy_map[256];
+/* The sound devices are open: from then on, changing one takes a moment. */
+static bool devices_ready, applied_sound_on;
+static int applied_sound_device;
 
 static int level;                         /* 1..NUM_LEVELS, the one played */
 static int next_level;                    /* started on entering SCENE_PLAY */
@@ -171,13 +176,13 @@ static const char *load_palette(const char *name, gfx_color palette[256])
 /* Loads are done between fades, on a black screen: this shows the
    diskette in its bottom left corner meanwhile (in the game palette, at
    full brightness). The scene after it fades in as usual. */
-static void draw_disk(void)
+static void draw_disk(const uint8_t *map)
 {
     if (!disk.pixels)
         return;
     gfx_ui_anchor(0, 2);
     gfx_draw(DISK_MARGIN, SCREEN_H - DISK_MARGIN - disk.height, disk.width, disk.height,
-             disk.pixels, disk.width, disk_map, 0);
+             disk.pixels, disk.width, map, 0);
     gfx_ui_anchor(1, 1);
 }
 
@@ -186,7 +191,7 @@ static void show_loading(void)
     if (!disk.pixels)
         return;
     gfx_clear(black);
-    draw_disk();
+    draw_disk(disk_map);
     memcpy(gfx_palette, game_palette, sizeof gfx_palette);
     plat_set_palette(gfx_palette);
     plat_present(gfx_framebuffer, gfx_width, gfx_height);
@@ -673,6 +678,20 @@ static void set_resolution(void)
     }
 }
 
+/* Puts the diskette over what is on screen, in the colours it is shown with,
+   before something that keeps the game busy for a moment. */
+static void show_busy(void)
+{
+    if (!disk.pixels)
+        return;
+    for (int i = 0; i < 256; i++)
+        busy_map[i] = (uint8_t)nearest_color(gfx_palette, disk.palette[i]);
+    draw_disk(busy_map);
+    plat_present(gfx_framebuffer, gfx_width, gfx_height);
+    disk_over = busy_map;
+    disk_tics = DISK_MIN_MS * GAME_TICK_HZ / 1000;
+}
+
 void game_apply_settings(void)
 {
     r_set_detail(settings.detail);
@@ -685,7 +704,15 @@ void game_apply_settings(void)
     gfx_set_ui_scaling(settings.hud_scale);
     if (screen_res >= 0)
         set_resolution();
-    if ((music_device)settings.music_device != music_device_chosen())
+    bool new_music = (music_device)settings.music_device != music_device_chosen();
+    /* Another device, or sound coming on: the sounds are read again. */
+    bool new_sound = settings.sound_on &&
+                     (!applied_sound_on || settings.sound_device != applied_sound_device);
+    applied_sound_on = settings.sound_on;
+    applied_sound_device = settings.sound_device;
+    if (devices_ready && ((new_music && settings.music_device != MUS_NONE) || new_sound))
+        show_busy();
+    if (new_music)
         music_set_device((music_device)settings.music_device);
     music_set_volume(settings.music_volume);
     sound_set_device(settings.sound_device);
@@ -787,7 +814,8 @@ void game_save(int slot, const char *description)
     char path[512];
     game_save_path(slot, path, sizeof path);
     /* The diskette goes up before writing, for slow disks. */
-    draw_disk();
+    draw_disk(disk_map);
+    disk_over = disk_map;
     plat_present(gfx_framebuffer, gfx_width, gfx_height);
     disk_tics = DISK_MIN_MS * GAME_TICK_HZ / 1000;
     bool ok = p_save_game(path, description, level, &carried);
@@ -1300,6 +1328,9 @@ bool game_update(void)
         sound_set_device(settings.sound_device);
         sound_init(settings.sound_on, settings.sound_rate, settings.sound_stereo,
                    settings.sound_channels, settings.sound_volume);
+        devices_ready = true;
+        applied_sound_on = settings.sound_on;
+        applied_sound_device = settings.sound_device;
     }
     /* The mouse is the game's only while playing: menus and the map let
        the pointer go. */
@@ -2253,8 +2284,8 @@ void game_draw(void)
         break;
     }
     menu_draw(palette);
-    if (disk_tics > 0 && scene == SCENE_PLAY)
-        draw_disk();
+    if (disk_tics > 0)
+        draw_disk(disk_over);
 
     /* Hurt: the picture flashes red, more for more damage (out of 256). */
 set_palette:;
