@@ -664,28 +664,58 @@ light the room behind the wall.
 
 ### 3dfx Voodoo cards (DOS)
 
-The 486 and Pentium builds (not the 386 one) can draw the 3D view on a Voodoo
-card, with the same renderer as the consoles'. It takes a machine with 16 MB:
-on 8 MB there is no room for the driver and the textures, and the game stays
-in software. The card is found on the PCI
-bus; its driver, Glide 3 as built with DJGPP, is loaded from a `GLIDE` folder
-next to the game:
+The 486 and Pentium builds (not the 386 one) can draw the 3D view on a 3dfx
+Voodoo card, with the same renderer as the consoles'. It is the same
+`FJONES.EXE` with or without one.
 
-| Card | File |
-| --- | --- |
-| Voodoo Graphics | `GLIDE\VOODOO1.DXE` |
-| Voodoo2 | `GLIDE\VOODOO2.DXE` |
-| Banshee, Voodoo3 | `GLIDE\VOODOO3.DXE` |
-| Voodoo4, Voodoo5 | `GLIDE\VOODOO4.DXE` |
+**What you need**
 
-The drivers are not part of the game or of this repository (Glide has its own
-licence): each is the `glide3x.dxe` for that card, renamed. They can be built
-from [sezero/glide](https://github.com/sezero/glide), and
-[DOjS](https://github.com/SuperIlu/DOjS/tree/master/glide3x) has them built.
-With a card and its file the game starts in hardware; OPTIONS, VIDEO SETUP,
-RENDERER switches. Without either it draws in software, as before. The picture
-is shown at 640x480 whatever the game's resolution. Only the Voodoo Graphics
-driver has been tried, in DOSBox-X's emulation.
+- A PC with a Voodoo card and **16 MB of RAM**. On 8 MB there is no room for
+  the driver and the textures, so the game draws in software there. (What it
+  checks is that DOS gives it 10 MB or more.)
+- The `GLIDE` folder next to `FJONES.EXE`. The 486 and Pentium packages come
+  with it: unzip and play. The card is found on the PCI bus and the driver for
+  it is loaded:
+
+  | Card | File |
+  | --- | --- |
+  | Voodoo Graphics (Voodoo 1) | `GLIDE\VOODOO1.DXE` |
+  | Voodoo2 | `GLIDE\VOODOO2.DXE` |
+  | Banshee, Voodoo3 | `GLIDE\VOODOO3.DXE` |
+  | Voodoo4, Voodoo5 | `GLIDE\VOODOO4.DXE` |
+
+**The drivers** are [Glide](https://github.com/sezero/glide), in the
+`third_party/glide` submodule, under 3dfx's own licence (`GLIDE\COPYING`); the
+packages carry their source (`GLIDE\SOURCE.ZIP`), and `CREDITS.txt` has the
+permission that lets the GPL game be combined with them. To build them yourself,
+on Linux or in WSL, with DJGPP, `nasm` and a `gcc` that makes 32-bit programs:
+
+```sh
+git submodule update --init third_party/glide
+scripts/build_glide.sh        # into build/glide, where the packaging looks
+```
+
+**Turning it on and off.** OPTIONS, VIDEO SETUP, RENDERER switches between
+hardware and software at once, and the choice is saved. A new installation
+starts in hardware. If you had already played without the card or the driver,
+software is what was saved: turn it on there.
+
+**If RENDERER is not in the menu**, the game did not find a 3dfx card, or the
+file for it in `GLIDE`, or enough memory; or the driver did not load or could
+not open the screen, in which case the game stays in software until it is
+started again. Check that the file is the one for your card.
+
+**What you get.** Walls, floors, sky, sprites, decals, marks and weather are
+drawn by the card, lit as in software; there are no moving lights. The weapon,
+status bar and menus are drawn as always and copied to the card. The picture is
+640x480 whatever RESOLUTION says (on a Voodoo 1 or 2 the monitor is switched to
+the card, through its pass-through cable).
+
+**How far it has been tried:** only a Voodoo Graphics, emulated by DOSBox-X.
+No real card, no other model and no other emulator yet: the other three drivers
+build, but have never run. To try it in DOSBox-X, use
+`scripts/dosbox-pentium.conf` (the 486 profile has no PCI bus) with
+`voodoo_card = software` in a `[voodoo]` section.
 
 The shaders are in `shaders/` and are compiled by `python tools/build_shaders.py`
 (needs `glslangValidator` and `spirv-cross`; on Windows it runs them through
@@ -1883,6 +1913,8 @@ version (and the Vita's and Android's, which follow it) run
 `python tools/bump_version.py 0.4.0`, then commit and tag.
 
 ## Running the DOS build
+
+For a 3dfx Voodoo card, see [3dfx Voodoo cards](#3dfx-voodoo-cards-dos).
 
 The run scripts build the DOS target and launch it in
 [DOSBox-X](https://dosbox-x.com/):

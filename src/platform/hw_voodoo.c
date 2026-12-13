@@ -35,7 +35,8 @@
     X(_fclose) X(_fflush) X(_fgetc) X(_fgets) X(_fopen) X(_fprintf) X(_fread) X(_free) X(_fwrite) X(_getc) \
     X(_getenv) X(_int86) X(_malloc) X(_memcpy) X(_memset) X(_pow) X(_printf) X(_putenv) X(_puts) X(_sprintf) \
     X(_sscanf) X(_strcat) X(_strcmp) X(_strcpy) X(_strncat) X(_strncmp) X(_strncpy) X(_strtok) X(_strtoul) \
-    X(_usleep) X(_vfprintf) X(_vsprintf)
+    X(_usleep) X(_vfprintf) X(_vsprintf) \
+    X(_longjmp) X(_setjmp) X(_signal) X(_strlen)
 #define DECLARE(s) extern_asm(s);
 NEEDS(DECLARE)
 #define EXPORT(s) DXE_EXPORT_ASM(s)

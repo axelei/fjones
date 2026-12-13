@@ -516,6 +516,29 @@ foreach(target IN LISTS targets)
         copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.TXT" CRLF)
         # The AWE32 bank in DATA.PAK comes from TimGM6mb (GPL v2).
         copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/GPL2.TXT" CRLF)
+        # The Voodoo drivers (not for the 386), as scripts/build_glide.sh left
+        # them, with 3dfx's licence and their source, which it asks for.
+        set(glide_dir "$ENV{FJ_GLIDE_DIR}")
+        if(NOT glide_dir)
+            set(glide_dir "${root}/build/glide")
+        endif()
+        set(voodoo)
+        if(NOT target STREQUAL "dos-386")
+            if(EXISTS "${glide_dir}/SOURCE.ZIP")
+                file(MAKE_DIRECTORY "${stage}/GLIDE")
+                foreach(f VOODOO1.DXE VOODOO2.DXE VOODOO3.DXE VOODOO4.DXE SOURCE.ZIP)
+                    file(COPY_FILE "${glide_dir}/${f}" "${stage}/GLIDE/${f}")
+                endforeach()
+                copy_text("${glide_dir}/COPYING" "${stage}/GLIDE/COPYING" CRLF)
+                set(voodoo
+                    "3dfx Voodoo cards draw the 3D view on a 16 MB machine. Keep the GLIDE folder"
+                    "with the game. Options > Video setup > Renderer turns it off. Its drivers are"
+                    "Glide, under 3dfx's licence (GLIDE\\COPYING), source in GLIDE\\SOURCE.ZIP.\n")
+            else()
+                message(WARNING "No Voodoo drivers in ${glide_dir}: the package goes without them "
+                                "(see scripts/build_glide.sh).")
+            endif()
+        endif()
         write_text("${stage}/README.TXT" CRLF
             "Frankie Jones 3D ${version} for MS-DOS"
             ""
@@ -532,6 +555,7 @@ foreach(target IN LISTS targets)
             "Options > Sound setup. Sound effects: any Sound Blaster (1.0, 2.0, Pro,"
             "16, AWE). Ports, IRQ and DMA come from the BLASTER variable."
             ""
+            ${voodoo}
             "Free software under the GNU GPL v3 (see LICENSE.TXT)."
             "Source code: ${source_url}"
             "Fonts from Freedoom, CWSDPMI by Charles W. Sandmann: see CREDITS.TXT."
