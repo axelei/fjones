@@ -36,7 +36,7 @@ is deleted or overwritten) and checks the log.
   the tool started.
 - 86Box has no way to type into the machine on its own: the tool puts the test in a
   new folder of `D:\emus\86box\cdshare`, starts the machine, and prints the one
-  command to type at the DOS prompt (`D:\FJTxxxxxx\GO.BAT`); it then reads the log
+  command to type at the DOS prompt (`D:\FJxxxxxx\GO.BAT`); it then reads the log
   from the floppy image `results.img` when the machine has copied it there.
 
 ## What counts as a failure

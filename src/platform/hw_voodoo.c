@@ -1,0 +1,474 @@
+/*
+ * See hw.h and hw_voodoo.h. Glide 3 is used through the driver the DJGPP
+ * builds of it make (a DXE, loaded at run time): nothing of it is linked in,
+ * and its functions and the few numbers needed are declared here.
+ *
+ * The screen is 640x480, two buffers and a depth buffer, which is what a card
+ * with 2 MB of frame buffer holds. The textures share the first texture unit's
+ * memory as a ring: the oldest give way to the new, and hw_scene.c makes them
+ * again when they are next seen.
+ */
+
+#include "hw.h"
+
+#ifdef FJ_HW
+
+#include <crt0.h>
+#include <dlfcn.h>
+#include <dpmi.h>
+#include <go32.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/dxe.h>
+#include <unistd.h>
+
+#include "hw_voodoo.h"
+#include "platform.h"
+
+/* --- what the driver takes from the program -------------------------------------------- */
+
+#define NEEDS(X) X(___dj_assert) X(___dj_stdout) X(___dj_stderr) X(___djgpp_base_address) \
+    X(___djgpp_nearptr_disable) X(___djgpp_nearptr_enable) X(___dpmi_free_physical_address_mapping) \
+    X(___dpmi_physical_address_mapping) X(__crt0_startup_flags) X(_atof) X(_atoi) X(_atol) X(_clock) X(_exit) \
+    X(_fclose) X(_fflush) X(_fgetc) X(_fgets) X(_fopen) X(_fprintf) X(_fread) X(_free) X(_fwrite) X(_getc) \
+    X(_getenv) X(_int86) X(_malloc) X(_memcpy) X(_memset) X(_pow) X(_printf) X(_putenv) X(_puts) X(_sprintf) \
+    X(_sscanf) X(_strcat) X(_strcmp) X(_strcpy) X(_strncat) X(_strncmp) X(_strncpy) X(_strtok) X(_strtoul) \
+    X(_usleep) X(_vfprintf) X(_vsprintf)
+#define DECLARE(s) extern_asm(s);
+NEEDS(DECLARE)
+#define EXPORT(s) DXE_EXPORT_ASM(s)
+DXE_EXPORT_TABLE_AUTO(glide_needs)
+NEEDS(EXPORT)
+DXE_EXPORT_END
+
+/* --- Glide ----------------------------------------------------------------------------- */
+
+typedef struct {
+    int32_t small_lod, large_lod, aspect, format; /* sizes as powers of two */
+    void *data;
+} tex_info;
+
+typedef struct {
+    float x, y;
+    uint32_t color; /* A, B, G, R from the highest byte */
+    float q, s, t;  /* 1 / depth, and the texture's place times that */
+} vertex;
+
+#define GLIDE(X)                                                        \
+    X(void, grGlideInit, (void))                                        \
+    X(void, grGlideShutdown, (void))                                    \
+    X(void, grSstSelect, (int))                                         \
+    X(uint32_t, grSstWinOpen, (uint32_t, int, int, int, int, int, int)) \
+    X(int, grSstWinClose, (uint32_t))                                   \
+    X(void, grVertexLayout, (uint32_t, int, uint32_t))                  \
+    X(void, grCoordinateSpace, (int))                                   \
+    X(void, grColorCombine, (int, int, int, int, int))                  \
+    X(void, grAlphaCombine, (int, int, int, int, int))                  \
+    X(void, grAlphaBlendFunction, (int, int, int, int))                 \
+    X(void, grTexCombine, (int, int, int, int, int, int, int))          \
+    X(void, grTexFilterMode, (int, int, int))                           \
+    X(void, grTexClampMode, (int, int, int))                            \
+    X(uint32_t, grTexMinAddress, (int))                                 \
+    X(uint32_t, grTexMaxAddress, (int))                                 \
+    X(void, grTexDownloadTable, (int, void *))                          \
+    X(void, grTexDownloadMipMap, (int, uint32_t, uint32_t, tex_info *)) \
+    X(void, grTexSource, (int, uint32_t, uint32_t, tex_info *))         \
+    X(void, grChromakeyMode, (int))                                     \
+    X(void, grChromakeyValue, (uint32_t))                               \
+    X(void, grCullMode, (int))                                          \
+    X(void, grDepthBufferMode, (int))                                   \
+    X(void, grDepthBufferFunction, (int))                               \
+    X(void, grDepthMask, (int))                                         \
+    X(void, grClipWindow, (uint32_t, uint32_t, uint32_t, uint32_t))     \
+    X(void, grBufferClear, (uint32_t, int, uint32_t))                   \
+    X(void, grDrawTriangle, (const void *, const void *, const void *)) \
+    X(void, grBufferSwap, (uint32_t))                                   \
+    X(void, grFinish, (void))
+
+#define POINTER(ret, name, args) static ret(*name) args;
+GLIDE(POINTER)
+
+enum {
+    PARAM_XY = 0x01, PARAM_Q = 0x04, PARAM_COLOR = 0x30, PARAM_ST = 0x40,
+    BLEND_ZERO = 0, BLEND_SRC_ALPHA = 1, BLEND_ONE = 4, BLEND_ONE_MINUS_SRC_ALPHA = 5,
+    CMP_LEQUAL = 3, CMP_ALWAYS = 7, DEPTH_W = 2, FORMAT_P8 = 5, TABLE_PALETTE = 2,
+    CLAMP_WRAP = 0, CLAMP_CLAMP = 1, BOTH_LODS = 3
+};
+
+#define SCREEN_WIDE 640
+#define SCREEN_HIGH 480
+/* See-through in a texture: a colour no other palette entry is left with. */
+#define KEY_RGB 0x00FF00FF
+/* What the machine must give the program, for the driver and the textures on
+   top of the levels: a 16 MB one gives about 14 MB, an 8 MB one under 7, which
+   is not enough. */
+#define LEAST_KB (10u * 1024)
+#define PICTURE_BYTES HW_PIXELS /* kept at the end of the texture memory */
+
+struct hw_tex {
+    uint32_t addr, size;
+    int large, aspect;
+    float s, t; /* what 1 across is */
+    bool repeat, lost;
+    struct hw_tex *next;
+};
+
+static void *driver;
+static bool failed, glide_on, frame_drawn;
+static uint32_t screen; /* the window Glide has open, or 0 */
+static uint32_t tex_low, tex_high, tex_next, picture_at;
+static struct hw_tex *all_tex;
+static uint32_t world_pal[256];
+
+/* --- the card and its driver ------------------------------------------------------------ */
+
+/* PCI BIOS: the driver's file for the 3dfx card there is (maker 121Ah), or NULL. */
+static const char *card_driver(void)
+{
+    static const struct { unsigned short id; const char *file; } cards[] = {
+        { 1, "VOODOO1.DXE" }, { 2, "VOODOO2.DXE" }, { 3, "VOODOO3.DXE" }, { 5, "VOODOO3.DXE" },
+        { 9, "VOODOO4.DXE" }
+    };
+    static const char *found;
+    static bool looked;
+    if (looked)
+        return found;
+    looked = true;
+    for (size_t i = 0; i < sizeof cards / sizeof cards[0]; i++) {
+        __dpmi_regs r;
+        memset(&r, 0, sizeof r);
+        r.x.ax = 0xB102; /* find a device */
+        r.x.cx = cards[i].id;
+        r.x.dx = 0x121A;
+        if (__dpmi_int(0x1A, &r) == 0 && !(r.x.flags & 1) && r.h.ah == 0) {
+            found = cards[i].file;
+            break;
+        }
+    }
+    return found;
+}
+
+static bool driver_path(char *out, size_t size)
+{
+    const char *file = card_driver();
+    if (!file)
+        return false;
+    snprintf(out, size, "%sGLIDE/%s", plat_base_dir(), file);
+    return access(out, R_OK) == 0;
+}
+
+bool voodoo_available(void)
+{
+    static int there = -1;
+    if (there < 0) {
+        char path[300];
+        const unsigned long kb = (unsigned long)sbrk(0) / 1024 + _go32_dpmi_remaining_physical_memory() / 1024;
+        there = kb >= LEAST_KB && driver_path(path, sizeof path);
+    }
+    return there && !failed;
+}
+
+static void at_the_end(void)
+{
+    hwb_shutdown();
+    if (glide_on) {
+        glide_on = false;
+        grGlideShutdown();
+    }
+}
+
+static bool load_driver(void)
+{
+    if (driver)
+        return true;
+    char path[300];
+    if (!driver_path(path, sizeof path))
+        return false;
+    /* Glide reaches the card through near pointers: the program's memory must
+       stay where it is when it grows. */
+    _crt0_startup_flags |= _CRT0_FLAG_NONMOVE_SBRK;
+    driver = dlopen(path, RTLD_GLOBAL);
+    if (!driver)
+        return false;
+    bool ok = true;
+#define FETCH(ret, name, args)                \
+    *(void **)&name = dlsym(driver, "_" #name); \
+    ok = ok && name != NULL;
+    GLIDE(FETCH)
+    if (!ok) {
+        dlclose(driver);
+        driver = NULL;
+    }
+    return ok;
+}
+
+/* --- the backend ------------------------------------------------------------------------ */
+
+const int hwb_max_tex = 256;
+
+bool hwb_init(void)
+{
+    if (screen)
+        return true;
+    if (failed || !load_driver()) {
+        failed = true;
+        return false;
+    }
+    if (!glide_on) {
+        grGlideInit();
+        glide_on = true;
+        atexit(at_the_end);
+    }
+    grSstSelect(0);
+    screen = grSstWinOpen(0, 7 /* 640x480 */, 0 /* 60 Hz */, 1 /* ABGR */, 0 /* top left */, 2, 1);
+    if (!screen) {
+        failed = true;
+        return false;
+    }
+    grCoordinateSpace(0); /* window coordinates */
+    grVertexLayout(PARAM_XY, offsetof(vertex, x), 1);
+    grVertexLayout(PARAM_COLOR, offsetof(vertex, color), 1);
+    grVertexLayout(PARAM_Q, offsetof(vertex, q), 1);
+    grVertexLayout(PARAM_ST, offsetof(vertex, s), 1);
+    grColorCombine(3 /* the texture */, 1 /* times the corners' */, 0, 1, 0);
+    grAlphaCombine(1 /* the corners' */, 0, 0, 0, 0);
+    grTexCombine(0, 1, 0, 1, 0, 0, 0);
+    grTexFilterMode(0, 0, 0); /* square pixels, as in software */
+    grChromakeyValue(KEY_RGB);
+    grCullMode(0);
+    grDepthBufferMode(DEPTH_W);
+
+    tex_low = (grTexMinAddress(0) + 7) & ~7u;
+    tex_high = grTexMaxAddress(0);
+    if (tex_high - tex_low > 2u << 20) /* a texture may not cross 2 MB */
+        tex_high = tex_low + (2u << 20);
+    picture_at = (tex_high - PICTURE_BYTES) & ~7u;
+    tex_high = picture_at;
+    tex_next = tex_low;
+    frame_drawn = false;
+    return true;
+}
+
+void hwb_shutdown(void)
+{
+    if (!screen)
+        return;
+    grSstWinClose(screen);
+    screen = 0;
+}
+
+static int log2_of(int n)
+{
+    int k = 0;
+    while ((1 << k) < n)
+        k++;
+    return k;
+}
+
+static uint32_t rgb(gfx_color c)
+{
+    uint32_t v = (uint32_t)c.r << 16 | (uint32_t)c.g << 8 | c.b;
+    return v == KEY_RGB ? v - 8 : v;
+}
+
+static void download(uint32_t at, int w, int h, const uint8_t *pixels)
+{
+    tex_info info;
+    info.large_lod = info.small_lod = log2_of(w > h ? w : h);
+    info.aspect = log2_of(w) - log2_of(h);
+    info.format = FORMAT_P8;
+    info.data = (void *)pixels;
+    grTexDownloadMipMap(0, at, BOTH_LODS, &info);
+}
+
+hw_tex_t *hwb_tex_new(const uint8_t *pixels, int w, int h, const gfx_color pal[256], bool repeat)
+{
+    for (int i = 0; i < 255; i++)
+        world_pal[i] = rgb(pal[i]);
+    world_pal[255] = KEY_RGB;
+
+    /* The card takes no more than 8 to 1: the short side is stretched. */
+    int tw = w, th = h;
+    if (tw > th * 8)
+        th = tw / 8;
+    if (th > tw * 8)
+        tw = th / 8;
+    const uint8_t *from = pixels;
+    if (tw != w || th != h) {
+        if ((size_t)tw * (size_t)th > HW_SPARE)
+            return NULL;
+        uint8_t *wide = hw_scratch() + HW_PIXELS;
+        from = wide;
+        for (int y = 0; y < th; y++)
+            for (int x = 0; x < tw; x++)
+                wide[y * tw + x] = pixels[(y * h / th) * w + x * w / tw];
+    }
+    hw_tex_t *t = malloc(sizeof *t);
+    uint32_t size = ((uint32_t)tw * (uint32_t)th + 7) & ~7u;
+    if (!t || size > tex_high - tex_low) {
+        free(t);
+        return NULL;
+    }
+    if (tex_next + size > tex_high)
+        tex_next = tex_low;
+    for (hw_tex_t *o = all_tex; o; o = o->next)
+        if (o->addr < tex_next + size && tex_next < o->addr + o->size)
+            o->lost = true; /* what was there gives way */
+    int big = tw > th ? tw : th;
+    *t = (hw_tex_t){ tex_next, size, log2_of(big), log2_of(tw) - log2_of(th), 256.0f * (float)tw / (float)big,
+                     256.0f * (float)th / (float)big, repeat, false, all_tex };
+    all_tex = t;
+    tex_next += size;
+    download(t->addr, tw, th, from);
+    return t;
+}
+
+bool hwb_tex_lost(const hw_tex_t *t)
+{
+    return t->lost;
+}
+
+void hwb_tex_free(hw_tex_t *tex)
+{
+    for (hw_tex_t **p = &all_tex; *p; p = &(*p)->next)
+        if (*p == tex) {
+            *p = tex->next;
+            free(tex);
+            return;
+        }
+}
+
+static float scale_x, scale_y, centre_x, centre_y; /* view space to the screen */
+
+void hwb_begin(const hw_frame_t *f)
+{
+    const float wide = (float)SCREEN_WIDE / 2, high = (float)f->view_h * SCREEN_HIGH / (float)f->fb_h;
+    centre_x = wide;
+    centre_y = high / 2;
+    scale_x = wide / f->tx;
+    scale_y = high / 2 / f->ty;
+    grClipWindow(0, 0, SCREEN_WIDE, SCREEN_HIGH);
+    grDepthMask(1);
+    grBufferClear(0, 0, 0xFFFF);
+    grTexDownloadTable(TABLE_PALETTE, world_pal);
+    grDepthBufferFunction(CMP_LEQUAL);
+    grChromakeyMode(1);
+    frame_drawn = true;
+}
+
+void hwb_draw(const hw_tex_t *tex, const hw_vertex_t *verts, int count, bool blend)
+{
+    tex_info info = { tex->large, tex->large, tex->aspect, FORMAT_P8, NULL };
+    grTexSource(0, tex->addr, BOTH_LODS, &info);
+    const int clamp = tex->repeat ? CLAMP_WRAP : CLAMP_CLAMP;
+    grTexClampMode(0, clamp, clamp);
+    if (blend)
+        grAlphaBlendFunction(BLEND_SRC_ALPHA, BLEND_ONE_MINUS_SRC_ALPHA, BLEND_ONE, BLEND_ZERO);
+    else
+        grAlphaBlendFunction(BLEND_ONE, BLEND_ZERO, BLEND_ONE, BLEND_ZERO);
+    grDepthMask(!blend);
+    for (int i = 0; i + 2 < count; i += 3) {
+        vertex v[3];
+        for (int k = 0; k < 3; k++) {
+            const hw_vertex_t *a = &verts[i + k];
+            const float q = 1.0f / a->z;
+            v[k] = (vertex){ centre_x + a->x * q * scale_x, centre_y - a->y * q * scale_y, a->color, q,
+                             a->u * tex->s * q, a->v * tex->t * q };
+        }
+        grDrawTriangle(&v[0], &v[1], &v[2]);
+    }
+}
+
+void hwb_end(void)
+{
+}
+
+/* --- the picture ------------------------------------------------------------------------ */
+
+static int pot_of(int n)
+{
+    int p = 32; /* with 256 the other way, as narrow as the card takes */
+    while (p < n && p < 256)
+        p *= 2;
+    return p;
+}
+
+/* Rows top to bottom of pic (w wide, of h shown on the whole screen), as
+   tiles through one texture. */
+static void draw_rows(const uint8_t *pic, int w, int h, int top, int bottom, uint32_t color)
+{
+    const float sx = (float)SCREEN_WIDE / (float)w, sy = (float)SCREEN_HIGH / (float)h;
+    uint8_t *tile = hw_scratch(); /* free between textures */
+    for (int y = top; y < bottom; y += 256)
+        for (int x = 0; x < w; x += 256) {
+            const int cw = w - x < 256 ? w - x : 256, ch = bottom - y < 256 ? bottom - y : 256;
+            int tw = pot_of(cw), th = pot_of(ch);
+            if (tw > th * 8)
+                th = tw / 8;
+            if (th > tw * 8)
+                tw = th / 8;
+            for (int j = 0; j < ch; j++)
+                memcpy(tile + j * tw, pic + (size_t)(y + j) * (size_t)w + x, (size_t)cw);
+            download(picture_at, tw, th, tile);
+            const int big = tw > th ? tw : th;
+            tex_info info = { log2_of(big), log2_of(big), log2_of(tw) - log2_of(th), FORMAT_P8, NULL };
+            grTexSource(0, picture_at, BOTH_LODS, &info);
+            const float unit = 256.0f / (float)big;
+            const float x0 = (float)x * sx, x1 = (float)(x + cw) * sx, y0 = (float)y * sy, y1 = (float)(y + ch) * sy;
+            const float s1 = (float)cw * unit, t1 = (float)ch * unit;
+            const vertex a = { x0, y0, color, 1, 0, 0 }, b = { x1, y0, color, 1, s1, 0 };
+            const vertex c = { x1, y1, color, 1, s1, t1 }, d = { x0, y1, color, 1, 0, t1 };
+            grDrawTriangle(&a, &b, &c);
+            grDrawTriangle(&a, &c, &d);
+        }
+}
+
+void voodoo_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
+                    const uint8_t *dim, uint8_t key, bool vsync)
+{
+    if (!screen)
+        return;
+    grClipWindow(0, 0, SCREEN_WIDE, SCREEN_HIGH);
+    if (!frame_drawn) {
+        grDepthMask(1);
+        grBufferClear(0, 0, 0xFFFF);
+        view_rows = 0;
+    }
+    if (view_rows > h)
+        view_rows = h;
+    uint32_t colors[256];
+    for (int i = 0; i < 256; i++)
+        colors[i] = rgb(pal[i]);
+    const uint32_t opaque = colors[key];
+    colors[key] = KEY_RGB;
+
+    grDepthBufferFunction(CMP_ALWAYS);
+    grDepthMask(0);
+    grAlphaBlendFunction(BLEND_ONE, BLEND_ZERO, BLEND_ONE, BLEND_ZERO);
+    grTexClampMode(0, CLAMP_CLAMP, CLAMP_CLAMP);
+    grTexDownloadTable(TABLE_PALETTE, colors);
+    if (view_rows > 0) { /* over the 3D view, which shows through the key */
+        grChromakeyMode(1);
+        draw_rows(framebuffer, w, h, 0, view_rows, 0xFFFFFFFF);
+    }
+    if (view_rows < h) { /* all of it */
+        colors[key] = opaque;
+        grTexDownloadTable(TABLE_PALETTE, colors);
+        grChromakeyMode(0);
+        draw_rows(framebuffer, w, h, view_rows, h, 0xFFFFFFFF);
+    }
+    if (dim && view_rows > 0) { /* a menu's box over the view: half black */
+        uint32_t shade[256] = { KEY_RGB, 0 };
+        grTexDownloadTable(TABLE_PALETTE, shade);
+        grChromakeyMode(1);
+        grAlphaBlendFunction(BLEND_SRC_ALPHA, BLEND_ONE_MINUS_SRC_ALPHA, BLEND_ONE, BLEND_ZERO);
+        draw_rows(dim, w, h, 0, view_rows, 0x80FFFFFF);
+    }
+    grBufferSwap(vsync ? 1 : 0);
+    grFinish();
+    frame_drawn = false;
+}
+
+#endif

@@ -165,6 +165,12 @@ if(FJ_PLATFORM STREQUAL "dos")
         SUFFIX .exe
     )
     fj_copy_cwsdpmi(fjones)
+    # 3dfx Voodoo cards (not the 386 build): the driver, GLIDE\*.DXE next to
+    # the game, is loaded at run time and is not part of this repository.
+    if(NOT FJ_DOS_CPU STREQUAL "i386")
+        target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_voodoo.c)
+        target_compile_definitions(fjones PRIVATE FJ_HW)
+    endif()
     target_sources(fjones PRIVATE src/platform/crash_dos.c)
     target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
 else()

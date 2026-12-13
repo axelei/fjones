@@ -2,9 +2,9 @@
 #define FJ_HW_H
 
 /*
- * The hardware renderer of the consoles (PSP, 3DS, Vita). hw_scene.c makes
- * the triangles of the 3D view; a small backend for each machine (hw_psp.c,
- * hw_3ds.c, hw_vita.c) draws them. It is plainer than the desktop's (gpu.c):
+ * The hardware renderer of the consoles (PSP, 3DS, Vita) and of DOS with a
+ * Voodoo card. hw_scene.c makes the triangles of the 3D view; a small backend
+ * for each machine (hw_psp.c, hw_3ds.c, hw_vita.c, hw_voodoo.c) draws them. It is plainer than the desktop's (gpu.c):
  * walls, floors, sky, sprites, decals, marks and weather, lit by vertex.
  * There are no moving lights, mipmaps or screen effects.
  */
@@ -48,12 +48,26 @@ void hwb_shutdown(void);
    least 8; index 0xFF is see-through. NULL if there is no memory for it. */
 hw_tex_t *hwb_tex_new(const uint8_t *pixels, int w, int h, const gfx_color pal[256], bool repeat);
 void hwb_tex_free(hw_tex_t *tex);
+#ifdef FJ_PLATFORM_DOS
+/* The card's memory was needed for another: it has to be made again. */
+bool hwb_tex_lost(const hw_tex_t *tex);
+#else
+#define hwb_tex_lost(tex) false
+#endif
 void hwb_begin(const hw_frame_t *frame);
 /* count / 3 triangles. Blended ones don't hide what is behind them. */
 void hwb_draw(const hw_tex_t *tex, const hw_vertex_t *verts, int count, bool blend);
 void hwb_end(void);
 
 /* --- the shared side ----------------------------------------------------------------- */
+
+/* While it is on: HW_PIXELS bytes a texture is made in, then HW_SPARE more
+   for what it is made from. One buffer for all of them: on DOS a freed block
+   is of little use to a request of another size. Together they are just under
+   a power of two, which is what its malloc hands out. */
+#define HW_PIXELS (256 * 256)
+#define HW_SPARE  (256 * 256 - 64)
+uint8_t *hw_scratch(void);
 
 /* Starts it: makes the renderer's hooks point here. False if the backend can't. */
 bool hw_start(void);

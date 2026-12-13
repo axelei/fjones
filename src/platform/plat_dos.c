@@ -14,6 +14,12 @@
 #include "platform.h"
 
 #include "clock_dos.h"
+#ifdef FJ_HW /* not the 386 build */
+#include "gfx.h"
+#include "hw.h"
+#include "hw_voodoo.h"
+#include "render.h"
+#endif
 
 #include <cpuid.h>
 #include <crt0.h>
@@ -52,6 +58,7 @@ static bool video_set;
 
 static gfx_color pending_palette[256];
 static bool palette_dirty;
+static bool vsync = true;
 
 /* --- video modes --------------------------------------------------------------- */
 
@@ -253,6 +260,13 @@ bool plat_set_res(int res)
 {
     if (!plat_res_available(res))
         return false;
+#ifdef FJ_HW
+    if (hw_on()) { /* the Voodoo shows any size: the VGA is left as it is */
+        resolution = res;
+        palette_dirty = true;
+        return true;
+    }
+#endif
     unmap_lfb();
     cur_vesa = NULL;
     bool ok = true;
@@ -469,6 +483,34 @@ int plat_gpu_mode(void)
     return 0;
 }
 
+#ifdef FJ_HW
+/* The 3D view on a Voodoo card (hw_scene.c, hw_voodoo.c). */
+bool plat_gpu_available(void)
+{
+    return voodoo_available();
+}
+
+bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
+{
+    (void)texmode;
+    (void)mipmaps;
+    (void)effects;
+    (void)antialias;
+    if (on && voodoo_available())
+        return hw_start();
+    if (hw_on()) {
+        hw_stop();
+        gfx_key_end();
+        plat_set_res(resolution); /* some cards are the VGA too: its mode again */
+    }
+    return false;
+}
+
+bool plat_gpu_active(void)
+{
+    return hw_on();
+}
+#else
 bool plat_gpu_available(void)
 {
     return false;
@@ -484,12 +526,13 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
     return false;
 }
 
-bool plat_gpu_has_options(void)
+bool plat_gpu_active(void)
 {
     return false;
 }
+#endif
 
-bool plat_gpu_active(void)
+bool plat_gpu_has_options(void)
 {
     return false;
 }
@@ -528,6 +571,9 @@ void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
 void plat_shutdown(void)
 {
     dos_clock_shutdown();
+#ifdef FJ_HW
+    hwb_shutdown(); /* the Voodoo lets go of the monitor, for the text screen */
+#endif
     unmap_lfb();
     if (video_set) {
         set_video_mode(0x03);
@@ -762,8 +808,6 @@ static void present_mode_x(const uint8_t *fb, int w, int h)
     }
 }
 
-static bool vsync = true;
-
 void plat_set_vsync(bool on)
 {
     vsync = on;
@@ -805,6 +849,13 @@ static void vram_copy(const uint8_t *src, int sel, unsigned off, size_t n)
 
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
+#ifdef FJ_HW
+    if (hw_on()) {
+        voodoo_present(framebuffer, w, h, pending_palette, r_view_h < h ? r_view_h : h,
+                       gfx_dimmed ? gfx_dim_plane : NULL, GPU_KEY_COLOR, vsync);
+        return;
+    }
+#endif
     /* A new palette still waits for the retrace, or it would flicker. */
     if (vsync || palette_dirty)
         wait_vretrace();

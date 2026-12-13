@@ -625,7 +625,7 @@ the FPU (320x200 and the linear framebuffer modes).
 
 ### Hardware rendering
 
-The desktop and Android builds (not DOS or the web) draw the 3D view with the
+The desktop and Android builds (not the web; for DOS see the Voodoo cards below) draw the 3D view with the
 graphics card through SDL_GPU, which is Vulkan on Windows, Linux and Android and
 Metal on macOS. It is on by default; turn it off in OPTIONS,
 VIDEO SETUP, RENDERER (it switches at once; the setting is saved). There you
@@ -649,7 +649,7 @@ choose the software renderer in the same menu.
 
 The status bar, menus, fonts, automap and the weapon are still drawn in
 software and laid over the 3D view, so everything in the game looks as it
-does, and the DOS build is untouched.
+does.
 
 What the GPU draws: walls, floors and ceilings (lit with the software
 renderer's light tables, distance fade included), the sky, every sprite
@@ -661,6 +661,31 @@ table of `p_mobj.c`) and light what is round them (shots, blasts, flames, the
 muzzle flash; the nearest 16), on top of the sectors' own light. Such a light only
 reaches the rooms joined to its own by openings within its radius, so a blast does not
 light the room behind the wall.
+
+### 3dfx Voodoo cards (DOS)
+
+The 486 and Pentium builds (not the 386 one) can draw the 3D view on a Voodoo
+card, with the same renderer as the consoles'. It takes a machine with 16 MB:
+on 8 MB there is no room for the driver and the textures, and the game stays
+in software. The card is found on the PCI
+bus; its driver, Glide 3 as built with DJGPP, is loaded from a `GLIDE` folder
+next to the game:
+
+| Card | File |
+| --- | --- |
+| Voodoo Graphics | `GLIDE\VOODOO1.DXE` |
+| Voodoo2 | `GLIDE\VOODOO2.DXE` |
+| Banshee, Voodoo3 | `GLIDE\VOODOO3.DXE` |
+| Voodoo4, Voodoo5 | `GLIDE\VOODOO4.DXE` |
+
+The drivers are not part of the game or of this repository (Glide has its own
+licence): each is the `glide3x.dxe` for that card, renamed. They can be built
+from [sezero/glide](https://github.com/sezero/glide), and
+[DOjS](https://github.com/SuperIlu/DOjS/tree/master/glide3x) has them built.
+With a card and its file the game starts in hardware; OPTIONS, VIDEO SETUP,
+RENDERER switches. Without either it draws in software, as before. The picture
+is shown at 640x480 whatever the game's resolution. Only the Voodoo Graphics
+driver has been tried, in DOSBox-X's emulation.
 
 The shaders are in `shaders/` and are compiled by `python tools/build_shaders.py`
 (needs `glslangValidator` and `spirv-cross`; on Windows it runs them through

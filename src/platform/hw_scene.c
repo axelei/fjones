@@ -22,6 +22,17 @@
 #define SKY_Z   16000.0f
 #define PIECE   128.0f /* walls are cut so that their light follows the distance */
 
+#ifdef __DJGPP__ /* its maths library is older than these */
+static inline float fminf(float a, float b)
+{
+    return a < b ? a : b;
+}
+static inline float fmaxf(float a, float b)
+{
+    return a > b ? a : b;
+}
+#endif
+
 enum { TEX_WALL, TEX_FLAT, TEX_SPRITE, TEX_GRATE };
 
 /* A texture as made: what (u, v) in pixels of the original is in it. */
@@ -35,10 +46,24 @@ typedef struct {
 static bool on;
 static bool level_dirty = true;
 
-static entry_t *wall_tex, *flat_tex, *sprite_tex, *grate_tex;
+static entry_t *wall_tex, *flat_tex, *grate_tex;
+/* Each sprite's colour swaps, made as the sprite is first seen. */
+static entry_t *sprite_tex[1024]; /* MAX_SPRITES of r_data.c */
 static entry_t sky_tex, drop_tex;
 static int num_wall_tex, num_flat_tex;
-#define SPRITE_SLOTS (1024 * NUMTRANSLATIONS) /* MAX_SPRITES of r_data.c */
+#define SPRITES 1024
+
+static void flush(void);
+
+/* A texture the backend has dropped is forgotten, to be made again. */
+static void check(entry_t *e)
+{
+    if (e->tex && hwb_tex_lost(e->tex)) {
+        hwb_tex_free(e->tex);
+        e->tex = NULL;
+        e->tried = false;
+    }
+}
 
 /* --- textures --------------------------------------------------------------------------- */
 
@@ -57,7 +82,8 @@ static void make_entry(entry_t *e, const uint8_t *src, int w, int h, int kind)
 {
     int pw = pot(w, hwb_max_tex), ph = pot(h, hwb_max_tex);
     bool pad = kind == TEX_SPRITE && w <= pw && h <= ph;
-    uint8_t *px = malloc((size_t)pw * (size_t)ph);
+    const bool big = (size_t)pw * (size_t)ph > HW_PIXELS; /* a backend that takes more */
+    uint8_t *px = big ? malloc((size_t)pw * (size_t)ph) : hw_scratch();
     e->w = w;
     e->h = h;
     if (!px)
@@ -75,8 +101,10 @@ static void make_entry(entry_t *e, const uint8_t *src, int w, int h, int kind)
         e->su = 1.0f / (float)w;
         e->sv = 1.0f / (float)h;
     }
+    flush(); /* a new texture may take the place of one waiting to be drawn */
     e->tex = hwb_tex_new(px, pw, ph, gfx_base_palette, kind != TEX_SPRITE);
-    free(px);
+    if (big)
+        free(px);
 }
 
 /* 0xFF is taken to mean see-through: a pixel that is that colour gets its
@@ -103,15 +131,24 @@ static uint8_t opaque(uint8_t i)
 
 static const entry_t *texture_entry(const texture_t *t, entry_t *e)
 {
+    check(e);
     if (!e->tried) {
         e->tried = true;
-        uint8_t *px = malloc((size_t)t->width * (size_t)t->height);
-        if (px) {
-            for (int x = 0; x < t->width; x++)
-                for (int y = 0; y < t->height; y++)
-                    px[y * t->width + x] = opaque(t->pixels[x * t->height + y]);
-            make_entry(e, px, t->width, t->height, TEX_WALL);
-            free(px);
+        const int w = t->width, h = t->height, pw = pot(w, hwb_max_tex), ph = pot(h, hwb_max_tex);
+        const bool big = (size_t)pw * (size_t)ph > HW_PIXELS;
+        uint8_t *px = big ? malloc((size_t)pw * (size_t)ph) : hw_scratch();
+        e->w = w;
+        e->h = h;
+        if (px) { /* stretched to a size that repeats, straight from its columns */
+            for (int y = 0; y < ph; y++)
+                for (int x = 0; x < pw; x++)
+                    px[y * pw + x] = opaque(t->pixels[(x * w / pw) * h + y * h / ph]);
+            e->su = 1.0f / (float)w;
+            e->sv = 1.0f / (float)h;
+            flush();
+            e->tex = hwb_tex_new(px, pw, ph, gfx_base_palette, true);
+            if (big)
+                free(px);
         }
     }
     return e->tex ? e : NULL;
@@ -127,9 +164,10 @@ static const entry_t *flat_entry(int num)
     if (num < 0 || num >= num_flat_tex)
         return NULL;
     entry_t *e = &flat_tex[num];
+    check(e);
     if (!e->tried) {
         e->tried = true;
-        uint8_t px[64 * 64];
+        uint8_t *px = hw_scratch() + HW_PIXELS;
         const uint8_t *f = r_flat_pixels(num);
         for (int i = 0; i < 64 * 64; i++)
             px[i] = opaque(f[i]);
@@ -141,14 +179,19 @@ static const entry_t *flat_entry(int num)
 /* A sprite (without SPR_FLIP) in a colour swap. */
 static const entry_t *sprite_entry(int num, int tr, int kind)
 {
-    if (num < 0 || tr < 0 || tr >= NUMTRANSLATIONS || num >= SPRITE_SLOTS / NUMTRANSLATIONS)
+    if (num < 0 || tr < 0 || tr >= NUMTRANSLATIONS || num >= SPRITES)
         return NULL;
-    entry_t *e = kind == TEX_GRATE ? &grate_tex[num] : &sprite_tex[num * NUMTRANSLATIONS + tr];
+    if (kind != TEX_GRATE && !sprite_tex[num] &&
+        !(sprite_tex[num] = calloc(NUMTRANSLATIONS, sizeof **sprite_tex)))
+        return NULL;
+    entry_t *e = kind == TEX_GRATE ? &grate_tex[num] : &sprite_tex[num][tr];
+    check(e);
     if (!e->tried) {
         e->tried = true;
         const sprite_t *spr = r_sprite(num);
         int w = spr->width, h = spr->height;
-        uint8_t *px = w > 0 && h > 0 ? malloc((size_t)w * (size_t)h) : NULL;
+        const bool big = (size_t)w * (size_t)h > HW_SPARE;
+        uint8_t *px = w <= 0 || h <= 0 ? NULL : big ? malloc((size_t)w * (size_t)h) : hw_scratch() + HW_PIXELS;
         if (px) {
             memset(px, 0xFF, (size_t)w * (size_t)h);
             for (int x = 0; x < w; x++)
@@ -158,7 +201,8 @@ static const entry_t *sprite_entry(int num, int tr, int kind)
                         px[(post[0] + y) * w + x] = opaque(tr > 0 ? r_translations[tr][c] : c);
                     }
             make_entry(e, px, w, h, kind);
-            free(px);
+            if (big)
+                free(px);
         }
     }
     return e->tex ? e : NULL;
@@ -189,15 +233,18 @@ static void free_level(void)
 {
     free_entries(wall_tex, num_wall_tex);
     free_entries(flat_tex, num_flat_tex);
-    free_entries(sprite_tex, SPRITE_SLOTS);
-    free_entries(grate_tex, SPRITE_SLOTS / NUMTRANSLATIONS);
+    for (int i = 0; i < SPRITES; i++) {
+        free_entries(sprite_tex[i], NUMTRANSLATIONS);
+        free(sprite_tex[i]);
+        sprite_tex[i] = NULL;
+    }
+    free_entries(grate_tex, SPRITES);
     free_entries(&sky_tex, 1);
     free_entries(&drop_tex, 1);
     free(wall_tex);
     free(flat_tex);
-    free(sprite_tex);
     free(grate_tex);
-    wall_tex = flat_tex = sprite_tex = grate_tex = NULL;
+    wall_tex = flat_tex = grate_tex = NULL;
     memset(&sky_tex, 0, sizeof sky_tex);
     memset(&drop_tex, 0, sizeof drop_tex);
     num_wall_tex = num_flat_tex = 0;
@@ -243,7 +290,7 @@ static void store_poly(int subsector, const pt *p, int n)
     if (n < 3)
         return;
     if (poly_total + n > poly_cap) {
-        int cap = poly_cap ? poly_cap * 2 : 4096;
+        int cap = poly_cap ? poly_cap * 2 : 4090; /* just under 32 KB */
         while (poly_total + n > cap)
             cap *= 2;
         pt *grown = realloc(poly_xy, (size_t)cap * sizeof *poly_xy);
@@ -291,12 +338,11 @@ static bool build_level(void)
     num_flat_tex = r_flat_count();
     wall_tex = calloc((size_t)(num_wall_tex + 1), sizeof *wall_tex);
     flat_tex = calloc((size_t)(num_flat_tex + 1), sizeof *flat_tex);
-    sprite_tex = calloc(SPRITE_SLOTS, sizeof *sprite_tex);
-    grate_tex = calloc(SPRITE_SLOTS / NUMTRANSLATIONS, sizeof *grate_tex);
+    grate_tex = calloc(SPRITES, sizeof *grate_tex);
     poly_start = calloc((size_t)numsubsectors + 1, sizeof *poly_start);
     poly_count = calloc((size_t)numsubsectors + 1, sizeof *poly_count);
     sector_seen = calloc((size_t)numsectors + 1, sizeof *sector_seen);
-    if (!wall_tex || !flat_tex || !sprite_tex || !grate_tex || !poly_start || !poly_count || !sector_seen ||
+    if (!wall_tex || !flat_tex || !grate_tex || !poly_start || !poly_count || !sector_seen ||
         numnodes <= 0)
         return false;
     float lo_x = 1e30f, lo_y = 1e30f, hi_x = -1e30f, hi_y = -1e30f;
@@ -328,8 +374,14 @@ static float eye_x, eye_y, eye_z, cos_a, sin_a, shear, tint;
    to the depth test. */
 static float nearer = 1.0f;
 
-#define BATCH 768
-static hw_vertex_t batch[BATCH];
+#define BATCH 678 /* just under 16 KB */
+static hw_vertex_t *batch; /* while it is on */
+static uint8_t *scratch;
+
+uint8_t *hw_scratch(void)
+{
+    return scratch;
+}
 static int nbatch;
 static const hw_tex_t *batch_tex;
 static bool batch_blend;
@@ -730,9 +782,10 @@ static void drops_fall(void)
 {
     if (!numdrops)
         return;
+    check(&drop_tex);
     if (!drop_tex.tried) {
-        uint8_t px[8 * 8];
-        memset(px, opaque(p_drop_colour()), sizeof px);
+        uint8_t *px = hw_scratch() + HW_PIXELS;
+        memset(px, opaque(p_drop_colour()), 8 * 8);
         drop_tex.tried = true;
         make_entry(&drop_tex, px, 8, 8, TEX_GRATE);
     }
@@ -754,7 +807,7 @@ static void drops_fall(void)
    far off behind everything, in upright strips. */
 static void sky(float angle, float focal, float horizon)
 {
-    if (!sky_tex.tex)
+    if (skytexture < 0 || !texture_entry(&textures[skytexture], &sky_tex))
         return;
     const int strips = 12;
     float vh = (float)frame.view_h;
@@ -879,8 +932,15 @@ bool hw_start(void)
 {
     if (on)
         return true;
-    if (!hwb_init())
+    batch = malloc(BATCH * sizeof *batch);
+    scratch = malloc(HW_PIXELS + HW_SPARE);
+    if (!batch || !scratch || !hwb_init()) {
+        free(batch);
+        free(scratch);
+        batch = NULL;
+        scratch = NULL;
         return false;
+    }
     on = true;
     level_dirty = true;
     r_gpu_view = hw_view;
@@ -899,6 +959,10 @@ void hw_stop(void)
     trans = NULL;
     max_trans = 0;
     hwb_shutdown();
+    free(batch);
+    free(scratch);
+    batch = NULL;
+    scratch = NULL;
     on = false;
 }
 
