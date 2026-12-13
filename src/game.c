@@ -76,10 +76,18 @@ static uint8_t disk_map[256], black;
 /* Saving and loading a game are over in a blink on most machines, so the
    diskette stays up at least this long. */
 #define DISK_MIN_MS 1000
-static int disk_tics; /* left to show it over the game, after saving */
+static int disk_tics; /* left to show it over the screen */
+static const uint8_t *disk_over; /* its colours in that screen's palette */
+static uint8_t busy_map[256];
+/* The sound devices are open: from then on, changing one takes a moment. */
+static bool devices_ready, applied_sound_on;
+static int applied_sound_device;
 
 static int level;                         /* 1..NUM_LEVELS, the one played */
 static int next_level;                    /* started on entering SCENE_PLAY */
+
+/* The level that follows the one just finished: the next, unless its exit led elsewhere. */
+static int level_after(void);
 static char map_names[NUM_LEVELS][32];
 static const char *level_names[NUM_LEVELS]; /* translated, or the map's */
 static player_stats_t carried;            /* kept from the previous level */
@@ -116,6 +124,7 @@ settings_t settings = {
     .resolution = RES_320X200,
     .hud_scale = UI_SCALE_INTEGER,
     .fov = 90,
+    .floor_textures = true,
     .vsync = true,
     .textures = 2,
     .mipmaps = true,
@@ -172,13 +181,13 @@ static const char *load_palette(const char *name, gfx_color palette[256])
 /* Loads are done between fades, on a black screen: this shows the
    diskette in its bottom left corner meanwhile (in the game palette, at
    full brightness). The scene after it fades in as usual. */
-static void draw_disk(void)
+static void draw_disk(const uint8_t *map)
 {
     if (!disk.pixels)
         return;
     gfx_ui_anchor(0, 2);
     gfx_draw(DISK_MARGIN, SCREEN_H - DISK_MARGIN - disk.height, disk.width, disk.height,
-             disk.pixels, disk.width, disk_map, 0);
+             disk.pixels, disk.width, map, 0);
     gfx_ui_anchor(1, 1);
 }
 
@@ -187,7 +196,7 @@ static void show_loading(void)
     if (!disk.pixels)
         return;
     gfx_clear(black);
-    draw_disk();
+    draw_disk(disk_map);
     memcpy(gfx_palette, game_palette, sizeof gfx_palette);
     plat_set_palette(gfx_palette);
     plat_present(gfx_framebuffer, gfx_width, gfx_height);
@@ -196,7 +205,8 @@ static void show_loading(void)
 static int nearest_color(const gfx_color *pal, gfx_color c)
 {
     int best = 0, best_d = 1 << 30;
-    for (int i = 0; i < 256; i++) {
+    /* Not 255: over the hardware renderer's 3D view that index is see-through. */
+    for (int i = 0; i < 255; i++) {
         int dr = pal[i].r - c.r, dg = pal[i].g - c.g, db = pal[i].b - c.b;
         int d = dr * dr * 3 + dg * dg * 4 + db * db * 2;
         if (d < best_d) {
@@ -240,8 +250,11 @@ static int level_weather(int n)
 
 /* Loads next_level, giving the player what they carried from the last one
    (or a fresh kit for a new game). */
+static void drop_pictures(scene_id id);
+
 static const char *start_level(void)
 {
+    drop_pictures(SCENE_PLAY);
     static char msg[80];
     char path[32];
     level = next_level;
@@ -272,6 +285,7 @@ static bool load_level(void)
     int slot = pending_load, lvl;
     player_stats_t entered;
     pending_load = NO_LOAD;
+    drop_pictures(SCENE_PLAY);
     game_save_path(slot, path, sizeof path);
     if (p_load_game(path, &lvl, &entered) != NULL || lvl > NUM_LEVELS) {
         p_free_level();
@@ -345,6 +359,33 @@ static char *load_text(const char *name)
 }
 
 /* Loads the ending text; NULL, or an error message. */
+/* The full-screen pictures are in memory only while their screen is up: a
+   level needs their room. Lets go of those that `id` doesn't show. */
+static void drop_pictures(scene_id id)
+{
+    if (id != SCENE_TITLE) {
+        image_free(&title);
+        image_free(&logo);
+        z_free(half_logo);
+        half_logo = NULL;
+    }
+    if (id != SCENE_WIN)
+        image_free(&win);
+}
+
+/* Loads those `id` shows; NULL, or an error message. */
+static const char *load_pictures(scene_id id)
+{
+    const char *err = NULL;
+    if (id == SCENE_TITLE && !title.data)
+        err = image_load_zone("gfx/title.img", &title);
+    if (!err && id == SCENE_TITLE && !logo.data)
+        err = image_load_zone("gfx/logo.img", &logo);
+    if (!err && id == SCENE_WIN && !win.data)
+        err = image_load_zone("gfx/win.img", &win);
+    return err;
+}
+
 static const char *load_ending(void)
 {
     free(ending_text);
@@ -398,6 +439,20 @@ static void enter_scene(scene_id id)
     } else if (id == SCENE_PLAY && (fatal_error = start_level()) != NULL) {
         /* Every level loaded at startup, so this only fails if the data
            changed underneath us: fade out and report it. */
+        quitting = true;
+        leaving = true;
+        scene = SCENE_TITLE;
+        fade = 1;
+        return;
+    }
+    drop_pictures(id);
+    if (id == SCENE_TITLE || id == SCENE_WIN) {
+        /* No level is played here: its room is given back first, so the pictures
+           always go into an empty zone rather than between a level's blocks. */
+        p_free_level();
+        r_purge_level();
+    }
+    if ((fatal_error = load_pictures(id)) != NULL) {
         quitting = true;
         leaving = true;
         scene = SCENE_TITLE;
@@ -528,6 +583,8 @@ static void load_settings(void)
                 settings.music_volume = v;
             else if (sscanf(line, "sound = %d", &v) == 1)
                 settings.sound_on = v != 0;
+            else if (sscanf(line, "sound_device = %d", &v) == 1 && v >= 0)
+                settings.sound_device = v;
             else if (sscanf(line, "sound_volume = %d", &v) == 1 && v >= 0 && v <= SOUND_VOLUME_MAX)
                 settings.sound_volume = v;
             else if (sscanf(line, "sound_channels = %d", &v) == 1 && v >= 1 && v <= SOUND_CHANNELS_MAX)
@@ -569,6 +626,8 @@ static void load_settings(void)
                 settings.gamma = v;
             else if (sscanf(line, "fov = %d", &v) == 1 && v >= FOV_MIN && v <= FOV_MAX)
                 settings.fov = v;
+            else if (sscanf(line, "floor_textures = %d", &v) == 1)
+                settings.floor_textures = v != 0;
             else if (sscanf(line, "vsync = %d", &v) == 1)
                 settings.vsync = v != 0;
             else if (sscanf(line, "hardware = %d", &v) == 1)
@@ -620,6 +679,7 @@ static void load_settings(void)
     }
     settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
     plat_gpu_motion_blur(settings.motion_blur);
+    r_set_flat_floors(!settings.floor_textures);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
@@ -644,6 +704,20 @@ static void set_resolution(void)
     }
 }
 
+/* Puts the diskette over what is on screen, in the colours it is shown with,
+   before something that keeps the game busy for a moment. */
+static void show_busy(void)
+{
+    if (!disk.pixels)
+        return;
+    for (int i = 0; i < 256; i++)
+        busy_map[i] = (uint8_t)nearest_color(gfx_palette, disk.palette[i]);
+    draw_disk(busy_map);
+    plat_present(gfx_framebuffer, gfx_width, gfx_height);
+    disk_over = busy_map;
+    disk_tics = DISK_MIN_MS * GAME_TICK_HZ / 1000;
+}
+
 void game_apply_settings(void)
 {
     r_set_detail(settings.detail);
@@ -651,15 +725,25 @@ void game_apply_settings(void)
     r_set_fov(settings.fov);
     settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
     plat_gpu_motion_blur(settings.motion_blur);
+    r_set_flat_floors(!settings.floor_textures);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
     gfx_set_ui_scaling(settings.hud_scale);
     if (screen_res >= 0)
         set_resolution();
-    if ((music_device)settings.music_device != music_device_chosen())
+    bool new_music = (music_device)settings.music_device != music_device_chosen();
+    /* Another device, or sound coming on: the sounds are read again. */
+    bool new_sound = settings.sound_on &&
+                     (!applied_sound_on || settings.sound_device != applied_sound_device);
+    applied_sound_on = settings.sound_on;
+    applied_sound_device = settings.sound_device;
+    if (devices_ready && ((new_music && settings.music_device != MUS_NONE) || new_sound))
+        show_busy();
+    if (new_music)
         music_set_device((music_device)settings.music_device);
     music_set_volume(settings.music_volume);
+    sound_set_device(settings.sound_device);
     sound_configure(settings.sound_on, settings.sound_rate, settings.sound_stereo,
                     settings.sound_channels, settings.sound_volume);
     if (plat_fullscreen() >= 0 && settings.fullscreen != (plat_fullscreen() == 1))
@@ -670,21 +754,22 @@ void game_apply_settings(void)
     if (f) {
         fprintf(f, "detail = %d\nalways_run = %d\nshow_fps = %d\nfullscreen = %d\n"
                    "music_device = %d\nmusic_volume = %d\nsound = %d\nsound_volume = %d\n"
-                   "sound_channels = %d\nsound_rate = %d\nsound_stereo = %d\n"
+                   "sound_channels = %d\nsound_rate = %d\nsound_stereo = %d\nsound_device = %d\n"
                    "resolution = %d\nhud_scale = %d\n",
                 settings.detail, settings.always_run, settings.show_fps, settings.fullscreen,
                 settings.music_device, settings.music_volume, settings.sound_on,
                 settings.sound_volume, settings.sound_channels, settings.sound_rate,
-                settings.sound_stereo, saved_res >= 0 ? saved_res : settings.resolution,
+                settings.sound_stereo, settings.sound_device,
+                saved_res >= 0 ? saved_res : settings.resolution,
                 settings.hud_scale);
         fprintf(f, "mouse = %d\nmouse_look = %d\nmouse_sensitivity = %d\nmouse_invert = %d\n"
                    "crosshair = %d\nfrankie = %d\n",
                 settings.mouse, settings.mouse_look, settings.mouse_sensitivity,
                 settings.mouse_invert, settings.crosshair, settings.frankie);
         fprintf(f, "crosshair_color = %d\nauto_aim = %d\nauto_switch = %d\nblood = %d\n"
-                   "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\n",
+                   "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\nfloor_textures = %d\n",
                 settings.crosshair_color, settings.auto_aim, settings.auto_switch, settings.blood,
-                settings.gamma, settings.fov, settings.vsync, settings.fps_cap);
+                settings.gamma, settings.fov, settings.vsync, settings.fps_cap, settings.floor_textures);
         fprintf(f, "marks = %d\nhardware = %d\ntextures = %d\nmipmaps = %d\neffects = %d\nantialias = %d\nmotionblur = %d\n",
                 settings.marks, settings.hardware, settings.textures, settings.mipmaps, settings.effects,
                 settings.antialias, settings.motion_blur);
@@ -759,7 +844,8 @@ void game_save(int slot, const char *description)
     char path[512];
     game_save_path(slot, path, sizeof path);
     /* The diskette goes up before writing, for slow disks. */
-    draw_disk();
+    draw_disk(disk_map);
+    disk_over = disk_map;
     plat_present(gfx_framebuffer, gfx_width, gfx_height);
     disk_tics = DISK_MIN_MS * GAME_TICK_HZ / 1000;
     bool ok = p_save_game(path, description, level, &carried);
@@ -777,10 +863,10 @@ void game_quit(void)
 }
 
 /* What must be free as the game starts. Played through to the end it takes
-   up to about 4.9 MB more, which is nearly all of an 8 MB PC: with a disk
+   up to about 4.75 MB more, which is nearly all of an 8 MB PC: with a disk
    cache or the like taking its share it would crash halfway through, so it
    says so now instead. */
-#define NEEDED_KB 5000
+#define NEEDED_KB 4850
 
 static const char *check_memory(void)
 {
@@ -804,9 +890,6 @@ const char *game_init(const char *lang)
         (memcpy(gfx_base_palette, game_palette, sizeof gfx_base_palette), false) ||
         (err = loading_screen()) ||
         (err = font_init(game_palette)) ||
-        (err = image_load("gfx/title.img", &title)) ||
-        (err = image_load("gfx/logo.img", &logo)) ||
-        (err = image_load("gfx/win.img", &win)) ||
         (err = load_ending()) ||
         (err = r_init()) ||
         (err = hud_init()) ||
@@ -843,9 +926,12 @@ void game_set_language(const char *code)
     if (lang_init(code) != NULL)
         return; /* only if en.ini went missing: keep going as we are */
     snprintf(settings.language, sizeof settings.language, "%s", lang_code());
-    reload_image("gfx/title.img", &title);
-    reload_image("gfx/logo.img", &logo);
-    reload_image("gfx/win.img", &win);
+    if (title.data)
+        reload_image("gfx/title.img", &title);
+    if (logo.data)
+        reload_image("gfx/logo.img", &logo);
+    if (win.data)
+        reload_image("gfx/win.img", &win);
     if (scene == SCENE_COMIC)
         load_comic(level);
     char *ending = load_text("text/ending.txt");
@@ -853,7 +939,7 @@ void game_set_language(const char *code)
         free(ending_text);
         ending_text = ending;
     }
-    free(half_logo);
+    z_free(half_logo);
     half_logo = NULL;
     hud_free();
     if ((fatal_error = hud_init()) != NULL) {
@@ -869,7 +955,7 @@ void game_set_language(const char *code)
 
 void game_shutdown(void)
 {
-    free(half_logo);
+    z_free(half_logo);
     half_logo = NULL;
     music_shutdown();
     p_free_level();
@@ -1270,8 +1356,12 @@ bool game_update(void)
         set_resolution();
         /* Sound needs the platform up too. */
         music_init((music_device)settings.music_device, settings.music_volume);
+        sound_set_device(settings.sound_device);
         sound_init(settings.sound_on, settings.sound_rate, settings.sound_stereo,
                    settings.sound_channels, settings.sound_volume);
+        devices_ready = true;
+        applied_sound_on = settings.sound_on;
+        applied_sound_device = settings.sound_device;
     }
     /* The mouse is the game's only while playing: menus and the map let
        the pointer go. */
@@ -1329,7 +1419,7 @@ bool game_update(void)
             menu_open();
         } else if (confirm_pressed()) {
             /* `level` stays as it is while this screen fades out. */
-            next_level = level + 1;
+            next_level = level_after();
             leave_to(level % COMIC_EVERY == 0 ? SCENE_COMIC : SCENE_PLAY);
         }
         break;
@@ -1759,6 +1849,10 @@ static void draw_image(const image *img)
 
 static void draw_title(void)
 {
+    if (!title.data || !logo.data) { /* (quitting: they couldn't be loaded) */
+        gfx_clear(COL_BLACK);
+        return;
+    }
     draw_image(&title);
     /* The game's name, a separate picture so each language can have its
        own (lang/<code>/gfx/logo.png). It uses the title's palette, with
@@ -1768,7 +1862,7 @@ static void draw_title(void)
     } else {
         /* Half size, leaving room for the menu under it. */
         int w = logo.width / 2, h = logo.height / 2;
-        if (!half_logo && (half_logo = malloc((size_t)w * h)) != NULL)
+        if (!half_logo && (half_logo = z_malloc((size_t)w * h)) != NULL)
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                     half_logo[y * w + x] = logo.pixels[(y * 2) * logo.width + x * 2];
@@ -1804,7 +1898,7 @@ static void draw_intermission(void)
     font_draw_centered(FONT_SMALL, 102, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_INTER_SECRETS), inter_secrets);
     font_draw_centered(FONT_SMALL, 112, buf, TINT_CHROME);
-    snprintf(buf, sizeof buf, T(TXT_INTER_NEXT), level + 1);
+    snprintf(buf, sizeof buf, T(TXT_INTER_NEXT), level_after());
     font_draw_centered(FONT_SMALL, 128, buf, TINT_DEFAULT);
     draw_heading(140, level_names[level], TINT_CHROME);
     if (inter_record && scene_tick / 12 % 2 == 0)
@@ -1816,11 +1910,11 @@ static void draw_intermission(void)
 }
 
 /* The ending: the picture (the hero shaking hands with the President) and
-   in the dark band under it the ending text scrolling up, 12 pixels a second, from below the
+   in the dark band under it the ending text scrolling up, 7 pixels a second, from below the
    window to where it all shows at once; then the result and the prompt. */
 #define WIN_TOP    142
 #define WIN_BOTTOM 184
-#define WIN_SPEED  12
+#define WIN_SPEED  7
 
 /* A picture with a dark band under it, and in the band the text scrolling
    up, from below the window to where it all shows at once. */
@@ -1838,6 +1932,11 @@ static void draw_story_page(const image *picture, const char *text)
     font_draw_wrapped_clipped(FONT_SMALL, x, WIN_BOTTOM - scrolled, width, text, TINT_CHROME,
                               WIN_TOP, WIN_BOTTOM);
     draw_prompt(190);
+}
+
+static int level_after(void)
+{
+    return level_exit_to > 0 && level_exit_to <= NUM_LEVELS ? level_exit_to : level + 1;
 }
 
 static void draw_win(void)
@@ -1916,6 +2015,36 @@ static void light_glows(bool on)
             int levels = 2 + sectors[i].damage / 5;
             add_glow(added, &sectors[i], (levels > 4 ? 4 : levels) * 16);
         }
+    /* Lights that blink, strobe or flicker: down to the dimmest room around, and back. */
+    for (int i = 0; i < numsectors; i++) {
+        const sector_t *s = &sectors[i];
+        if (!s->effect)
+            continue;
+        unsigned t = leveltime, own = (unsigned)i * 2654435761u >> 16;
+        bool dark = false;
+        switch (s->effect) {
+        case FX_BLINK: /* mostly lit, now and then out for a moment */
+            dark = (((t / 8 + own) * 2654435761u) >> 29) == 0;
+            break;
+        case FX_STROBE_FAST:
+        case FX_STROBE_SLOW: /* a short flash in the dark, out of step with the others */
+        case FX_SYNC_FAST:
+        case FX_SYNC_SLOW: {
+            unsigned period = s->effect == FX_STROBE_FAST || s->effect == FX_SYNC_FAST ? 20 : 40;
+            unsigned phase = s->effect == FX_STROBE_FAST || s->effect == FX_STROBE_SLOW ? own : 0;
+            dark = (t + phase) % period >= 5;
+            break;
+        }
+        case FX_FIRE: {
+            int drop = (int)((((t / 4 + own) * 2654435761u) >> 30) * 16);
+            int most = s->lightlevel - s->darklight - 16;
+            added[i] -= drop < most ? drop : most > 0 ? most : 0;
+            break;
+        }
+        }
+        if (dark && s->lightlevel > s->darklight)
+            added[i] -= s->lightlevel - s->darklight;
+    }
     /* Sectors whose light swings: lit by a number of levels either way. */
     for (int i = 0; i < numsectors; i++) {
         if (sectors[i].pulse)
@@ -2186,8 +2315,8 @@ void game_draw(void)
         break;
     }
     menu_draw(palette);
-    if (disk_tics > 0 && scene == SCENE_PLAY)
-        draw_disk();
+    if (disk_tics > 0)
+        draw_disk(disk_over);
 
     /* Hurt: the picture flashes red, more for more damage (out of 256). */
 set_palette:;

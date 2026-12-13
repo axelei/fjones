@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(fjones VERSION 0.4.0 LANGUAGES C)
+project(fjones VERSION 0.4.1 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -69,6 +69,11 @@ set(fj_sources
     src/p_enemy.c
     src/platform/plat_${FJ_PLATFORM}.c
 )
+if(FJ_PLATFORM STREQUAL "dos")
+    list(APPEND fj_sources src/platform/snd_sb.c src/platform/snd_isa.c src/platform/snd_wss.c src/platform/snd_gus.c
+         src/platform/gus.c src/platform/mus_gus.c src/platform/mus_mt32.c src/platform/awe_sbk.c
+         src/platform/snd_speaker.c src/platform/clock_dos.c) # the cards' drivers
+endif()
 if(ANDROID)
     # The app's activity loads this as libmain.so (and SDL as libSDL3.so).
     add_library(fjones SHARED ${fj_sources})

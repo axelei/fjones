@@ -145,6 +145,9 @@ _TABLE = {
     "light_on":         ((), (138,), (13,), (81,), ()),
     "light_brightest":  ((), (), (12,), (80,), ()),
     "light_darkest":    ((), (), (104,), (), ()),
+    "floor_prev":       ((221,), (222,), (219,), (220,), ()),
+    "donut":            ((9,), (), (), (), ()),
+    "teleport":         ((209,), (210,), (), (), ()),   # Boom: silent, from a switch
 }
 TRIGGER_KEYS = ("switch", "button", "walk", "rewalk", "shoot")
 ACTIONS = {n: (trigger, action, None) for action, by_trigger in _TABLE.items()
@@ -216,17 +219,46 @@ def line_type(special):
     if 0x6000 <= special < 0x8000:                        # floor
         target = (special >> 7) & 7
         action = ("floor_highest", "floor_lowest", "floor_next", "floor_ceiling", "floor_ceiling",
-                  "floor_next" if up else "floor_lowest", "floor_up24" if up else "floor_lowest",
+                  "floor_next" if up else "floor_prev", "floor_up24" if up else "floor_lowest",
                   "floor_up32" if up else "floor_lowest")[target]
         return ("action", how, action + quick, None)
     return ("action", how, ("ceiling_highest" if up else "ceiling_floor") + quick, None)
 
 
+# Boom: silent teleports, walked over; teleports from line to line (True: coming out turned
+# round); and the "transfers", which give the tagged sectors something of the line's
+SILENT_TELEPORT = {207, 208}
+LINE_TELEPORT = {243: False, 244: False, 262: True, 263: True, 264: True, 265: True, 266: False, 267: False}
+# ...those of them that only monsters use, once or again and again; and the silent ones to a pad
+MONSTER_LINE_TELEPORT = {264: "once", 265: "again", 266: "once", 267: "again"}
+MONSTER_SILENT = {268: "monsterteleport_once", 269: "monsterteleport"}
+TRANSFERS = {223: "friction", 224: "wind", 225: "current", 226: "push", 242: "water", 260: "translucent",
+             271: "sky"}
+# Doom's line flags that are only flags
+LINE_FLAGS = ((0x20, "secretline"), (0x40, "soundblock"), (0x80, "nomap"), (0x100, "premapped"))
+
+
 def sector_effects(special):
-    """(damage, pulse, secret) from a Doom sector special."""
-    damage = {4: 10, 5: 10, 7: 5, 11: 20, 16: 20}.get(special, 0)
-    pulse = {1: 16, 2: 24, 3: 24, 8: 24, 12: 24, 13: 24, 17: 16}.get(special, 0)
-    return damage, pulse, special == 9
+    """What a sector special does, as sector keys (Boom's generalized bits too)."""
+    out = {}
+    base = special & 31 if special >= 32 else special
+    damage = {4: 10, 5: 10, 7: 5, 11: 20, 16: 20}.get(base, 0)
+    if special >= 32:
+        damage = damage or (0, 5, 10, 20)[(special >> 5) & 3]
+    if damage:
+        out["damage"] = damage
+    fx = {1: "blink", 2: "strobe_fast", 3: "strobe_slow", 4: "strobe_fast", 12: "sync_slow", 13: "sync_fast",
+          17: "fire"}.get(base)
+    if fx:
+        out["effect"] = fx
+    if base == 8:
+        out["pulse"] = 24
+    if base == 9 or special >= 32 and special & 128:
+        out["secret"] = True
+    for number, key in ((10, "close30"), (11, "endhurt"), (14, "open300")):
+        if base == number:
+            out[key] = True
+    return out
 
 
 # --- textures --------------------------------------------------------------------
@@ -420,7 +452,7 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                         door_sectors.setdefault(si, None)
                 elif action.startswith("lift"):
                     lifts.add(si)
-                elif not action.startswith("light"):
+                elif not action.startswith("light") and action != "teleport":
                     others.add(si)
         elif kind and kind[0] == "stairs" and tag:
             build_stairs(tag, kind[2])
@@ -430,7 +462,8 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
             for si in tagged.get(tag, []):
                 conveyors[si] = [max(-127, min(127, int(dx / 4))), max(-127, min(127, int(dy / 4)))]
         elif special in TELEPORT or special in MONSTER_TELEPORT or special in EXIT_LINE or special in EXIT_WALK \
-                or special in SCROLL:
+                or special in SCROLL or special in SILENT_TELEPORT or special in LINE_TELEPORT or special in MONSTER_SILENT \
+                or special in TRANSFERS:
             pass
         else:
             unhandled[special] += 1
@@ -453,6 +486,32 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
         return pick(GRATE_RULES, name, "mid_bars")
 
     free = []              # lines inside one sector that still do something
+
+    # Boom's transfers: what the tagged sectors (or lines) get from the line
+    given = defaultdict(dict)     # sector -> keys
+    see_through, linetags, pushers = set(), {}, []
+    for li, (v1, v2, flags, special, tag, right, left) in enumerate(lines):
+        if special in LINE_TELEPORT and tag:
+            linetags.update({i: tag for i, l in enumerate(lines) if i != li and l[4] == tag and not l[3]})
+        what = TRANSFERS.get(special)
+        if not what or right == -1:
+            continue
+        if what == "translucent":
+            see_through.update([li] if not tag else [i for i, l in enumerate(lines) if l[4] == tag])
+            continue
+        dx, dy = verts[v2][0] - verts[v1][0], verts[v2][1] - verts[v1][1]
+        control = sectors[sec_of(right)]
+        for si in tagged.get(tag, []):
+            if what == "friction":
+                given[si]["friction"] = max(1, min(65535, int(0x1EB8 * math.hypot(dx, dy) / 0x80) + 0xD000))
+            elif what in ("wind", "current"):
+                given[si][what] = [max(-127, min(127, int(dx / 8))), max(-127, min(127, int(dy / 8)))]
+            elif what == "push":
+                pushers.append((si, int(math.hypot(dx, dy))))
+            elif what == "water" and control[0] > sectors[si][0]:
+                given[si]["water"] = control[0]       # (only the surface above the floor: shallow water)
+            elif what == "sky" and name8(sides[right][2]) in own_walls:
+                given[si]["sky"] = own_walls[name8(sides[right][2])]
 
     # edges per sector
     sec_edges = defaultdict(list)
@@ -564,6 +623,26 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                     attrs["unpeg_upper"] = True
                 if flags & 0x10:
                     attrs["unpeg_lower"] = True
+                for bit, key in LINE_FLAGS:
+                    if flags & bit:
+                        attrs[key] = True
+                if li in see_through:
+                    attrs["translucent"] = True
+                if li in linetags:
+                    attrs["linetag"] = linetags[li]
+                if lspecial in SILENT_TELEPORT and ltag and not flipped:
+                    attrs.update(teleport=ltag, silent=True)
+                    tags_in_use.add(ltag)
+                elif lspecial in LINE_TELEPORT and ltag and not flipped:
+                    attrs["tolines"] = ltag
+                    if LINE_TELEPORT[lspecial]:
+                        attrs["reversed"] = True
+                    if lspecial in MONSTER_LINE_TELEPORT:
+                        attrs["monsters"] = MONSTER_LINE_TELEPORT[lspecial]
+                elif lspecial in MONSTER_SILENT and ltag and not flipped:
+                    attrs[MONSTER_SILENT[lspecial]] = ltag
+                    attrs["silent"] = True
+                    tags_in_use.add(ltag)
                 kind = line_type(lspecial)
                 if lspecial in TELEPORT and ltag:
                     if not flipped:                  # it works from the front side only
@@ -605,7 +684,7 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
         if not outers:
             report["sectors with no outer loop"] += 1
             continue
-        sp_damage, sp_pulse, sp_secret = sector_effects(special)
+        effects = sector_effects(special)
         for oi in outers:
             outer = [p[0] for p in polys[oi]]
             sec = {"_doom": si, "floor": floor_h, "ceil": ceil_h,
@@ -613,12 +692,8 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                    "light": max(0, min(255, light))}
             ct = flat_tex(name8(cl), True)
             sec["ceiltex"] = ct
-            if sp_damage:
-                sec["damage"] = sp_damage
-            if sp_pulse:
-                sec["pulse"] = sp_pulse
-            if sp_secret:
-                sec["secret"] = True
+            sec.update(effects)
+            sec.update(given.get(si, {}))
             if si in conveyors and conveyors[si] != [0, 0]:
                 sec["scroll"] = conveyors[si]
             death = death_floors.get(si)
@@ -641,7 +716,7 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                 if tag and tag in tags_in_use:
                     sec["tag"] = tag
             if tag and "tag" not in sec and tag in {t[4] for t in lines
-                                                   if t[3] in TELEPORT or t[3] in MONSTER_TELEPORT}:
+                                                   if t[3] in TELEPORT or t[3] in MONSTER_TELEPORT or t[3] in SILENT_TELEPORT or t[3] in MONSTER_SILENT or t[3] in (209, 210)}:
                 sec["tag"] = tag
             if len(outers) > 1:                     # drawn in pieces: a noise in one is heard in all
                 sec["sound"] = si + 1
@@ -681,6 +756,13 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
     items = []
     monsters, keys = [], []
     skipped = Counter()
+    for si, strength in pushers:                  # Boom's point pushers and pullers
+        for x, y, angle, typ, flags in things:
+            if typ in (5001, 5002):
+                s = sector_at(x, y)
+                if s and s["_doom"] == si:
+                    out_things.append({"type": "pusher" if typ == 5001 else "puller", "x": x, "y": y,
+                                       "tag": max(1, min(65535, strength))})
     for x, y, angle, typ, flags in things:
         if flags & 0x10 or not flags & 0x02:   # multiplayer only; not on medium
             continue
@@ -702,6 +784,8 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                 m = {"type": THINGS.get(typ, "zombie"), "x": x, "y": y, "angle": angle}
                 if typ in deaths:
                     m["tag"] = deaths[typ]
+                if flags & 0x08:                      # Doom's "ambush": deaf
+                    m["deaf"] = True
                 monsters.append(m)
                 continue
             if typ in KEY_IDS:
@@ -721,6 +805,8 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
         th = {"type": ours, "x": x, "y": y}
         if ours not in SOLID_NAMES and ours != "bones":
             th["angle"] = angle
+        if typ in MONSTER_IDS and flags & 0x08:
+            th["deaf"] = True
         out_things.append(th)
     # where the map itself ends: in front of each exit switch, on each exit line, and
     # in the sectors whose floor ends the level. (x, y) is on the line's front side,

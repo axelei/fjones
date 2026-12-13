@@ -649,7 +649,7 @@ static void update_short_noise(OPL *opl) {
   opl->short_noise = (h_bit2 ^ h_bit7) | (h_bit3 ^ c_bit5) | (c_bit3 ^ c_bit5);
 }
 
-static INLINE void calc_phase(OPL_SLOT *slot, int32_t pm_phase, uint8_t pm_mode, uint8_t reset) {
+static INLINE void calc_phase(OPL_SLOT *slot, int32_t pm_phase, uint8_t pm_mode, uint8_t reset, uint8_t half) {
   int8_t pm = 0;
   if (slot->patch->PM) {
     pm = pm_table[(slot->fnum >> 7) & 7][pm_phase >> (PM_DP_BITS - PM_PG_BITS)];
@@ -659,7 +659,7 @@ static INLINE void calc_phase(OPL_SLOT *slot, int32_t pm_phase, uint8_t pm_mode,
   if (reset) {
     slot->pg_phase = 0;
   }
-  slot->pg_phase += (((slot->fnum & 0x3ff) + pm) * ml_table[slot->patch->ML]) << slot->blk >> 1;
+  slot->pg_phase += ((((slot->fnum & 0x3ff) + pm) * ml_table[slot->patch->ML]) << slot->blk >> 1) << half;
   slot->pg_phase &= (DP_WIDTH - 1);
   slot->pg_out = slot->pg_phase >> DP_BASE_BITS;
 }
@@ -747,8 +747,15 @@ static void update_slots(OPL *opl) {
       commit_slot_update(slot, opl->notesel);
     }
     calc_envelope(slot, opl->eg_counter, opl->test_flag & 1);
-    calc_phase(slot, opl->pm_phase, opl->pm_mode, opl->test_flag & 4);
+    if (opl->half_rate) {
+      if (slot->update_requests) {
+        commit_slot_update(slot, opl->notesel);
+      }
+      calc_envelope(slot, opl->eg_counter + 1, opl->test_flag & 1);
+    }
+    calc_phase(slot, opl->pm_phase, opl->pm_mode, opl->test_flag & 4, opl->half_rate);
   }
+  opl->eg_counter += opl->half_rate;
 }
 
 /* input: 0..8191 output: -4095..4095 */
@@ -895,6 +902,9 @@ static void update_output(OPL *opl) {
 
   update_timer(opl);
   update_ampm(opl);
+  if (opl->half_rate) {
+    update_ampm(opl);
+  }
   update_short_noise(opl);
   update_slots(opl);
 
@@ -1209,6 +1219,8 @@ void OPL_calcStereo(OPL *opl, int32_t out[2]) {
     out[1] = opl->mix_out[1];
   }
 }
+
+void OPL_setHalfRate(OPL *opl, uint8_t on) { opl->half_rate = on != 0; }
 
 uint32_t OPL_setMask(OPL *opl, uint32_t mask) {
   uint32_t ret;

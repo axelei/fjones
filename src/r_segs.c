@@ -73,11 +73,17 @@ static void draw_stuck_column(const sprite_t *spr, int col, fixed_t texturemid, 
     }
 }
 
+/* The real floor, under any water. */
+static fixed_t floor_of(const sector_t *s)
+{
+    return s->water != NO_WATER ? s->bed : s->floorheight;
+}
+
 /* False if the wall under a mark has moved since it was made. */
 static bool mark_in_place(const mark_t *m)
 {
-    return m->sector->floorheight == m->heights[0] && m->sector->ceilingheight == m->heights[1] &&
-           (!m->other || (m->other->floorheight == m->heights[2] &&
+    return floor_of(m->sector) == m->heights[0] && m->sector->ceilingheight == m->heights[1] &&
+           (!m->other || (floor_of(m->other) == m->heights[2] &&
                           m->other->ceilingheight == m->heights[3]));
 }
 
@@ -137,6 +143,11 @@ static void render_seg_loop(void)
         int yl = (topfrac + HEIGHTUNIT - 1) >> HEIGHTBITS;
         if (yl < ceilingclip[rw_x] + 1)
             yl = ceilingclip[rw_x] + 1;
+        /* A wall that is wholly off the screen can be thousands of rows
+           away: kept at its edge, or what is stored in the clip arrays wraps
+           and a floor is drawn far past the screen. */
+        if (yl > viewheight)
+            yl = viewheight;
 
         if (markceiling) {
             int top = ceilingclip[rw_x] + 1;
@@ -152,6 +163,8 @@ static void render_seg_loop(void)
         int yh = bottomfrac >> HEIGHTBITS;
         if (yh >= floorclip[rw_x])
             yh = floorclip[rw_x] - 1;
+        if (yh < -1)
+            yh = -1;
 
         if (markfloor) {
             int top = yh + 1;
@@ -378,7 +391,7 @@ void r_store_wall_range(int start, int stop)
     segdecals = sidedef->decals;
     segnumdecals = segtextured ? sidedef->numdecals : 0;
     find_marks(segtextured ? sidedef->marks : NULL);
-    decalbase = frontsector->floorheight - viewz;
+    decalbase = (frontsector->water != NO_WATER ? frontsector->bed : frontsector->floorheight) - viewz;
     decalorigin = sidedef->textureoffset >> FRACBITS;
     if (segtextured) {
         offsetangle = rw_normalangle - rw_angle1;

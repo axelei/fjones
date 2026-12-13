@@ -83,13 +83,31 @@ sector with "to": H has that as its target for the action "floor_to".
 Monster teleporters: "monsterteleport": TAG (or "monsterteleport_once": TAG, for the
 first monster only) is a teleporter line only monsters use. A sector with
 "closet": true holds monsters waiting to use one: they stay put until they hear
-the player, from any distance. Sectors with the same "sound": N (any number above 0)
+the player, from any distance. A monster thing with "deaf": true isn't moved by a
+shot alone: after hearing one it still waits until it sees the player. Sectors with the same "sound": N (any number above 0)
 hear each other's noise although they don't touch.
 
 Grates and fences: an edge attribute "mid": "mid_NAME" (data/sprites/mid_NAME.png, with
 holes) on a shared edge hangs that picture across the opening, seen from the side that has
 the attribute. "block": true on a shared edge stops the player and the monsters (not
 shots), "blockmonsters": true only the monsters.
+
+More edge attributes, all true or absent: "soundblock" (a noise crosses one such line, not
+two), "secretline" (a solid wall on the automap; monsters don't open it), "nomap" (never on
+the map), "premapped" (on it from the start), "translucent" (its "mid" picture is see-through).
+A teleport edge may also have "silent": true (no flash or sound; you keep the way you were
+heading), and "tolines": TAG instead of "teleport" sends to the other edge with that
+"linetag": TAG ("reversed": true to come out turned round; "monsters": "once" or "again" for
+one only monsters use). "silent" works on monster teleports too, and a switch or button
+with "action": "teleport" sends the player to the pad.
+
+More sector keys: "effect" (a moving light: blink, strobe_fast, strobe_slow, sync_slow,
+sync_fast, fire), "endhurt" (a damaging floor that ends the level when the player is nearly
+dead), "close30" / "open300" (works like a door 30 s / 5 min into the level), "water": Z
+(shallow water with its surface at Z), "friction": 16.16 share of speed kept each tic (more
+than 59392 is ice, less is mud), "wind": [x, y] or "current": [x, y] (pushes what is in it, or
+what stands on its floor), "sky": the texture over this sector where its ceiling is sky.
+An "exit" thing with "tag": N goes on to level N (a secret exit).
 
 Lines inside a room: the map's "lines" is a list of {"a": [x, y], "b": [x, y], ...}, lines
 that don't bound a sector, with any of "walk", "rewalk", "shoot", "teleport", "mid",
@@ -167,7 +185,7 @@ Binary format (little-endian), counts in header order:
     nodes       i32 x, y, dx, dy (16.16), i16 bbox[2][4] (top, bottom,
                 left, right; front child then back), u16 child[2]
                 (bit 15 set = subsector). The root is the last node.
-    things      i16 x, i16 y, u16 angle (degrees), u16 type name
+    things      i16 x, i16 y, u16 angle (degrees; top bit: deaf), u16 type name
     decals      u16 side, u16 line, u16 picture name, u16 "on" picture name
                 (0xFFFF = none: only a switch's decal has one), i16 x, i16 z
                 (the centre: along the side from its start, and above the
@@ -179,7 +197,7 @@ import math
 import struct
 
 MAGIC = b"FJMP"
-VERSION = 9
+VERSION = 10
 NONE = 0xFFFF
 # Partition lines tried per BSP node; more segs than this are sampled.
 MAX_CANDIDATES = 48
@@ -191,6 +209,15 @@ ML_TWOSIDED = 4
 ML_DONTPEGTOP = 8
 ML_DONTPEGBOTTOM = 16
 ML_DONTDRAW = 32
+ML_SOUNDBLOCK = 64
+ML_SECRET = 128
+ML_TRANSLUCENT = 512
+ML_PREMAPPED = 1024
+
+LIGHT_FX = {None: 0, "blink": 1, "strobe_fast": 2, "strobe_slow": 3, "sync_slow": 4, "sync_fast": 5, "fire": 6}
+# line attributes that are only flags
+LINE_FLAGS = (("soundblock", ML_SOUNDBLOCK), ("secretline", ML_SECRET), ("nomap", ML_DONTDRAW),
+              ("translucent", ML_TRANSLUCENT), ("premapped", ML_PREMAPPED))
 
 SECTOR_TYPES = {None: 0, "door": 1, "lift": 2, "floor": 3, "ceiling": 4}
 SPECIALS = {"switch": (1, "lever"), "button": (2, "button")}  # kind, default decal
@@ -205,8 +232,10 @@ ACTIONS = (None, "door", "door_open", "door_close", "door_awhile", "lift", "floo
            "floor_turbo", "floor_next", "floor_ceiling", "floor_crush", "floor_up24", "floor_up32",
            "floor_up512", "floor_to", "ceiling_highest", "ceiling_floor", "ceiling_crush", "crusher_start",
            "crusher_stop", "platform_start", "platform_stop", "light_off", "light_on", "light_brightest",
-           "light_darkest")
+           "light_darkest", "floor_prev", "donut", "teleport")
 ACT_FAST = 0x80
+# a teleport line's action bits (src/level.h TEL_*)
+TEL_SILENT, TEL_TO_LINE, TEL_REVERSED = 1, 2, 4
 DECAL_Z = 48
 SECTOR_REMOTE = 1
 SECTOR_SECRET = 2
@@ -451,6 +480,18 @@ class Builder:
                 segs.append(Seg(a[0], a[1], b[0], b[1], li, 0, 0.0, si, dx, dy))
                 segs.append(Seg(b[0], b[1], a[0], a[1], li, 1, 0.0, si, -dx, -dy))
 
+    def extras_of(self, s, si):
+        """What version 10 adds to a sector: light effect, flags2, water, friction, wind, sky."""
+        fx = s.get("effect")
+        if fx not in LIGHT_FX:
+            raise MapError(f"sector {si}: unknown light effect '{fx}'")
+        flags2 = ((1 if s.get("endhurt") else 0) | (2 if s.get("close30") else 0)
+                  | (4 if s.get("open300") else 0) | (8 if s.get("current") else 0))
+        wx, wy = self.scroll_of(s.get("current") or s.get("wind"), f"sector {si}")
+        sky = self.name(s["sky"], "texture") if "sky" in s else NONE
+        return (LIGHT_FX[fx], flags2, int(s.get("water", -32768)),
+                max(0, min(65535, int(s.get("friction", 0)))), wx, wy, sky)
+
     @staticmethod
     def scroll_of(value, what):
         """[x, y] in eighths of a unit a tic -> two signed bytes."""
@@ -567,7 +608,7 @@ class Builder:
         sides, out_lines, segs, decals = [], [], [], []
         for li, (a, b, fe, be) in enumerate(lines):
             # a teleporter or a switch works from a line's front side: the side that names it
-            one_sided = tuple(TELEPORTS) + tuple(SPECIALS)
+            one_sided = tuple(TELEPORTS) + tuple(SPECIALS) + ("tolines",)
             if (be is not None and any(k in edges[be][3] for k in one_sided)
                     and not any(k in edges[fe][3] for k in one_sided)):
                 a, b, fe, be = b, a, be, fe
@@ -622,6 +663,16 @@ class Builder:
                         sec.get("tag") == tp for sec in self.sectors):
                     raise MapError(f"teleport at {a}-{b}: needs the tag of a sector with a teleportdest in it")
                 special, tag = TELEPORTS[tele], tp
+                if any(at.get("silent") for at in attrs):
+                    action = (TEL_SILENT, 0)
+            to = next((at for at in attrs if "tolines" in at), None)
+            if to and not special:  # a teleporter to another line
+                who = to.get("monsters")  # only monsters: "once" or "again"
+                special = TELEPORTS["teleport" if not who else
+                                    "monsterteleport_once" if who == "once" else "monsterteleport"]
+                tag = to["tolines"]
+                action = (TEL_TO_LINE | (TEL_REVERSED if to.get("reversed") else 0), 0)
+            linetag = next((at["linetag"] for at in attrs if "linetag" in at), 0)
             # (a walk-over trigger on a solid piece of an edge can't be walked over: ignored)
             found = {k: at[k] for at in attrs for k in TRIGGERS if k in at and (k == "shoot" or be is not None)}
             if found:
@@ -633,12 +684,17 @@ class Builder:
                     raise MapError(f"{name} at {a}-{b}: no sector has tag {tag}")
                 special = TRIGGERS[name]
                 action = action_of(next(at for at in attrs if name in at), f"{name} at {a}-{b}")
+            if linetag and not special:
+                tag = linetag
             if be is not None:
                 if any(at.get("block") for at in attrs):
                     flags |= ML_BLOCKING
                 if any(at.get("blockmonsters") for at in attrs):
                     flags |= ML_BLOCKMONSTERS
             for at in attrs:
+                for key, bit in LINE_FLAGS:
+                    if at.get(key):
+                        flags |= bit
                 if at.get("unpeg_upper"):
                     flags |= ML_DONTPEGTOP
                 if at.get("unpeg_lower"):
@@ -724,7 +780,8 @@ class Builder:
                 | (SECTOR_CYCLE if cycle else 0) | (SECTOR_CLOSET if s.get("closet") else 0),
                 max(0, min(255, int(s.get("pulse", 0)))),
                 max(0, min(255, int(s.get("damage", 0)))))
-                + self.scroll_of(s.get("scroll"), f"sector {si}") + (sound_next.get(si, NONE),))
+                + self.scroll_of(s.get("scroll"), f"sector {si}") + (sound_next.get(si, NONE),)
+                + self.extras_of(s, si))
 
         self.segs, self.subsectors, self.nodes = [], [], []
         self.build_bsp(segs)
@@ -744,7 +801,8 @@ class Builder:
         players = 0
         for t in self.src.get("things", []):
             players += t["type"] == "player"
-            things.append((t["x"], t["y"], t.get("angle", 0) % 360, self.name(t["type"], "thing"),
+            things.append((t["x"], t["y"], t.get("angle", 0) % 360 | (0x8000 if t.get("deaf") else 0),
+                           self.name(t["type"], "thing"),
                            t.get("tag", 0)))
         if players != 1:
             raise MapError("the map needs exactly one player start")
@@ -768,7 +826,7 @@ class Builder:
         for v in vertices:
             out += struct.pack("<ii", *v)
         for s in out_sectors:
-            out += struct.pack("<hhhHHBBHBBBbbH", *s)
+            out += struct.pack("<hhhHHBBHBBBbbHBBhHbbH", *s)
         for s in sides:
             out += struct.pack("<hhHHHHbb", *s)
         for l in out_lines:

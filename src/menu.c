@@ -48,7 +48,8 @@ typedef enum {
     OPT_AUTO_SWITCH, OPT_CROSSHAIR_COLOR, OPT_BLOOD, OPT_GAMMA, OPT_FOV, OPT_VSYNC, OPT_FPS_CAP,
     OPT_VOICE_VOLUME, OPT_SUBTITLES,
     OPT_MARKS, OPT_RUMBLE, OPT_PAD_SETUP, OPT_PAD_LOOK, OPT_PAD_INVERT, OPT_PAD_STICKS,
-    OPT_PAD_DEADZONE, OPT_RENDERER, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS, OPT_MOTION, NUM_OPTIONS
+    OPT_PAD_DEADZONE, OPT_FLOORS, OPT_RENDERER, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS,
+    OPT_MOTION, NUM_OPTIONS
 } option_id;
 
 #define OPTION_ROWS 8 /* of a long page, shown at once */
@@ -401,13 +402,15 @@ static void sound_page(void)
     options[numoptions++] = OPT_SOUND;
     if (sound_device_name()) {
         options[numoptions++] = OPT_SOUND_VOLUME;
-        options[numoptions++] = OPT_SOUND_CHANNELS;
-        options[numoptions++] = OPT_SOUND_RATE;
+        if (!sound_device_tones())
+            options[numoptions++] = OPT_SOUND_CHANNELS;
+        if (!sound_device_mixes())
+            options[numoptions++] = OPT_SOUND_RATE;
         if (sound_can_stereo())
             options[numoptions++] = OPT_SOUND_STEREO;
     }
     options[numoptions++] = OPT_FRANKIE;
-    if (sound_device_name())
+    if (sound_device_name() && !sound_device_tones())
         options[numoptions++] = OPT_VOICE_VOLUME;
     options[numoptions++] = OPT_SUBTITLES;
     option = 0;
@@ -421,6 +424,7 @@ static void video_page(void)
     options[numoptions++] = OPT_RESOLUTION;
     options[numoptions++] = OPT_HUD_SCALE;
     options[numoptions++] = OPT_DETAIL;
+    options[numoptions++] = OPT_FLOORS;
     options[numoptions++] = OPT_MARKS;
     if (plat_fullscreen() >= 0) {
         options[numoptions++] = OPT_FULLSCREEN;
@@ -623,6 +627,9 @@ static void change_option(int dir)
     case OPT_VSYNC:
         settings.vsync = !settings.vsync;
         break;
+    case OPT_FLOORS:
+        settings.floor_textures = !settings.floor_textures;
+        break;
     case OPT_RENDERER:
         settings.hardware = plat_set_gpu(!settings.hardware, settings.textures, settings.mipmaps,
                                          settings.effects, settings.antialias);
@@ -693,7 +700,7 @@ static void change_option(int dir)
     case OPT_SOUND:
         if (!sound_device_name())
             return;
-        settings.sound_on = !settings.sound_on;
+        sound_next_device(&settings.sound_on, &settings.sound_device, dir);
         break;
     case OPT_SOUND_VOLUME:
         settings.sound_volume += dir;
@@ -1250,6 +1257,10 @@ static const char *device_name(music_device d)
     case MUS_OPL3:      return "OPL3";
     case MUS_OPL2:      return "OPL2";
     case MUS_MPU401:    return "MPU-401";
+    case MUS_OPL2LPT:   return "OPL2LPT";
+    case MUS_OPL3LPT:   return "OPL3LPT";
+    case MUS_GUS:       return "GUS";
+    case MUS_MT32:      return "MT-32";
     default:            return T(TXT_OPT_OFF);
     }
 }
@@ -1330,6 +1341,9 @@ static const char *option_value(option_id id)
         return buf;
     case OPT_VSYNC:
         on = settings.vsync;
+        break;
+    case OPT_FLOORS:
+        on = settings.floor_textures;
         break;
     case OPT_RENDERER:
         return T(settings.hardware ? TXT_OPT_RENDERER_HW : TXT_OPT_RENDERER_SW);
@@ -1459,8 +1473,8 @@ static void draw_options(void)
         TXT_OPT_BLOOD, TXT_OPT_GAMMA, TXT_OPT_FOV, TXT_OPT_VSYNC, TXT_OPT_FPS_CAP,
         TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES, TXT_OPT_MARKS, TXT_OPT_RUMBLE,
         TXT_OPT_PAD_SETUP, TXT_OPT_PAD_LOOK, TXT_OPT_PAD_INVERT, TXT_OPT_PAD_STICKS,
-        TXT_OPT_PAD_DEADZONE, TXT_OPT_RENDERER, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS, TXT_OPT_EFFECTS,
-        TXT_OPT_ANTIALIAS, TXT_OPT_MOTION
+        TXT_OPT_PAD_DEADZONE, TXT_OPT_FLOORS, TXT_OPT_RENDERER, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS,
+        TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;

@@ -128,8 +128,7 @@ fixed_t r_scroll_offset(int speed)
 visplane_t *r_find_plane(fixed_t height, int picnum, int lightlevel, fixed_t scrollx, fixed_t scrolly)
 {
     if (picnum == FLAT_SKY) {
-        height = 0; /* all skies merge */
-        lightlevel = 0;
+        height = 0; /* skies of one picture merge; lightlevel says which */
         scrollx = scrolly = 0;
     }
     for (visplane_t *pl = visplanes; pl < lastvisplane; pl++)
@@ -175,6 +174,14 @@ visplane_t *r_check_plane(visplane_t *pl, int start, int stop)
     return copy;
 }
 
+bool r_flat_floors;
+static uint8_t plane_colour; /* the plane being drawn, when floors are flat */
+
+void r_set_flat_floors(bool on)
+{
+    r_flat_floors = on;
+}
+
 static void map_plane(int y, int x1, int x2)
 {
     fixed_t distance;
@@ -203,7 +210,10 @@ static void map_plane(int y, int x1, int x2)
     ds_y = y;
     ds_x1 = x1;
     ds_x2 = x2;
-    spanfunc();
+    if (r_flat_floors)
+        memset(ylookup[y] + columnofs[x1], ds_colormap[plane_colour], (size_t)(x2 - x1 + 1) << detailshift);
+    else
+        spanfunc();
     if (planemarked)
         r_draw_floor_marks(distance);
 }
@@ -232,13 +242,16 @@ static void make_spans(int x, int t1, int b1, int t2, int b2)
 
 static void draw_sky(const visplane_t *pl)
 {
+    int sky = pl->lightlevel ? pl->lightlevel - 1 : skytexture;
+    if (sky < 0)
+        return;
     /* The sky is a cylinder: column by view angle, fixed vertical position,
        always full bright. 256 texels cover 90 degrees. */
     /* As tall on screen as in a 320 wide view: one texel a pixel there. */
     dc_iscale = r_lightscalemul; /* the same ratio: BASEWIDTH / r_view_w */
     dc_colormap = colormaps;
     fixed_t texturemid = 100 * FRACUNIT, iscale = dc_iscale; /* at the horizon */
-    dc_mask = textures[skytexture].height - 1;
+    dc_mask = textures[sky].height - 1;
     /* Looking up shows rows above the top of the picture: there it is
        drawn again upside down, rather than wrapping to its bottom. Folded a
        few rows down: the first ones are dithered unlike the rest. */
@@ -250,7 +263,7 @@ static void draw_sky(const visplane_t *pl)
             continue;
         angle_t angle = (viewangle + xtoviewangle[x]) >> 22;
         dc_x = x;
-        dc_source = r_get_column(skytexture, (int)angle);
+        dc_source = r_get_column(sky, (int)angle);
         if (yl < split) {
             dc_yl = yl;
             dc_yh = yh < split ? yh : split - 1;
@@ -275,12 +288,12 @@ void r_draw_planes(void)
         if (pl->minx > pl->maxx)
             continue;
         if (pl->picnum == FLAT_SKY) {
-            if (skytexture >= 0)
-                draw_sky(pl);
+            draw_sky(pl);
             continue;
         }
 
         ds_source = r_flat_pixels(pl->picnum);
+        plane_colour = r_flat_colour(pl->picnum);
         planeheight = abs(pl->height - viewz);
         planescrollx = pl->scrollx;
         planescrolly = pl->scrolly;

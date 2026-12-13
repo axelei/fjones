@@ -98,6 +98,7 @@
     X(TXT_OPT_GAMMA,            "options.gamma",            "")  \
     X(TXT_OPT_FOV,              "options.fov",              "")  \
     X(TXT_OPT_VSYNC,            "options.vsync",            "")  \
+    X(TXT_OPT_FLOORS,           "options.floors",           "")  \
     X(TXT_OPT_RENDERER,         "options.renderer",         "")  \
     X(TXT_OPT_RENDERER_SW,      "options.renderer.software","")  \
     X(TXT_OPT_RENDERER_HW,      "options.renderer.hardware","")  \

@@ -20,6 +20,7 @@ MONSTERS = {"zombie", "cop", "dog", "gazer", "cyborg", "cyborgred", "beast", "be
             "goblinred", "charger", "turret", "turretsmg", "turretgren", "demon"}
 # health pickups: fewer than the monsters could take off you
 HEALTH_PER_TURKEY = 220
+TREASURE = ("goldbar", "moneybag", "coins", "bills")
 MAX_TURKEYS = 24
 MAX_BEERS = 20
 # armour, where the map had it
@@ -660,11 +661,16 @@ class Populator:
         if not self.use_spots("beer", beers):
             for _ in range(beers):
                 self.put("beer", rng.choice(rooms), margin=20)
+        # treasure is mostly what the secrets hold: only some small change lies about
+        hidden = [si for si, s in enumerate(secs) if s.get("secret") and si in seen]
         treasure = max(3, len(rooms) // 3)
-        for k in ("goldbar", "moneybag", "coins", "bills"):
-            treasure -= self.use_spots(k, max(0, treasure))
-        for _ in range(max(0, treasure)):
-            self.put(rng.choice(("bills", "coins", "bills", "coins", "moneybag")), rng.choice(rooms), margin=20)
+        if hidden:
+            self.stash_treasure(hidden, rooms, treasure)
+        else:  # nowhere to hide it
+            for k in TREASURE:
+                treasure -= self.use_spots(k, max(0, treasure))
+            for _ in range(max(0, treasure)):
+                self.put(rng.choice(("bills", "coins", "bills", "coins", "moneybag")), rng.choice(rooms), margin=20)
         for kind, most in MAX_ARMOR.items():
             self.use_spots(kind, most)
         boots = [t for t in self.spots["boots"] if check.hazard_distance(
@@ -675,19 +681,19 @@ class Populator:
             self.put_boots(seen, dist)
         # the finds: the map's power-ups, else in remote rooms
         far = sorted(rooms, key=lambda c: -dist.get(c, 0))[:max(2, len(rooms) // 6)]
-        for kind in ("goldbar", "moneybag"):
-            self.put(kind, rng.choice(far), margin=28)
+        if not hidden:
+            for kind in ("goldbar", "moneybag"):
+                self.put(kind, rng.choice(far), margin=28)
         for kind, due in (("lifeforce", n >= 4 and n % 3 == 1), ("berserker", n % 5 == 2)):
             if not self.use_spots(kind, 1) and due:
                 self.put(kind, rng.choice(far), margin=28)
-        # secret sectors with nothing of their own hold loot
-        stocked = {t.get("_sector") for t in lv["things"] if t.get("_secret")}
-        for si, s in enumerate(secs):
-            if s.get("secret") and si in seen and si not in stocked:
-                for _ in range(2):
-                    th = self.put(rng.choice(("goldbar", "clip", "shells", "coins", "turkey")), si, margin=18)
-                    if th:
-                        th["_secret"] = True
+        # secret sectors with no supplies of their own get one, besides their treasure
+        stocked = {t.get("_sector") for t in lv["things"] if t.get("_secret") and t["type"] not in TREASURE}
+        for si in hidden:
+            if si not in stocked:
+                th = self.put(rng.choice(("clip", "shells", "turkey")), si, margin=18)
+                if th:
+                    th["_secret"] = True
 
     def own_monsters(self, originals, seen, sp, names, wts, cap):
         """The map's monsters, at most `cap` of them, a type not yet met in the game by
@@ -735,9 +741,34 @@ class Populator:
                 t["_secret"] = True
             self.spots[t["type"]].append(t)
 
-    def use_spots(self, kind, most):
-        """Puts up to `most` of this pickup where the map had them; how many it did."""
-        have = self.spots[kind]
+    def stash_treasure(self, hidden, rooms, treasure):
+        """A sixth of the treasure as coins and bills in the open; the rest, and all the
+        gold and money bags, in the secret sectors: 3 to 6 finds each, as room allows."""
+        rng, lv = self.rng, self.level
+        secs = lv["sectors"]
+        loose = max(2, treasure // 6)
+        per_room = max(3, min(6, -(-(treasure - loose) // len(hidden))))
+        for k in ("coins", "bills"):
+            loose -= self.use_spots(k, max(0, loose), secret=False)
+        for _ in range(max(0, loose)):
+            self.put(rng.choice(("bills", "coins")), rng.choice(rooms), margin=20)
+        for si in hidden:
+            want = max(1, min(per_room, int(abs(ring_area(secs[si]["poly"])) // (48 * 48))))
+            have = [t for k in TREASURE for t in self.spots[k] if t["_sector"] == si]
+            have = rng.sample(have, min(want, len(have)))  # the map's own finds there first
+            lv["things"].extend(have)
+            rich = any(t["type"] in ("goldbar", "moneybag") for t in have)
+            for _ in range(want - len(have)):
+                kind = rng.choice(("goldbar", "moneybag", "coins") if rich else ("goldbar", "moneybag"))
+                th = self.put(kind, si, margin=18)
+                if not th:
+                    break
+                th["_secret"] = rich = True
+
+    def use_spots(self, kind, most, secret=True):
+        """Puts up to `most` of this pickup where the map had them (with secret=False, only
+        those in the open); how many it did."""
+        have = [t for t in self.spots[kind] if secret or not t.get("_secret")]
         picked = self.rng.sample(have, min(most, len(have)))
         self.level["things"].extend(picked)
         return len(picked)

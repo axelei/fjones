@@ -43,6 +43,10 @@ the game:
 | Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/`, start from the Homebrew Launcher |
 | Nintendo 3DS, installable | `fjones-<ver>-3ds-cia.zip` | install `fjones.cia` with FBI; it appears on the HOME menu |
 
+On the 3DS, **sound needs the console's DSP firmware** in `sdmc:/3ds/dspfirm.cdc`: without
+it the game runs silent. To make it, open the Rosalina menu (L + Down + Select), choose
+*Miscellaneous options* and then *Dump DSP firmware*.
+
 The web version is `fjones-<ver>-web.zip` (serve its files from any web server), and
 it is also put online as a page, see [Releases](#releases); see [Building](#building). The Android, Vita, PSP and 3DS
 ports, and macOS and FreeBSD, have not all been run on real hardware: see
@@ -203,7 +207,9 @@ Up/Down and Enter choose, Esc goes back.
   still finds what is in reach), auto-switch to a weapon just picked up,
   crosshair (off to begin with; a cross, a dot, a ring or an X, in five
   colors) and blood.
-- **Video setup**: resolution, HUD scaling, detail level, detail amount
+- **Video setup**: resolution, HUD scaling, detail level, floor textures (off:
+  floors and ceilings in one colour each, still darker with distance, which is
+  faster on slow machines), detail amount
   (bullet holes, blood, debris and other effects: off, low, normal or high;
   see [Detail amount](#detail-amount)), full screen (not
   on DOS), show FPS, field of view (60-110 degrees; 90 is what the game is
@@ -223,7 +229,7 @@ after 320x200's.
 | 320x240    | VGA Mode X (square pixels), always | always |
 | 640x400, 640x480, 800x600 | on a Pentium or better only: VESA (VBE 2.0) 8-bit modes the card reports, if it has the memory | if the screen can show them 1:1 |
 | Adaptive   | - | the whole window or screen, at its size |
-| 480x272    | - | the Vita's choice (half its screen); the PSP's screen is this size |
+| 480x272    | - | half the Vita's screen; the PSP's screen is this size |
 
 Only the modes found to work on the machine are listed. The 3D view fills
 the screen at the chosen resolution (always a 90-degree field of view; the
@@ -240,8 +246,7 @@ What a platform starts with (`src/profile.c`; the saved settings change it):
 |---|---|---|---|---|
 | DOS | 320x200 | high / normal | integer | 11025 Hz, 4 channels |
 | PSP, 3DS | the screen's own (480x272, 400x240) | high / high | integer | 22050 Hz, 8 channels |
-| Vita | 480x272, shown at twice the size | high / high | integer | 44100 Hz, 16 channels |
-| Windows, Linux, macOS, BSD, web, Android | adaptive (the window's size) | high / high | exact | 44100 Hz, 16 channels |
+| Windows, Linux, macOS, BSD, web, Android, Vita | adaptive (the window's or screen's size) | high / high | exact | 44100 Hz, 16 channels |
 
 The status bar sits centred at the bottom, its sides filled in. On Windows,
 Linux and macOS the fixed resolutions are shown at the largest whole
@@ -311,17 +316,28 @@ AUTO takes the first one found, in this order:
 | Windows | Windows MIDI (the system synth, normally the Microsoft GS Wavetable Synth), SoundFont, OPL3, OPL2 |
 | Linux, macOS, BSD, Android | SoundFont, OPL3, OPL2 |
 | Web | SoundFont, OPL3, OPL2 |
-| DOS | AWE32/AWE64, OPL3, OPL2; MPU-401 only when picked |
+| PS Vita | SoundFont, OPL3, OPL2 |
+| PSP, 3DS | OPL2, OPL3 |
+| DOS | AWE32/AWE64, Gravis Ultrasound, OPL3, OPL2; MPU-401, MT-32, OPL2LPT and OPL3LPT only when picked |
 
 - **SoundFont**: [TinySoundFont](https://github.com/schellingb/TinySoundFont)
   plays `TIMGM6MB.SF2` (TimGM6mb, an AWE32-like 6 MB General MIDI bank),
   which must be next to the program.
 - **AWE32/AWE64**: the game uploads its own bank, `music/awe32.bnk`, into
-  the card's 512 KB of sample RAM and drives the EMU8000 directly, so the
-  card's ROM and SYNTHGM.SBK aren't needed. The bank holds only the
-  instruments and drums the songs use, cut from TimGM6mb by
+  the card's sample RAM and drives the EMU8000 directly. The bank holds only
+  the instruments and drums the songs use, cut from TimGM6mb by
   `tools/build_awe_bank.py` (run it after changing the songs' instruments).
-  Uploading takes about a second on a 486.
+  Uploading takes about a second on a 486. It needs about 500 KB of RAM on
+  the card. **A card with less, or none** (some Sound Blaster 32s), plays the
+  same songs with the General MIDI instruments in its ROM, as Creative's
+  `SYNTHGM.SBK` sets them up: the game looks for that file beside itself,
+  then in `%SOUND%\SFBANK` (where Creative's installer puts it) and
+  `C:\SB16\SFBANK`. The file is Creative's and isn't included. Without it
+  such a card gets FM music.
+- **Gravis Ultrasound** (DOS): the AWE32's bank, turned into 8-bit samples
+  on the way into the card (about 250 KB; every other sample on a 256 KB
+  card), played on 16 of its voices. The card is found through `ULTRASND`,
+  which its installer sets; no IRQ or DMA channel is used.
 - **OPL3 / OPL2** (AdLib, Sound Blaster, ...): FM with the DMXOPL instrument
   bank (`music/genmidi.op2`), 18 or 9 voices. The player (`src/opl_synth.c`)
   only writes the chip's registers, so on DOS it drives the sound card, and
@@ -330,9 +346,20 @@ AUTO takes the first one found, in this order:
   bank only uses what the OPL2 has, so nothing is lost, and emu8950 is far
   lighter than an exact OPL3 emulation. They need no sample bank (a few KB of instruments instead of the 6 MB
   SoundFont) and little processor, which makes them the music for
-  handhelds; the sound is the AdLib one.
+  handhelds; the sound is the AdLib one. On the older 3DS
+  models the emulated chips calculate only every other sample (half rate, a local
+  change to emu8950): the same pitch and timing for much less work.
 - **MPU-401**: MIDI to an external or daughterboard synth (Sound Canvas,
   Wave Blaster, ...) in UART mode.
+- **MT-32** (DOS): a Roland MT-32 or CM-32L behind the MPU-401. It isn't
+  General MIDI and can't be told apart from other synths, so pick it by hand.
+  The game loads its patch memory with the MT-32 instruments closest to the
+  songs' and mirrors the pan, which runs the other way there; the unit is
+  reset when the music is closed.
+- **OPL2LPT / OPL3LPT** (DOS): the FM music on an adapter that plugs into the
+  printer port. They can't be detected, so say which port it is on before
+  starting the game (`set OPLLPT=1` for LPT1); they are then offered in
+  Sound setup. Don't set it with a printer on that port.
 
 On DOS the ports come from the `BLASTER` variable (`E620` for the EMU8000,
 `P330` for the MPU-401), and the song is timed by the real-time clock's
@@ -358,8 +385,9 @@ once (4 by default), at 11 kHz (default), 22 kHz or 44 kHz, in stereo
 (default) or mono. Stereo comes from where a sound is: things to the left
 sound on the left, and farther things are quieter. The mix goes to SDL on
 Windows, Linux and macOS, and to the Sound Blaster on DOS, found through
-`BLASTER` (`A220 I7 D1 H5`). Options > Sound setup only offers what the card
-can do:
+`BLASTER` (`A220 I7 D1 H5`). Where it doesn't give the IRQ or the DMA
+channel, an SB16 is asked for them and older cards are tried one channel at a
+time. Options > Sound setup only offers what the card can do:
 
 | Card (DSP version) | Mixing |
 |---|---|
@@ -367,6 +395,25 @@ can do:
 | Sound Blaster 2.0 (2.00 / 2.01+) | 8-bit mono, up to 22 / 44 kHz |
 | Sound Blaster Pro (3.xx) | 8-bit, mono up to 44 kHz, stereo up to 22 kHz |
 | Sound Blaster 16, AWE32/64 (4.xx) | 16-bit, mono or stereo up to 44 kHz |
+| ESS AudioDrive (ES688, ES1688, ES18xx) | 16-bit, mono or stereo up to 44 kHz, in its own mode |
+| Windows Sound System (AD1848, CS4231 codecs) | 16-bit, mono or stereo up to 44 kHz |
+
+A **Windows Sound System** card, or one with such a mode beside its Sound
+Blaster one, is looked for at 530h, 604h, E80h and F40h and preferred to the
+Sound Blaster mode, which is only 8-bit on most of them. Its IRQ and DMA
+channel are found by trying. It has not been tried on a card yet.
+
+A **Gravis Ultrasound** (found through `ULTRASND`, and preferred to a Sound
+Blaster) mixes the sounds itself, on 8 voices. A card with 1 MB holds them all
+beside the music, which frees about 700 KB of RAM; a smaller one is given them
+as they are wanted. Options > Sound steps through off and each card found.
+
+With no sound card, DOS plays short tunes on the **PC speaker** for the sounds
+that matter: weapons, explosions, your pain and death, monsters seeing you or
+attacking, keys, weapons, secrets, locked doors, doors and switches. It plays
+one at a time, the more important one winning, and runs beside FM or MIDI
+music; Options > Sound can also pick it over a card. The tunes are written in
+`data/sounds/pcspeaker.txt`, one line a sound.
 
 On a 486, 11 kHz and a few channels leave the most time for drawing.
 
@@ -572,6 +619,9 @@ On the Pentium 133 profile (`scripts/dosbox-pentium.conf`, PCI S3 Trio64V+):
 So the higher resolutions want a fast Pentium or better, and low or potato
 detail. The DOS build waits for vertical retrace before copying a frame, so
 the frame rate moves in steps (70/n at 320x200: 70, 35, 23.3, 17.5, ...).
+
+The Pentium DOS build copies each frame to the screen 8 bytes at a time through
+the FPU (320x200 and the linear framebuffer modes).
 
 ### Hardware rendering
 
@@ -911,7 +961,7 @@ found (100% when the level has none), and names the next level. After the last o
 from PixelLab, made into `gfx/win.png` by `build_art.py`) of Frankie shaking
 hands with the President, a caricature of a certain real politician, under
 which the ending text (`text/ending.txt`, one file a language) scrolls up,
-12 pixels a second, with the number of levels and the final score at the
+7 pixels a second, with the number of levels and the final score at the
 end; Enter skips it. Health carries over
 between levels. At startup only each level's name is read (from the
 map's header); `-checkmaps` loads every level to report a missing or broken
@@ -973,7 +1023,9 @@ the map to check), crusher corridors (from 14), 3 secrets growing to 12 (hidden
 and breakable doors to closets holding treasure and power-ups; converted levels can also have
 illusory walls: edge attribute `illusory`, a wall that looks, shoots and maps as solid but can be
 walked through), monsters by
-tier, and pickups. A level grows from about 3000x3000 units at level 1 to
+tier, and pickups. In every level with secrets, converted or generated, the
+gold and money bags are in the secret sectors, and only a little loose change
+lies in the open. A level grows from about 3000x3000 units at level 1 to
 9000x9000 at 31; level 32 puts the demon in the biggest far room, with its ammo
 around it, and no exit: killing it ends the game. `tools/levelgen/check.py`
 verifies, for each level, that the ammo lying in the open (secrets and drops
@@ -1329,8 +1381,12 @@ player who fired it (so a grenade bounced back hurts its owner). One lying
 on the floor goes off when something that can be hurt walks into it.
 
 Gunshots are heard (the knife is silent): they wake every monster within 768
-units that the sound can reach through open doorways (a closed door stops
-it). When the player is hurt the screen flashes red, more for more damage.
+units that the sound can reach: through openings and round corners, not
+through walls or closed doors. Some maps have lines a noise gets through
+only once (`"soundblock"`). A monster marked deaf in the map (`"deaf": true`,
+Doom's ambush flag) hears it but waits until it also sees the player, from any
+side. Those waiting in a monster closet to be teleported in hear from any
+distance, the map's sound links included. When the player is hurt the screen flashes red, more for more damage.
 At 0 health the view sinks to the floor and the weapon drops; a key
 (Space, Enter or fire) then restarts the level with what the player had on
 entering it.
@@ -1345,7 +1401,7 @@ attacking or dead:
   160 units of where it started, and so on. Either way it is looking:
   every 8 tics it notices the player if they are within 1024 units, in
   front of it (or close behind) and in plain sight. A gunshot it can hear,
-  or being hurt, also sets it on the player.
+  or being hurt by the player, also sets it on the player.
 - Chasing works like Doom's: it heads for the player in one of eight
   directions, trying another when blocked and keeping one for a few steps.
   It moves a whole step on each walking frame.
@@ -1372,16 +1428,23 @@ attacking or dead:
   which pushes too). Stepping aside dodges it; nearer than 160 units or
   farther than 448 it doesn't spit, it comes for you. Out to 448 units the
   arc stays under about 120 units, so it clears a 128-unit ceiling.
-- Monsters fight each other. One hurt by another (a stray bullet, a
-  missile, an acid splash, a barrel it set off) turns on that one, turning
+- Monsters that have noticed the player fight each other. One hurt by
+  another (a stray bullet, a missile, an acid splash, a barrel it set off)
+  turns on that one, turning
   right round if need be, and leaves the player alone until the player
   hurts it again or its enemy is dead; then it goes back to the player.
-  An idle one hurt that way wakes up and goes for its attacker. And rarely,
+  One that hasn't noticed the player just takes the damage: it neither wakes
+  nor fights back. And rarely,
   unprovoked, one of two monsters hunting the player within 160 units of
   each other and in sight turns on the other (a chance of 48 in 65536 each
   walking step: about every 100 seconds for a pair side by side), which
   will fight back once hit. Monsters killed by monsters still count for
   the player's score and kills.
+- A monster opens a plain door in its way (not a locked, hidden, remote or
+  secret one) and sets off walk-over lifts and doors. It doesn't step off a
+  drop of more than 24 units unless it floats. A monster's missile does
+  nothing to its own kind; grenades and barrels hurt everyone. Arriving by
+  teleporter, the player kills whatever stands there.
 - Dead, it plays its death frames (seen from the front only), lies there,
   and no longer blocks or takes shots. Some leave an item.
 
@@ -1664,8 +1727,9 @@ D-pad and OK / Back. The same controls appear on any touch screen, and go
 away when a key or a gamepad is used. The Back button is Esc.
 
 The **handhelds** (PSP, Vita, 3DS) are built from the same sources with their
-toolchains' own SDL3 (the 3DS one is built from source). They play the music
-with the FM emulation (see Music), as there is no room for the SoundFont. The
+toolchains' own SDL3 (the 3DS one is built from source). The Vita plays the
+music with the SoundFont, carried in its VPK; the PSP and 3DS with the FM
+emulation (see Music), as there is no room for it there. The
 PSP's `EBOOT.PBP` and `DATA.PAK` go in `ms0:/PSP/GAME/fjones/`, the 3DS's
 `fjones.3dsx` and `DATA.PAK` in `sdmc:/3ds/fjones/`; the Vita's VPK installs
 with VitaShell and carries its data. The 3DS also comes as a CIA to install with FBI,
@@ -1774,13 +1838,13 @@ GitHub Actions** in the repository, and the `github-pages` environment (Settings
 to allow deployments from tags, once:
 
 ```sh
-git tag 0.4.0
-git push origin 0.4.0
+git tag 0.4.1
+git push origin 0.4.1
 ```
 
 The tag also becomes the version the game shows (on the title screen, and on
 DOS when quitting), so there is nothing to edit first: a leading `v` is
-dropped, so `v0.4.0` shows as 0.4.0. Other builds show the version in
+dropped, so `v0.4.1` shows as 0.4.1. Other builds show the version in
 `CMakeLists.txt`, unless `FJ_VERSION` is set when configuring. To change that
 version (and the Vita's and Android's, which follow it) run
 `python tools/bump_version.py 0.4.0`, then commit and tag.

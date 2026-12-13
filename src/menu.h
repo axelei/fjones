@@ -101,6 +101,7 @@ typedef struct {
     int music_device;  /* music_device (music.h) */
     int music_volume;  /* 0..MUSIC_VOLUME_MAX */
     bool sound_on;     /* sound effects */
+    int sound_device;  /* the platform's number for it, 0 = the best found */
     int sound_volume;  /* 0..SOUND_VOLUME_MAX */
     int sound_channels; /* sounds at once, 1..SOUND_CHANNELS_MAX */
     int sound_rate;    /* mixing rate: one of sound_rates (sound.h) */
@@ -120,6 +121,7 @@ typedef struct {
     int marks;         /* MARKS_* (marks.h): bullet holes and the like */
     int gamma;         /* 0 (none) .. GAMMA_MAX: brighter */
     int fov;           /* field of view, degrees: FOV_MIN..FOV_MAX */
+    bool floor_textures; /* off: floors and ceilings in one colour each, faster */
     bool vsync;
     bool hardware;     /* the 3D view drawn by the graphics card (gpu.h) */
     int textures;      /* ... textures sampled crisp (0), balanced (1) or smooth (2) */

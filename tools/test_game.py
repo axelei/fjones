@@ -241,8 +241,10 @@ def run_dosbox(args):
     with open(os.path.join(run, "RUN.BAT"), "w", newline="") as f:
         f.write("@ECHO OFF\r\nSET FJ_TEST=1\r\nFJONES -testlevels %d %d -res 0 -detail %d\r\nEXIT\r\n"
                 % (args.positions_dos, args.tics_dos, args.detail))
-    proc = subprocess.Popen([DOSBOX, "-fastlaunch", "-nopromptfolder", "-conf", DOSBOX_CONF,
-                             os.path.join(run, "RUN.BAT"), "-exit"],
+    # Silent and without a window: a test running in the background mustn't be seen or heard.
+    proc = subprocess.Popen([DOSBOX, "-silent", "-fastlaunch", "-nopromptfolder", "-conf", DOSBOX_CONF,
+                             "-set", "mixer nosound=true", os.path.join(run, "RUN.BAT"), "-exit"],
+                            env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"),
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     print("  DOSBox-X started (process %d), waiting for the log in %s" % (proc.pid, run))
     text = wait_for_log(os.path.join(run, "FJTEST.TXT"), args.timeout * 60,

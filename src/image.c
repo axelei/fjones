@@ -1,27 +1,29 @@
 #include "image.h"
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "pak.h"
+#include "zone.h"
 
 #define IMG_HEADER_SIZE (4 + 256 * 3)
 
-const char *image_load(const char *name, image *img)
+static const char *load(const char *name, image *img, bool zone)
 {
     uint32_t size;
-    uint8_t *data = pak_load(name, &size);
+    uint8_t *data = zone ? z_pak_load(name, &size) : pak_load(name, &size);
     if (!data)
-        return pak_error();
+        return pak_find(name) < 0 ? pak_error() : "out of memory";
 
     if (size < IMG_HEADER_SIZE) {
-        free(data);
+        z_free(data);
         return "image is damaged";
     }
     int width = data[0] | data[1] << 8;
     int height = data[2] | data[3] << 8;
     if (size != IMG_HEADER_SIZE + (uint32_t)width * (uint32_t)height) {
-        free(data);
+        z_free(data);
         return "image is damaged";
     }
 
@@ -36,8 +38,18 @@ const char *image_load(const char *name, image *img)
     return NULL;
 }
 
+const char *image_load(const char *name, image *img)
+{
+    return load(name, img, false);
+}
+
+const char *image_load_zone(const char *name, image *img)
+{
+    return load(name, img, true);
+}
+
 void image_free(image *img)
 {
-    free(img->data);
+    z_free(img->data); /* either kind */
     memset(img, 0, sizeof *img);
 }

@@ -111,6 +111,7 @@ typedef struct __OPL {
   uint8_t rhythm_mode;
 
   uint32_t eg_counter;
+  uint8_t half_rate; /* FJ: see OPL_setHalfRate */
 
   uint32_t pm_phase;
   uint32_t pm_dphase;
@@ -205,6 +206,9 @@ int16_t OPL_calc(OPL *opl);
  * Calulate stereo sample
  */
 void OPL_calcStereo(OPL *opl, int32_t out[2]);
+/* FJ: each sample calculated stands for two, so half as many are needed:
+   pitch, envelopes and LFOs keep their speed. */
+void OPL_setHalfRate(OPL *opl, uint8_t on);
 
 /** 
  *  Set channel mask 

@@ -1,0 +1,69 @@
+# What the PC speaker plays for each sound (DOS, without a sound card): the
+# speaker plays one thing at a time, so only the sounds worth hearing have a
+# line, and the lines are short.
+#
+#   name: step step ...
+#
+# The name is the sound's (data/sounds/name.wav). A step is
+#   440:50       a tone of 440 Hz for 50 ms
+#   880-220:100  a slide from 880 to 220 Hz
+#   0:30         a rest
+#   ~100-900:60  noise: any pitch between 100 and 900 Hz, changing 256 times
+#                a second
+
+# Weapons
+pistol:          ~300-1400:30 ~100-600:40
+smg:             ~400-1600:25 ~150-700:20
+shotgun:         ~200-1800:50 ~80-700:70 ~50-300:60
+shotgun_pump:    ~900-1200:25 0:60 ~600-900:30
+plasma:          1800-500:90
+plasma_hit:      ~900-2500:40
+glauncher:       220-90:90 ~80-250:40
+knife_swing:     700-1500:50
+knife_hit:       ~100-400:40
+cop_shot:        ~500-1800:25 ~200-800:45
+
+# Explosions and things breaking
+barrel_explode:  ~200-1200:60 ~80-600:120 ~40-250:150
+grenade_explode: ~300-1400:50 ~60-500:110 ~30-200:130
+wall_break:      ~100-900:90 0:20 ~60-400:110
+break_glass:     ~2000-5000:60 0:15 ~2500-4500:60
+break_wood:      ~200-700:50 0:20 ~150-500:50
+break_metal:     1200:25 ~800-2200:50 1100:40
+
+# The player
+player_pain:     400-220:110
+player_death:    500-300:150 0:30 340-180:180 0:30 220-60:350
+
+# Monsters seeing the player
+zombie_sight:    140-220:120 200-90:180
+cop_sight:       600:70 0:30 600:70
+dog_sight:       300-700:50 0:40 300-800:60
+gazer_sight:     500-900:80 900-500:80 500-900:80
+cyborg_sight:    200:60 400:60 200:60 400:60
+beast_sight:     90-260:200 ~60-200:80
+demon_sight:     300-80:250 0:40 200-50:300
+goblin_sight:    700-1100:60 500-900:60
+
+# Monsters attacking
+zombie_attack:   180-120:90
+dog_attack:      ~150-500:50 400-250:50
+gazer_attack:    1000-2000:80
+demon_attack:    150-500:100 ~80-300:80
+beast_claw:      ~200-900:60
+beast_spit:      300-900:50 ~300-700:40
+goblin_throw:    600-1300:70
+
+# Keys, weapons, secrets
+key_pickup:      660:60 880:60 1320:90
+weapon_pickup:   330:50 440:50 660:80
+secret:          660:80 830:80 990:80 1320:80 0:30 990:60 1320:160
+
+# Doors and switches
+locked:          160:80 0:40 130:120
+door_open:       110-260:160
+door_close:      260-110:130 ~60-150:40
+switch:          1000:20 0:20 700:30
+button:          900:25 1200:30
+exit_switch:     520:80 660:80 780:80 1040:200
+teleport:        200-1600:120 1600-400:80 400-2000:100

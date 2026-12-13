@@ -23,11 +23,18 @@
 #include <emscripten.h>
 #endif
 #ifdef __PSP__
+#include <pspdisplay.h>
+#include <pspge.h>
 #include <pspkernel.h>
 /* The default heap is a few dozen KB: ask for all the memory there is (what
    is left after the system's share), and a stack for the renderer. */
 PSP_HEAP_SIZE_KB(-1);
 PSP_MAIN_THREAD_STACK_SIZE_KB(512);
+#endif
+#ifdef __vita__
+/* Room for the SoundFont's samples beside the game, whatever the C library
+   would give by itself. */
+unsigned int _newlib_heap_size_user = 192 * 1024 * 1024;
 #endif
 #ifdef __3DS__
 #include <sys/stat.h>
@@ -46,6 +53,9 @@ static int tex_w, tex_h;
 static SDL_Texture *scaled_tex;  /* integer upscale of screen_tex, linear */
 static int scaled_w, scaled_h;
 static int resolution = RES_320X200;
+#ifdef __PSP__
+static bool psp_vsync = true;
+#endif
 
 static uint32_t key_opaque;       /* the colour the 3D view's key index has outside the view */
 static uint32_t lut[256];        /* palette as XRGB8888 */
@@ -137,6 +147,15 @@ static void init_keymap(void)
 #endif
 }
 
+/* A browser reports the mouse in the page's pixels, after the system has
+   scaled it: much less than the counts other systems give for the same
+   movement of the hand. */
+#ifdef __EMSCRIPTEN__
+#define MOUSE_SCALE 2.5f
+#else
+#define MOUSE_SCALE 1.0f
+#endif
+
 static bool mouse_captured;
 static float mouse_dx, mouse_dy; /* gathered since plat_mouse last took it */
 static unsigned mouse_held, mouse_clicked;
@@ -203,7 +222,12 @@ static const touch_button menu_buttons[] = {
     { 0.88f, 0.68f, 0.13f, PAD_A, IC_OK },     { 0.72f, 0.86f, 0.09f, PAD_B, IC_BACK },
 };
 #define STICK_RADIUS 0.17f /* of the height: how far the thumb goes */
-#define LOOK_SPEED   0.45f /* mouse pixels for a pixel of dragging */
+/* Mouse pixels for a pixel of dragging. */
+#ifdef __ANDROID__
+#define LOOK_SPEED   1.1f /* half a phone's screen is then most of a half turn */
+#else
+#define LOOK_SPEED   0.45f
+#endif
 #define MAX_FINGERS  6
 
 static struct {
@@ -782,6 +806,12 @@ bool plat_init(const char *title)
 #else
     const SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
+#ifdef __PSP__
+    /* No renderer: plat_present writes the screen itself. */
+    window = SDL_CreateWindow(title, win_w, win_h, 0);
+    sceDisplaySetMode(0, win_w, win_h);
+    const bool made = window != NULL;
+#else
 #ifdef FJ_GPU
     if (want_gpu) {
         window = SDL_CreateWindow(title, win_w, win_h, win_flags);
@@ -797,13 +827,17 @@ bool plat_init(const char *title)
         }
     }
 #endif
-    if (!window && !SDL_CreateWindowAndRenderer(title, win_w, win_h, win_flags, &window, &renderer)) {
+    const bool made =
+        window || SDL_CreateWindowAndRenderer(title, win_w, win_h, win_flags, &window, &renderer);
+#endif
+    if (!made) {
         SDL_Log("Could not create window: %s", SDL_GetError());
         SDL_Quit();
         return false;
     }
     SDL_SetWindowMinimumSize(window, SCREEN_W, ASPECT_H);
-    SDL_SetRenderVSync(renderer, 1);
+    if (renderer)
+        SDL_SetRenderVSync(renderer, 1);
     /* Without it the game just has no gamepad. Pads already plugged in
        arrive as events. */
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
@@ -873,6 +907,13 @@ bool plat_res_needs_confirm(void)
 
 void plat_screen_size(int *w, int *h)
 {
+#ifdef __PSP__
+    if (resolution == RES_ADAPTIVE) { /* its screen: there is no renderer to ask */
+        *w = 480;
+        *h = 272;
+        return;
+    }
+#endif
     if (resolution != RES_ADAPTIVE || !renderer) {
         plat_res_size(resolution, w, h);
         return;
@@ -889,6 +930,9 @@ void plat_set_vsync(bool on)
 {
 #ifdef __EMSCRIPTEN__
     on = true; /* a browser draws with the screen, whatever the setting */
+#endif
+#ifdef __PSP__
+    psp_vsync = on;
 #endif
     if (renderer)
         SDL_SetRenderVSync(renderer, on ? 1 : 0);
@@ -1223,8 +1267,8 @@ void plat_poll(void)
             break;
         case SDL_EVENT_MOUSE_MOTION:
             if (mouse_captured) {
-                mouse_dx += ev.motion.xrel;
-                mouse_dy += ev.motion.yrel;
+                mouse_dx += ev.motion.xrel * MOUSE_SCALE;
+                mouse_dy += ev.motion.yrel * MOUSE_SCALE;
             }
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -1269,14 +1313,65 @@ bool plat_key_down(int key)
 
 void plat_set_palette(const gfx_color palette[256])
 {
-    for (int i = 0; i < 256; i++)
+    for (int i = 0; i < 256; i++) {
+#ifdef __PSP__ /* red in the low byte there */
+        lut[i] = 0xFF000000u | ((uint32_t)palette[i].b << 16) |
+                 ((uint32_t)palette[i].g << 8) | palette[i].r;
+#else
         lut[i] = 0xFF000000u | ((uint32_t)palette[i].r << 16) |
                  ((uint32_t)palette[i].g << 8) | palette[i].b;
+#endif
+    }
     key_opaque = lut[GPU_KEY_COLOR];
     if (using_gpu)
         lut[GPU_KEY_COLOR] = 0; /* the 3D view shows through where nothing was drawn over it */
 }
 
+#ifdef __PSP__
+/* The frame goes straight into video memory, in two pages shown in turn:
+   SDL's renderer left the screen black. */
+#define PSP_W      480
+#define PSP_H      272
+#define PSP_STRIDE 512
+void plat_present(const uint8_t *framebuffer, int w, int h)
+{
+    static int page, drawn_w[2], drawn_h[2];
+    /* 4:3 for tall pixels, and shrunk if it doesn't fit. */
+    int dw = w, dh = w * 5 == h * 8 ? w * 3 / 4 : h;
+    if (dw > PSP_W) {
+        dh = dh * PSP_W / dw;
+        dw = PSP_W;
+    }
+    if (dh > PSP_H) {
+        dw = dw * PSP_H / dh;
+        dh = PSP_H;
+    }
+    page ^= 1;
+    /* Past the caches, so nothing has to be written back. */
+    uint32_t *out = (uint32_t *)(0x40000000u | (uintptr_t)sceGeEdramGetAddr()) +
+                    page * PSP_STRIDE * PSP_H;
+    if (drawn_w[page] != dw || drawn_h[page] != dh) { /* black around it */
+        for (int i = 0; i < PSP_STRIDE * PSP_H; i++)
+            out[i] = 0;
+        drawn_w[page] = dw;
+        drawn_h[page] = dh;
+    }
+    uint32_t *row = out + (PSP_H - dh) / 2 * PSP_STRIDE + (PSP_W - dw) / 2;
+    for (int y = 0; y < dh; y++, row += PSP_STRIDE) {
+        const uint8_t *src = framebuffer + y * h / dh * w;
+        if (dw == w)
+            for (int x = 0; x < dw; x++)
+                row[x] = lut[src[x]];
+        else
+            for (int x = 0; x < dw; x++)
+                row[x] = lut[src[x * w / dw]];
+    }
+    sceDisplaySetFrameBuf(out, PSP_STRIDE, PSP_DISPLAY_PIXEL_FORMAT_8888,
+                          PSP_DISPLAY_SETBUF_NEXTFRAME);
+    if (psp_vsync)
+        sceDisplayWaitVblankStart();
+}
+#else
 /* (Re)creates the framebuffer's texture for a w x h screen. */
 static bool ensure_screen_tex(int w, int h)
 {
@@ -1406,6 +1501,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
 #endif
     SDL_RenderPresent(renderer);
 }
+#endif
 
 uint32_t plat_ticks_ms(void)
 {
