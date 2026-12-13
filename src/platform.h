@@ -237,6 +237,10 @@ typedef struct {
 /* Looks for the devices: writes up to max of them, the best first, and
    returns how many there are. */
 int plat_sound_detect(plat_sound_caps_t *list, int max);
+/* The SDL backend's own: false where no audio may be opened at all. */
+bool sdl_audio_usable(void);
+/* And what it does after each device or stream it opens. */
+void sdl_audio_opened(void);
 bool plat_sound_open(int id, int rate, bool stereo);
 void plat_sound_close(void);
 /* For a device that mixes by itself, while it is open. Samples are unsigned

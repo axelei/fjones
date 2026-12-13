@@ -12,6 +12,33 @@
 static SDL_AudioStream *stream;
 static sound_format_t format;
 
+#ifdef __3DS__
+#include <3ds/types.h>
+#include <3ds/ndsp/ndsp.h>
+#include <3ds/services/apt.h>
+#endif
+
+bool sdl_audio_usable(void)
+{
+#ifdef __3DS__
+    /* The DSP needs its firmware dumped to sdmc:/3ds/dspfirm.cdc. Without it
+       SDL must not even try: its driver closes what never opened, and from
+       then on the next open claims to work, gives silence and hangs when
+       closed, on exit. */
+    static int usable = -1;
+    if (usable < 0) {
+        usable = ndspInit() >= 0;
+        if (usable)
+            ndspExit();
+        else
+            SDL_Log("No sound: no DSP firmware (sdmc:/3ds/dspfirm.cdc)");
+    }
+    return usable;
+#else
+    return true;
+#endif
+}
+
 static void SDLCALL callback(void *userdata, SDL_AudioStream *s, int additional, int total)
 {
     (void)userdata;
@@ -28,9 +55,19 @@ static void SDLCALL callback(void *userdata, SDL_AudioStream *s, int additional,
     }
 }
 
+void sdl_audio_opened(void)
+{
+#ifdef __3DS__
+    /* On a New 3DS SDL runs its audio thread on the second core, and asks
+       for 30% of it. The FM chip alone takes more than that: everything
+       came out at half speed. 80% is the most an application may have. */
+    APT_SetAppCpuTimeLimit(80);
+#endif
+}
+
 int plat_sound_detect(plat_sound_caps_t *list, int max)
 {
-    if (max < 1 || !SDL_InitSubSystem(SDL_INIT_AUDIO))
+    if (max < 1 || !sdl_audio_usable() || !SDL_InitSubSystem(SDL_INIT_AUDIO))
         return 0;
     int count = 0;
     SDL_AudioDeviceID *devs = SDL_GetAudioPlaybackDevices(&count);
@@ -58,6 +95,7 @@ bool plat_sound_open(int id, int rate, bool stereo)
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
         return false;
     }
+    sdl_audio_opened();
     SDL_ResumeAudioStreamDevice(stream);
     return true;
 }

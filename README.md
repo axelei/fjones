@@ -43,6 +43,10 @@ the game:
 | Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/`, start from the Homebrew Launcher |
 | Nintendo 3DS, installable | `fjones-<ver>-3ds-cia.zip` | install `fjones.cia` with FBI; it appears on the HOME menu |
 
+On the 3DS, **sound needs the console's DSP firmware** in `sdmc:/3ds/dspfirm.cdc`: without
+it the game runs silent. To make it, open the Rosalina menu (L + Down + Select), choose
+*Miscellaneous options* and then *Dump DSP firmware*.
+
 The web version is `fjones-<ver>-web.zip` (serve its files from any web server), and
 it is also put online as a page, see [Releases](#releases); see [Building](#building). The Android, Vita, PSP and 3DS
 ports, and macOS and FreeBSD, have not all been run on real hardware: see
@@ -342,7 +346,9 @@ AUTO takes the first one found, in this order:
   bank only uses what the OPL2 has, so nothing is lost, and emu8950 is far
   lighter than an exact OPL3 emulation. They need no sample bank (a few KB of instruments instead of the 6 MB
   SoundFont) and little processor, which makes them the music for
-  handhelds; the sound is the AdLib one.
+  handhelds; the sound is the AdLib one. On the older 3DS
+  models the emulated chips calculate only every other sample (half rate, a local
+  change to emu8950): the same pitch and timing for much less work.
 - **MPU-401**: MIDI to an external or daughterboard synth (Sound Canvas,
   Wave Blaster, ...) in UART mode.
 - **MT-32** (DOS): a Roland MT-32 or CM-32L behind the MPU-401. It isn't

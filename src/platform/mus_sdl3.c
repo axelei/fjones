@@ -23,6 +23,11 @@
 #include "platform.h"
 #include "third_party/emu8950.h"
 
+#ifdef __3DS__
+#include <3ds/types.h>
+#include <3ds/services/apt.h>
+#endif
+
 #define TSF_IMPLEMENTATION
 #include "third_party/tsf.h"
 
@@ -88,6 +93,7 @@ static bool open_soundfont(void)
         return false;
     }
     frac_us = 0;
+    sdl_audio_opened();
     SDL_ResumeAudioStreamDevice(stream);
     return true;
 }
@@ -134,6 +140,40 @@ static OPL *emu[2]; /* the second is the OPL3's upper nine voices */
 static bool fm_stereo;
 static SDL_AudioStream *fm_stream;
 static uint64_t fm_frac_us;
+/* A slow machine: the chips only calculate every other sample, and the one
+   between is the mean of its neighbours. The stream stays at OPL_RATE, so
+   that SDL has no resampling to do. */
+static bool fm_half;
+static int32_t fm_last[2];
+
+/* The older 3DS models: at 268 MHz, with the music on the game's own core. */
+static bool slow_machine(void)
+{
+#ifdef __3DS__
+    bool new3ds = false;
+    APT_CheckNew3DS(&new3ds);
+    return !new3ds;
+#else
+    return false;
+#endif
+}
+
+/* The next sample of the chips, into s[0] (left) and s[1]. */
+static void fm_sample(int32_t s[2])
+{
+    int32_t b[2];
+    if (fm_half && !fm_stereo) {
+        /* One chip and one side: no panning to work out. */
+        s[0] = s[1] = OPL_calc(emu[0]);
+        return;
+    }
+    OPL_calcStereo(emu[0], s);
+    if (fm_stereo) {
+        OPL_calcStereo(emu[1], b);
+        s[0] += b[0];
+        s[1] += b[1];
+    }
+}
 
 static void fm_write(unsigned reg, uint8_t val)
 {
@@ -165,17 +205,21 @@ static void SDLCALL fm_callback(void *userdata, SDL_AudioStream *s, int addition
         music_advance((uint32_t)(fm_frac_us / OPL_RATE));
         fm_frac_us %= OPL_RATE;
         for (int i = 0; i < n; i++) {
-            int32_t a[2], b[2];
-            OPL_calcStereo(emu[0], a);
-            if (fm_stereo) {
-                OPL_calcStereo(emu[1], b);
-                a[0] += b[0];
-                a[1] += b[1];
-            }
+            int32_t a[2];
+            fm_sample(a);
             a[0] *= OPL_GAIN(fm_stereo);
             a[1] *= OPL_GAIN(fm_stereo);
-            buf[2 * i] = (int16_t)(a[0] > 32767 ? 32767 : a[0] < -32768 ? -32768 : a[0]);
-            buf[2 * i + 1] = (int16_t)(a[1] > 32767 ? 32767 : a[1] < -32768 ? -32768 : a[1]);
+            for (int c = 0; c < 2; c++)
+                a[c] = a[c] > 32767 ? 32767 : a[c] < -32768 ? -32768 : a[c];
+            if (fm_half && i + 1 < n) {
+                buf[2 * i] = (int16_t)((fm_last[0] + a[0]) / 2);
+                buf[2 * i + 1] = (int16_t)((fm_last[1] + a[1]) / 2);
+                i++;
+            }
+            buf[2 * i] = (int16_t)a[0];
+            buf[2 * i + 1] = (int16_t)a[1];
+            fm_last[0] = a[0];
+            fm_last[1] = a[1];
         }
         SDL_PutAudioStreamData(s, buf, n * 2 * (int)sizeof buf[0]);
         frames -= n;
@@ -198,6 +242,8 @@ static bool open_fm(bool stereo)
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
         return false;
     fm_stereo = stereo;
+    fm_half = slow_machine();
+    fm_last[0] = fm_last[1] = 0;
     for (int i = 0; i < (stereo ? 2 : 1); i++) {
         emu[i] = OPL_new(OPL_CLOCK, OPL_RATE);
         if (!emu[i]) {
@@ -207,6 +253,7 @@ static bool open_fm(bool stereo)
         }
         OPL_setChipType(emu[i], 2); /* YM3812, the OPL2 */
         OPL_reset(emu[i]);
+        OPL_setHalfRate(emu[i], fm_half);
     }
     opl_synth_start(stereo, fm_write);
     SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, OPL_RATE };
@@ -217,6 +264,7 @@ static bool open_fm(bool stereo)
         return false;
     }
     fm_frac_us = 0;
+    sdl_audio_opened();
     SDL_ResumeAudioStreamDevice(fm_stream);
     return true;
 }
@@ -292,6 +340,8 @@ bool plat_music_available(int d)
     if (d == MUS_MIDI)
         return midiOutGetNumDevs() > 0;
 #endif
+    if (!sdl_audio_usable())
+        return false;
     if (d == MUS_OPL3 || d == MUS_OPL2)
         return opl_synth_load();
     if (d == MUS_SOUNDFONT) {
