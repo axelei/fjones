@@ -177,9 +177,9 @@ else()
     include(SDL3)
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_SDL3)
     target_link_libraries(fjones PRIVATE SDL3::SDL3)
-    # The hardware renderer (SDL_GPU: Vulkan, Metal), for the desktop builds;
-    # the others have no use for it. Shaders: shaders/, built by tools/build_shaders.py.
-    if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT PSP AND NOT VITA AND NOT FJ_3DS)
+    # The hardware renderer (SDL_GPU: Vulkan, Metal), for the desktop and Android
+    # builds. Shaders: shaders/, built by tools/build_shaders.py.
+    if(NOT EMSCRIPTEN AND NOT PSP AND NOT VITA AND NOT FJ_3DS)
         target_sources(fjones PRIVATE src/platform/gpu.c)
         target_compile_definitions(fjones PRIVATE FJ_GPU)
         # The compiled shaders are committed: say so if the sources have changed since.
@@ -264,6 +264,17 @@ else()
         include(Web)
         fj_web(fjones)
     endif()
+    # The consoles' own hardware renderer (see src/platform/hw.h).
+    if(PSP)
+        target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_psp.c)
+        target_compile_definitions(fjones PRIVATE FJ_HW)
+    elseif(FJ_3DS)
+        target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_3ds.c)
+        target_compile_definitions(fjones PRIVATE FJ_HW)
+    elseif(VITA)
+        target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_vita.c)
+        target_compile_definitions(fjones PRIVATE FJ_HW)
+    endif()
     if(PSP)
         include(PSP)
         fj_psp(fjones)
@@ -274,6 +285,7 @@ else()
         fj_vita(fjones)
     endif()
     if(FJ_3DS)
+        enable_language(ASM) # for the built-in shader
         include(N3DS)
         fj_3ds(fjones)
     endif()

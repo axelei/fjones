@@ -38,6 +38,7 @@ void gfx_key_begin(int rows, uint8_t key);
 void gfx_key_end(void); /* the hardware renderer is off: back to plain remapping */
 extern uint8_t *gfx_dim_plane;
 extern uint8_t gfx_key;
+extern bool gfx_dimmed; /* this frame has a dimmed box over the view */
 extern int gfx_tint_red;
 
 /* Sets the screen size (at least SCREEN_W x SCREEN_H). False if out of

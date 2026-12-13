@@ -108,7 +108,10 @@ void main()
         discard;
 
     // The software tables: map = (15 - light / 16) * 4 - 1280 / distance, 0 (bright) to 31.
-    float step16 = floor(v_light / 16.0);
+    // v_light is the same all over a surface and usually a multiple of 16, but it arrives
+    // interpolated, a hair off in either direction: rounded first, or one triangle of a wall
+    // would come out a step darker than the other.
+    float step16 = floor(floor(v_light + 0.5) / 16.0);
     float map = clamp((15.0 - step16) * 4.0 - 1280.0 / max(v_depth, 1.0), 0.0, 31.0);
     vec3 lit = vec3(1.0 - map / 32.0);
     if (v_light < 0.0)

@@ -625,11 +625,11 @@ the FPU (320x200 and the linear framebuffer modes).
 
 ### Hardware rendering
 
-The desktop builds (Windows, Linux, macOS; not DOS, the web, Android or the
-consoles) can draw the 3D view with the graphics card through SDL_GPU, which
-is Vulkan on Windows and Linux and Metal on macOS. Turn it on in
-OPTIONS, VIDEO SETUP, RENDERER (it switches at once; the setting is saved),
-with TEXTURES (crisp, as the software renderer looks; balanced, which keeps the square
+The desktop and Android builds (not DOS or the web) draw the 3D view with the
+graphics card through SDL_GPU, which is Vulkan on Windows, Linux and Android and
+Metal on macOS. It is on by default; turn it off in OPTIONS,
+VIDEO SETUP, RENDERER (it switches at once; the setting is saved). There you
+also find, for the desktop, TEXTURES (crisp, as the software renderer looks; balanced, which keeps the square
 pixels but softens their edges so they do not shimmer; or smooth), MIPMAPS
 (smaller sizes of the textures at a distance, made when the level loads, not
 kept in DATA.PAK, which is the same as the DOS one; with them on, surfaces seen
@@ -639,6 +639,14 @@ ANTI-ALIASING (4 samples a pixel, if the card can) and MOTION BLUR (off by defau
 along quick turns of the view). Floors that hurt (lava, sludge) also shimmer, as part of EFFECTS. `-gpu` and `-gpusmooth`
 start the game with it on. If the machine has no usable GPU the ordinary
 renderer stays.
+The PSP, PS Vita and 3DS builds have a plainer renderer of their own
+(`src/platform/hw_scene.c` with `hw_psp.c`, `hw_vita.c` and `hw_3ds.c`), also
+on by default: the same walls, floors, sky, sprites, decals, marks and
+weather, lit with the software renderer's distance fade, but no moving lights,
+mipmaps, shimmer, effects, anti-aliasing or motion blur. It has only been run
+in emulators (PPSSPP, Vita3K and Azahar); if it misbehaves on a real machine,
+choose the software renderer in the same menu.
+
 The status bar, menus, fonts, automap and the weapon are still drawn in
 software and laid over the 3D view, so everything in the game looks as it
 does, and the DOS build is untouched.

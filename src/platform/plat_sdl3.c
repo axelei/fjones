@@ -18,6 +18,7 @@
 #ifdef FJ_GPU
 #include "gpu.h"
 #endif
+#include "hw.h"
 #include "render.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -53,8 +54,8 @@ static int tex_w, tex_h;
 static SDL_Texture *scaled_tex;  /* integer upscale of screen_tex, linear */
 static int scaled_w, scaled_h;
 static int resolution = RES_320X200;
-#ifdef __PSP__
-static bool psp_vsync = true;
+#if defined(__PSP__) || defined(__vita__)
+static bool console_vsync = true;
 #endif
 
 static uint32_t key_opaque;       /* the colour the 3D view's key index has outside the view */
@@ -709,6 +710,25 @@ bool plat_gpu_available(void)
     return window != NULL;
 }
 
+#ifdef __ANDROID__
+/* Android will not give Vulkan a surface that OpenGL ES has drawn to (SDL's
+   ordinary renderer), so the hardware renderer gets a new window. */
+static bool new_window(void)
+{
+    char title[128];
+    SDL_strlcpy(title, SDL_GetWindowTitle(window), sizeof title);
+    const SDL_WindowFlags flags = SDL_GetWindowFlags(window) &
+        (SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS);
+    int w, h;
+    SDL_GetWindowSize(window, &w, &h);
+    SDL_DestroyWindow(window);
+    window = SDL_CreateWindow(title, w, h, flags);
+    if (!window)
+        SDL_Log("Could not create window: %s", SDL_GetError());
+    return window != NULL;
+}
+#endif
+
 bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
 {
     if (!window)
@@ -736,6 +756,10 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
         SDL_DestroyRenderer(renderer);
     }
     renderer = NULL;
+#ifdef __ANDROID__
+    if (on && (SDL_GetWindowFlags(window) & SDL_WINDOW_OPENGL) && !new_window())
+        return false;
+#endif
     if (on) {
         if (gpu_init(window, &renderer)) {
             gpu_start_hooks();
@@ -753,6 +777,61 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
         return false;
     }
     SDL_SetRenderVSync(renderer, 1);
+    return using_gpu;
+}
+#elif defined(FJ_HW)
+/* A console's own hardware renderer (hw.h): on or off, nothing to tune. */
+void plat_gpu_motion_blur(bool on)
+{
+    (void)on;
+}
+
+bool plat_gpu_available(void)
+{
+    return window != NULL;
+}
+
+bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
+{
+    (void)texmode;
+    (void)mipmaps;
+    (void)effects;
+    (void)antialias;
+#ifdef __vita__
+    /* There is one graphics context: SDL's renderer goes while ours is on. */
+    if (on == using_gpu)
+        return using_gpu;
+    if (on) {
+        if (screen_tex)
+            SDL_DestroyTexture(screen_tex);
+        if (scaled_tex)
+            SDL_DestroyTexture(scaled_tex);
+        scaled_tex = screen_tex = NULL;
+        SDL_free(pixels);
+        pixels = NULL;
+        tex_w = tex_h = scaled_w = scaled_h = 0;
+        SDL_DestroyRenderer(renderer);
+        renderer = NULL;
+        using_gpu = hw_start();
+    } else {
+        hw_stop();
+        using_gpu = false;
+    }
+    if (!using_gpu) {
+        renderer = SDL_CreateRenderer(window, NULL);
+        if (renderer)
+            SDL_SetRenderVSync(renderer, console_vsync ? 1 : 0);
+        else
+            SDL_Log("Could not make a renderer: %s", SDL_GetError());
+    }
+#else
+    if (on)
+        using_gpu = hw_start();
+    else {
+        hw_stop();
+        using_gpu = false;
+    }
+#endif
     return using_gpu;
 }
 #else
@@ -780,6 +859,15 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
 bool plat_gpu_active(void)
 {
     return using_gpu;
+}
+
+bool plat_gpu_has_options(void)
+{
+#ifdef FJ_GPU
+    return true;
+#else
+    return false;
+#endif
 }
 
 bool plat_init(const char *title)
@@ -810,6 +898,7 @@ bool plat_init(const char *title)
     /* No renderer: plat_present writes the screen itself. */
     window = SDL_CreateWindow(title, win_w, win_h, 0);
     sceDisplaySetMode(0, win_w, win_h);
+    psp_screen_init();
     const bool made = window != NULL;
 #else
 #ifdef FJ_GPU
@@ -907,10 +996,15 @@ bool plat_res_needs_confirm(void)
 
 void plat_screen_size(int *w, int *h)
 {
+#if defined(__PSP__) || defined(__vita__)
+    if (resolution == RES_ADAPTIVE && !renderer) { /* its screen: there is no renderer to ask */
 #ifdef __PSP__
-    if (resolution == RES_ADAPTIVE) { /* its screen: there is no renderer to ask */
         *w = 480;
         *h = 272;
+#else
+        *w = 960;
+        *h = 544;
+#endif
         return;
     }
 #endif
@@ -931,8 +1025,8 @@ void plat_set_vsync(bool on)
 #ifdef __EMSCRIPTEN__
     on = true; /* a browser draws with the screen, whatever the setting */
 #endif
-#ifdef __PSP__
-    psp_vsync = on;
+#if defined(__PSP__) || defined(__vita__)
+    console_vsync = on;
 #endif
     if (renderer)
         SDL_SetRenderVSync(renderer, on ? 1 : 0);
@@ -968,6 +1062,12 @@ void plat_shutdown(void)
         renderer = NULL;
         using_gpu = false;
     }
+#endif
+#ifdef FJ_HW
+    hw_stop();
+#endif
+#ifdef __PSP__
+    psp_screen_close();
 #endif
     if (renderer) SDL_DestroyRenderer(renderer);
     if (window) SDL_DestroyWindow(window);
@@ -1323,53 +1423,19 @@ void plat_set_palette(const gfx_color palette[256])
 #endif
     }
     key_opaque = lut[GPU_KEY_COLOR];
+#ifdef FJ_GPU
     if (using_gpu)
         lut[GPU_KEY_COLOR] = 0; /* the 3D view shows through where nothing was drawn over it */
+#endif
 }
 
 #ifdef __PSP__
-/* The frame goes straight into video memory, in two pages shown in turn:
-   SDL's renderer left the screen black. */
-#define PSP_W      480
-#define PSP_H      272
-#define PSP_STRIDE 512
+/* SDL's renderer left the screen black: the frame is drawn with the graphics
+   chip here (hw_psp.c), which also draws the hardware renderer's 3D view. */
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
-    static int page, drawn_w[2], drawn_h[2];
-    /* 4:3 for tall pixels, and shrunk if it doesn't fit. */
-    int dw = w, dh = w * 5 == h * 8 ? w * 3 / 4 : h;
-    if (dw > PSP_W) {
-        dh = dh * PSP_W / dw;
-        dw = PSP_W;
-    }
-    if (dh > PSP_H) {
-        dw = dw * PSP_H / dh;
-        dh = PSP_H;
-    }
-    page ^= 1;
-    /* Past the caches, so nothing has to be written back. */
-    uint32_t *out = (uint32_t *)(0x40000000u | (uintptr_t)sceGeEdramGetAddr()) +
-                    page * PSP_STRIDE * PSP_H;
-    if (drawn_w[page] != dw || drawn_h[page] != dh) { /* black around it */
-        for (int i = 0; i < PSP_STRIDE * PSP_H; i++)
-            out[i] = 0;
-        drawn_w[page] = dw;
-        drawn_h[page] = dh;
-    }
-    uint32_t *row = out + (PSP_H - dh) / 2 * PSP_STRIDE + (PSP_W - dw) / 2;
-    for (int y = 0; y < dh; y++, row += PSP_STRIDE) {
-        const uint8_t *src = framebuffer + y * h / dh * w;
-        if (dw == w)
-            for (int x = 0; x < dw; x++)
-                row[x] = lut[src[x]];
-        else
-            for (int x = 0; x < dw; x++)
-                row[x] = lut[src[x * w / dw]];
-    }
-    sceDisplaySetFrameBuf(out, PSP_STRIDE, PSP_DISPLAY_PIXEL_FORMAT_8888,
-                          PSP_DISPLAY_SETBUF_NEXTFRAME);
-    if (psp_vsync)
-        sceDisplayWaitVblankStart();
+    int view_rows = using_gpu ? (r_view_h < h ? r_view_h : h) : 0;
+    psp_present(framebuffer, w, h, lut, view_rows, using_gpu && gfx_dimmed ? gfx_dim_plane : NULL, GPU_KEY_COLOR, console_vsync);
 }
 #else
 /* (Re)creates the framebuffer's texture for a w x h screen. */
@@ -1417,6 +1483,20 @@ static bool ensure_scaled_tex(int w, int h)
 
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
+#if defined(__3DS__) && defined(FJ_HW)
+    if (using_gpu) { /* the graphics chip draws the whole top screen */
+        n3ds_present(framebuffer, w, h, lut, r_view_h < h ? r_view_h : h, gfx_dimmed ? gfx_dim_plane : NULL,
+                     GPU_KEY_COLOR);
+        return;
+    }
+#endif
+#if defined(__vita__) && defined(FJ_HW)
+    if (using_gpu) { /* there is no renderer then */
+        vita_present(framebuffer, w, h, lut, r_view_h < h ? r_view_h : h, gfx_dimmed ? gfx_dim_plane : NULL,
+                     GPU_KEY_COLOR, console_vsync);
+        return;
+    }
+#endif
     if (!ensure_screen_tex(w, h))
         return;
     for (int i = 0; i < w * h; i++)

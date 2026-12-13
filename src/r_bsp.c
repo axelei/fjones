@@ -10,6 +10,8 @@
 
 drawseg_t drawsegs[MAXDRAWSEGS], *ds_p;
 seg_t *curline;
+void (*r_hw_subsector)(int num);
+void (*r_hw_seg)(const seg_t *seg);
 sector_t *frontsector, *backsector;
 
 /* Column ranges fully occluded by solid walls, sorted, with sentinels. */
@@ -237,6 +239,13 @@ static void render_subsector(int num)
 {
     subsector_t *sub = &subsectors[num];
     frontsector = sub->sector;
+
+    if (r_hw_subsector) {
+        r_hw_subsector(num);
+        for (int i = 0; i < sub->numlines; i++)
+            add_line(&segs[sub->firstline + i]);
+        return;
+    }
 
     floorplane = frontsector->floorheight < viewz
                ? r_find_plane(frontsector->floorheight, frontsector->floorpic,

@@ -437,7 +437,7 @@ static void video_page(void)
     options[numoptions++] = OPT_FPS_CAP;
     if (plat_gpu_available()) {
         options[numoptions++] = OPT_RENDERER;
-        if (settings.hardware) {
+        if (settings.hardware && plat_gpu_has_options()) {
             options[numoptions++] = OPT_TEXTURES;
             options[numoptions++] = OPT_MIPMAPS;
             options[numoptions++] = OPT_EFFECTS;

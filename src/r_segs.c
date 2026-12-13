@@ -247,6 +247,11 @@ static void render_seg_loop(void)
 
 void r_store_wall_range(int start, int stop)
 {
+    if (r_hw_seg) { /* drawn elsewhere: it only wants to know */
+        r_hw_seg(curline);
+        return;
+    }
+
     if (ds_p == &drawsegs[MAXDRAWSEGS]) {
         r_overflow_segs++;
         return;

@@ -329,6 +329,22 @@ int r_fov_degrees(void)
     return fieldofview * 360 / FINEANGLES;
 }
 
+void r_walk_visible(void (*subsector)(int num), void (*seg)(const seg_t *seg))
+{
+    if (!view_ok)
+        return;
+    viewsin = finesine[viewangle >> ANGLETOFINESHIFT];
+    viewcos = finecosine[viewangle >> ANGLETOFINESHIFT];
+    validcount++;
+    r_clear_clip_segs();
+    r_clear_draw_segs();
+    r_hw_subsector = subsector;
+    r_hw_seg = seg;
+    r_render_bsp_node(level_root_node());
+    r_hw_subsector = NULL;
+    r_hw_seg = NULL;
+}
+
 void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
 {
     if (r_gpu_view) {

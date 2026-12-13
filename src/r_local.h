@@ -138,6 +138,11 @@ extern sector_t *frontsector, *backsector;
 void r_clear_clip_segs(void);
 void r_clear_draw_segs(void);
 void r_render_bsp_node(unsigned bspnum);
+/* For the consoles' hardware renderer: walks the BSP as for a frame, but only
+   says which subsectors and walls can be seen. */
+extern void (*r_hw_subsector)(int num);
+extern void (*r_hw_seg)(const seg_t *seg);
+void r_walk_visible(void (*subsector)(int num), void (*seg)(const seg_t *seg));
 bool r_bsp_resize(int w);
 
 /* r_segs.c */

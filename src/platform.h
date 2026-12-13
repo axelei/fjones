@@ -66,6 +66,8 @@ bool plat_gpu_active(void);
 int plat_gpu_mode(void);
 /* Can this build draw with the graphics card at all? */
 bool plat_gpu_available(void);
+/* Has it texture, mipmap, effect and anti-aliasing options (the desktop's)? */
+bool plat_gpu_has_options(void);
 /* Switches to the hardware renderer or back, now; returns whether the hardware one is in use
    afterwards (it is not if the machine can't). The other two only matter to it. */
 bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias);

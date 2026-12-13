@@ -484,6 +484,11 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
     return false;
 }
 
+bool plat_gpu_has_options(void)
+{
+    return false;
+}
+
 bool plat_gpu_active(void)
 {
     return false;

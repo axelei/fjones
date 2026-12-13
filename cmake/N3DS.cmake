@@ -6,7 +6,11 @@
 #   cmake --build build/3ds
 
 function(fj_3ds target)
-    target_link_libraries(${target} PRIVATE m)
+    target_link_libraries(${target} PRIVATE citro3d m)
+    # The hardware renderer's shader, built in.
+    ctr_add_shader_library(hw_shader "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/hw_3ds.v.pica")
+    dkp_add_embedded_binary_library(hw_shader_data hw_shader)
+    target_link_libraries(${target} PRIVATE hw_shader_data)
     ctr_generate_smdh(
         OUTPUT "${CMAKE_BINARY_DIR}/${target}.smdh"
         NAME "Frankie Jones 3D"

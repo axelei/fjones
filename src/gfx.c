@@ -16,6 +16,7 @@ gfx_color gfx_palette[256];
 gfx_color gfx_base_palette[256];
 uint8_t *gfx_dim_plane;
 uint8_t gfx_key;
+bool gfx_dimmed;
 static size_t dim_cap;
 
 void gfx_key_end(void)
@@ -34,6 +35,7 @@ void gfx_key_begin(int rows, uint8_t key)
         dim_cap = gfx_dim_plane ? n : 0;
     }
     gfx_key = key;
+    gfx_dimmed = false;
     if (gfx_dim_plane) {
         memset(gfx_dim_plane, 0, n);
         memset(gfx_framebuffer, key, n);
@@ -372,6 +374,7 @@ void gfx_remap_rect(int x, int y, int w, int h, const uint8_t *map)
         uint8_t *p = gfx_framebuffer + y0 * gfx_width;
         if (gfx_dim_plane && (size_t)(y0 + 1) * (size_t)gfx_width <= dim_cap) {
             uint8_t *d = gfx_dim_plane + y0 * gfx_width;
+            gfx_dimmed = true;
             for (int i = x0; i < x1; i++) {
                 if (p[i] == gfx_key)
                     d[i] = 1; /* over the 3D view: dimmed by the platform */

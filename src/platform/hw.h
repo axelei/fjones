@@ -1,0 +1,89 @@
+#ifndef FJ_HW_H
+#define FJ_HW_H
+
+/*
+ * The hardware renderer of the consoles (PSP, 3DS, Vita). hw_scene.c makes
+ * the triangles of the 3D view; a small backend for each machine (hw_psp.c,
+ * hw_3ds.c, hw_vita.c) draws them. It is plainer than the desktop's (gpu.c):
+ * walls, floors, sky, sprites, decals, marks and weather, lit by vertex.
+ * There are no moving lights, mipmaps or screen effects.
+ */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "gfx.h"
+
+/* In view space: x to the right, y up, z ahead. Colours are R, G, B, A from
+   the lowest byte, and multiply the texture. u and v are in textures: 1 is
+   once across. */
+typedef struct {
+    float u, v;
+    uint32_t color;
+    float x, y, z;
+} hw_vertex_t;
+
+/* The frame: the 3D view is the top view_h rows of a fb_w x fb_h picture.
+   What is seen lies within |x| <= z * tx and |y| <= z * ty. */
+typedef struct {
+    int fb_w, fb_h, view_h;
+    float tx, ty, znear, zfar;
+} hw_frame_t;
+
+typedef struct hw_tex hw_tex_t; /* each backend's own */
+
+/* --- what each backend provides ------------------------------------------------------ */
+
+#ifdef __vita__
+/* One colour a polygon, not one a corner: hw_scene.c cuts them finer. */
+extern const bool hwb_flat_light;
+#else
+#define hwb_flat_light false
+#endif
+
+extern const int hwb_max_tex; /* the widest or tallest texture it takes */
+bool hwb_init(void);
+void hwb_shutdown(void);
+/* A texture of w x h palette indices, row by row, both powers of two, at
+   least 8; index 0xFF is see-through. NULL if there is no memory for it. */
+hw_tex_t *hwb_tex_new(const uint8_t *pixels, int w, int h, const gfx_color pal[256], bool repeat);
+void hwb_tex_free(hw_tex_t *tex);
+void hwb_begin(const hw_frame_t *frame);
+/* count / 3 triangles. Blended ones don't hide what is behind them. */
+void hwb_draw(const hw_tex_t *tex, const hw_vertex_t *verts, int count, bool blend);
+void hwb_end(void);
+
+/* --- the shared side ----------------------------------------------------------------- */
+
+/* Starts it: makes the renderer's hooks point here. False if the backend can't. */
+bool hw_start(void);
+void hw_stop(void);
+bool hw_on(void);
+
+#ifdef __3DS__
+/* Ends the frame hwb_begin started (or makes one): the picture, with the
+   palette in lut (ARGB), over the 3D view, and shown on the top screen. As
+   psp_present below, but with its own waiting for the screen. */
+void n3ds_present(const uint8_t *framebuffer, int w, int h, const uint32_t lut[256], int view_rows,
+                  const uint8_t *dim, uint8_t key);
+#endif
+
+#ifdef __vita__
+/* As n3ds_present, on the Vita's screen. */
+void vita_present(const uint8_t *framebuffer, int w, int h, const uint32_t lut[256], int view_rows,
+                  const uint8_t *dim, uint8_t key, bool vsync);
+#endif
+
+#ifdef __PSP__
+/* The PSP's screen is drawn here too, hardware renderer or not (hw_psp.c). */
+void psp_screen_init(void);
+void psp_screen_close(void);
+/* The picture, with the palette in lut (red in the lowest byte), over what
+   is in the page: in its top view_rows rows the key colour is see-through
+   (and darkened where dim says), for the 3D view behind it. Then it is shown:
+   with vsync at the next screen refresh, waiting for it; without, at once. */
+void psp_present(const uint8_t *framebuffer, int w, int h, const uint32_t lut[256], int view_rows,
+                 const uint8_t *dim, uint8_t key, bool vsync);
+#endif
+
+#endif
