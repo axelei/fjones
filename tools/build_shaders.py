@@ -63,7 +63,7 @@ def main():
             spv = Path(tmp) / (src.name + ".spv")
             tool("glslangValidator", "-V", "--quiet", "-o", spv, src)
             tool("spirv-val", spv)
-            msl = tool("spirv-cross", "--msl", "--msl-version", "20000", spv)
+            msl = tool("spirv-cross", "--msl", "--msl-version", "20000", "--msl-decoration-binding", spv)
             # SDL_GPU's Metal backend calls the entry point "main0".
             out.append(c_array(f"{name}_spv", spv.read_bytes()))
             blob = msl.encode() + b"\0"
