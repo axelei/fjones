@@ -1252,7 +1252,7 @@ void p_use_lines(player_t *pl)
        some switches sit just inside a doorway. */
     double last = 0;
     sector_t *passed = NULL;
-    for (;;) {
+    for (int tries = 0; tries < 32; tries++) {
         line_t *best = NULL;
         double best_t = 2;
         lineiter_t li;
@@ -1266,7 +1266,7 @@ void p_use_lines(player_t *pl)
             double qx = ld->v1->x / 65536.0 - px, qy = ld->v1->y / 65536.0 - py;
             double t = (qx * ey - qy * ex) / den;
             double u = (qx * dy - qy * dx) / den;
-            if (t > last && t <= 1 && u >= 0 && u <= 1 && t < best_t) {
+            if (t > last + 0.0001 && t <= 1 && u >= 0 && u <= 1 && t < best_t) {
                 best_t = t;
                 best = ld;
             }
@@ -1309,7 +1309,7 @@ void p_use_lines(player_t *pl)
                 sound_start(mo, SFX_OOF); /* solid wall */
             break;
         }
-        last = best_t;
+        last = best_t + 0.0001;
     }
     if (passed)
         activate(pl, passed);
