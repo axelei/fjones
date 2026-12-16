@@ -611,6 +611,9 @@ static int ntrans, max_trans;
 
 static void thing(const r_sprite_inst_t *in)
 {
+    const float dx = fl(in->x) - eye_x, dy = fl(in->y) - eye_y;
+    if (!r_thing_in_view(dx * cos_a + dy * sin_a, dx * sin_a - dy * cos_a))
+        return;
     bool flip = (in->sprite & SPR_FLIP) != 0;
     const entry_t *e = sprite_entry(in->sprite & ~SPR_FLIP, in->translation, TEX_SPRITE);
     if (!e)

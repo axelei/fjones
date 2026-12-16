@@ -149,6 +149,9 @@ settings_t settings = {
 };
 static image comic; /* the page showing, only while it does */
 static char *comic_text;
+/* For tools/test_hardware.py: where the next 3D view drawn is to be saved,
+   without what is laid over it. Empty for none. */
+static char view_shot[300];
 static int screen_res = -1; /* the resolution set, once the screen is up */
 static bool screen_gpu;     /* ... and whether the card was drawing then */
 static int software_res = -1; /* to go back to, when the card needed another */
@@ -1609,6 +1612,29 @@ static void test_place(int i, angle_t angle)
     player.viewz = player.mo->z + 41 * FRACUNIT;
 }
 
+/* Could the player stand where test_place puts it for subsector i? Views from
+   inside a wall mean nothing, and each renderer fills them its own way. */
+static bool test_place_clear(int i)
+{
+    test_place(i, 0);
+    const sector_t *sec = subsectors[i].sector;
+    if (point_in_subsector(player.mo->x, player.mo->y) != &subsectors[i] ||
+        sec->ceilingheight - sec->floorheight < 48 * FRACUNIT)
+        return false;
+    const double x = player.mo->x / 65536.0, y = player.mo->y / 65536.0;
+    for (int k = 0; k < numlines; k++) {
+        const double x1 = lines[k].v1->x / 65536.0, y1 = lines[k].v1->y / 65536.0;
+        const double dx = lines[k].v2->x / 65536.0 - x1, dy = lines[k].v2->y / 65536.0 - y1;
+        const double len2 = dx * dx + dy * dy;
+        double t = len2 > 0 ? ((x - x1) * dx + (y - y1) * dy) / len2 : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const double ex = x1 + dx * t - x, ey = y1 + dy * t - y;
+        if (ex * ex + ey * ey < 20.0 * 20.0)
+            return false;
+    }
+    return true;
+}
+
 int game_test_levels(int res, int detail, int skill, int positions, int tics, const char *path)
 {
     if (res >= 0 && res < NUM_RES)
@@ -1659,9 +1685,15 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
         int frames = 0, bad_views = 0;
         for (int p = 0; p < positions && numsubsectors > 0; p++) {
             int i = (int)((long long)p * numsubsectors / positions);
+            if (getenv("FJ_SHOTS")) /* comparing pictures: the next place to stand in */
+                for (int k = 0; k < numsubsectors && !test_place_clear(i); k++)
+                    i = (i + 1) % numsubsectors;
             for (int turn = 0; turn < 2; turn++) {
                 test_place(i, (angle_t)((unsigned)p * 0x13579BDFu + (unsigned)turn * 0x80000000u));
                 int before = r_overflow_planes + r_overflow_segs + r_overflow_sprites;
+                const char *shots = getenv("FJ_SHOTS"); /* a folder: every view is saved in it */
+                if (shots)
+                    snprintf(view_shot, sizeof view_shot, "%s/%02d%03d%d", shots, n, p, turn);
                 game_draw();
                 plat_present(gfx_framebuffer, gfx_width, gfx_height);
                 frames++;
@@ -2158,6 +2190,25 @@ static void draw_hurt_sides(void)
     }
 }
 
+static void save_view_shot(void)
+{
+    char path[320];
+    if (plat_gpu_active()) {
+        snprintf(path, sizeof path, "%s.img", view_shot);
+        plat_gpu_shot(path);
+    } else {
+        snprintf(path, sizeof path, "%s.ppm", view_shot);
+        FILE *f = fopen(path, "wb");
+        if (f) {
+            fprintf(f, "P6 %d %d 255\n", gfx_width, r_view_h);
+            for (int i = 0; i < gfx_width * r_view_h; i++)
+                fwrite(&game_palette[gfx_framebuffer[i]], 1, 3, f);
+            fclose(f);
+        }
+    }
+    view_shot[0] = '\0';
+}
+
 static void draw_play(void)
 {
     const mobj_t *mo = player.mo;
@@ -2171,6 +2222,8 @@ static void draw_play(void)
     r_hide_clutter = settings.marks <= MARKS_LOW;
     r_hide_blood = !settings.blood;
     r_render_view(mo->x, mo->y, player.viewz + shake_z, mo->angle);
+    if (view_shot[0])
+        save_view_shot();
     draw_hurt_sides();
 
     fps_frames++;

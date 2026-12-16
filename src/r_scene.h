@@ -46,6 +46,15 @@ static inline int r_decal_pic(const decal_t *d)
     return d->onpic >= 0 && d->line->switchtics != 0 ? d->onpic : d->pic;
 }
 
+/* Is a thing drawn, by where its origin is from the eye, `ahead` and to a
+   `side`? Not if it is nearly on top of it, or far out of view for how near it
+   is: a picture standing there would cover the screen. (r_things.c does the
+   same in fixed point.) */
+static inline bool r_thing_in_view(float ahead, float side)
+{
+    return ahead >= 4.0f && side <= 4.0f * ahead && side >= -4.0f * ahead;
+}
+
 /* --- for the hardware renderers, which draw walls and floors as polygons --- */
 
 /* A piece of wall between two heights; the texture's top edge is at tex_top
@@ -72,7 +81,9 @@ void r_for_each_sticker(const seg_t *sg, void (*fn)(int sprite, int left, fixed_
                         void *user);
 
 /* The floor of each subsector as a convex polygon of at most 64 corners,
-   found from the BSP's cuts and then the segs' own lines. */
+   found from the BSP's cuts and then the segs' own lines. The nodes' boxes,
+   which hold only the walls, are grown to hold these too: the walk of what can
+   be seen would otherwise leave out a floor whose walls are all off screen. */
 typedef struct {
     float x, y;
 } r_point_t;

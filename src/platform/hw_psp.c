@@ -5,6 +5,7 @@
 #include "hw.h"
 
 #include <malloc.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -110,11 +111,18 @@ static void start_list(void)
     list_used = 0;
 }
 
+#ifdef FJ_TEST_DIR
+static int shot_left, shot_top, shot_w, shot_h; /* where the view is on the screen */
+#endif
+
 void hwb_begin(const hw_frame_t *f)
 {
     int left, top, dw, dh;
     screen_rect(f->fb_w, f->fb_h, &left, &top, &dw, &dh);
     int vh = f->view_h * dh / f->fb_h;
+#ifdef FJ_TEST_DIR
+    shot_left = left, shot_top = top, shot_w = dw, shot_h = vh;
+#endif
 
     sceKernelDcacheWritebackRange(clut, sizeof clut);
     start_list();
@@ -198,6 +206,30 @@ void hwb_end(void)
     sceGuFinish();
     sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
 }
+
+#ifdef FJ_TEST_DIR
+bool hwb_shot(const char *path)
+{
+    /* The page being drawn, read past the cache. */
+    const uint32_t *p = (const uint32_t *)(((uintptr_t)sceGeEdramGetAddr() + (page ^ 1) * PAGE_BYTES) | 0x40000000);
+    FILE *f = fopen(path, "wb");
+    if (!f)
+        return false;
+    fprintf(f, "P6 %d %d 255\n", shot_w, shot_h);
+    static uint8_t row[SCREEN_PW * 3];
+    for (int y = 0; y < shot_h; y++) {
+        const uint32_t *in = p + (shot_top + y) * STRIDE + shot_left;
+        for (int x = 0; x < shot_w; x++) { /* red in the lowest byte */
+            row[x * 3] = in[x] & 0xFF;
+            row[x * 3 + 1] = in[x] >> 8 & 0xFF;
+            row[x * 3 + 2] = in[x] >> 16 & 0xFF;
+        }
+        fwrite(row, 3, (size_t)shot_w, f);
+    }
+    fclose(f);
+    return true;
+}
+#endif
 
 /* --- the screen ---------------------------------------------------------------------------- */
 

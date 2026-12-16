@@ -273,6 +273,34 @@ bool voodoo_has_size(int w, int h)
     return (w == 640 && h == 480) || (w == 800 && h == 600 && !no_800);
 }
 
+bool voodoo_shot(const char *path, int view_h, int fb_h)
+{
+    /* Looked up here: a driver without it still draws. */
+    int (*read_region)(int, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, void *) = NULL;
+    if (screen)
+        *(void **)&read_region = dlsym(driver, "_grLfbReadRegion");
+    FILE *f = read_region ? fopen(path, "wb") : NULL;
+    if (!f)
+        return false;
+    const int high = view_h * screen_high / fb_h;
+    fprintf(f, "P6 %d %d 255\n", screen_wide, high);
+    grFinish();
+    bool ok = true;
+    for (int y = 0; ok && y < high; y++) {
+        uint16_t row[800];
+        uint8_t rgb_row[800 * 3];
+        ok = read_region(1 /* the back buffer */, 0, (uint32_t)y, (uint32_t)screen_wide, 1,
+                         (uint32_t)screen_wide * 2, row) != 0;
+        for (int x = 0; x < screen_wide; x++) { /* 5-6-5 */
+            rgb_row[x * 3] = (uint8_t)((row[x] >> 11) * 255 / 31);
+            rgb_row[x * 3 + 1] = (uint8_t)((row[x] >> 5 & 63) * 255 / 63);
+            rgb_row[x * 3 + 2] = (uint8_t)((row[x] & 31) * 255 / 31);
+        }
+        ok = ok && fwrite(rgb_row, 3, (size_t)screen_wide, f) == (size_t)screen_wide;
+    }
+    return fclose(f) == 0 && ok;
+}
+
 void voodoo_want_size(int w, int h)
 {
     screen_wide = w;

@@ -58,6 +58,10 @@ void hwb_begin(const hw_frame_t *frame);
 /* count / 3 triangles. Blended ones don't hide what is behind them. */
 void hwb_draw(const hw_tex_t *tex, const hw_vertex_t *verts, int count, bool blend);
 void hwb_end(void);
+#ifdef FJ_TEST_DIR
+/* The 3D view just drawn, as a PPM (tools/test_hardware.py). */
+bool hwb_shot(const char *path);
+#endif
 
 /* --- the shared side ----------------------------------------------------------------- */
 

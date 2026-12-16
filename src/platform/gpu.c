@@ -904,6 +904,9 @@ static void settle_lights(void)
 /* A thing stands upright, facing the way the view looks (pitch is ignored). */
 static void emit_one(const r_sprite_inst_t *in, const billboard_ctx *c)
 {
+    const float dx = fl(in->x) - c->vx, dy = fl(in->y) - c->vy;
+    if (!r_thing_in_view(dy * c->rx - dx * c->ry, dx * c->rx + dy * c->ry))
+        return;
     bool flip = (in->sprite & SPR_FLIP) != 0;
     int num = in->sprite & ~SPR_FLIP;
     const rect_f *r = sprite_slot(num, in->translation);

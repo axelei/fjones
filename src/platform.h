@@ -62,6 +62,9 @@ enum {
 void plat_request_gpu(int mode);
 /* Is it drawing the 3D view? */
 bool plat_gpu_active(void);
+/* For tests: the 3D view the card has just drawn, as an image file. False if
+   the card isn't drawing or this platform can't read it back. */
+bool plat_gpu_shot(const char *path);
 /* 1 + the texture mode asked for (0 crisp, 1 balanced, 2 smooth), while it is active. */
 int plat_gpu_mode(void);
 /* Can this build draw with the graphics card at all? */

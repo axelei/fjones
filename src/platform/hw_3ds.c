@@ -7,6 +7,7 @@
 
 #include <3ds.h>
 #include <citro3d.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -195,11 +196,18 @@ static void project(float tx, float ty, float n, float f)
     C3D_FVUnifSet(GPU_VERTEX_SHADER, loc_projection + 3, 0.0f, 0.0f, 1.0f, 0.0f);
 }
 
+#ifdef FJ_TEST_DIR
+static int shot_left, shot_top, shot_w, shot_h; /* where the view is on the screen */
+#endif
+
 void hwb_begin(const hw_frame_t *f)
 {
     begin_frame();
     int left, top, dw, dh;
     screen_rect(f->fb_w, f->fb_h, &left, &top, &dw, &dh);
+#ifdef FJ_TEST_DIR
+    shot_left = left, shot_top = top, shot_w = dw, shot_h = f->view_h * dh / f->fb_h;
+#endif
     viewport(left, top, dw, f->view_h * dh / f->fb_h);
     project(f->tx, f->ty, f->znear, f->zfar);
     has_view = true;
@@ -232,6 +240,42 @@ void hwb_end(void)
 {
     /* The frame stays open for the picture over it: n3ds_present. */
 }
+
+#ifdef FJ_TEST_DIR
+bool hwb_shot(const char *path)
+{
+    /* Draw what there is, wait for it, and copy the target out untiled. */
+    GSPGPU_FlushDataCache(verts, (u32)nverts * sizeof *verts);
+    C3D_FrameEnd(0);
+    in_frame = false;
+    wait_drawn();
+    static u32 *out;
+    const u32 bytes = SCREEN_W3D * SCREEN_H3D * 4;
+    if (!out && !(out = linearAlloc(bytes)))
+        return false;
+    C3D_SyncDisplayTransfer((u32 *)target->frameBuf.colorBuf, GX_BUFFER_DIM(SCREEN_H3D, SCREEN_W3D), out,
+                            GX_BUFFER_DIM(SCREEN_H3D, SCREEN_W3D),
+                            GX_TRANSFER_OUT_TILED(0) | GX_TRANSFER_IN_FORMAT(GX_TRANSFER_FMT_RGBA8) |
+                                GX_TRANSFER_OUT_FORMAT(GX_TRANSFER_FMT_RGBA8));
+    GSPGPU_InvalidateDataCache(out, bytes);
+    FILE *f = fopen(path, "wb");
+    if (!f)
+        return false;
+    fprintf(f, "P6 %d %d 255\n", shot_w, shot_h);
+    static uint8_t row[SCREEN_W3D * 3];
+    for (int y = 0; y < shot_h; y++) {
+        for (int x = 0; x < shot_w; x++) { /* on its side, as the screen is */
+            u32 c = out[(shot_left + x) * SCREEN_H3D + (SCREEN_H3D - 1 - (shot_top + y))];
+            row[x * 3] = (uint8_t)(c >> 24);
+            row[x * 3 + 1] = (uint8_t)(c >> 16);
+            row[x * 3 + 2] = (uint8_t)(c >> 8);
+        }
+        fwrite(row, 3, (size_t)shot_w, f);
+    }
+    fclose(f);
+    return true;
+}
+#endif
 
 void n3ds_present(const uint8_t *framebuffer, int w, int h, const uint32_t lut[256], int view_rows,
                   const uint8_t *dim, uint8_t key)

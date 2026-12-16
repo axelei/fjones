@@ -22,6 +22,10 @@ bool voodoo_has_size(int w, int h);
 void voodoo_want_size(int w, int h);
 bool voodoo_size_is(int w, int h);
 
+/* For tests: what has been drawn and not yet shown, the top view_h of fb_h
+   rows of the screen, as a PPM. */
+bool voodoo_shot(const char *path, int view_h, int fb_h);
+
 /* The picture over what was drawn in 3D (nothing, in menus and the like),
    stretched to the card's screen, and shown. In the top view_rows rows the
    key colour is see-through, and darkened where dim says (or dim is NULL). */

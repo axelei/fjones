@@ -151,6 +151,17 @@ int main(int argc, char *argv[])
             skill = atoi(next);
     }
 
+#ifdef FJ_TEST_DIR
+    /* A console's test build (tools/test_hardware.py): no command line. */
+    int setenv(const char *, const char *, int); /* not in strict C */
+    setenv("FJ_TEST", "1", 1);
+    setenv("FJ_SHOTS", FJ_TEST_DIR "shots", 1);
+    testlevels = 1;
+    positions = 8;
+    tics = 1;
+    detail = 0;
+#endif
+
     /* The data file is opened before the screen, so a missing one is
        reported in text mode / a plain message box; the rest loads with the
        screen up, showing the loading diskette, and on an error the screen

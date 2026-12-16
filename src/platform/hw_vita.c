@@ -8,7 +8,9 @@
 
 #include "hw.h"
 
+#include <psp2/display.h>
 #include <psp2/gxm.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <vita2d.h>
@@ -169,11 +171,18 @@ static void screen_rect(int w, int h, int *left, int *top, int *dw, int *dh)
     *top = (SCREEN_VH - *dh) / 2;
 }
 
+#ifdef FJ_TEST_DIR
+static int shot_left, shot_top, shot_w, shot_h; /* where the view is on the screen */
+#endif
+
 void hwb_begin(const hw_frame_t *f)
 {
     begin_frame();
     int left, top, dw, dh;
     screen_rect(f->fb_w, f->fb_h, &left, &top, &dw, &dh);
+#ifdef FJ_TEST_DIR
+    shot_left = left, shot_top = top, shot_w = dw, shot_h = f->view_h * dh / f->fb_h;
+#endif
     viewport(left, top, dw, f->view_h * dh / f->fb_h);
 
     float n = f->znear, z = f->zfar;
@@ -243,6 +252,38 @@ void hwb_end(void)
     viewport(0, 0, SCREEN_VW, SCREEN_VH);
     /* The frame stays open for the picture over it: vita_present. */
 }
+
+#ifdef FJ_TEST_DIR
+bool hwb_shot(const char *path)
+{
+    vita2d_end_drawing();
+    vita2d_swap_buffers(); /* shown first: only then is it surely all in memory */
+    vita2d_wait_rendering_done();
+    in_frame = false; /* the present opens another: a test's screen needn't show the view */
+    for (int i = 0; i < 3; i++)
+        sceDisplayWaitVblankStart();
+    SceDisplayFrameBuf fb = { .size = sizeof fb };
+    if (sceDisplayGetFrameBuf(&fb, SCE_DISPLAY_SETBUF_IMMEDIATE) < 0 || !fb.base)
+        return false;
+    const uint32_t *p = fb.base;
+    FILE *f = fopen(path, "wb");
+    if (!f)
+        return false;
+    fprintf(f, "P6 %d %d 255\n", shot_w, shot_h);
+    static uint8_t row[SCREEN_VW * 3];
+    for (int y = 0; y < shot_h; y++) {
+        const uint32_t *in = p + (size_t)(shot_top + y) * fb.pitch + shot_left;
+        for (int x = 0; x < shot_w; x++) { /* red in the lowest byte */
+            row[x * 3] = in[x] & 0xFF;
+            row[x * 3 + 1] = in[x] >> 8 & 0xFF;
+            row[x * 3 + 2] = in[x] >> 16 & 0xFF;
+        }
+        fwrite(row, 3, (size_t)shot_w, f);
+    }
+    fclose(f);
+    return true;
+}
+#endif
 
 /* Rows y0 to y1 of the picture. */
 static void picture_part(const vita2d_texture *tex, int y0, int y1, int left, int top, int dw, int dh)

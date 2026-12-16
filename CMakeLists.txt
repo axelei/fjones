@@ -285,6 +285,12 @@ else()
         target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_vita.c)
         target_compile_definitions(fjones PRIVATE FJ_HW)
     endif()
+    # For tools/test_hardware.py only: a console has no command line, so this
+    # build plays the level test by itself, keeping its files in this folder.
+    set(FJ_TEST_DIR "" CACHE STRING "Console test build: the folder for its files")
+    if(FJ_TEST_DIR)
+        target_compile_definitions(fjones PRIVATE "FJ_TEST_DIR=\"${FJ_TEST_DIR}\"")
+    endif()
     if(PSP)
         include(PSP)
         fj_psp(fjones)

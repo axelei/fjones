@@ -518,7 +518,20 @@ bool plat_gpu_active(void)
 {
     return hw_on();
 }
+
+bool plat_gpu_shot(const char *path)
+{
+    int w, h;
+    plat_res_size(resolution, &w, &h);
+    return hw_on() && voodoo_shot(path, r_view_h < h ? r_view_h : h, h); /* a PPM */
+}
 #else
+bool plat_gpu_shot(const char *path)
+{
+    (void)path;
+    return false;
+}
+
 bool plat_gpu_available(void)
 {
     return false;

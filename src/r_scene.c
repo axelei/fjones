@@ -121,11 +121,20 @@ static inline float fl(fixed_t v)
     return (float)v / 65536.0f;
 }
 
+/* Grows a node's box (BOXTOP ...) to hold another. */
+static void widen(fixed_t *box, const fixed_t *by)
+{
+    if (by[BOXTOP] > box[BOXTOP]) box[BOXTOP] = by[BOXTOP];
+    if (by[BOXBOTTOM] < box[BOXBOTTOM]) box[BOXBOTTOM] = by[BOXBOTTOM];
+    if (by[BOXLEFT] < box[BOXLEFT]) box[BOXLEFT] = by[BOXLEFT];
+    if (by[BOXRIGHT] > box[BOXRIGHT]) box[BOXRIGHT] = by[BOXRIGHT];
+}
+
 /* Each node cuts the region its subtree holds in two; at a subsector the
    segs' own lines cut off what is outside the level. Single precision keeps
    the frames small: the 3DS has little stack. */
 static void walk(unsigned node, const r_point_t *poly, int n, int depth,
-                 void (*store)(int subsector, const r_point_t *p, int n))
+                 void (*store)(int subsector, const r_point_t *p, int n), fixed_t *bounds)
 {
     r_point_t a[64], b[64];
     if (n < 3 || depth > 200)
@@ -141,15 +150,22 @@ static void walk(unsigned node, const r_point_t *poly, int n, int depth,
             n = clip_poly(a, n, b, x1, y1, fl(sg->v2->x) - x1, fl(sg->v2->y) - y1, -1);
             memcpy(a, b, (size_t)n * sizeof *a);
         }
-        if (n >= 3)
+        if (n >= 3) {
             store(ss, a, n);
+            for (int k = 0; k < n; k++) {
+                const fixed_t x = (fixed_t)(a[k].x * 65536.0f), y = (fixed_t)(a[k].y * 65536.0f);
+                const fixed_t corner[4] = { y, y, x, x };
+                widen(bounds, corner);
+            }
+        }
         return;
     }
-    const node_t *nd = &nodes[node];
+    node_t *nd = &nodes[node];
     for (int side = 0; side < 2; side++) {
         /* child 0 is the right side (cross <= 0), child 1 the left (cross >= 0) */
         int m = clip_poly(poly, n, b, fl(nd->x), fl(nd->y), fl(nd->dx), fl(nd->dy), side ? 1 : -1);
-        walk(nd->children[side], b, m, depth + 1, store);
+        walk(nd->children[side], b, m, depth + 1, store, nd->bbox[side]);
+        widen(bounds, nd->bbox[side]);
     }
 }
 
@@ -167,5 +183,6 @@ void r_floor_polys(void (*store)(int subsector, const r_point_t *p, int n))
     }
     r_point_t box[4] = { { lo_x - 64, lo_y - 64 }, { hi_x + 64, lo_y - 64 },
                          { hi_x + 64, hi_y + 64 }, { lo_x - 64, hi_y + 64 } };
-    walk(level_root_node(), box, 4, 0, store);
+    fixed_t whole[4] = { FIXED_MIN, FIXED_MAX, FIXED_MAX, FIXED_MIN };
+    walk(level_root_node(), box, 4, 0, store, whole);
 }

@@ -41,6 +41,9 @@ unsigned int _newlib_heap_size_user = 192 * 1024 * 1024;
 #include <sys/stat.h>
 #include <stdio.h>
 #include <3ds/romfs.h> /* only this one: <3ds.h> would clash with the KEY_ names */
+/* The default stack is 32 KB: the hardware renderer's walk of a level's tree
+   (r_scene.c) goes deeper than that. */
+unsigned int __stacksize__ = 256 * 1024;
 #endif
 
 #define ASPECT_H 240 /* SCREEN_H stretched to 4:3 */
@@ -861,6 +864,18 @@ bool plat_gpu_active(void)
     return using_gpu;
 }
 
+bool plat_gpu_shot(const char *path)
+{
+#ifdef FJ_GPU
+    return using_gpu && gpu_save_scene(path); /* a BMP */
+#elif defined(FJ_HW) && defined(FJ_TEST_DIR)
+    return using_gpu && hwb_shot(path);
+#else
+    (void)path;
+    return false;
+#endif
+}
+
 bool plat_gpu_has_options(void)
 {
 #ifdef FJ_GPU
@@ -892,7 +907,9 @@ bool plat_init(const char *title)
     /* One canvas pixel per CSS pixel: web_fit_canvas() sizes it. */
     const SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE;
 #else
-    const SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    /* (hidden for the test that compares the renderers) */
+    const SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                                      (SDL_getenv("FJ_SHOTS") ? SDL_WINDOW_HIDDEN : 0);
 #endif
 #ifdef __PSP__
     /* No renderer: plat_present writes the screen itself. */
@@ -1131,6 +1148,10 @@ const char *plat_base_dir(void)
     }
     return dir;
 #elif defined(__3DS__)
+#ifdef FJ_TEST_DIR
+    romfsInit();
+    return FJ_TEST_DIR;
+#endif
     /* Installed as a CIA the data is inside the app (romfs:/); as a .3dsx it
        is beside the app on the SD card. SDL always says romfs:/, which only
        the CIA has. */
@@ -1153,6 +1174,9 @@ const char *plat_base_dir(void)
 
 const char *plat_save_dir(void)
 {
+#ifdef FJ_TEST_DIR
+    return FJ_TEST_DIR;
+#endif
 #ifdef __EMSCRIPTEN__
     return "/save/"; /* kept in the browser's storage: see web/pre.js */
 #endif
