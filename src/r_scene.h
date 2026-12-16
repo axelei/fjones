@@ -1,0 +1,81 @@
+#ifndef FJ_R_SCENE_H
+#define FJ_R_SCENE_H
+
+/* What the level looks like, whoever draws it: the rules the software
+   renderer and the hardware ones (platform/gpu.c, platform/hw_scene.c) must
+   agree on. Drawing is each renderer's own business. */
+
+#include "level.h"
+#include "marks.h"
+#include "render.h"
+
+/* The sector seen through a seg: NULL for a solid wall, and for a wall that
+   only looks like one (from both sides). */
+static inline sector_t *r_wall_back(const seg_t *sg)
+{
+    return sg->backsector && sg->linedef->special == SPECIAL_ILLUSORY ? NULL : sg->backsector;
+}
+
+/* Shallow water is drawn as a floor at its surface, while the eye is above
+   it: raise the floors before a frame, and put them back after it. */
+void r_water_raise(fixed_t eye);
+void r_water_restore(void);
+
+/* The real floor, under any water. Only between those two calls. */
+static inline fixed_t r_real_floor(const sector_t *s)
+{
+    return s->water != NO_WATER ? s->bed : s->floorheight;
+}
+
+/* False if the mark is not to be drawn on its wall: blood turned off, or the
+   wall under it has moved since it was made. Between the water calls. */
+static inline bool r_mark_shown(const mark_t *m)
+{
+    if (r_hide_blood && MARK_IS_BLOOD(m->pic))
+        return false;
+    return r_real_floor(m->sector) == m->heights[0] && m->sector->ceilingheight == m->heights[1] &&
+           (!m->other || (r_real_floor(m->other) == m->heights[2] &&
+                          m->other->ceilingheight == m->heights[3]));
+}
+
+/* The picture a decal shows now, or -1 if it is not to be drawn. */
+static inline int r_decal_pic(const decal_t *d)
+{
+    if (d->blood && r_hide_blood)
+        return -1;
+    return d->onpic >= 0 && d->line->switchtics != 0 ? d->onpic : d->pic;
+}
+
+/* --- for the hardware renderers, which draw walls and floors as polygons --- */
+
+/* A piece of wall between two heights; the texture's top edge is at tex_top
+   (pegging, row offset and sliding included). */
+typedef struct {
+    int texture;
+    fixed_t bottom, top, tex_top;
+} r_wallpart_t;
+
+/* The textured parts of a seg's side: the middle of a solid wall, or the upper
+   and lower parts of an opening. Returns how many. */
+int r_wall_parts(const seg_t *sg, r_wallpart_t part[2]);
+
+/* The texture column at the seg's first end. */
+fixed_t r_wall_u(const seg_t *sg);
+
+/* Where a grate `height` tall goes in the seg's opening; false if there is no
+   opening. */
+bool r_wall_grate(const seg_t *sg, int height, fixed_t *bottom, fixed_t *top, fixed_t *tex_top);
+
+/* The decals and marks of a seg's side: each picture, the column of the side
+   where it starts, and the height of its middle. Between the water calls. */
+void r_for_each_sticker(const seg_t *sg, void (*fn)(int sprite, int left, fixed_t middle, void *user),
+                        void *user);
+
+/* The floor of each subsector as a convex polygon of at most 64 corners,
+   found from the BSP's cuts and then the segs' own lines. */
+typedef struct {
+    float x, y;
+} r_point_t;
+void r_floor_polys(void (*store)(int subsector, const r_point_t *p, int n));
+
+#endif

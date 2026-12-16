@@ -17,6 +17,7 @@
 #include "marks.h"
 #include "play.h"
 #include "r_local.h"
+#include "r_scene.h"
 #include "render.h"
 
 typedef struct {
@@ -493,36 +494,10 @@ static bool build_atlas(void)
 
 /* --- subsector floors --------------------------------------------------------- */
 
-typedef struct {
-    double x, y;
-} pt;
-
-/* Clips a polygon to the half plane where side * cross(d, p - o) >= 0. */
-static int clip_poly(const pt *in, int n, pt *out, double ox, double oy, double dx, double dy, int side)
-{
-    int m = 0;
-    for (int i = 0; i < n; i++) {
-        pt a = in[i], b = in[(i + 1) % n];
-        double sa = side * (dx * (a.y - oy) - dy * (a.x - ox));
-        double sb = side * (dx * (b.y - oy) - dy * (b.x - ox));
-        if (sa >= 0)
-            out[m++] = a;
-        if ((sa >= 0) != (sb >= 0)) {
-            double t = sa / (sa - sb);
-            out[m++] = (pt){ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t };
-        }
-        if (m > 60)
-            break;
-    }
-    return m;
-}
-
 static int poly_cap;
 
-static void store_poly(int subsector, const pt *p, int n)
+static void store_poly(int subsector, const r_point_t *p, int n)
 {
-    if (n < 3)
-        return;
     if (poly_total + n > poly_cap) {
         poly_cap = poly_cap ? poly_cap * 2 : 4096;
         while (poly_total + n > poly_cap)
@@ -536,43 +511,72 @@ static void store_poly(int subsector, const pt *p, int n)
     poly_start[subsector] = poly_total;
     poly_count[subsector] = n;
     for (int i = 0; i < n; i++) {
-        poly_xy[(poly_total + i) * 2] = (float)p[i].x;
-        poly_xy[(poly_total + i) * 2 + 1] = (float)p[i].y;
+        poly_xy[(poly_total + i) * 2] = p[i].x;
+        poly_xy[(poly_total + i) * 2 + 1] = p[i].y;
     }
     poly_total += n;
 }
 
-/* Walks the BSP: each node cuts the region its subtree holds in two; at a
-   subsector the segs' own lines cut off what is outside the level. */
-static void walk(unsigned node, const pt *poly, int n, int depth)
+/* test (FJ_GPUCHECK): floors that cover each other */
+typedef struct {
+    double x, y;
+} pt;
+
+/* Clips a polygon to the half plane where cross(d, p - o) >= 0. */
+static int clip_poly(const pt *in, int n, pt *out, double ox, double oy, double dx, double dy)
 {
-    pt a[64], b[64];
-    if (n < 3 || depth > 200)
-        return;
-    if (node & NF_SUBSECTOR) {
-        int ss = (int)(node & ~NF_SUBSECTOR);
-        const subsector_t *s = &subsectors[ss];
-        memcpy(a, poly, (size_t)n * sizeof *a);
-        for (int k = 0; k < s->numlines && n >= 3; k++) {
-            const seg_t *sg = &segs[s->firstline + k];
-            double x1 = sg->v1->x / 65536.0, y1 = sg->v1->y / 65536.0;
-            double x2 = sg->v2->x / 65536.0, y2 = sg->v2->y / 65536.0;
-            /* the front of a seg is its right: cross(d, p - v1) <= 0 */
-            n = clip_poly(a, n, b, x1, y1, x2 - x1, y2 - y1, -1);
-            memcpy(a, b, (size_t)n * sizeof *a);
+    int m = 0;
+    for (int i = 0; i < n && m <= 60; i++) {
+        pt a = in[i], b = in[(i + 1) % n];
+        double sa = dx * (a.y - oy) - dy * (a.x - ox);
+        double sb = dx * (b.y - oy) - dy * (b.x - ox);
+        if (sa >= 0)
+            out[m++] = a;
+        if ((sa >= 0) != (sb >= 0)) {
+            double t = sa / (sa - sb);
+            out[m++] = (pt){ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t };
         }
-        store_poly(ss, a, n);
-        return;
     }
-    const node_t *nd = &nodes[node];
-    double ox = nd->x / 65536.0, oy = nd->y / 65536.0, dx = nd->dx / 65536.0, dy = nd->dy / 65536.0;
-    for (int side = 0; side < 2; side++) {
-        /* child 0 is the right side (cross <= 0), child 1 the left (cross >= 0) */
-        int m = clip_poly(poly, n, b, ox, oy, dx, dy, side ? 1 : -1);
-        pt copy[64];
-        memcpy(copy, b, (size_t)m * sizeof *copy);
-        walk(nd->children[side], copy, m, depth + 1);
+    return m;
+}
+
+static void check_overlaps(void)
+{
+    int bad = 0;
+    pt a[64], b[64];
+    for (int i = 0; i < numsubsectors; i++) {
+        if (poly_count[i] < 3)
+            continue;
+        for (int j = i + 1; j < numsubsectors; j++) {
+            if (poly_count[j] < 3)
+                continue;
+            int na = poly_count[i], nb = poly_count[j];
+            if (na > 60 || nb > 60)
+                continue;
+            for (int k = 0; k < na; k++)
+                a[k] = (pt){ poly_xy[(poly_start[i] + k) * 2], poly_xy[(poly_start[i] + k) * 2 + 1] };
+            for (int k = 0; k < nb; k++)
+                b[k] = (pt){ poly_xy[(poly_start[j] + k) * 2], poly_xy[(poly_start[j] + k) * 2 + 1] };
+            pt t[64];
+            int n = na;
+            pt *cur = a, *oth = t;
+            for (int k = 0; k < nb && n >= 3; k++) {
+                pt p = b[k], q = b[(k + 1) % nb];
+                n = clip_poly(cur, n, oth, p.x, p.y, q.x - p.x, q.y - p.y);
+                pt *sw = cur; cur = oth; oth = sw;
+            }
+            if (n < 3)
+                continue;
+            double area = 0;
+            for (int k = 0; k < n; k++)
+                area += cur[k].x * cur[(k + 1) % n].y - cur[(k + 1) % n].x * cur[k].y;
+            area = fabs(area) / 2;
+            if (area > 4.0 && bad++ < 8)
+                SDL_Log("floor overlap %g: subsector %d (sector %d) and %d (sector %d)", area, i,
+                        (int)(subsectors[i].sector - sectors), j, (int)(subsectors[j].sector - sectors));
+        }
     }
+    SDL_Log("floor overlaps: %d", bad);
 }
 
 static void build_polys(void)
@@ -581,53 +585,11 @@ static void build_polys(void)
     poly_count = calloc((size_t)(numsubsectors > 0 ? numsubsectors : 1), sizeof *poly_count);
     poly_xy = NULL;
     poly_cap = poly_total = 0;
-    if (!poly_start || !poly_count || numnodes <= 0)
+    if (!poly_start || !poly_count)
         return;
-    double lo_x = 1e30, lo_y = 1e30, hi_x = -1e30, hi_y = -1e30;
-    for (int i = 0; i < numvertices; i++) {
-        double x = vertices[i].x / 65536.0, y = vertices[i].y / 65536.0;
-        lo_x = fmin(lo_x, x); hi_x = fmax(hi_x, x);
-        lo_y = fmin(lo_y, y); hi_y = fmax(hi_y, y);
-    }
-    pt box[4] = { { lo_x - 64, lo_y - 64 }, { hi_x + 64, lo_y - 64 }, { hi_x + 64, hi_y + 64 }, { lo_x - 64, hi_y + 64 } };
-    walk(level_root_node(), box, 4, 0);
-    if (SDL_getenv("FJ_GPUCHECK")) { /* test: floors that cover each other */
-        int bad = 0;
-        pt a[64], b[64];
-        for (int i = 0; i < numsubsectors; i++) {
-            if (poly_count[i] < 3)
-                continue;
-            for (int j = i + 1; j < numsubsectors; j++) {
-                if (poly_count[j] < 3)
-                    continue;
-                int na = poly_count[i], nb = poly_count[j];
-                if (na > 60 || nb > 60)
-                    continue;
-                for (int k = 0; k < na; k++)
-                    a[k] = (pt){ poly_xy[(poly_start[i] + k) * 2], poly_xy[(poly_start[i] + k) * 2 + 1] };
-                for (int k = 0; k < nb; k++)
-                    b[k] = (pt){ poly_xy[(poly_start[j] + k) * 2], poly_xy[(poly_start[j] + k) * 2 + 1] };
-                pt t[64];
-                int n = na;
-                pt *cur = a, *oth = t;
-                for (int k = 0; k < nb && n >= 3; k++) {
-                    pt p = b[k], q = b[(k + 1) % nb];
-                    n = clip_poly(cur, n, oth, p.x, p.y, q.x - p.x, q.y - p.y, 1);
-                    pt *sw = cur; cur = oth; oth = sw;
-                }
-                if (n < 3)
-                    continue;
-                double area = 0;
-                for (int k = 0; k < n; k++)
-                    area += cur[k].x * cur[(k + 1) % n].y - cur[(k + 1) % n].x * cur[k].y;
-                area = fabs(area) / 2;
-                if (area > 4.0 && bad++ < 8)
-                    SDL_Log("floor overlap %g: subsector %d (sector %d) and %d (sector %d)", area, i,
-                            (int)(subsectors[i].sector - sectors), j, (int)(subsectors[j].sector - sectors));
-            }
-        }
-        SDL_Log("floor overlaps: %d", bad);
-    }
+    r_floor_polys(store_poly);
+    if (SDL_getenv("FJ_GPUCHECK"))
+        check_overlaps();
 }
 
 /* The level has been loaded: its textures and flats become the atlas, its
@@ -1069,14 +1031,6 @@ static void emit_weather(const billboard_ctx *c)
     put_alpha = 1.0f;
 }
 
-/* False if the wall under a mark has moved since it was made. */
-static bool mark_in_place(const mark_t *m)
-{
-    return m->sector->floorheight == m->heights[0] && m->sector->ceilingheight == m->heights[1] &&
-           (!m->other || (m->other->floorheight == m->heights[2] &&
-                          m->other->ceilingheight == m->heights[3]));
-}
-
 /* A picture stuck on a wall: its columns A to A+w along the side (a side is
    measured from its own start, plus how far its texture has slid), its middle
    zc above the sector's floor; cut off to the wall part between zlo and zhi
@@ -1106,24 +1060,15 @@ static void stick(const seg_t *sg, float slide, int num, float a, float zc, floa
 }
 
 /* The decals and marks of a side, on one of its wall parts (zlo to zhi). */
-static void part_stickers(const seg_t *sg, const side_t *sd, float zlo, float zhi, float light)
+typedef struct {
+    const seg_t *sg;
+    float slide, zlo, zhi, light;
+} stickers_t;
+
+static void sticker(int sprite, int left, fixed_t middle, void *user)
 {
-    float floor_z = fl(sg->frontsector->floorheight);
-    float slide = fl(r_scroll_offset(sd->scrollx));
-    for (int i = 0; i < sd->numdecals; i++) {
-        const decal_t *d = &sd->decals[i];
-        if (d->blood && r_hide_blood)
-            continue;
-        int pic = d->onpic >= 0 && d->line->switchtics != 0 ? d->onpic : d->pic;
-        const sprite_t *spr = r_sprite(pic);
-        float a = (float)((d->x >> FRACBITS) - spr->width / 2);
-        stick(sg, slide, pic, a, floor_z + fl(d->z), zlo, zhi, light);
-    }
-    for (const mark_t *m = sd->marks; m; m = m->next) {
-        if (!mark_in_place(m) || (r_hide_blood && MARK_IS_BLOOD(m->pic)))
-            continue;
-        stick(sg, slide, m->sprite, (float)m->left, floor_z + fl(m->y), zlo, zhi, light);
-    }
+    const stickers_t *s = user;
+    stick(s->sg, s->slide, sprite, (float)left, fl(middle), s->zlo, s->zhi, s->light);
 }
 
 /* Marks on the floor: a square's worth of picture, lying flat. */
@@ -1160,8 +1105,7 @@ static void build_walls(void)
     for (int i = 0; i < numsegs; i++) {
         const seg_t *sg = &segs[i];
         const side_t *sd = sg->sidedef;
-        const line_t *ld = sg->linedef;
-        const sector_t *fs = sg->frontsector, *bs = sg->backsector;
+        const sector_t *fs = sg->frontsector;
         if (!sd || !fs)
             continue;
         float x1 = fl(sg->v1->x), y1 = fl(sg->v1->y), x2 = fl(sg->v2->x), y2 = fl(sg->v2->y);
@@ -1170,45 +1114,27 @@ static void build_walls(void)
         if ((x2 - x1) * (eye_y - y1) - (y2 - y1) * (eye_x - x1) > 0)
             continue;
         float len = hypotf(x2 - x1, y2 - y1);
-        float u1 = fl(sd->textureoffset + sg->offset + r_scroll_offset(sd->scrollx));
+        float u1 = fl(r_wall_u(sg));
         float u2 = u1 + len;
-        float roff = fl(sd->rowoffset + r_scroll_offset(sd->scrolly));
         float light = (float)sector_light(fs);
-        put_mask = (float)((uint32_t)mask_of(fs) | (uint32_t)mask_of(bs));
-        float fc = fl(fs->ceilingheight), ff = fl(fs->floorheight);
-        if (!bs) {
-            int t = sd->midtexture;
-            if (t < 0 || t >= num_tex_rects)
+        put_mask = (float)((uint32_t)mask_of(fs) | (uint32_t)mask_of(r_wall_back(sg)));
+        r_wallpart_t part[2];
+        int parts = r_wall_parts(sg, part);
+        for (int k = 0; k < parts; k++) {
+            int t = part[k].texture;
+            if (t >= num_tex_rects)
                 continue;
-            float top = (ld->flags & ML_DONTPEGBOTTOM) ? ff + (float)textures[t].height : fc;
-            wall_quad(x1, y1, x2, y2, ff, fc, top + roff, u1, u2, tex_rect[t], light);
-            part_stickers(sg, sd, ff, fc, light);
-            continue;
-        }
-        float bc = fl(bs->ceilingheight), bf = fl(bs->floorheight);
-        bool both_sky = fs->ceilingpic == FLAT_SKY && bs->ceilingpic == FLAT_SKY;
-        if (bc < fc && !both_sky && sd->toptexture >= 0 && sd->toptexture < num_tex_rects) {
-            int t = sd->toptexture;
-            float top = (ld->flags & ML_DONTPEGTOP) ? fc : bc + (float)textures[t].height;
-            wall_quad(x1, y1, x2, y2, bc, fc, top + roff, u1, u2, tex_rect[t], light);
-            part_stickers(sg, sd, bc, fc, light);
-        }
-        if (bf > ff && sd->bottomtexture >= 0 && sd->bottomtexture < num_tex_rects) {
-            int t = sd->bottomtexture;
-            float top = (ld->flags & ML_DONTPEGBOTTOM) ? fc : bf;
-            wall_quad(x1, y1, x2, y2, ff, bf, top + roff, u1, u2, tex_rect[t], light);
-            part_stickers(sg, sd, ff, bf, light);
+            float zb = fl(part[k].bottom), zt = fl(part[k].top);
+            wall_quad(x1, y1, x2, y2, zb, zt, fl(part[k].tex_top), u1, u2, tex_rect[t], light);
+            stickers_t s = { sg, fl(r_scroll_offset(sd->scrollx)), zb, zt, light };
+            r_for_each_sticker(sg, sticker, &s);
         }
         if (sd->maskedpic >= 0) {
-            /* A grate across the opening: hung from the lower ceiling, or standing on
-               the higher floor if it is short. */
+            /* A grate across the opening. */
             const rect_f *r = sprite_slot(sd->maskedpic, 0);
-            float top = fminf(fc, bc), bottom = fmaxf(ff, bf);
-            if (r && top > bottom) {
-                float tex_top = r->h <= 32 ? bottom + r->h : top;
-                quad_list(&sprites, x1, y1, x2, y2, fmaxf(tex_top - r->h, bottom), fminf(tex_top, top),
-                          tex_top, u1, u2, *r, light);
-            }
+            fixed_t zb, zt, tex_top;
+            if (r && r_wall_grate(sg, (int)r->h, &zb, &zt, &tex_top))
+                quad_list(&sprites, x1, y1, x2, y2, fl(zb), fl(zt), fl(tex_top), u1, u2, *r, light);
         }
     }
 }
@@ -1405,9 +1331,6 @@ static void no_seg(const seg_t *sg)
 
 static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look)
 {
-    /* Everything is sent to the card, seen or not: the walk is only for the
-       automap, which it marks the walls in sight on. */
-    r_walk_visible(no_subsector, no_seg);
     if (!ok || !atlas_tex)
         return;
     int win_w, win_h;
@@ -1454,7 +1377,11 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
         add_light(fl(x) + bc.ry * -90.0f, fl(y) - bc.rx * -90.0f, fl(z), 320.0f, green, 1.0f, fl(x), fl(y),
                   ds ? ds->sector : NULL);
     }
-    settle_lights();
+    settle_lights(); /* (by the real floors) */
+    r_water_raise(z);
+    /* Everything is sent to the card, seen or not: the walk is only for the
+       automap, which it marks the walls in sight on. */
+    r_walk_visible(no_subsector, no_seg);
     build_flats();
     build_walls();
     {
@@ -1489,6 +1416,7 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
         emit_translucent(&bc);
         emit_weather(&bc);
     }
+    r_water_restore();
     Uint32 wbytes = (Uint32)world.n * (Uint32)sizeof(vertex_gpu);
     Uint32 sbytes = (Uint32)sprites.n * (Uint32)sizeof(vertex_gpu);
     Uint32 tbytes = (Uint32)trans.n * (Uint32)sizeof(vertex_gpu);

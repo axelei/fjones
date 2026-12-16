@@ -48,6 +48,7 @@ set(fj_sources
     src/menu.c
     src/padicons.c
     src/r_main.c
+    src/r_scene.c
     src/r_bsp.c
     src/r_segs.c
     src/r_plane.c

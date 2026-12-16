@@ -15,6 +15,7 @@
 #include "marks.h"
 #include "play.h"
 #include "r_local.h"
+#include "r_scene.h"
 #include "render.h"
 
 #define NEAR_Z  8.0f /* the player keeps farther than this from walls */
@@ -217,11 +218,7 @@ static void free_entries(entry_t *e, int n)
 
 /* --- the level ------------------------------------------------------------------------- */
 
-typedef struct {
-    float x, y;
-} pt;
-
-static pt *poly_xy;
+static r_point_t *poly_xy;
 static int *poly_start, *poly_count, poly_total, poly_cap;
 static uint32_t *sector_seen; /* the frame each was last walked */
 static uint32_t frame_no;
@@ -262,38 +259,18 @@ static void free_level(void)
     level_dirty = true;
 }
 
-/* Clips a polygon to the half plane where side * cross(d, p - o) >= 0. */
-static int clip_poly(const pt *in, int n, pt *out, float ox, float oy, float dx, float dy, int side)
-{
-    int m = 0;
-    for (int i = 0; i < n && m <= 60; i++) {
-        pt a = in[i], b = in[(i + 1) % n];
-        float sa = (float)side * (dx * (a.y - oy) - dy * (a.x - ox));
-        float sb = (float)side * (dx * (b.y - oy) - dy * (b.x - ox));
-        if (sa >= 0)
-            out[m++] = a;
-        if ((sa >= 0) != (sb >= 0)) {
-            float t = sa / (sa - sb);
-            out[m++] = (pt){ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t };
-        }
-    }
-    return m;
-}
-
 static inline float fl(fixed_t v)
 {
     return (float)v / 65536.0f;
 }
 
-static void store_poly(int subsector, const pt *p, int n)
+static void store_poly(int subsector, const r_point_t *p, int n)
 {
-    if (n < 3)
-        return;
     if (poly_total + n > poly_cap) {
         int cap = poly_cap ? poly_cap * 2 : 4090; /* just under 32 KB */
         while (poly_total + n > cap)
             cap *= 2;
-        pt *grown = realloc(poly_xy, (size_t)cap * sizeof *poly_xy);
+        r_point_t *grown = realloc(poly_xy, (size_t)cap * sizeof *poly_xy);
         if (!grown)
             return;
         poly_xy = grown;
@@ -303,32 +280,6 @@ static void store_poly(int subsector, const pt *p, int n)
     poly_count[subsector] = n;
     memcpy(poly_xy + poly_total, p, (size_t)n * sizeof *p);
     poly_total += n;
-}
-
-/* The floor of each subsector: the BSP's cuts, then its own segs'. */
-static void walk(unsigned node, const pt *poly, int n, int depth)
-{
-    pt a[64], b[64];
-    if (n < 3 || depth > 200)
-        return;
-    if (node & NF_SUBSECTOR) {
-        int ss = (int)(node & ~NF_SUBSECTOR);
-        const subsector_t *s = &subsectors[ss];
-        memcpy(a, poly, (size_t)n * sizeof *a);
-        for (int k = 0; k < s->numlines && n >= 3; k++) {
-            const seg_t *sg = &segs[s->firstline + k];
-            float x1 = fl(sg->v1->x), y1 = fl(sg->v1->y);
-            n = clip_poly(a, n, b, x1, y1, fl(sg->v2->x) - x1, fl(sg->v2->y) - y1, -1);
-            memcpy(a, b, (size_t)n * sizeof *a);
-        }
-        store_poly(ss, a, n);
-        return;
-    }
-    const node_t *nd = &nodes[node];
-    for (int side = 0; side < 2; side++) {
-        int m = clip_poly(poly, n, b, fl(nd->x), fl(nd->y), fl(nd->dx), fl(nd->dy), side ? 1 : -1);
-        walk(nd->children[side], b, m, depth + 1);
-    }
 }
 
 static bool build_level(void)
@@ -345,16 +296,7 @@ static bool build_level(void)
     if (!wall_tex || !flat_tex || !grate_tex || !poly_start || !poly_count || !sector_seen ||
         numnodes <= 0)
         return false;
-    float lo_x = 1e30f, lo_y = 1e30f, hi_x = -1e30f, hi_y = -1e30f;
-    for (int i = 0; i < numvertices; i++) {
-        float x = fl(vertices[i].x), y = fl(vertices[i].y);
-        lo_x = fminf(lo_x, x);
-        hi_x = fmaxf(hi_x, x);
-        lo_y = fminf(lo_y, y);
-        hi_y = fmaxf(hi_y, y);
-    }
-    pt box[4] = { { lo_x - 64, lo_y - 64 }, { hi_x + 64, lo_y - 64 }, { hi_x + 64, hi_y + 64 }, { lo_x - 64, hi_y + 64 } };
-    walk(level_root_node(), box, 4, 0);
+    r_floor_polys(store_poly);
     if (skytexture >= 0)
         texture_entry(&textures[skytexture], &sky_tex);
     level_dirty = false;
@@ -567,13 +509,6 @@ static void quad(const entry_t *e, float x1, float y1, float x2, float y2, float
 
 /* --- walls, floors ------------------------------------------------------------------------ */
 
-/* False if the wall under a mark has moved since it was made. */
-static bool mark_in_place(const mark_t *m)
-{
-    return m->sector->floorheight == m->heights[0] && m->sector->ceilingheight == m->heights[1] &&
-           (!m->other || (m->other->floorheight == m->heights[2] && m->other->ceilingheight == m->heights[3]));
-}
-
 /* A picture stuck on a wall: its columns a to a + width along the side, its
    middle zc; cut off to the wall part between zlo and zhi and this seg. */
 static void stick(const seg_t *sg, float slide, int num, float a, float zc, float zlo, float zhi, int light)
@@ -600,70 +535,45 @@ static void stick(const seg_t *sg, float slide, int num, float a, float zc, floa
 }
 
 /* The decals and marks of a side, on one of its wall parts. */
-static void stickers(const seg_t *sg, const side_t *sd, float zlo, float zhi, int light)
+typedef struct {
+    const seg_t *sg;
+    float slide, zlo, zhi;
+    int light;
+} stickers_t;
+
+static void sticker(int sprite, int left, fixed_t middle, void *user)
 {
-    float floor_z = fl(sg->frontsector->floorheight);
-    float slide = fl(r_scroll_offset(sd->scrollx));
-    for (int i = 0; i < sd->numdecals; i++) {
-        const decal_t *d = &sd->decals[i];
-        if (d->blood && r_hide_blood)
-            continue;
-        int pic = d->onpic >= 0 && d->line->switchtics != 0 ? d->onpic : d->pic;
-        const sprite_t *spr = r_sprite(pic);
-        stick(sg, slide, pic, (float)((d->x >> FRACBITS) - spr->width / 2), floor_z + fl(d->z), zlo, zhi, light);
-    }
-    for (const mark_t *m = sd->marks; m; m = m->next) {
-        if (!mark_in_place(m) || (r_hide_blood && MARK_IS_BLOOD(m->pic)))
-            continue;
-        stick(sg, slide, m->sprite, (float)m->left, floor_z + fl(m->y), zlo, zhi, light);
-    }
+    const stickers_t *s = user;
+    stick(s->sg, s->slide, sprite, (float)left, fl(middle), s->zlo, s->zhi, s->light);
 }
 
 static void wall(const seg_t *sg)
 {
     const side_t *sd = sg->sidedef;
-    const line_t *ld = sg->linedef;
-    const sector_t *fs = sg->frontsector, *bs = sg->backsector;
+    const sector_t *fs = sg->frontsector;
     if (!sd || !fs)
         return;
-    if (bs && ld->special == SPECIAL_ILLUSORY)
-        bs = NULL;
     float x1 = fl(sg->v1->x), y1 = fl(sg->v1->y), x2 = fl(sg->v2->x), y2 = fl(sg->v2->y);
     float len = hypotf(x2 - x1, y2 - y1);
-    float u1 = fl(sd->textureoffset + sg->offset + r_scroll_offset(sd->scrollx));
+    float u1 = fl(r_wall_u(sg));
     float u2 = u1 + len;
-    float roff = fl(sd->rowoffset + r_scroll_offset(sd->scrolly));
     int light = sector_light(fs);
-    float fc = fl(fs->ceilingheight), ff = fl(fs->floorheight);
     const entry_t *e;
-    if (!bs) {
-        if ((e = wall_entry(sd->midtexture)) != NULL) {
-            float top = (ld->flags & ML_DONTPEGBOTTOM) ? ff + (float)e->h : fc;
-            quad(e, x1, y1, x2, y2, ff, fc, top + roff, u1, u2, light, 255);
-            stickers(sg, sd, ff, fc, light);
-        }
-        return;
+    r_wallpart_t part[2];
+    int parts = r_wall_parts(sg, part);
+    for (int i = 0; i < parts; i++) {
+        if ((e = wall_entry(part[i].texture)) == NULL)
+            continue;
+        float zb = fl(part[i].bottom), zt = fl(part[i].top);
+        quad(e, x1, y1, x2, y2, zb, zt, fl(part[i].tex_top), u1, u2, light, 255);
+        stickers_t s = { sg, fl(r_scroll_offset(sd->scrollx)), zb, zt, light };
+        r_for_each_sticker(sg, sticker, &s);
     }
-    float bc = fl(bs->ceilingheight), bf = fl(bs->floorheight);
-    bool both_sky = fs->ceilingpic == FLAT_SKY && bs->ceilingpic == FLAT_SKY;
-    if (bc < fc && !both_sky && (e = wall_entry(sd->toptexture)) != NULL) {
-        float top = (ld->flags & ML_DONTPEGTOP) ? fc : bc + (float)e->h;
-        quad(e, x1, y1, x2, y2, bc, fc, top + roff, u1, u2, light, 255);
-        stickers(sg, sd, bc, fc, light);
-    }
-    if (bf > ff && (e = wall_entry(sd->bottomtexture)) != NULL) {
-        float top = (ld->flags & ML_DONTPEGBOTTOM) ? fc : bf;
-        quad(e, x1, y1, x2, y2, ff, bf, top + roff, u1, u2, light, 255);
-        stickers(sg, sd, ff, bf, light);
-    }
+    /* A grate across the opening. */
     if (sd->maskedpic >= 0 && (e = sprite_entry(sd->maskedpic, 0, TEX_GRATE)) != NULL) {
-        /* A grate across the opening: hung from the lower ceiling, or standing
-           on the higher floor if it is short. */
-        float top = fminf(fc, bc), bottom = fmaxf(ff, bf);
-        float tex_top = e->h <= 32 ? bottom + (float)e->h : top;
-        if (top > bottom)
-            quad(e, x1, y1, x2, y2, fmaxf(tex_top - (float)e->h, bottom), fminf(tex_top, top), tex_top, u1, u2,
-                 light, 255);
+        fixed_t zb, zt, tex_top;
+        if (r_wall_grate(sg, e->h, &zb, &zt, &tex_top))
+            quad(e, x1, y1, x2, y2, fl(zb), fl(zt), fl(tex_top), u1, u2, light, 255);
     }
 }
 
@@ -673,7 +583,7 @@ static void flats(int subsector)
     if (n < 3 || n > 60)
         return;
     const sector_t *sec = subsectors[subsector].sector;
-    const pt *p = poly_xy + poly_start[subsector];
+    const r_point_t *p = poly_xy + poly_start[subsector];
     int light = sector_light(sec);
     float sx = fl(r_scroll_offset(sec->scrollx)), sy = fl(r_scroll_offset(sec->scrolly));
     for (int pass = 0; pass < 2; pass++) {
@@ -895,14 +805,7 @@ static void hw_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look
     frame = (hw_frame_t){ gfx_width, gfx_height, r_view_h, (float)r_view_w / 2 / focal, (float)r_view_h / 2 / focal,
                           NEAR_Z, FAR_Z };
 
-    /* Shallow water is drawn as a floor at its surface, while the eye is above it. */
-    for (int i = 0; i < numsectors; i++) {
-        sector_t *s = &sectors[i];
-        if (s->water == NO_WATER)
-            continue;
-        s->bed = s->floorheight;
-        s->floorheight = sector_seen_floor(s, z);
-    }
+    r_water_raise(z);
     nvis_sub = nvis_seg = 0;
     r_walk_visible(seen_subsector, seen_seg);
 
@@ -923,9 +826,7 @@ static void hw_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look
     flush();
     hwb_end();
 
-    for (int i = 0; i < numsectors; i++)
-        if (sectors[i].water != NO_WATER)
-            sectors[i].floorheight = sectors[i].bed;
+    r_water_restore();
 }
 
 bool hw_start(void)

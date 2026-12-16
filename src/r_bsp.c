@@ -5,6 +5,7 @@
  */
 
 #include "r_local.h"
+#include "r_scene.h"
 
 #include <stdlib.h>
 
@@ -154,9 +155,7 @@ static void add_line(seg_t *line)
     if (x1 == x2)
         return;
 
-    backsector = line->backsector;
-    if (backsector && line->linedef->special == SPECIAL_ILLUSORY)
-        backsector = NULL; /* looks like a wall, from both sides */
+    backsector = r_wall_back(line);
     if (!backsector) {
         clip_solid_wall_segment(x1, x2 - 1);
         return;

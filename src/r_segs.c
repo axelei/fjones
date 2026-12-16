@@ -5,6 +5,7 @@
  */
 
 #include "r_local.h"
+#include "r_scene.h"
 
 #include "marks.h"
 
@@ -73,20 +74,6 @@ static void draw_stuck_column(const sprite_t *spr, int col, fixed_t texturemid, 
     }
 }
 
-/* The real floor, under any water. */
-static fixed_t floor_of(const sector_t *s)
-{
-    return s->water != NO_WATER ? s->bed : s->floorheight;
-}
-
-/* False if the wall under a mark has moved since it was made. */
-static bool mark_in_place(const mark_t *m)
-{
-    return floor_of(m->sector) == m->heights[0] && m->sector->ceilingheight == m->heights[1] &&
-           (!m->other || (floor_of(m->other) == m->heights[2] &&
-                          m->other->ceilingheight == m->heights[3]));
-}
-
 /* Draws the decals and marks over this column of a wall part that covers
    screen rows lo..hi. */
 static void draw_decals(int column, int lo, int hi)
@@ -94,9 +81,9 @@ static void draw_decals(int column, int lo, int hi)
     int u = column - decalorigin;
     for (int i = 0; i < segnumdecals; i++) {
         const decal_t *d = &segdecals[i];
-        if (d->blood && r_hide_blood)
+        int pic = r_decal_pic(d);
+        if (pic < 0)
             continue;
-        int pic = d->onpic >= 0 && d->line->switchtics != 0 ? d->onpic : d->pic;
         const sprite_t *spr = r_sprite(pic);
         int col = u - ((d->x >> FRACBITS) - spr->width / 2);
         if (col < 0 || col >= spr->width)
@@ -121,7 +108,7 @@ static void find_marks(const mark_t *m)
     int left = 0, right = 0;
     segnummarks = 0;
     for (; m; m = m->next) {
-        if (!mark_in_place(m) || (r_hide_blood && MARK_IS_BLOOD(m->pic)))
+        if (!r_mark_shown(m))
             continue;
         if (!segnummarks || m->left < left)
             left = m->left;
@@ -397,7 +384,7 @@ void r_store_wall_range(int start, int stop)
     segdecals = sidedef->decals;
     segnumdecals = segtextured ? sidedef->numdecals : 0;
     find_marks(segtextured ? sidedef->marks : NULL);
-    decalbase = (frontsector->water != NO_WATER ? frontsector->bed : frontsector->floorheight) - viewz;
+    decalbase = r_real_floor(frontsector) - viewz;
     decalorigin = sidedef->textureoffset >> FRACBITS;
     if (segtextured) {
         offsetangle = rw_normalangle - rw_angle1;
