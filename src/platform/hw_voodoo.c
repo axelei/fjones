@@ -98,8 +98,6 @@ enum {
     CLAMP_WRAP = 0, CLAMP_CLAMP = 1, BOTH_LODS = 3
 };
 
-#define SCREEN_WIDE 640
-#define SCREEN_HIGH 480
 /* See-through in a texture: a colour no other palette entry is left with. */
 #define KEY_RGB 0x00FF00FF
 /* What the machine must give the program, for the driver and the textures on
@@ -119,6 +117,10 @@ struct hw_tex {
 static void *driver;
 static bool failed, glide_on, frame_drawn;
 static uint32_t screen; /* the window Glide has open, or 0 */
+/* Its size, or the one to open: 640x480, which every card has, or 800x600
+   if this one turns out to have the memory for it. */
+static int screen_wide = 640, screen_high = 480;
+static bool no_800;
 static uint32_t tex_low, tex_high, tex_next, picture_at;
 static struct hw_tex *all_tex;
 static uint32_t world_pal[256];
@@ -223,7 +225,13 @@ bool hwb_init(void)
         atexit(at_the_end);
     }
     grSstSelect(0);
-    screen = grSstWinOpen(0, 7 /* 640x480 */, 0 /* 60 Hz */, 1 /* ABGR */, 0 /* top left */, 2, 1);
+    screen = grSstWinOpen(0, screen_wide == 800 ? 8 /* 800x600 */ : 7 /* 640x480 */, 0 /* 60 Hz */,
+                          1 /* ABGR */, 0 /* top left */, 2, 1);
+    if (!screen && screen_wide == 800) { /* two pictures and their depths don't fit */
+        no_800 = true;
+        screen_wide = 640, screen_high = 480;
+        screen = grSstWinOpen(0, 7, 0, 1, 0, 2, 1);
+    }
     if (!screen) {
         failed = true;
         return false;
@@ -258,6 +266,22 @@ void hwb_shutdown(void)
         return;
     grSstWinClose(screen);
     screen = 0;
+}
+
+bool voodoo_has_size(int w, int h)
+{
+    return (w == 640 && h == 480) || (w == 800 && h == 600 && !no_800);
+}
+
+void voodoo_want_size(int w, int h)
+{
+    screen_wide = w;
+    screen_high = h;
+}
+
+bool voodoo_size_is(int w, int h)
+{
+    return screen_wide == w && screen_high == h;
 }
 
 static int log2_of(int n)
@@ -345,12 +369,12 @@ static float scale_x, scale_y, centre_x, centre_y; /* view space to the screen *
 
 void hwb_begin(const hw_frame_t *f)
 {
-    const float wide = (float)SCREEN_WIDE / 2, high = (float)f->view_h * SCREEN_HIGH / (float)f->fb_h;
+    const float wide = (float)screen_wide / 2, high = (float)f->view_h * (float)screen_high / (float)f->fb_h;
     centre_x = wide;
     centre_y = high / 2;
     scale_x = wide / f->tx;
     scale_y = high / 2 / f->ty;
-    grClipWindow(0, 0, SCREEN_WIDE, SCREEN_HIGH);
+    grClipWindow(0, 0, screen_wide, screen_high);
     grDepthMask(1);
     grBufferClear(0, 0, 0xFFFF);
     grTexDownloadTable(TABLE_PALETTE, world_pal);
@@ -400,7 +424,7 @@ static int pot_of(int n)
    whole screen), as tiles through one texture. */
 static void draw_box(const uint8_t *pic, int w, int h, int left, int right, int top, int bottom, uint32_t color)
 {
-    const float sx = (float)SCREEN_WIDE / (float)w, sy = (float)SCREEN_HIGH / (float)h;
+    const float sx = (float)screen_wide / (float)w, sy = (float)screen_high / (float)h;
     uint8_t *tile = hw_scratch(); /* free between textures */
     for (int y = top; y < bottom; y += 256)
         for (int x = left; x < right; x += 256) {
@@ -478,7 +502,7 @@ void voodoo_present(const uint8_t *framebuffer, int w, int h, const gfx_color pa
 {
     if (!screen)
         return;
-    grClipWindow(0, 0, SCREEN_WIDE, SCREEN_HIGH);
+    grClipWindow(0, 0, screen_wide, screen_high);
     if (!frame_drawn) {
         grDepthMask(1);
         grBufferClear(0, 0, 0xFFFF);

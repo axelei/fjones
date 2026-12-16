@@ -150,6 +150,8 @@ settings_t settings = {
 static image comic; /* the page showing, only while it does */
 static char *comic_text;
 static int screen_res = -1; /* the resolution set, once the screen is up */
+static bool screen_gpu;     /* ... and whether the card was drawing then */
+static int software_res = -1; /* to go back to, when the card needed another */
 static int saved_res = -1;  /* written instead of settings.resolution, if set */
 
 void game_resolution_on_trial(int res)
@@ -691,6 +693,19 @@ static void load_settings(void)
 /* Switches to settings.resolution, or back to the one set if it can't. */
 static void set_resolution(void)
 {
+    /* Another renderer may have other resolutions (a Voodoo card on DOS starts
+       at 640x480), and leaves the screen to be set again. */
+    if (plat_gpu_active() != screen_gpu) {
+        screen_gpu = plat_gpu_active();
+        screen_res = -1;
+        if (!screen_gpu && software_res >= 0) {
+            settings.resolution = software_res;
+            software_res = -1;
+        } else if (screen_gpu && !plat_res_available(settings.resolution)) {
+            software_res = settings.resolution;
+            settings.resolution = RES_640X480;
+        }
+    }
     if (settings.resolution == screen_res)
         return;
     if (plat_res_available(settings.resolution) && plat_set_res(settings.resolution))
@@ -699,8 +714,9 @@ static void set_resolution(void)
         settings.resolution = screen_res;
     else {
         /* At startup: 320x200 always works. */
-        settings.resolution = screen_res = RES_320X200;
-        plat_set_res(RES_320X200);
+        const int res = plat_gpu_active() ? RES_640X480 : RES_320X200;
+        settings.resolution = screen_res = res;
+        plat_set_res(res);
     }
 }
 
@@ -2186,6 +2202,13 @@ static void draw_play(void)
 /* Back to 320x200, which needs no extra memory. */
 static void fall_back(void)
 {
+    /* A card that has no 320x200 (Voodoo) is given up first. */
+    if (!plat_res_available(RES_320X200)) {
+        settings.hardware = plat_set_gpu(false, settings.textures, settings.mipmaps, settings.effects,
+                                         settings.antialias);
+        screen_gpu = false;
+        software_res = -1;
+    }
     settings.resolution = screen_res = RES_320X200;
     plat_set_res(RES_320X200);
     gfx_set_size(SCREEN_W, SCREEN_H);

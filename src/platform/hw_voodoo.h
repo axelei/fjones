@@ -15,6 +15,13 @@
    for it (16 MB), and it has not failed. */
 bool voodoo_available(void);
 
+/* The card's screen sizes. has: it can be opened (800x600 until that has
+   failed); want: the size the next hw_start opens; is: the size open, or
+   wanted. */
+bool voodoo_has_size(int w, int h);
+void voodoo_want_size(int w, int h);
+bool voodoo_size_is(int w, int h);
+
 /* The picture over what was drawn in 3D (nothing, in menus and the like),
    stretched to the card's screen, and shown. In the top view_rows rows the
    key colour is see-through, and darkened where dim says (or dim is NULL). */

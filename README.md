@@ -227,9 +227,13 @@ after 320x200's.
 |------------|-----|-----------------------|
 | 320x200    | VGA mode 13h, always | always |
 | 320x240    | VGA Mode X (square pixels), always | always |
-| 640x400, 640x480, 800x600 | on a Pentium or better only: VESA (VBE 2.0) 8-bit modes the card reports, if it has the memory | if the screen can show them 1:1 |
+| 640x400, 640x480, 800x600 | VESA (VBE 2.0) 8-bit modes the card reports, if it has the memory; slow on a 486 | if the screen can show them 1:1 |
 | Adaptive   | - | the whole window or screen, at its size |
 | 480x272    | - | half the Vita's screen; the PSP's screen is this size |
+
+With a Voodoo card drawing (DOS) the list is 640x480 and 800x600, the latter
+only if the card has the memory; going back to software drawing brings back
+the resolution it had.
 
 Only the modes found to work on the machine are listed. The 3D view fills
 the screen at the chosen resolution (always a 90-degree field of view; the

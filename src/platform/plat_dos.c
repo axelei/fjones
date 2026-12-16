@@ -21,7 +21,6 @@
 #include "render.h"
 #endif
 
-#include <cpuid.h>
 #include <crt0.h>
 #include <dpmi.h>
 #include <go32.h>
@@ -235,23 +234,19 @@ static bool set_vesa(int res)
     return true;
 }
 
-/* A 486 or older has no CPUID instruction, or says family 4. */
-static bool pentium_or_better(void)
-{
-    unsigned a, b, c, d;
-    return __get_cpuid(1, &a, &b, &c, &d) && ((a >> 8) & 15) >= 5;
-}
-
 bool plat_res_available(int res)
 {
+#ifdef FJ_HW
+    if (hw_on()) { /* the Voodoo's own screen, whatever the VGA can do */
+        int w, h;
+        plat_res_size(res, &w, &h);
+        return (res == RES_640X480 || res == RES_800X600) && voodoo_has_size(w, h);
+    }
+#endif
     if (res == RES_320X200 || res == RES_320X240)
         return true; /* any VGA */
     if (res < RES_640X400 || res > RES_800X600)
         return false; /* adaptive: there's no window */
-    /* The high resolutions are too much for a 486: slow, and on 8 MB it
-       swaps to disk until the game all but stops. */
-    if (!pentium_or_better())
-        return false;
     probe_vesa();
     return vesa[res].found;
 }
@@ -261,10 +256,21 @@ bool plat_set_res(int res)
     if (!plat_res_available(res))
         return false;
 #ifdef FJ_HW
-    if (hw_on()) { /* the Voodoo shows any size: the VGA is left as it is */
-        resolution = res;
-        palette_dirty = true;
-        return true;
+    if (hw_on()) { /* the VGA is left as it is */
+        int w, h;
+        plat_res_size(res, &w, &h);
+        if (!voodoo_size_is(w, h)) { /* opened again, at the new size */
+            hw_stop();
+            voodoo_want_size(w, h);
+            hw_start();
+        }
+        if (hw_on()) {
+            if (!voodoo_size_is(w, h))
+                return false;
+            resolution = res;
+            palette_dirty = true;
+            return true;
+        }
     }
 #endif
     unmap_lfb();
@@ -501,7 +507,9 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
     if (hw_on()) {
         hw_stop();
         gfx_key_end();
-        plat_set_res(resolution); /* some cards are the VGA too: its mode again */
+        /* Some cards are the VGA too: its mode again. */
+        if (!plat_set_res(resolution))
+            plat_set_res(RES_320X200);
     }
     return false;
 }
