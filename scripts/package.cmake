@@ -517,7 +517,9 @@ foreach(target IN LISTS targets)
         # The AWE32 bank in DATA.PAK comes from TimGM6mb (GPL v2).
         copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/GPL2.TXT" CRLF)
         # The Voodoo drivers (not for the 386), as scripts/build_glide.sh left
-        # them, with 3dfx's licence and their source, which it asks for.
+        # them, with 3dfx's licence. It asks for their source too: that goes
+        # beside the package, to be published in the same place (3.3 d), and
+        # SOURCE.TXT says where.
         set(glide_dir "$ENV{FJ_GLIDE_DIR}")
         if(NOT glide_dir)
             set(glide_dir "${root}/build/glide")
@@ -526,14 +528,28 @@ foreach(target IN LISTS targets)
         if(NOT target STREQUAL "dos-386")
             if(EXISTS "${glide_dir}/SOURCE.ZIP")
                 file(MAKE_DIRECTORY "${stage}/GLIDE")
-                foreach(f VOODOO1.DXE VOODOO2.DXE VOODOO3.DXE VOODOO4.DXE SOURCE.ZIP)
+                foreach(f VOODOO1.DXE VOODOO2.DXE VOODOO3.DXE VOODOO4.DXE)
                     file(COPY_FILE "${glide_dir}/${f}" "${stage}/GLIDE/${f}")
                 endforeach()
                 copy_text("${glide_dir}/COPYING" "${stage}/GLIDE/COPYING" CRLF)
+                set(glide_source "fjones-${version}-${target}-glide-source.zip")
+                file(COPY_FILE "${glide_dir}/SOURCE.ZIP" "${dist}/${glide_source}")
+                write_text("${stage}/GLIDE/SOURCE.TXT" CRLF
+                    "The Voodoo drivers in this folder (VOODOO1.DXE to VOODOO4.DXE) are 3dfx's"
+                    "Glide, under the licence in COPYING."
+                    ""
+                    "Their complete source code, with the script that builds them, is published"
+                    "in the same place as this game, free of charge. Download the file whose name"
+                    "ends in glide-source.zip from:"
+                    ""
+                    "  ${source_url}/releases/tag/${version}"
+                    ""
+                    "If you pass these drivers on, their licence asks you to offer that source"
+                    "with them.")
                 set(voodoo
                     "3dfx Voodoo cards draw the 3D view on a 16 MB machine. Keep the GLIDE folder"
                     "with the game. Options > Video setup > Renderer turns it off. Its drivers are"
-                    "Glide, under 3dfx's licence (GLIDE\\COPYING), source in GLIDE\\SOURCE.ZIP.\n")
+                    "Glide, under 3dfx's licence (GLIDE\\COPYING), see GLIDE\\SOURCE.TXT.\n")
             else()
                 message(WARNING "No Voodoo drivers in ${glide_dir}: the package goes without them "
                                 "(see scripts/build_glide.sh).")

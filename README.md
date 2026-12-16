@@ -686,7 +686,8 @@ Voodoo card, with the same renderer as the consoles'. It is the same
 
 **The drivers** are [Glide](https://github.com/sezero/glide), in the
 `third_party/glide` submodule, under 3dfx's own licence (`GLIDE\COPYING`); the
-packages carry their source (`GLIDE\SOURCE.ZIP`), and `CREDITS.txt` has the
+release publishes their source next to the packages (`GLIDE\SOURCE.TXT` says where;
+anyone passing the drivers on has to offer it too), and `CREDITS.txt` has the
 permission that lets the GPL game be combined with them. To build them yourself,
 on Linux or in WSL, with DJGPP, `nasm` and a `gcc` that makes 32-bit programs:
 
@@ -711,9 +712,11 @@ status bar and menus are drawn as always and copied to the card. The picture is
 640x480 whatever RESOLUTION says (on a Voodoo 1 or 2 the monitor is switched to
 the card, through its pass-through cable).
 
-**How far it has been tried:** only a Voodoo Graphics, emulated by DOSBox-X.
-No real card, no other model and no other emulator yet: the other three drivers
-build, but have never run. To try it in DOSBox-X, use
+**How far it has been tried:** only a Voodoo Graphics, emulated by DOSBox-X and
+DOSBox Staging. No real card or other model yet: the other three drivers are built
+but untried. In DOSBox-X an automated test that jumps from level to level has
+sometimes stopped dead, which it has not done in DOSBox Staging; if the game
+freezes, try Staging, or choose the software renderer. To try it in DOSBox-X, use
 `scripts/dosbox-pentium.conf` (the 486 profile has no PCI bus) with
 `voodoo_card = software` in a `[voodoo]` section.
 

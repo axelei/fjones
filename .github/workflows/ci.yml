@@ -412,6 +412,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # Both DOS packages bring the same Glide source: one copy is enough.
+          first=""
+          for f in dist/*-glide-source.zip; do
+            [ -e "$f" ] || continue
+            if [ -z "$first" ]; then
+              first="dist/fjones-$GITHUB_REF_NAME-glide-source.zip"
+              mv "$f" "$first"
+            else
+              rm "$f"
+            fi
+          done
           missing=""
           for p in windows:'*-windows.zip' linux:'*-linux.tar.gz' linux-arm64:'*-linux-arm64.tar.gz' \
                    macos:'*-macos*.tar.gz' freebsd:'*-freebsd.tar.gz' \

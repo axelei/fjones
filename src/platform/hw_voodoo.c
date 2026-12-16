@@ -396,15 +396,15 @@ static int pot_of(int n)
     return p;
 }
 
-/* Rows top to bottom of pic (w wide, of h shown on the whole screen), as
-   tiles through one texture. */
-static void draw_rows(const uint8_t *pic, int w, int h, int top, int bottom, uint32_t color)
+/* The box left to right, top to bottom of pic (w wide, of h shown on the
+   whole screen), as tiles through one texture. */
+static void draw_box(const uint8_t *pic, int w, int h, int left, int right, int top, int bottom, uint32_t color)
 {
     const float sx = (float)SCREEN_WIDE / (float)w, sy = (float)SCREEN_HIGH / (float)h;
     uint8_t *tile = hw_scratch(); /* free between textures */
     for (int y = top; y < bottom; y += 256)
-        for (int x = 0; x < w; x += 256) {
-            const int cw = w - x < 256 ? w - x : 256, ch = bottom - y < 256 ? bottom - y : 256;
+        for (int x = left; x < right; x += 256) {
+            const int cw = right - x < 256 ? right - x : 256, ch = bottom - y < 256 ? bottom - y : 256;
             int tw = pot_of(cw), th = pot_of(ch);
             if (tw > th * 8)
                 th = tw / 8;
@@ -424,6 +424,53 @@ static void draw_rows(const uint8_t *pic, int w, int h, int top, int bottom, uin
             grDrawTriangle(&a, &b, &c);
             grDrawTriangle(&a, &c, &d);
         }
+}
+
+/* The first `rows` rows of a picture that is mostly `clear`, which doesn't
+   show: only the boxes with something in them go to the card. Bands of rows
+   that follow each other make one box. */
+/* Four pixels at once: most of a picture that is looked through is empty. */
+static uint32_t four(const uint8_t *p)
+{
+    uint32_t v;
+    memcpy(&v, p, sizeof v);
+    return v;
+}
+
+static void draw_over(const uint8_t *pic, int w, int h, int rows, uint8_t clear, uint32_t color)
+{
+    enum { BAND = 8 };
+    const uint32_t empty = clear * 0x01010101u;
+    int top = -1, left = w, right = 0;
+    for (int y = 0; y < rows; y += BAND) {
+        const int end = y + BAND < rows ? y + BAND : rows;
+        int l = w, r = 0;
+        for (int j = y; j < end; j++) {
+            const uint8_t *row = pic + (size_t)j * (size_t)w;
+            int a = 0, b = w;
+            while (a + 4 <= l && four(row + a) == empty)
+                a += 4;
+            while (a < l && row[a] == clear)
+                a++;
+            l = a < l ? a : l;
+            while (b - 4 >= r && four(row + b - 4) == empty)
+                b -= 4;
+            while (b > r && row[b - 1] == clear)
+                b--;
+            r = b > r ? b : r;
+        }
+        if (l < r) {
+            if (top < 0)
+                top = y;
+            left = l < left ? l : left;
+            right = r > right ? r : right;
+        } else if (top >= 0) {
+            draw_box(pic, w, h, left, right, top, y, color);
+            top = -1, left = w, right = 0;
+        }
+    }
+    if (top >= 0)
+        draw_box(pic, w, h, left, right, top, rows, color);
 }
 
 void voodoo_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
@@ -452,20 +499,20 @@ void voodoo_present(const uint8_t *framebuffer, int w, int h, const gfx_color pa
     grTexDownloadTable(TABLE_PALETTE, colors);
     if (view_rows > 0) { /* over the 3D view, which shows through the key */
         grChromakeyMode(1);
-        draw_rows(framebuffer, w, h, 0, view_rows, 0xFFFFFFFF);
+        draw_over(framebuffer, w, h, view_rows, key, 0xFFFFFFFF);
     }
     if (view_rows < h) { /* all of it */
         colors[key] = opaque;
         grTexDownloadTable(TABLE_PALETTE, colors);
         grChromakeyMode(0);
-        draw_rows(framebuffer, w, h, view_rows, h, 0xFFFFFFFF);
+        draw_box(framebuffer, w, h, 0, w, view_rows, h, 0xFFFFFFFF);
     }
     if (dim && view_rows > 0) { /* a menu's box over the view: half black */
         uint32_t shade[256] = { KEY_RGB, 0 };
         grTexDownloadTable(TABLE_PALETTE, shade);
         grChromakeyMode(1);
         grAlphaBlendFunction(BLEND_SRC_ALPHA, BLEND_ONE_MINUS_SRC_ALPHA, BLEND_ONE, BLEND_ZERO);
-        draw_rows(dim, w, h, 0, view_rows, 0x80FFFFFF);
+        draw_over(dim, w, h, view_rows, 0, 0x80FFFFFF);
     }
     grBufferSwap(vsync ? 1 : 0);
     grFinish();

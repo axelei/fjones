@@ -18,7 +18,8 @@ resulting work.
 The Voodoo drivers in the GLIDE folder are Glide 3, copyright 3dfx Interactive, Inc. 1999,
 as ported to DJGPP by Daniel Borca and others, built unmodified from
 https://github.com/sezero/glide. They are under the 3dfx Glide Source Code General Public
-License (GLIDE/COPYING), and their source is in GLIDE/SOURCE.ZIP. They come with no
+License (GLIDE/COPYING). Their source is published with each release of the game
+(GLIDE/SOURCE.TXT says where). They come with no
 warranty of any kind.
 
 Fonts (data/fonts/)
