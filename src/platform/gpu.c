@@ -1393,8 +1393,21 @@ static bool ensure_vbuf(Uint32 size)
     return vbuf && tbuf;
 }
 
+static void no_subsector(int num)
+{
+    (void)num;
+}
+
+static void no_seg(const seg_t *sg)
+{
+    (void)sg;
+}
+
 static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look)
 {
+    /* Everything is sent to the card, seen or not: the walk is only for the
+       automap, which it marks the walls in sight on. */
+    r_walk_visible(no_subsector, no_seg);
     if (!ok || !atlas_tex)
         return;
     int win_w, win_h;

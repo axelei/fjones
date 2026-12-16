@@ -247,6 +247,8 @@ static void render_seg_loop(void)
 
 void r_store_wall_range(int start, int stop)
 {
+    curline->linedef->flags |= ML_MAPPED; /* on screen: now on the map */
+
     if (r_hw_seg) { /* drawn elsewhere: it only wants to know */
         r_hw_seg(curline);
         return;
@@ -261,7 +263,6 @@ void r_store_wall_range(int start, int stop)
         r_peak_segs = (int)(ds_p - drawsegs + 1);
     const side_t *sidedef = curline->sidedef;
     const line_t *linedef = curline->linedef;
-    curline->linedef->flags |= ML_MAPPED; /* on screen: now on the map */
 
     /* Perpendicular distance from the view to the wall's line. */
     rw_normalangle = curline->angle + ANG90;
