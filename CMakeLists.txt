@@ -140,6 +140,9 @@ if(FJ_PLATFORM STREQUAL "dos")
     set(FJ_DOS_CPU "i486" CACHE STRING "CPU the DOS build is for: i386, i486 or pentium")
     set_property(CACHE FJ_DOS_CPU PROPERTY STRINGS i386 i486 pentium)
     target_compile_options(fjones PRIVATE -march=${FJ_DOS_CPU} -mtune=${FJ_DOS_CPU})
+    # gnu99 lets the x87 keep doubles at 80 bits in registers, so a value can
+    # compare unequal to its own stored copy (p_use_lines looped forever).
+    target_compile_options(fjones PRIVATE -fexcess-precision=standard)
     if(FJ_DOS_CPU STREQUAL "i386")
         # A 386SX has no maths coprocessor: DJGPP's emulator stands in
         # (and stays out of the way if there is a 387).
