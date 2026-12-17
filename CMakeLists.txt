@@ -85,7 +85,7 @@ set(fj_sources
 if(FJ_PLATFORM STREQUAL "dos")
     list(APPEND fj_sources src/platform/snd_sb.c src/platform/snd_isa.c src/platform/snd_wss.c src/platform/snd_gus.c
          src/platform/gus.c src/platform/mus_gus.c src/platform/mus_mt32.c src/platform/awe_sbk.c
-         src/platform/snd_speaker.c src/platform/clock_dos.c) # the cards' drivers
+         src/platform/snd_speaker.c src/platform/clock_dos.c src/platform/dos_banner.c) # the cards' drivers
 endif()
 if(ANDROID)
     # The app's activity loads this as libmain.so (and SDL as libSDL3.so).

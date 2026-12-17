@@ -17,6 +17,7 @@
 #include "music.h"
 
 #include "clock_dos.h"
+#include "dos_banner.h"
 #ifdef FJ_HW /* not the 386 build */
 #include "gfx.h"
 #include "hw.h"
@@ -24,6 +25,7 @@
 #include "render.h"
 #endif
 
+#include <conio.h>
 #include <crt0.h>
 #include <dos.h>
 #include <dpmi.h>
@@ -706,22 +708,6 @@ void plat_error(const char *message)
     printf("Frankie Jones 3D: %s\n", message);
 }
 
-/* The title, 45 columns wide: not translated. */
-static const char *const title_art[] = {
-    " _____ ____      _    _   _ _  _____ _____",
-    "|  ___|  _ \\    / \\  | \\ | | |/ /_ _| ____|",
-    "| |_  | |_) |  / _ \\ |  \\| | ' / | ||  _|",
-    "|  _| |  _ <  / ___ \\| |\\  | . \\ | || |___",
-    "|_|   |_| \\_\\/_/   \\_\\_| \\_|_|\\_\\___|_____|",
-    "",
-    "     _  ___  _   _ _____ ____    _____ ____",
-    "    | |/ _ \\| \\ | | ____/ ___|  |___ /|  _ \\",
-    " _  | | | | |  \\| |  _| \\___ \\    |_ \\| | | |",
-    "| |_| | |_| | |\\  | |___ ___) |  ___) | |_| |",
-    " \\___/ \\___/|_| \\_|_____|____/  |____/|____/",
-};
-#define ART_WIDTH 45
-
 /* UTF-8 text in the text screen's code page (437, whose letters 850
    shares): the Spanish ones, and "?" for anything else past ASCII. */
 static void to_codepage(const char *s, char *out, size_t size)
@@ -756,11 +742,34 @@ static void to_codepage(const char *s, char *out, size_t size)
     out[n] = '\0';
 }
 
-static void print_centered(const char *utf8)
+/* The text screen's colours (attribute bytes: foreground, background << 4)
+   and what to write with them. Through conio: it scrolls, and keeps the cursor. */
+enum { C_GRAY = 7, C_DARK = 8, C_GREEN = 10, C_CYAN = 11, C_RED = 12, C_YELLOW = 14, C_WHITE = 15,
+       C_BROWN = 6, C_TEAL = 3, C_DRED = 4 };
+
+static void out(int attr, const char *s)
 {
-    char line[80];
-    to_codepage(utf8, line, sizeof line);
-    printf("%*s%s\n", (int)(80 - strlen(line)) / 2, "", line);
+    textattr(attr);
+    cputs(s);
+}
+
+static void out_repeat(int attr, int ch, int count)
+{
+    textattr(attr);
+    for (int i = 0; i < count; i++)
+        putch(ch);
+}
+
+static void out_nl(void)
+{
+    textattr(C_GRAY);
+    cputs("\r\n");
+}
+
+static void out_centered(int attr, const char *line, int width)
+{
+    out_repeat(C_GRAY, ' ', (width - (int)strlen(line)) / 2);
+    out(attr, line);
 }
 
 /* --- the startup report ---------------------------------------------------------- */
@@ -771,12 +780,43 @@ void plat_boot_line(const char *label, const char *value)
 {
     char l[80], v[80];
     to_codepage(label, l, sizeof l);
-    if (!value) { /* a heading */
-        printf("\n%s\n", l);
+    if (!value) { /* a heading: a rule with the words in it */
+        int used = (int)strlen(l) + 5;
+        out_nl();
+        out_repeat(C_TEAL, 0xC4, 2);
+        out(C_CYAN, " ");
+        out(C_CYAN, l);
+        out(C_CYAN, " ");
+        out_repeat(C_TEAL, 0xC4, used < 64 ? 64 - used : 1);
+        out_nl();
         return;
     }
     to_codepage(value, v, sizeof v);
-    printf("  %-24s %s\n", l, v);
+    /* what was found is green, what was not is dim */
+    int attr = strcmp(value, T(TXT_BOOT_NONE)) == 0 ? C_DARK
+             : strcmp(value, T(TXT_BOOT_FOUND)) == 0 || strcmp(value, "OK") == 0 ? C_GREEN : C_WHITE;
+    out(C_GRAY, "  ");
+    out(C_GRAY, l);
+    out_repeat(C_GRAY, ' ', 24 - (int)strlen(l) > 0 ? 24 - (int)strlen(l) : 1);
+    out(C_DARK, "\xB3 ");
+    /* a long value goes on to the next line, under itself */
+    const int room = 79 - 28;
+    char *rest = v;
+    while ((int)strlen(rest) > room) {
+        char *cut = rest + room;
+        while (cut > rest && *cut != ' ')
+            cut--;
+        if (cut == rest)
+            break;
+        *cut = '\0';
+        out(attr, rest);
+        out_nl();
+        out_repeat(C_GRAY, ' ', 26);
+        out(C_DARK, "\xB3 ");
+        rest = cut + 1;
+    }
+    out(attr, rest);
+    out_nl();
 }
 
 static bool flag_changes(unsigned mask)
@@ -888,7 +928,13 @@ void plat_boot_hardware(void)
 {
     ScreenClear();
     ScreenSetCursor(0, 0);
-    printf("Frankie Jones 3D\n");
+    {
+        static const char name[] = " F R A N K I E   J O N E S   3 D ";
+        out_repeat(C_BROWN, 0xCD, 3);
+        out(C_YELLOW, name);
+        out_repeat(C_BROWN, 0xCD, 79 - 3 - (int)strlen(name));
+    }
+    out_nl();
     boot_start_ms = plat_ticks_ms();
     plat_boot_line(T(TXT_BOOT_DETECT), NULL);
     /* Looked for once, here: what asks later is told what was found. */
@@ -909,6 +955,7 @@ void plat_boot_hardware(void)
     report_music();
 }
 
+
 void plat_boot_end(void)
 {
     /* Long enough to read, unless a key says it was. */
@@ -928,14 +975,55 @@ void plat_boot_end(void)
 
 void plat_goodbye(const char *thanks, const char *credits)
 {
-    printf("\n");
-    for (size_t i = 0; i < sizeof title_art / sizeof title_art[0]; i++)
-        printf("%*s%s\n", (80 - ART_WIDTH) / 2, "", title_art[i]);
-    printf("\n");
-    print_centered(thanks);
-    printf("\n");
-    print_centered(credits);
-    printf("\n");
+    char l1[BANNER_ROWS][BANNER_MAX + 1], l2[BANNER_ROWS][BANNER_MAX + 1];
+    char t[80], c[80];
+    dos_banner("FRANKIE", 2, l1);
+    dos_banner("JONES 3D", 2, l2);
+    to_codepage(thanks, t, sizeof t);
+    to_codepage(credits, c, sizeof c);
+    out_nl();
+    /* two lines of big letters, lit from above: yellow to brown, then red */
+    static const int shade1[BANNER_ROWS] = { C_YELLOW, C_YELLOW, C_BROWN };
+    static const int shade2[BANNER_ROWS] = { C_RED, C_RED, C_DRED };
+    for (int r = 0; r < BANNER_ROWS; r++) {
+        out_centered(shade1[r], l1[r], 80);
+        out_nl();
+    }
+    for (int r = 0; r < BANNER_ROWS; r++) {
+        out_centered(shade2[r], l2[r], 80);
+        out_nl();
+    }
+    out_nl();
+    /* the words in a double frame */
+    int inner = (int)strlen(t) > (int)strlen(c) ? (int)strlen(t) : (int)strlen(c);
+    inner += 6;
+    if (inner > 76)
+        inner = 76;
+    int pad = (80 - inner - 2) / 2;
+    const struct { const char *text; int attr; } rows[] = { { "", C_GRAY }, { t, C_WHITE }, { "", C_GRAY }, { c, C_GRAY }, { "", C_GRAY } };
+    out_repeat(C_GRAY, ' ', pad);
+    out(C_TEAL, "\xC9");
+    out_repeat(C_TEAL, 0xCD, inner);
+    out(C_TEAL, "\xBB");
+    out_nl();
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        int len = (int)strlen(rows[i].text);
+        int left = (inner - len) / 2;
+        out_repeat(C_GRAY, ' ', pad);
+        out(C_TEAL, "\xBA");
+        out_repeat(C_GRAY, ' ', left);
+        out(rows[i].attr, rows[i].text);
+        out_repeat(C_GRAY, ' ', inner - left - len);
+        out(C_TEAL, "\xBA");
+        out_nl();
+    }
+    out_repeat(C_GRAY, ' ', pad);
+    out(C_TEAL, "\xC8");
+    out_repeat(C_TEAL, 0xCD, inner);
+    out(C_TEAL, "\xBC");
+    out_nl();
+    out_nl();
+    textattr(C_GRAY);
 }
 
 void plat_poll(void)
