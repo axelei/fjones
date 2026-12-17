@@ -31,7 +31,7 @@ the game:
 | System | Package | Run |
 |---|---|---|
 | Windows | `fjones-<ver>-windows.zip` | `fjones.exe` |
-| Linux | `fjones-<ver>-linux.tar.gz` (`-linux-arm64` for ARM) | `./fjones` |
+| Linux | `fjones-<ver>-linux.AppImage` (`-linux-arm64` for ARM) | `chmod +x` it, then run it (`--appimage-extract-and-run` if there is no FUSE) |
 | FreeBSD | `fjones-<ver>-freebsd.tar.gz` | `./fjones` |
 | macOS | `fjones-<ver>-macos.tar.gz` (`-macos-arm64` on Apple Silicon) | `Frankie Jones 3D.app` (see below) |
 | MS-DOS, 486DX or better | `fjones-<ver>-dos-486dx.zip` | `FJONES` |
@@ -1892,8 +1892,8 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 | DOS, Pentium | `fjones-<ver>-dos-pentium.zip` | the same, compiled for the Pentium |
 | DOS, 386 | `fjones-<ver>-dos-386.zip` | the same, for the 386 (best effort; the warning heads `README.TXT`) |
 | Windows | `fjones-<ver>-windows.zip`      | `fjones.exe`, `DATA.PAK`, `TIMGM6MB.SF2`, `README.txt`, `LICENSE.txt` |
-| Linux   | `fjones-<ver>-linux.tar.gz`     | `fjones`, `DATA.PAK`, `TIMGM6MB.SF2`, `README`, `LICENSE` |
-| Linux, ARM | `fjones-<ver>-linux-arm64.tar.gz` | the same, built on an ARM machine |
+| Linux   | `fjones-<ver>-linux.AppImage`   | one file: the same files inside, plus a desktop entry and icon; also `.tar.gz` when built by hand without appimagetool |
+| Linux, ARM | `fjones-<ver>-linux-arm64.AppImage` | the same, built on an ARM machine |
 | macOS   | `fjones-<ver>-macos.tar.gz` (`-macos-arm64` on Apple Silicon) | `Frankie Jones 3D.app`, `README`, `LICENSE` |
 | FreeBSD | `fjones-<ver>-freebsd.tar.gz`   | like Linux (OpenBSD and NetBSD likewise) |
 | Web     | `fjones-<ver>-web.zip`          | `fjones.html`, `.js`, `.wasm`, `.data`: serve the folder |

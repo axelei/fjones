@@ -21,6 +21,7 @@
 #   dist/fjones-<version>-dos-386.zip      the same, for the 386 (best effort)
 #   dist/fjones-<version>-windows.zip
 #   dist/fjones-<version>-linux.tar.gz    (-linux-arm64 when built on an ARM machine)
+#   dist/fjones-<version>-linux.AppImage  (the same, with appimagetool at hand)
 #   dist/fjones-<version>-freebsd.tar.gz  (also openbsd, netbsd; -arm64 likewise)
 #   dist/fjones-<version>-macos.tar.gz   Frankie Jones 3D.app, ...
 #   dist/fjones-<version>-web.zip         fjones.html, .js, .wasm, .data: serve them
@@ -619,6 +620,15 @@ foreach(target IN LISTS targets)
         else()
             file(COPY_FILE "${out}/DATA.PAK" "${stage}/DATA.PAK")
             file(COPY_FILE "${root}/soundfont/TimGM6mb.sf2" "${stage}/TIMGM6MB.SF2")
+            # An x86-64 program that needs more than the baseline would stop with "CPU ISA level
+            # is lower than required" on older processors: refuse to package it.
+            find_program(readelf_exe readelf NO_CACHE)
+            if(readelf_exe)
+                execute_process(COMMAND "${readelf_exe}" -n "${out}/fjones" OUTPUT_VARIABLE notes ERROR_QUIET)
+                if(notes MATCHES "x86 ISA needed:[^\n]*x86-64-v[234]")
+                    message(FATAL_ERROR "${out}/fjones needs a newer processor than x86-64 baseline: ${notes}")
+                endif()
+            endif()
             file(COPY_FILE "${out}/fjones" "${stage}/fjones")
             file(CHMOD "${stage}/fjones"
                 PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
@@ -667,6 +677,69 @@ foreach(target IN LISTS targets)
         message(FATAL_ERROR "Could not create ${archive}")
     endif()
     list(APPEND archives "${archive}")
+
+    # Linux also comes as an AppImage (one file that runs anywhere), made from the
+    # stage with appimagetool: FJ_APPIMAGETOOL names it, or it is looked up on PATH.
+    # Without it the tar.gz is all there is.
+    if(target STREQUAL "linux")
+        set(appimagetool "$ENV{FJ_APPIMAGETOOL}")
+        if(NOT appimagetool)
+            find_program(appimagetool NAMES appimagetool appimagetool-x86_64.AppImage
+                         appimagetool-aarch64.AppImage NO_CACHE)
+        endif()
+        if(appimagetool)
+            set(appdir "${stage_root}/AppDir")
+            file(REMOVE_RECURSE "${appdir}")
+            file(MAKE_DIRECTORY "${appdir}/usr/bin" "${appdir}/usr/share/doc/fjones"
+                                "${appdir}/usr/share/icons/hicolor/128x128/apps")
+            # The game finds DATA.PAK and the SoundFont next to its own executable.
+            foreach(f fjones DATA.PAK TIMGM6MB.SF2 gamecontrollerdb.txt)
+                file(COPY "${stage}/${f}" DESTINATION "${appdir}/usr/bin" USE_SOURCE_PERMISSIONS)
+            endforeach()
+            foreach(f LICENSE TIMGM6MB-LICENSE CREDITS GAMECONTROLLERDB-LICENSE.txt)
+                file(COPY_FILE "${stage}/${f}" "${appdir}/usr/share/doc/fjones/${f}")
+            endforeach()
+            file(COPY_FILE "${root}/art/icon/icon.png" "${appdir}/fjones.png")
+            file(COPY_FILE "${root}/art/icon/icon.png" "${appdir}/usr/share/icons/hicolor/128x128/apps/fjones.png")
+            write_text("${appdir}/fjones.desktop" LF
+                "[Desktop Entry]"
+                "Type=Application"
+                "Name=Frankie Jones 3D"
+                "Comment=A first-person 3D game in 320x200 and 256 colors"
+                "Exec=fjones"
+                "Icon=fjones"
+                "Terminal=false"
+                "Categories=Game;ActionGame;"
+            )
+            write_text("${appdir}/AppRun" LF
+                "#!/bin/sh"
+                "HERE=\"$(dirname \"$(readlink -f \"$0\")\")\""
+                "exec \"$HERE/usr/bin/fjones\" \"$@\""
+            )
+            file(CHMOD "${appdir}/AppRun" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
+                GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+            if(host_arch MATCHES "^(aarch64|arm64|ARM64)$")
+                set(appimage_arch aarch64)
+            else()
+                set(appimage_arch x86_64)
+            endif()
+            set(appimage "fjones-${version}-${label}.AppImage")
+            file(REMOVE "${dist}/${appimage}")
+            # APPIMAGE_EXTRACT_AND_RUN: build machines often have no FUSE.
+            execute_process(
+                COMMAND "${CMAKE_COMMAND}" -E env ARCH=${appimage_arch} APPIMAGE_EXTRACT_AND_RUN=1
+                        "${appimagetool}" --no-appstream "${appdir}" "${dist}/${appimage}"
+                RESULT_VARIABLE appimage_result
+            )
+            if(appimage_result)
+                message(WARNING "appimagetool failed (${appimage_result}): no AppImage")
+            else()
+                list(APPEND archives "${appimage}")
+            endif()
+        else()
+            message(STATUS "No appimagetool (see FJ_APPIMAGETOOL): no AppImage, only the tar.gz")
+        endif()
+    endif()
 endforeach()
 
 file(REMOVE_RECURSE "${dist}/stage")

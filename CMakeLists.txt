@@ -11,6 +11,18 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
+# x86-64 programs for Linux and the BSDs run on any x86-64 processor, not only on the
+# newer ones: some distributions' compilers aim at x86-64-v2 or v3 unless told
+# otherwise (the 0.4.1 Linux package stopped on a quad core Intel with "CPU ISA
+# level is lower than required"). SDL, built along with the game, gets the flags too;
+# it picks its AVX and SSE code at run time.
+option(FJ_BASELINE_CPU "Compile for any x86-64 processor, whatever the compiler's default" ON)
+if(FJ_BASELINE_CPU AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$"
+   AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC AND NOT APPLE AND NOT ANDROID
+   AND NOT EMSCRIPTEN AND NOT DJGPP)
+    string(APPEND CMAKE_C_FLAGS " -march=x86-64 -mtune=generic")
+endif()
+
 # DJGPP is set by cmake/djgpp-toolchain.cmake; the 3DS toolchain names its system.
 set(FJ_3DS OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "Nintendo3DS")

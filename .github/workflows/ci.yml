@@ -83,6 +83,21 @@ jobs:
             libasound2-dev libpulse-dev libpipewire-0.3-dev \
             libdbus-1-dev libudev-dev libibus-1.0-dev
 
+      # The Linux package is also made as an AppImage (scripts/package.cmake finds the tool).
+      - name: Install appimagetool (Linux)
+        if: matrix.target == 'linux'
+        run: |
+          if [ "$(uname -m)" = aarch64 ]; then
+            arch=aarch64; sum=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+          else
+            arch=x86_64;  sum=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+          fi
+          curl -fsSL -o appimagetool \
+            "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$arch.AppImage"
+          echo "$sum  appimagetool" | sha256sum -c -
+          chmod +x appimagetool
+          echo "FJ_APPIMAGETOOL=$PWD/appimagetool" >> "$GITHUB_ENV"
+
       - name: Install dependencies (macOS)
         if: matrix.target == 'macos'
         run: brew install ninja
@@ -114,12 +129,20 @@ jobs:
       - name: Package
         run: cmake -P scripts/package.cmake ${{ matrix.target }}
 
+      # Linux is published as the AppImage only.
+      - name: Keep only the AppImage (Linux)
+        if: matrix.target == 'linux'
+        run: |
+          ls dist/*.AppImage
+          rm dist/*-linux*.tar.gz
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: package-${{ matrix.name || matrix.target }}
           path: |
             dist/*.zip
             dist/*.tar.gz
+            dist/*.AppImage
           if-no-files-found: error
 
   # No GitHub runner has a BSD, so FreeBSD is built in a virtual machine.
@@ -424,7 +447,7 @@ jobs:
             fi
           done
           missing=""
-          for p in windows:'*-windows.zip' linux:'*-linux.tar.gz' linux-arm64:'*-linux-arm64.tar.gz' \
+          for p in windows:'*-windows.zip' linux:'*-linux.AppImage' linux-arm64:'*-linux-arm64.AppImage' \
                    macos:'*-macos*.tar.gz' freebsd:'*-freebsd.tar.gz' \
                    dos-486dx:'*-dos-486dx.zip' dos-pentium:'*-dos-pentium.zip' dos-386:'*-dos-386.zip' \
                    android:'*-android.apk' vita:'*-vita.vpk' psp:'*-psp.zip' 3ds:'*-3ds.zip' 3ds-cia:'*-3ds-cia.zip' web:'*-web.zip'; do
