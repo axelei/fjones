@@ -1,5 +1,6 @@
 /* Movement and collision against lines and things. */
 
+#include "fx.h"
 #include "play.h"
 #include "sound.h"
 
@@ -105,8 +106,11 @@ static void touch_special(mobj_t *special)
     if (!p_give_pickup(&player, info))
         return; /* not needed now: leave it for later */
     player.stats.score += info->score;
+    if (info->pickup == PICKUP_LIFEFORCE)
+        p_fx_lifeforce(player.mo->x, player.mo->y, player.mo->z);
     sound_start(NULL, info->pickup == PICKUP_SHOTGUN || info->pickup == PICKUP_SMG ||
-                      info->pickup == PICKUP_LAUNCHER ? SFX_WEAPON_PICKUP
+                      info->pickup == PICKUP_LAUNCHER || info->pickup == PICKUP_LIFEFORCE
+                      ? SFX_WEAPON_PICKUP
                       : info->pickup == PICKUP_TREASURE ? SFX_TREASURE_PICKUP
                       : info->pickup == PICKUP_REDCARD || info->pickup == PICKUP_YELLOWCARD ||
                             info->pickup == PICKUP_BLUECARD

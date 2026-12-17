@@ -286,7 +286,8 @@ static int point_on_seg_side(fixed_t x, fixed_t y, const seg_t *seg)
 }
 
 /* The grate of a seg over screen columns x1..x2: hung from the lower of the
-   two ceilings (a railing, a short picture, stands on the higher floor). */
+   two ceilings (a railing, a short picture, or a line pegged to the bottom,
+   stands on the higher floor). */
 static void draw_grate(const drawseg_t *ds, int x1, int x2)
 {
     const seg_t *seg = ds->curline;
@@ -294,7 +295,8 @@ static void draw_grate(const drawseg_t *ds, int x1, int x2)
     const sprite_t *pic = r_sprite(seg->sidedef->maskedpic);
     fixed_t top = front->ceilingheight < back->ceilingheight ? front->ceilingheight : back->ceilingheight;
     fixed_t bottom = front->floorheight > back->floorheight ? front->floorheight : back->floorheight;
-    fixed_t texturemid = (pic->height <= 32 ? bottom + pic->height * FRACUNIT : top) - viewz;
+    fixed_t texturemid = (pic->height <= 32 || (seg->linedef->flags & ML_DONTPEGBOTTOM)
+                              ? bottom + pic->height * FRACUNIT : top) - viewz;
 
     int lightnum = (sector_light(front) >> LIGHTSEGSHIFT) + r_extralight;
     if (lightnum < 0)

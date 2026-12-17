@@ -17,6 +17,8 @@
  *   blasts light the room  -    -     yes    yes, and plasma bolts
  *   blasts shake the view  -    -     yes    yes
  *   casings from guns      -    -     -      yes
+ *   sparkles at the life   -    12    24     40, and the room lights up
+ *   force
  *   bloody footprints      -    -     -      yes
  *   blood flying off hits  -    few   more   lots, staining the floor
  *   where you're hit from  -    yes   yes    yes
@@ -67,6 +69,9 @@ void p_fx_glow(fixed_t x, fixed_t y, bool burst);
 /* Blood flies off whatever was hit at (x, y, z) by a shot going `angle`,
    and falls in an arc. `pellet`: one of many at once, so less of it. */
 void p_fx_blood(fixed_t x, fixed_t y, fixed_t z, angle_t angle, bool pellet);
+/* The player took the life force: a ring of sparkles rises around, and the
+   room lights up. */
+void p_fx_lifeforce(fixed_t x, fixed_t y, fixed_t z);
 /* A critter bursts: feathers, or blood. */
 void p_fx_critter(fixed_t x, fixed_t y, fixed_t z, bool feathers);
 /* The player was hurt by `source`: remembers which side it is on. */

@@ -21,7 +21,7 @@
 #define STRIDE       28                 /* units between them */
 #define HURT_SHOWN   24                 /* tics the side hit from stays marked */
 
-enum { FLY_CASING, FLY_DEBRIS, FLY_SPARK, FLY_SMOKE, FLY_BLOOD, FLY_FEATHER };
+enum { FLY_CASING, FLY_DEBRIS, FLY_SPARK, FLY_SMOKE, FLY_BLOOD, FLY_FEATHER, FLY_SPARKLE };
 
 int p_hurt_tics[4];
 
@@ -245,6 +245,21 @@ void p_fx_critter(fixed_t x, fixed_t y, fixed_t z, bool feathers)
             spurt(x, y, z, (angle_t)dice(256) << 24);
 }
 
+void p_fx_lifeforce(fixed_t x, fixed_t y, fixed_t z)
+{
+    if (p_detail_amount < MARKS_LOW)
+        return;
+    light_around(x, y, 140);
+    for (int i = p_detail_amount == MARKS_HIGH ? 40 : p_detail_amount == MARKS_NORMAL ? 24 : 12; i > 0; i--) {
+        particle_t *p = launch(FLY_SPARKLE, P_SPARK, x + scatter(96), y + scatter(96), z + dice(40) * FRACUNIT,
+                               30 + dice(30));
+        p->bright = true;
+        p->vx = scatter(5);
+        p->vy = scatter(5);
+        p->vz = FRACUNIT / 2 + dice(FRACUNIT);
+    }
+}
+
 void p_fx_hurt(const mobj_t *source)
 {
     const mobj_t *mo = player.mo;
@@ -279,6 +294,17 @@ static bool fly(particle_t *p)
         p->y += p->vy;
         if (p->z + p->vz < p->sector->ceilingheight - 12 * FRACUNIT)
             p->z += p->vz;
+        return true;
+    }
+    if (p->kind == FLY_SPARKLE) {
+        /* Drifts up and slows, no weight to it. */
+        p->x += p->vx;
+        p->y += p->vy;
+        if (p->z + p->vz < p->sector->ceilingheight - 4 * FRACUNIT)
+            p->z += p->vz;
+        p->vx -= p->vx / 16;
+        p->vy -= p->vy / 16;
+        p->vz -= p->vz / 24;
         return true;
     }
     if (!p->vx && !p->vy && !p->vz)

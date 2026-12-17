@@ -72,9 +72,9 @@ bool r_wall_grate(const seg_t *sg, int height, fixed_t *bottom, fixed_t *top, fi
     if (hi <= lo)
         return false;
     /* Hung from the lower ceiling, or standing on the higher floor if it is
-       short. */
+       short or the line is pegged to the bottom (a fence in an open yard). */
     const fixed_t tall = height * FRACUNIT;
-    *tex_top = height <= 32 ? lo + tall : hi;
+    *tex_top = (height <= 32 || (sg->linedef->flags & ML_DONTPEGBOTTOM)) ? lo + tall : hi;
     *bottom = *tex_top - tall > lo ? *tex_top - tall : lo;
     *top = *tex_top < hi ? *tex_top : hi;
     return true;
