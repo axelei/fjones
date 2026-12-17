@@ -30,14 +30,14 @@
 #define LIGHTSEGSHIFT   4
 /* Walls and sprites get one step brighter for every 2 of this, up to full
    brightness for the darkest sector: 48 stopped short of it for anything close,
-   where the hardware renderers go on (1280 / distance, the same). */
+   where the hardware renderers go on (853 / distance, the same). */
 #define MAXLIGHTSCALE   128
-#define HUD_LIGHTSCALE  47 /* the old last entry: the weapon's, which stays as it was */
+#define HUD_LIGHTSCALE  70 /* what 47 was with a DISTMAP of 2: the weapon keeps its look */
 #define LIGHTSCALESHIFT 12
 #define MAXLIGHTZ       128
 #define LIGHTZSHIFT     20
 #define NUMCOLORMAPS    32
-#define DISTMAP         2
+#define DISTMAP         3 /* Doom has 2: one table less of darkening for every 3 steps of scale, so the far side of a room stays readable */
 
 /* Wall heights are kept with HEIGHTBITS of fraction while stepping. */
 #define HEIGHTBITS 12

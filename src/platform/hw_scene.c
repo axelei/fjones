@@ -369,13 +369,13 @@ static float plane_dist(const vert_t *p, int plane)
     }
 }
 
-/* The software light tables: map = (15 - light / 16) * 4 - 1280 / distance,
+/* The software light tables: map = (15 - light / 16) * 4 - 853 / distance (Doom: 1280),
    0 (bright) to 31. A light below 0 is full bright. */
 static uint32_t shade(int light, float dist, uint32_t alpha)
 {
     float lit = 1.0f;
     if (light >= 0) {
-        float map = (float)((15 - (light >> 4)) * 4) - 1280.0f / (dist > 1.0f ? dist : 1.0f);
+        float map = (float)((15 - (light >> 4)) * 4) - 853.3f / (dist > 1.0f ? dist : 1.0f);
         map = map < 0 ? 0 : map > 31 ? 31 : map;
         lit = 1.0f - map / 32.0f;
     }
