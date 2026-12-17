@@ -16,15 +16,23 @@ static const snd_dos_driver_t *const drivers[] = { &snd_gus, &snd_wss, &snd_sb, 
 static const snd_dos_driver_t *opened;
 static int lock_depth, lock_saved;
 
+/* Looked for once (at startup, for the report): the cards are not asked again. */
 int plat_sound_detect(plat_sound_caps_t *list, int max)
 {
-    int n = 0;
-    for (int i = 0; i < NUM_DRIVERS && n < max; i++) {
-        list[n].voices = 0; /* mixed by sound_mix(), unless the driver says */
-        list[n].tones = false;
-        if (drivers[i]->detect(&list[n]))
-            list[n++].id = drivers[i]->id;
+    static plat_sound_caps_t found[NUM_DRIVERS];
+    static int nfound = -1;
+    if (nfound < 0) {
+        nfound = 0;
+        for (int i = 0; i < NUM_DRIVERS; i++) {
+            found[nfound].voices = 0; /* mixed by sound_mix(), unless the driver says */
+            found[nfound].tones = false;
+            if (drivers[i]->detect(&found[nfound]))
+                found[nfound++].id = drivers[i]->id;
+        }
     }
+    int n = nfound < max ? nfound : max;
+    for (int i = 0; i < n; i++)
+        list[i] = found[i];
     return n;
 }
 

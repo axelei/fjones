@@ -232,7 +232,9 @@ static const char *loading_screen(void)
     for (int i = 0; i < 256; i++)
         disk_map[i] = (uint8_t)nearest_color(game_palette, disk.palette[i]);
     black = (uint8_t)nearest_color(game_palette, (gfx_color){ 0, 0, 0 });
+#ifndef FJ_PLATFORM_DOS /* there the text screen's report shows the loading */
     show_loading();
+#endif
     return NULL;
 }
 
@@ -910,26 +912,35 @@ const char *game_init(const char *lang)
     /* -lang wins over the options, for this run. */
     load_language_setting();
     if ((err = lang_init(lang ? lang : settings.language)) ||
+        (plat_boot_hardware(), false) ||
         (err = check_memory()) ||
+        (plat_boot_line(T(TXT_BOOT_LOADING), NULL), false) ||
         (err = load_palette("palette.pal", game_palette)) ||
         (memcpy(gfx_base_palette, game_palette, sizeof gfx_base_palette), false) ||
         (err = loading_screen()) ||
         (err = font_init(game_palette)) ||
+        (plat_boot_line(T(TXT_BOOT_FONTS), "OK"), false) ||
         (err = load_ending()) ||
         (err = r_init()) ||
         (err = hud_init()) ||
+        (plat_boot_line(T(TXT_BOOT_GRAPHICS), "OK"), false) ||
         (err = p_init_weapons()) ||
         (err = p_init_effects()) ||
         (err = p_init_marks()) ||
         (err = p_init_fx()) ||
+        (plat_boot_line(T(TXT_BOOT_WEAPONS), "OK"), false) ||
         /* The monsters' pictures are only checked here: a level reads the
            ones it has when it starts (r_purge_level). */
         (r_sprite_mode(R_SPRITES_CHECK), 0) ||
         (err = p_init_monsters()) ||
         (r_sprite_mode(R_SPRITES_LEVEL), 0) ||
+        (plat_boot_line(T(TXT_BOOT_MONSTERS), "OK"), false) ||
         (err = menu_init()) ||
-        (err = check_levels()))
+        (plat_boot_line(T(TXT_BOOT_MENUS), "OK"), false) ||
+        (err = check_levels()) ||
+        (plat_boot_line(T(TXT_BOOT_LEVELS), "OK"), false))
         return err;
+    plat_boot_end();
     load_settings();
     enter_scene(SCENE_TITLE);
     return NULL;

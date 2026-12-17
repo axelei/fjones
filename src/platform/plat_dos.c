@@ -13,6 +13,9 @@
 
 #include "platform.h"
 
+#include "lang.h"
+#include "music.h"
+
 #include "clock_dos.h"
 #ifdef FJ_HW /* not the 386 build */
 #include "gfx.h"
@@ -22,6 +25,7 @@
 #endif
 
 #include <crt0.h>
+#include <dos.h>
 #include <dpmi.h>
 #include <go32.h>
 #include <pc.h>
@@ -255,6 +259,7 @@ bool plat_set_res(int res)
 {
     if (!plat_res_available(res))
         return false;
+    video_set = true; /* from here the screen is the game's: text mode is set again at the end */
 #ifdef FJ_HW
     if (hw_on()) { /* the VGA is left as it is */
         int w, h;
@@ -590,8 +595,8 @@ bool plat_init(const char *title)
     _go32_dpmi_set_protected_mode_interrupt_vector(KBD_IRQ_VECTOR, &new_kbd_handler);
     kbd_installed = true;
 
-    set_video_mode(0x13);
-    video_set = true;
+    /* The screen stays in text mode: the startup report is shown on it
+       (plat_boot_hardware), and plat_set_res sets the game's mode. */
     mouse_init();
 
     uclock(); /* the first call reprograms the PIT; do it before timing starts */
@@ -756,6 +761,169 @@ static void print_centered(const char *utf8)
     char line[80];
     to_codepage(utf8, line, sizeof line);
     printf("%*s%s\n", (int)(80 - strlen(line)) / 2, "", line);
+}
+
+/* --- the startup report ---------------------------------------------------------- */
+
+static uint32_t boot_start_ms;
+
+void plat_boot_line(const char *label, const char *value)
+{
+    char l[80], v[80];
+    to_codepage(label, l, sizeof l);
+    if (!value) { /* a heading */
+        printf("\n%s\n", l);
+        return;
+    }
+    to_codepage(value, v, sizeof v);
+    printf("  %-24s %s\n", l, v);
+}
+
+static bool flag_changes(unsigned mask)
+{
+    unsigned before, after;
+    __asm__ volatile("pushfl\n\tpopl %0\n\tmovl %0, %1\n\txorl %2, %1\n\tpushl %1\n\tpopfl\n\t"
+                     "pushfl\n\tpopl %1\n\tpushl %0\n\tpopfl"
+                     : "=&r"(before), "=&r"(after)
+                     : "ir"(mask)
+                     : "cc");
+    return ((before ^ after) & mask) != 0;
+}
+
+static void cpuid(unsigned leaf, unsigned *a, unsigned *b, unsigned *c, unsigned *d)
+{
+    __asm__ volatile(".byte 0x0f, 0xa2" : "=a"(*a), "=b"(*b), "=c"(*c), "=d"(*d) : "0"(leaf));
+}
+
+static void report_cpu(void)
+{
+    char text[96];
+    bool fpu;
+    if (!flag_changes(0x40000)) { /* no alignment check bit: a 386 */
+        snprintf(text, sizeof text, "386");
+        unsigned short sw = 0x5A5A;
+        __asm__ volatile("fninit\n\tfnstsw %0" : "=m"(sw)::"memory");
+        fpu = (sw & 0xFF) == 0;
+    } else if (!flag_changes(0x200000)) { /* no CPUID: a 486 */
+        snprintf(text, sizeof text, "486");
+        unsigned short sw = 0x5A5A;
+        __asm__ volatile("fninit\n\tfnstsw %0" : "=m"(sw)::"memory");
+        fpu = (sw & 0xFF) == 0;
+    } else {
+        unsigned a, b, c, d;
+        char vendor[13];
+        cpuid(0, &a, &b, &c, &d);
+        memcpy(vendor, &b, 4);
+        memcpy(vendor + 4, &d, 4);
+        memcpy(vendor + 8, &c, 4);
+        vendor[12] = '\0';
+        cpuid(1, &a, &b, &c, &d);
+        unsigned family = a >> 8 & 15;
+        fpu = (d & 1) != 0;
+        if (family == 4)
+            snprintf(text, sizeof text, "486 (%s)", vendor);
+        else if (family == 5)
+            snprintf(text, sizeof text, "Pentium (%s)", vendor);
+        else
+            snprintf(text, sizeof text, "x86 family %u (%s)", family, vendor);
+    }
+    plat_boot_line(T(TXT_BOOT_CPU), text);
+    plat_boot_line(T(TXT_BOOT_FPU), fpu ? T(TXT_BOOT_FOUND) : T(TXT_BOOT_NONE));
+}
+
+static void report_video(void)
+{
+    char text[160];
+    int n = snprintf(text, sizeof text, "VGA 320x200 320x240");
+    bool any = false, all_linear = true;
+    for (int res = RES_640X400; res <= RES_800X600; res++) {
+        if (!plat_res_available(res))
+            continue;
+        int w, h;
+        plat_res_size(res, &w, &h);
+        n += snprintf(text + n, sizeof text - (size_t)n, any ? " %dx%d" : ", VESA %dx%d", w, h);
+        any = true;
+        all_linear = all_linear && vesa[res].lfb;
+    }
+    if (any)
+        snprintf(text + n, sizeof text - (size_t)n, all_linear ? " (LFB)" : " (banked)");
+    plat_boot_line(T(TXT_BOOT_VIDEO), text);
+}
+
+static void report_sound(void)
+{
+    plat_sound_caps_t list[8];
+    int n = plat_sound_detect(list, 8);
+    char text[160] = "";
+    for (int i = 0; i < n; i++) {
+        size_t len = strlen(text);
+        snprintf(text + len, sizeof text - len, "%s%s", i ? ", " : "", list[i].name[0] ? list[i].name : "?");
+    }
+    plat_boot_line(T(TXT_BOOT_SOUND), n ? text : T(TXT_BOOT_NONE));
+}
+
+static void report_music(void)
+{
+    static const struct { int device; const char *name; } devices[] = {
+        { MUS_AWE32, "AWE32" }, { MUS_GUS, "GUS" }, { MUS_OPL3, "OPL3" },
+        { MUS_OPL2, "OPL2" }, { MUS_MPU401, "MPU-401" }, { MUS_OPL3LPT, "OPL3LPT" },
+        { MUS_OPL2LPT, "OPL2LPT" },
+    };
+    char text[160] = "";
+    bool opl = false; /* an OPL3 is an OPL2 too: just the better one is named */
+    for (size_t i = 0; i < sizeof devices / sizeof devices[0]; i++) {
+        int d = devices[i].device;
+        if (d == MUS_OPL2 && opl)
+            continue;
+        if (!plat_music_available(d))
+            continue;
+        opl = opl || d == MUS_OPL3;
+        size_t len = strlen(text);
+        snprintf(text + len, sizeof text - len, "%s%s", len ? ", " : "", devices[i].name);
+    }
+    plat_boot_line(T(TXT_BOOT_MUSIC), text[0] ? text : T(TXT_BOOT_NONE));
+}
+
+void plat_boot_hardware(void)
+{
+    ScreenClear();
+    ScreenSetCursor(0, 0);
+    printf("Frankie Jones 3D\n");
+    boot_start_ms = plat_ticks_ms();
+    plat_boot_line(T(TXT_BOOT_DETECT), NULL);
+    /* Looked for once, here: what asks later is told what was found. */
+    report_cpu();
+    unsigned long used, free_kb;
+    plat_memory(&used, &free_kb);
+    char text[96];
+    snprintf(text, sizeof text, T(TXT_BOOT_MEMORY_FMT), (unsigned)free_kb, (unsigned)used);
+    plat_boot_line(T(TXT_BOOT_MEMORY), text);
+    plat_boot_line(T(TXT_BOOT_MOUSE), mouse_found ? T(TXT_BOOT_FOUND) : T(TXT_BOOT_NONE));
+    report_video();
+    bool voodoo = false;
+#ifdef FJ_HW
+    voodoo = voodoo_available();
+#endif
+    plat_boot_line(T(TXT_BOOT_3D), voodoo ? "3dfx Voodoo" : T(TXT_BOOT_NONE));
+    report_sound();
+    report_music();
+}
+
+void plat_boot_end(void)
+{
+    /* Long enough to read, unless a key says it was. */
+    for (int k = 0; k < KEY_COUNT; k++)
+        tapped[k] = false;
+    while (plat_ticks_ms() - boot_start_ms < 2500) {
+        bool key = false;
+        for (int k = 0; k < KEY_COUNT; k++)
+            key = key || tapped[k];
+        if (key)
+            break;
+        delay(20);
+    }
+    for (int k = 0; k < KEY_COUNT; k++)
+        tapped[k] = false;
 }
 
 void plat_goodbye(const char *thanks, const char *credits)
