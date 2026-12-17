@@ -47,6 +47,8 @@ typedef enum {
 #define SOUND_CHANNELS_MAX 32
 
 /* Mixing rates offered, lowest first. */
+/* Milliseconds to mix a second of sound (for -bench; see sound.c). */
+uint32_t sound_bench_mix(int rate, bool stereo, bool bits16, int nch);
 #define SOUND_NUM_RATES 3
 extern const int sound_rates[SOUND_NUM_RATES];
 

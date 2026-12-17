@@ -225,6 +225,42 @@ void sound_mix(void *buf, int frames, const sound_format_t *fmt)
     }
 }
 
+/* The cost of the mixer, for -bench: milliseconds spent mixing one second of
+   sound at this format with `nch` sounds playing all the time (the longest
+   one loaded, over and over). 0 if no sound is in memory. */
+uint32_t sound_bench_mix(int rate, bool stereo, bool bits16, int nch)
+{
+    int best = -1;
+    for (int i = 1; i < NUM_SFX; i++)
+        if (samples[i].data && (best < 0 || samples[i].length > samples[best].length))
+            best = i;
+    if (best < 0)
+        return 0;
+    channel_t saved[SOUND_CHANNELS_MAX];
+    memcpy(saved, channels, sizeof saved);
+    const int saved_n = num_channels;
+    num_channels = nch < SOUND_CHANNELS_MAX ? nch : SOUND_CHANNELS_MAX;
+    static uint8_t out[MIX_BLOCK * 2 * 2];
+    const sound_format_t fmt = { rate, stereo, bits16 };
+    int left = rate;
+    const uint32_t t0 = plat_ticks_ms();
+    while (left > 0) {
+        const int n = left < MIX_BLOCK ? left : MIX_BLOCK;
+        for (int c = 0; c < num_channels; c++) {
+            channels[c] = (channel_t){ 0 };
+            channels[c].s = &samples[best];
+            channels[c].vol_l = 120;
+            channels[c].vol_r = 90;
+        }
+        sound_mix(out, n, &fmt);
+        left -= n;
+    }
+    const uint32_t spent = plat_ticks_ms() - t0;
+    memcpy(channels, saved, sizeof channels);
+    num_channels = saved_n;
+    return spent;
+}
+
 /* --- devices ----------------------------------------------------------------------- */
 
 static void load_samples(void);

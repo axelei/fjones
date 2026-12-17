@@ -16,6 +16,8 @@ void profile_apply(settings_t *s)
        320x240 and every effect, a Pentium the normal ones at 320x200. A 486
        or 386 keeps the generic defaults (320x200, normal effects, high
        detail). A saved FJONES.CFG overrides all this. */
+    s->sound_rate = 11025;
+    s->sound_channels = 4;
     {
         const int family = plat_cpu_family();
         int want = family >= 6 ? RES_320X240 : RES_320X200;
@@ -24,10 +26,16 @@ void profile_apply(settings_t *s)
         s->resolution = want;
         if (family >= 6)
             s->marks = MARKS_HIGH;
+        /* The mixer's cost: 22050 Hz is what the sounds are recorded at (44100
+           only repeats samples), stereo costs a third more than mono, and
+           each sound playing at once costs the same again. A 486 keeps 11025 Hz
+           and four; a Pentium has 22050 Hz and six; a Pentium Pro or later 16. */
+        if (family >= 5) {
+            s->sound_rate = 22050;
+            s->sound_channels = family >= 6 ? 16 : 6;
+        }
     }
     s->hud_scale = UI_SCALE_INTEGER;
-    s->sound_rate = 11025;
-    s->sound_channels = 4;
     s->hardware = true; /* where a Voodoo card is found (486 and Pentium builds) */
 #elif defined(__PSP__) || defined(__3DS__)
     /* The window is the screen: its own size. */

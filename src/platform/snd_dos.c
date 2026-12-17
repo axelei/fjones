@@ -71,7 +71,7 @@ bool plat_sound_open(int id, int rate, bool stereo)
                 return false;
             }
         }
-        plat_detect_log("sound %d: playing", d->id);
+        plat_detect_log("sound %d: playing at %d Hz, %s", d->id, rate, stereo ? "stereo" : "mono");
         opened = d;
         return true;
     }

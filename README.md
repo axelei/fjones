@@ -687,6 +687,32 @@ no interrupts (a wrong IRQ in `BLASTER`) is retried on the other usual IRQs
 The sound and music hardware is stopped at exit and in a crash, so that a card
 isn't left playing its buffer over and over.
 
+**Sound by processor.** On a Sound Blaster (or any card the game mixes for)
+the mixer runs in the card's interrupt: per second of sound it costs the same
+for each sound playing, more for stereo (a third more than mono) and for each
+doubling of the rate, and it only works on the sounds that are playing. The
+sounds are recorded at 22050 Hz, so 44100 Hz only repeats samples: it costs
+twice as much and sounds the same. `-bench` times it, milliseconds to mix one
+second with that many sounds playing all the time (DOSBox-X, 8-bit):
+
+| Machine | 11025 Hz stereo, 4 / 8 / 16 | 22050 Hz stereo, 4 / 8 / 16 | 22050 Hz mono, 8 | 44100 Hz stereo, 8 |
+|---------|-----------------------------|-----------------------------|------------------|--------------------|
+| 486 DX2-66 | 52 / 92 / 185 | 102 / 181 / 375 | 138 | 366 |
+| Pentium 75 | 36 / 65 / 129 | 74 / 130 / 261 | 100 | 264 |
+| Pentium 133 | 20 / 35 / 69 | 40 / 74 / 137 | 55 | 143 |
+| Pentium 200 | 11 / 19 / 36 | 22 / 38 / 73 | 29 | 78 |
+| Pentium II 300 | 4 / 9 / 15 | 10 / 16 / 31 | 12 | 34 |
+
+(10 ms is 1% of the processor; multiplies cost more on a real 486 or Pentium
+than the emulator counts, so take these as a lower bound.) In the fight above
+the whole game slows by 1.6 ms a tic on a 486 with the default 11025 Hz and
+four sounds, and 4.4 ms with 22050 Hz and eight; by 3.2 ms on a Pentium 75
+with 22050 Hz and four (3.8 with six), and by 0.4 ms on a Pentium 133, 1.3 ms
+on a Pentium 200 and 0.2 ms on a Pentium II 300 with 22050 Hz and sixteen.
+So the defaults with no config are 11025 Hz stereo with four sounds on a 386
+or 486 (as before), 22050 Hz stereo with six on a Pentium and with sixteen on a
+Pentium Pro or later. The card still caps the rate and stereo, as ever.
+
 The Pentium DOS build copies each frame to the screen 8 bytes at a time through
 the FPU (320x200 and the linear framebuffer modes).
 

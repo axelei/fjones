@@ -1639,6 +1639,22 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
             fclose(ff);
         }
     }
+    /* The sound mixer: milliseconds to mix a second of sound, by rate,
+       stereo and number of sounds playing at once. */
+    if (scene == SCENE_PLAY) {
+        static const int rates[] = { 11025, 22050, 44100 }, counts[] = { 4, 8, 16 };
+        FILE *mf = fopen(path, "a");
+        for (int r = 0; mf && r < 3; r++)
+            for (int s = 0; s < 2; s++)
+                for (int c = 0; c < 3; c++)
+                    fprintf(mf, "  mixer: %d Hz %s, %d sounds: %lu ms a second\n", rates[r], s ? "stereo" : "mono",
+                            counts[c], (unsigned long)sound_bench_mix(rates[r], s != 0, false, counts[c]));
+        if (mf) {
+            fprintf(mf, "  mixer: 22050 Hz stereo 16-bit, 8 sounds: %lu ms a second\n",
+                    (unsigned long)sound_bench_mix(22050, true, true, 8));
+            fclose(mf);
+        }
+    }
     FILE *f = fopen(path, "a");
     if (f && scene != SCENE_PLAY) {
         fprintf(f, "(did not get into the level)\n");
