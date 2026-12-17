@@ -211,6 +211,25 @@
     X(TXT_TITLE_386,            "title.386", "") \
     X(TXT_BYE_THANKS,           "bye.thanks", "") \
     X(TXT_ERR_MEMORY,           "error.memory", "uu") \
+    X(TXT_BOOT_DETECT, "boot.detect", "") \
+    X(TXT_BOOT_CPU, "boot.cpu", "") \
+    X(TXT_BOOT_FPU, "boot.fpu", "") \
+    X(TXT_BOOT_MEMORY, "boot.memory", "") \
+    X(TXT_BOOT_MEMORY_FMT, "boot.memory_fmt", "uu") \
+    X(TXT_BOOT_MOUSE, "boot.mouse", "") \
+    X(TXT_BOOT_VIDEO, "boot.video", "") \
+    X(TXT_BOOT_3D, "boot.3d", "") \
+    X(TXT_BOOT_SOUND, "boot.sound", "") \
+    X(TXT_BOOT_MUSIC, "boot.music", "") \
+    X(TXT_BOOT_FOUND, "boot.found", "") \
+    X(TXT_BOOT_NONE, "boot.none", "") \
+    X(TXT_BOOT_LOADING, "boot.loading", "") \
+    X(TXT_BOOT_FONTS, "boot.fonts", "") \
+    X(TXT_BOOT_GRAPHICS, "boot.graphics", "") \
+    X(TXT_BOOT_WEAPONS, "boot.weapons", "") \
+    X(TXT_BOOT_MONSTERS, "boot.monsters", "") \
+    X(TXT_BOOT_MENUS, "boot.menus", "") \
+    X(TXT_BOOT_LEVELS, "boot.levels", "") \
     X(TXT_MENU_CONTROLS,        "menu.controls", "") \
     X(TXT_OPT_CONTROLS_SETUP,   "options.controls", "") \
     X(TXT_OPT_MOUSE,            "options.mouse", "") \

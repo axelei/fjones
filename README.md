@@ -43,6 +43,11 @@ the game:
 | Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/`, start from the Homebrew Launcher |
 | Nintendo 3DS, installable | `fjones-<ver>-3ds-cia.zip` | install `fjones.cia` with FBI; it appears on the HOME menu |
 
+On DOS the game starts on a text screen, as Doom does: it looks for the hardware (processor,
+memory, mouse, video modes, 3D card, sound and music devices), shows what it found, and loads the
+game's fixed data before switching to graphics. The report only lists things; the devices used
+are chosen as before, and can be changed in the options.
+
 On the 3DS, **sound needs the console's DSP firmware** in `sdmc:/3ds/dspfirm.cdc`: without
 it the game runs silent. To make it, open the Rosalina menu (L + Down + Select), choose
 *Miscellaneous options* and then *Dump DSP firmware*.
