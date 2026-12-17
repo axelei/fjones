@@ -177,6 +177,23 @@ BARREL = 2035
 GRATE_RULES = [(r"VINE|IVY|MOSS|WEB", "mid_vine"), (r"RAIL|FENCE[0-9]*L|BANIST", "mid_rail"),
                (r"BAR|SPACE|CAGE|JAIL", "mid_bars"), (r"CHAIN|FENCE|WIRE|MESH|NET", "mid_chain"),
                (r"GRAT|GRIL|BRNSMAL|LATT|VENT|MID", "mid_grate")]
+# What a middle texture on a two-sided line is, by name: a real barrier ("solid": made to
+# block whether or not the map's author ticked "impassable"), meant to be walked through
+# ("keep"), or neither (a poster, a laser, a waterfall: no fence is drawn). A line the map
+# does mark impassable is a fence whatever the texture. tools/levelgen/fences.py does the
+# same for levels already made.
+FENCE_KEEP = re.compile(r"VINE|IVY|MOSS|WEB|WIRES")
+FENCE_SOLID = re.compile(r"BAR|SPACE|CAGE|JAIL|CHAIN|FENC|WIRE|MESH|NET|GRAT|GRIL|BRNSMAL|BRNBIG|LATT|"
+                         r"VENT|MID|RAIL|METALRAI|BANIST|BROWNP[67]|ADEL_S04|DBP_C103|WINDOW|COMPWIN|STEPTOP")
+
+
+def fence_kind(name):
+    name = name.upper()
+    if FENCE_KEEP.search(name):
+        return "keep"
+    return "solid" if FENCE_SOLID.search(name) else "remove"
+
+
 EXIT_LINE = {11, 51}
 EXIT_WALK = {52, 124}
 SCROLL = {48: [8, 0], 85: [-8, 0]}
@@ -480,10 +497,18 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                 else:
                     death_floors.setdefault(s, DEATH_MOVES[(mapname, tag)])
 
-    def grate(name):
+    def grate(name, flags=1):
+        """Our fence picture for a middle texture, or None for no fence. `flags` are the
+        line's: with "impassable" set it is a fence whatever the texture is."""
         if name in ("-", ""):
             return None
+        if not flags & 0x01 and fence_kind(name) == "remove":
+            return None
         return pick(GRATE_RULES, name, "mid_bars")
+
+    def blocks(name, flags):
+        """Does the fence stop the player and the monsters, or only the monsters?"""
+        return bool(flags & 0x01) or fence_kind(name) == "solid"
 
     free = []              # lines inside one sector that still do something
 
@@ -531,10 +556,14 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                 fl["teleport"] = tag
             elif special in MONSTER_TELEPORT and tag:
                 fl[MONSTER_TELEPORT[special]] = tag
-            mid = grate(name8(sides[right][4]))
+            mid = grate(name8(sides[right][4]), flags)
             if mid:
                 fl["mid"] = mid
-            if flags & 0x01:
+                if blocks(name8(sides[right][4]), flags):
+                    fl["block"] = True
+                elif flags & 0x02:
+                    fl["blockmonsters"] = True
+            elif flags & 0x01:
                 fl["block"] = True
             elif flags & 0x02:
                 fl["blockmonsters"] = True
@@ -609,9 +638,13 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                         t = wall_tex(nm)
                         if t:
                             attrs[key] = t
-                    if grate(tex_mid):
-                        attrs["mid"] = grate(tex_mid)
-                    if flags & 0x01:
+                    if grate(tex_mid, flags):
+                        attrs["mid"] = grate(tex_mid, flags)
+                        if blocks(tex_mid, flags):
+                            attrs["block"] = True
+                        elif flags & 0x02:
+                            attrs["blockmonsters"] = True
+                    elif flags & 0x01:
                         attrs["block"] = True
                     elif flags & 0x02:
                         attrs["blockmonsters"] = True

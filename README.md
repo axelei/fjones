@@ -1312,6 +1312,17 @@ player and the monsters there, `"blockmonsters": true` only the monsters. The ma
 `"tag": N` is part of a group: when the last of them dies, the sectors with that tag
 move. Each teleporter gets a floating light by itself.
 
+A Doom map's fence is a middle texture on a line, and the line stops no one unless its
+author ticked "impassable", which many did not. So the converter decides by the texture's
+name (`fence_kind` in `tools/wad2json.py`): bars, grates, chain-link, windows and rails
+always block; vines and hanging cables are left to walk through; anything else (posters,
+lasers, waterfalls) gets no fence picture, but a line the map marks impassable is a fence
+whatever its texture. `tools/levelgen/fences.py` did the same once to the levels already
+made (19 of them): it finds each open fence's original texture in the source WAD, makes it
+solid or takes its picture off, and plays the level out again, taking the picture off
+instead where a solid fence would cut something off. A fence hung from a ceiling taller
+than its 128-unit picture repeats down to the floor.
+
 A converted map keeps its author's monsters (as ours, at most 40 + 3 per level number),
 keys, barrels and pickups. `tools/levelgen/from_wad.py --own-textures` also uses the
 WAD's own wall and floor pictures (`tools/wadtex.py`); use it only where the WAD's
