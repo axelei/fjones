@@ -13,6 +13,7 @@ from collections import Counter, defaultdict
 import check
 import fit
 import reach
+import squads
 import telecheck
 import themes
 
@@ -1045,6 +1046,7 @@ class Populator:
             kept.append(t)
         lv["things"] = kept
         # monsters must have room to move: out of walls, props and each other
+        squads.mix_cops(lv["things"], self.n)   # some of each group of zombies shoot
         self.moved, self.dropped, stuck = fit.unstick(lv, MONSTERS)
         self.problems += stuck
         self.calmed = fit.calm_start(lv, MONSTERS)
