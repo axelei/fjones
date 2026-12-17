@@ -310,7 +310,7 @@ const uint8_t *r_light_colormap(int lightlevel)
         light = 0;
     if (light >= LIGHTLEVELS)
         light = LIGHTLEVELS - 1;
-    return scalelight[light][MAXLIGHTSCALE - 1];
+    return scalelight[light][HUD_LIGHTSCALE];
 }
 
 const uint8_t *r_colormap(int level)

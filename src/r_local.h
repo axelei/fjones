@@ -28,7 +28,11 @@
 /* Lighting */
 #define LIGHTLEVELS     16
 #define LIGHTSEGSHIFT   4
-#define MAXLIGHTSCALE   48
+/* Walls and sprites get one step brighter for every 2 of this, up to full
+   brightness for the darkest sector: 48 stopped short of it for anything close,
+   where the hardware renderers go on (1280 / distance, the same). */
+#define MAXLIGHTSCALE   128
+#define HUD_LIGHTSCALE  47 /* the old last entry: the weapon's, which stays as it was */
 #define LIGHTSCALESHIFT 12
 #define MAXLIGHTZ       128
 #define LIGHTZSHIFT     20
