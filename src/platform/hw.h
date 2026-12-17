@@ -28,6 +28,11 @@ typedef struct {
 typedef struct {
     int fb_w, fb_h, view_h;
     float tx, ty, znear, zfar;
+    /* Stereoscopic 3D (the 3DS only): 0 for one picture. Else the left eye sees
+       the view from `eye` to the left of this one and the right eye from `eye`
+       to the right (world units), both turned so that what is `converge` away
+       is at the same place in each. What the backend gets is cut to fit both. */
+    float eye, converge;
 } hw_frame_t;
 
 typedef struct hw_tex hw_tex_t; /* each backend's own */
@@ -63,6 +68,15 @@ void hwb_end(void);
 bool hwb_shot(const char *path);
 #endif
 
+/* The 3DS's depth slider, 0 to 1 (0 where there is none). */
+#ifdef __3DS__
+float hwb_stereo_depth(void);
+void hwb_stereo_enable(bool on); /* the option: off, one picture whatever the slider says */
+#else
+#define hwb_stereo_depth() 0.0f
+#define hwb_stereo_enable(on) ((void)(on))
+#endif
+
 /* --- the shared side ----------------------------------------------------------------- */
 
 /* While it is on: HW_PIXELS bytes a texture is made in, then HW_SPARE more
@@ -75,6 +89,8 @@ uint8_t *hw_scratch(void);
 
 /* Starts it: makes the renderer's hooks point here. False if the backend can't. */
 bool hw_start(void);
+/* Whether the depth slider is followed (the option); off: one picture. */
+void hw_set_stereo(bool on);
 void hw_stop(void);
 bool hw_on(void);
 

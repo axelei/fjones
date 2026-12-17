@@ -147,6 +147,9 @@ void r_render_bsp_node(unsigned bspnum);
 extern void (*r_hw_subsector)(int num);
 extern void (*r_hw_seg)(const seg_t *seg);
 void r_walk_visible(void (*subsector)(int num), void (*seg)(const seg_t *seg));
+/* The same as seen from x, y (the eyes of stereoscopic 3D): what is looked at is
+   the view's. */
+void r_walk_visible_from(fixed_t x, fixed_t y, void (*subsector)(int num), void (*seg)(const seg_t *seg));
 bool r_bsp_resize(int w);
 
 /* r_segs.c */

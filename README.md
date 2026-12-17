@@ -47,6 +47,10 @@ On the 3DS, **sound needs the console's DSP firmware** in `sdmc:/3ds/dspfirm.cdc
 it the game runs silent. To make it, open the Rosalina menu (L + Down + Select), choose
 *Miscellaneous options* and then *Dump DSP firmware*.
 
+The 3DS also has **stereoscopic 3D**: with the hardware renderer on, the 3D view is drawn for each eye
+and follows the console's depth slider (slider at zero: one picture; the *3D effect* option in the
+video menu turns it off).
+
 The web version is `fjones-<ver>-web.zip` (serve its files from any web server), and
 it is also put online as a page, see [Releases](#releases); see [Building](#building). The Android, Vita, PSP and 3DS
 ports, and macOS and FreeBSD, have not all been run on real hardware: see

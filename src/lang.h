@@ -110,6 +110,7 @@
     X(TXT_OPT_EFFECTS,          "options.effects",          "")  \
     X(TXT_OPT_ANTIALIAS,        "options.antialias",        "")  \
     X(TXT_OPT_MOTION,           "options.motion",           "")  \
+    X(TXT_OPT_3D,               "options.3d",               "")  \
     X(TXT_OPT_FPS_CAP,          "options.fps_cap",          "")  \
     X(TXT_OPT_VOICE_VOLUME,     "options.voice_volume",     "")  \
     X(TXT_OPT_SUBTITLES,        "options.subtitles",        "")  \

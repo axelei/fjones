@@ -49,7 +49,7 @@ typedef enum {
     OPT_VOICE_VOLUME, OPT_SUBTITLES,
     OPT_MARKS, OPT_RUMBLE, OPT_PAD_SETUP, OPT_PAD_LOOK, OPT_PAD_INVERT, OPT_PAD_STICKS,
     OPT_PAD_DEADZONE, OPT_FLOORS, OPT_RENDERER, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS,
-    OPT_MOTION, NUM_OPTIONS
+    OPT_MOTION, OPT_3D, NUM_OPTIONS
 } option_id;
 
 #define OPTION_ROWS 8 /* of a long page, shown at once */
@@ -444,6 +444,8 @@ static void video_page(void)
             options[numoptions++] = OPT_ANTIALIAS;
             options[numoptions++] = OPT_MOTION;
         }
+        if (settings.hardware && plat_stereo_available())
+            options[numoptions++] = OPT_3D;
     }
     option = 0;
     state = M_VIDEO;
@@ -650,6 +652,10 @@ static void change_option(int dir)
     case OPT_MOTION:
         settings.motion_blur = !settings.motion_blur;
         plat_gpu_motion_blur(settings.motion_blur);
+        break;
+    case OPT_3D:
+        settings.stereo3d = !settings.stereo3d;
+        plat_set_stereo(settings.stereo3d);
         break;
     case OPT_ANTIALIAS:
         settings.antialias = !settings.antialias;
@@ -1363,6 +1369,9 @@ static const char *option_value(option_id id)
     case OPT_MOTION:
         on = settings.motion_blur;
         break;
+    case OPT_3D:
+        on = settings.stereo3d;
+        break;
     case OPT_FPS_CAP:
         if (!settings.fps_cap)
             return T(TXT_OPT_OFF);
@@ -1474,7 +1483,7 @@ static void draw_options(void)
         TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES, TXT_OPT_MARKS, TXT_OPT_RUMBLE,
         TXT_OPT_PAD_SETUP, TXT_OPT_PAD_LOOK, TXT_OPT_PAD_INVERT, TXT_OPT_PAD_STICKS,
         TXT_OPT_PAD_DEADZONE, TXT_OPT_FLOORS, TXT_OPT_RENDERER, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS,
-        TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION
+        TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION, TXT_OPT_3D
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;

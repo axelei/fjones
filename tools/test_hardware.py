@@ -17,6 +17,8 @@ FJ_TEST_DIR in CMakeLists.txt).
     psp      PPSSPP with its software renderer
     vita     Vita3K, installed as its own title (FJHW00001)
     3ds      Azahar
+    3ds3d    the same with the 3D slider up (--stereo PERCENT): the left eye is
+             compared with software, and the two eyes with each other
 
 The emulators are looked for in FJ_EMUS (D:\\emus). Their windows show while
 they run, and each run leaves its folder in the emulator's storage.
@@ -37,7 +39,7 @@ import subprocess
 import sys
 import zipfile
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
 import test_game as tg
 
@@ -156,6 +158,59 @@ def load(path, size=None):
     return im.resize(size, Image.BOX)
 
 
+def stereo_report(hw_run, sheet_size=12):
+    """Left against right eye of the pictures of a 3ds3d run: a sheet of
+    red/cyan pairs to look at through glasses, and how far apart the eyes are."""
+    left = {os.path.splitext(os.path.basename(p))[0]: p for p in glob.glob(os.path.join(hw_run, "shots", "*"))}
+    right = {os.path.splitext(os.path.basename(p))[0]: p for p in glob.glob(os.path.join(hw_run, "shots-right", "*"))}
+    names = sorted(set(left) & set(right))
+    if not names:
+        return ["3ds3d: no right-eye pictures"], []
+    problems = []
+    if len(names) != len(left) or len(names) != len(right):
+        problems.append("3ds3d: %d left pictures but %d right" % (len(left), len(right)))
+    same = 0
+    shifts = []
+    rows = []
+    for n in names:
+        a = load(left[n])
+        b = load(right[n], a.size)
+        if ImageChops.difference(a, b).getbbox() is None:
+            same += 1
+        ga, gb = a.convert("L"), b.convert("L")
+        best = []
+        for band in ((0, a.height // 3), (a.height * 2 // 3, a.height)):  # far (top), near (bottom)
+            scores = []
+            for s in range(-12, 13):
+                x0, x1 = 16, a.width - 16
+                ca = ga.crop((x0, band[0], x1, band[1]))
+                cb = gb.crop((x0 - s, band[0], x1 - s, band[1]))
+                scores.append((ImageStat.Stat(ImageChops.difference(ca, cb)).mean[0], s))
+            best.append(min(scores)[1])
+        shifts.append(best)
+        if len(rows) < sheet_size:
+            ra = a.split()[0]
+            _, gg, bb = b.split()
+            rows.append((n, Image.merge("RGB", (ra, gg, bb))))
+    if rows:
+        w, h = rows[0][1].size
+        sheet = Image.new("RGB", (w * 2 + 6, ((len(rows) + 1) // 2) * (h + 4)), (0, 0, 0))
+        for i, (n, im) in enumerate(rows):
+            sheet.paste(im, ((i % 2) * (w + 6), (i // 2) * (h + 4)))
+            ImageDraw.Draw(sheet).text(((i % 2) * (w + 6) + 3, (i // 2) * (h + 4) + 2), n, fill=(255, 255, 0))
+        sheet.save(os.path.join(hw_run, "stereo.png"))
+    far = sorted(s[0] for s in shifts)
+    near = sorted(s[1] for s in shifts)
+    apart = sum(1 for s in shifts if s[0] != s[1])
+    note = ("3ds3d: %d pairs; identical eyes in %d; best shift of the right eye against the left, in pixels at %d "
+            "wide: far (top) median %d, near (bottom) median %d; the two differ in %d pairs; sheet %s"
+            % (len(names), same, WIDE, far[len(far) // 2], near[len(near) // 2], apart,
+               os.path.join(hw_run, "stereo.png")))
+    if same == len(names):
+        problems.append("3ds3d: both eyes are the same picture in every pair")
+    return problems, [note]
+
+
 def share_different(a, b):
     blur = ImageFilter.GaussianBlur(2)
     r, g, bl = ImageChops.difference(a.filter(blur), b.filter(blur)).split()
@@ -215,10 +270,11 @@ VITA3K = os.path.join(EMUS, "vita3k", "Vita3K.exe")
 AZAHAR = os.path.join(EMUS, "azahar-windows-msvc-2127.1-rc1", "azahar.exe")
 
 
-def build_console(target, run):
-    """Builds the console's test program in WSL; returns its build folder."""
+def build_console(target, run, stereo=None):
+    """Builds the console's test program in WSL; returns its build folder.
+    `stereo`: the 3DS's depth slider for the build, in percent."""
     script = r"""set -e
-src="%(src)s"; tc="$HOME/fj-toolchains"; b="$HOME/fj-build/hwtest-%(t)s"
+src="%(src)s"; tc="$HOME/fj-toolchains"; b="$HOME/fj-build/hwtest-%(t)s%(suffix)s"
 rsync -a --delete --exclude=/build --exclude=/dist --exclude=/.git "$src/" "$HOME/fj-src/fjones/"
 [ -d "$tc/cmake/bin" ] && PATH="$tc/cmake/bin:$PATH"
 export PSPDEV="$tc/pspdev" VITASDK="$tc/vitasdk" DEVKITPRO="$tc/devkitpro" DEVKITARM="$tc/devkitpro/devkitARM"
@@ -229,7 +285,7 @@ case %(t)s in
     3ds)  tool="$DEVKITPRO/cmake/3DS.cmake"; dir=sdmc:/3ds/fjhwtest/ ;;
 esac
 # The SDL sources the packages fetched, not to fetch them again.
-extra=
+extra="%(flags)s"
 for d in "$HOME/fj-src/fjones/build/%(t)s/_deps/sdl3-src" "$HOME/fj-build/%(t)s/_deps/sdl3-src"; do
     [ -d "$d" ] && extra="-DFETCHCONTENT_SOURCE_DIR_SDL3=$d" && break
 done
@@ -239,7 +295,8 @@ cmake --build "$b"
 mkdir -p "%(run)s/program"
 cp "$b"/DATA.PAK "%(run)s/program/"
 cp "$b"/EBOOT.PBP "$b"/fjones.vpk "$b"/fjones.3dsx "%(run)s/program/" 2>/dev/null || true
-""" % {"src": wsl_path(ROOT), "run": wsl_path(run), "t": target}
+""" % {"src": wsl_path(ROOT), "run": wsl_path(run), "t": target, "suffix": "3d" if stereo else "",
+           "flags": "-DFJ_TEST_STEREO=%s" % stereo if stereo else ""}
     name = os.path.join(run, "build.sh")
     with open(name, "w", newline="\n") as f:
         f.write(script)
@@ -266,6 +323,8 @@ def play(args, label, run, command, work):
     finally:
         proc.terminate()  # only the one started here
         proc.wait()
+    for name in glob.glob(os.path.join(work, "shots-right", "*")):
+        shutil.move(name, os.path.join(run, "shots-right"))
     for name in glob.glob(os.path.join(work, "shots", "*")):
         shutil.move(name, os.path.join(run, "shots"))  # not kept twice
     if os.path.exists(log):
@@ -273,8 +332,8 @@ def play(args, label, run, command, work):
     return check_log(os.path.join(run, "save", "FJTEST.TXT"), label)
 
 
-def console(target, args, mode, run):
-    program = build_console(target, run)
+def console(target, args, mode, run, stereo=None):
+    program = build_console(target, run, stereo)
     if not program:
         return ["%s %s: the build failed (%s)" % (target, mode, os.path.join(run, "build.log"))]
     if target == "psp":
@@ -307,6 +366,8 @@ def console(target, args, mode, run):
             f.write(settings)
         command = [VITA3K, "--config-location", own, "--keep-config", "--load-config", "-r", "FJHW00001"]
     os.makedirs(os.path.join(work, "shots"))
+    os.makedirs(os.path.join(work, "shots-right"))
+    os.makedirs(os.path.join(run, "shots-right"), exist_ok=True)
     shutil.copy(os.path.join(run, "save", "FJONES.CFG"), work)
     try:
         return play(args, "%s %s" % (target, mode), run, command, work)
@@ -318,16 +379,24 @@ def console(target, args, mode, run):
 RUNNERS = {"windows": run_windows, "linux": run_linux, "dosbox": run_dosbox}
 for name in ("psp", "vita", "3ds"):
     RUNNERS[name] = lambda args, mode, run, name=name: console(name, args, mode, run)
+# The 3DS with its depth slider all the way up (STEREO_PERCENT): the left eye is
+# compared like any other picture, and the two are compared with each other.
+STEREO_PERCENT = "100"
+RUNNERS["3ds3d"] = lambda args, mode, run: console("3ds", args, mode, run, STEREO_PERCENT)
 DEFAULT = ["windows", "linux", "dosbox"]  # the consoles only when asked: they open windows
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("targets", nargs="*", choices=list(RUNNERS) + [[]])
+    ap.add_argument("--stereo", default=None, help="for 3ds3d: the 3D slider, in percent (default 100)")
     ap.add_argument("--positions", type=int, default=8, help="places per level, two views each")
     ap.add_argument("--sheet", type=int, default=24, help="pairs on the contact sheet")
     ap.add_argument("--timeout", type=int, default=30, help="minutes for each DOSBox-X run")
     args = ap.parse_args()
+    if args.stereo:
+        global STEREO_PERCENT
+        STEREO_PERCENT = args.stereo
     problems, notes = [], []
     for target in args.targets or DEFAULT:
         print("== " + target, flush=True)
@@ -340,6 +409,10 @@ def main():
             print("  %s: %s" % (mode, runs[mode]), flush=True)
         more, said = compare(target, os.path.join(runs["sw"], "shots"), os.path.join(runs["hw"], "shots"),
                              runs["hw"], args.sheet)
+        if target == "3ds3d":
+            extra, said_more = stereo_report(runs["hw"])
+            more += extra
+            said += said_more
         problems += found + more
         notes += said
         for line in found + more + said:

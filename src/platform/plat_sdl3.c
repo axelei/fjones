@@ -864,6 +864,24 @@ bool plat_gpu_active(void)
     return using_gpu;
 }
 
+bool plat_stereo_available(void)
+{
+#if defined(__3DS__) && defined(FJ_HW)
+    return using_gpu;
+#else
+    return false;
+#endif
+}
+
+void plat_set_stereo(bool on)
+{
+#if defined(__3DS__) && defined(FJ_HW)
+    hw_set_stereo(on);
+#else
+    (void)on;
+#endif
+}
+
 bool plat_gpu_shot(const char *path)
 {
 #ifdef FJ_GPU
