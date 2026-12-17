@@ -115,6 +115,7 @@ Delete clears it. (Esc, F5, F6, F9, F11, F12 and Print Screen keep their jobs.)
 | F6 / F9 | quick save / quick load, as in Doom: the slot is the one you last saved to or loaded from (F6 with none yet lets you pick one); both ask for Enter first |
 | F12 | frame counter on/off |
 | Print Screen | saves the screen as `FJSHOT1.BMP`, `FJSHOT2.BMP`... next to the saves (SDL and DOS, with the hardware renderer too: the whole picture, 3D view included) |
+| Pause | no job (on DOS its extra scancodes are ignored, so it does not fire) |
 | Page Up / Page Down | look up / down |
 | End | look straight ahead |
 | Mouse | turn, and look up and down; left button fires, right button uses, middle button looks straight ahead |
@@ -258,7 +259,7 @@ What a platform starts with (`src/profile.c`; the saved settings change it):
 
 | Platform | Resolution | Detail / amount | HUD scaling | Sound |
 |---|---|---|---|---|
-| DOS | 320x200 | high / normal | integer | 11025 Hz, 4 channels |
+| DOS | 320x200; 320x240 on a Pentium Pro or later | high / normal; high on a Pentium Pro or later | integer | 11025 Hz, 4 channels; 22050 Hz with 6 on a Pentium, with 16 on a Pentium Pro or later (see [Performance](#performance)) |
 | PSP, 3DS | the screen's own (480x272, 400x240) | high / high | integer | 22050 Hz, 8 channels |
 | Windows, Linux, macOS, BSD, web, Android, Vita | adaptive (the window's or screen's size) | high / high | exact | 44100 Hz, 16 channels |
 
@@ -536,6 +537,10 @@ src/
     crash_*.c     crash reports, one per system (Windows, POSIX, DOS, PSP, 3DS)
     mus_*.c       music devices (SoundFont, Windows MIDI; AWE32, OPL, MPU-401)
     snd_*.c       sound output (SDL; Sound Blaster)
+    gpu.c         the desktop and Android hardware renderer (SDL_GPU)
+    hw_scene.c    the plainer hardware renderer's triangles, drawn by
+                  hw_psp.c, hw_vita.c, hw_3ds.c and hw_voodoo.c (DOS)
+    dos_banner.c  the big letters of the DOS start and exit screens
 data/             game resources, packed into DATA.PAK at build time
 art/              sources that tools/build_art.py turns into data/ (faces,
                   weapons, props), and the program icon (art/icon/)
@@ -552,6 +557,9 @@ tools/
   make_sounds.py           synthesises stand-in sound effects
   gen_placeholder_art.py   generates the palette and placeholder art
   test_game.py             plays every level on Windows, DOSBox-X and 86Box (see Testing)
+  test_hardware.py         compares the hardware renderers with the software one, view by view
+  glidetest/               GLIDETST.EXE: the 3dfx start-up step by step, for telling a card,
+                           a driver and an emulator apart (its README says how)
   bump_version.py          sets the version everywhere (CMakeLists, README)
   build_art.py             builds faces, weapon frames and props from art/
   build_icon.py            builds res/fjones.ico and res/fjones.icns
@@ -802,9 +810,17 @@ started again. Check that the file is the one for your card.
 
 **What you get.** Walls, floors, sky, sprites, decals, marks and weather are
 drawn by the card, lit as in software; there are no moving lights. The weapon,
-status bar and menus are drawn as always and copied to the card. The picture is
+status bar and menus are drawn as always and copied to the card, with the menu's
+fade applied to the 3D view behind it while the text stays bright. The picture is
 640x480 whatever RESOLUTION says (on a Voodoo 1 or 2 the monitor is switched to
 the card, through its pass-through cable).
+
+The sky is a far cylinder drawn first, so a pixel no polygon covers shows sky in the
+middle of a wall. Two things keep that from happening: every opaque triangle is grown
+by 0.6 pixel from its centre (the card's sub-pixel precision leaves hairline cracks
+between neighbours, and the depth test hides the overlap), and each wall piece
+overlaps the next by one map unit (the BSP splits walls into pieces that otherwise
+leave a thin slit).
 
 **How far it has been tried:** only a Voodoo Graphics, emulated by DOSBox-X and
 DOSBox Staging. No real card or other model yet: the other three drivers are built
@@ -840,7 +856,7 @@ window.
 | `-drawtest` | checks that the assembly and C drawing loops give the same pixels, writes the result to `FJBENCH.TXT` and quits (builds with assembly only) |
 | `-noasm` | draws with the C loops (builds with assembly only) |
 | `-nodetect` | DOS: looks for no sound card, music chip or Voodoo (for a machine where probing hangs); also `FJ_NODETECT` in the environment |
-| `-detect` | DOS: looks again after a start that never finished its probing (see below) |
+| `-detect` | DOS: looks again after a start that never finished its probing (see [Performance](#performance)) |
 
 On Windows, Linux and macOS, `-bench`, `-checkmaps` and `-drawtest` play any
 music with TinySoundFont, so a run with `SDL_VIDEO_DRIVER=dummy` and
@@ -1158,11 +1174,18 @@ could not climb out of are raised into stairs, switches out of reach get a new o
 with nothing on their side to open it again: `python tools/levelgen/test_lockin.py` tests that check). Level 32 (the boss arena) is still made by
 the generator below.
 
-Two more passes keep converted levels fair. `levelgen/telecheck.py` takes out any
+Three more passes keep converted levels fair. `levelgen/telecheck.py` takes out any
 teleporter that would not land the player inside the map, with room to stand and a way on
 to the exit. `levelgen/fit.py` moves monsters that don't fit where the original had them,
 and any that could see the player's start to the nearest spot out of sight. It also adds
 any weapon met by that level which the map would otherwise lack.
+`levelgen/squads.py` turns about 30% of each group of zombies (any within 512 map units of
+each other, chained; never more than half of a group, and lone zombies are left) into
+cops, who shoot: a zombie out of reach is no danger, a cop is. They have the same
+health, size and speed, so the ammo and health balance does not move, and each drops
+a clip. Level 1 is left alone: cops come in from level 2. `populate.py` and `generate.py`
+call it for new levels; it can also be run on the files in `data/maps`, **once**
+(`python tools/levelgen/squads.py`, `-n` to only report): a second run swaps some more.
 
 Last, `levelgen/decorate.py` gives each level its looks, by its wing's theme: up to 90
 wall decals, a mix of scenery objects instead of the same few, and more of them against
@@ -1856,7 +1879,7 @@ toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
 | Nintendo 3DS (devkitPro) | `cmake -S . -B build/3ds -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake` | `cmake --build build/3ds` | `build/3ds/fjones.3dsx` + `DATA.PAK` |
 
 **How far each one has been tested:** Windows, DOS (DOSBox-X's 486 and Pentium profiles, and
-86Box) and Linux x86-64 are played and tested level by level (see Testing); the web build was
+86Box, where Print Screen and Pause were also pressed for real) and Linux x86-64 are played and tested level by level (see Testing); the web build was
 driven in headless Chrome, and Linux ARM64 only ran its checks under QEMU. macOS and FreeBSD
 are built by the CI but nobody has run them; PSP, Vita and 3DS compile and link but have not
 run on a console or an emulator; Android's first CI build failed and was fixed, and has not
@@ -2053,8 +2076,9 @@ scripts\dosbox-pentium.conf` on Windows).
 DOSBox-X is looked up through the `DOSBOX_X` environment variable, then the
 `PATH`, then `C:\DOSBox-X\dosbox-x.exe`.
 
-On quitting, the DOS version leaves the title in ASCII art on the screen,
-with a thank-you (translated: `bye.thanks`) and the version and author.
+On quitting, the DOS version leaves the title in big coloured letters on the text
+screen (`FRANKIE JONES 3D`, from `dos_banner.c`), with a thank-you (translated:
+`bye.thanks`) and the version and author.
 
 On real hardware or another emulator, copy `FJONES.EXE`, `CWSDPMI.EXE` and
 `DATA.PAK` to the same directory and run `FJONES`. It needs VGA and a 486DX or
