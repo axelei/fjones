@@ -31,6 +31,7 @@ Runs go in new folders under build/test-runs; nothing is deleted.
 import argparse
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,6 +44,7 @@ import test_game as tg
 ROOT = tg.ROOT
 WIDE = 320          # pictures are compared at this width
 FAR = 56            # a channel this far off (of 255) counts as different
+HW_GROWTH_KB = 64 * 1024  # memory may grow this much between the first level and any later one
 SUSPECT = 0.10      # ... and a view with this share of them is listed
 
 CONFIG = {
@@ -62,8 +64,16 @@ def prepare(run, mode):
 def check_log(path, label):
     text = open(path, errors="replace").read() if os.path.exists(path) else ""
     problems, _ = tg.parse_log(text, dos=label.startswith("dos"))
-    # Graphics drivers keep what they have allocated: memory is test_game.py's job.
-    return ["%s: %s" % (label, p) for p in problems if not p.startswith("memory grows")]
+    if label.endswith("hw"):
+        # test_game.py's limit is for software drawing: the hardware renderer
+        # fills its sprite atlas over the first levels. Memory that keeps
+        # growing past this is a leak, and it was the test's hidden window once.
+        problems = [p for p in problems if not p.startswith("memory grows")]
+        freed = [int(m) for m in re.findall(r"freed, memory (\d+) KB", text)]
+        if freed and max(freed) - freed[0] > HW_GROWTH_KB:
+            problems.append("memory grows between levels: %d KB after level 1, %d KB at most later"
+                            % (freed[0], max(freed)))
+    return ["%s: %s" % (label, p) for p in problems]
 
 
 def run_windows(args, mode, run):

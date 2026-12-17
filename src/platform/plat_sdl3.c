@@ -907,9 +907,12 @@ bool plat_init(const char *title)
     /* One canvas pixel per CSS pixel: web_fit_canvas() sizes it. */
     const SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE;
 #else
-    /* (hidden for the test that compares the renderers) */
+    /* The test that compares the renderers (FJ_SHOTS) keeps its window out of
+       sight: no taskbar button, no focus, and moved off the screen below. (A
+       hidden window can't be presented to, and the GPU renderer then ran into
+       gigabytes of memory.) */
     const SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
-                                      (SDL_getenv("FJ_SHOTS") ? SDL_WINDOW_HIDDEN : 0);
+                                      (SDL_getenv("FJ_SHOTS") ? SDL_WINDOW_HIDDEN | SDL_WINDOW_UTILITY | SDL_WINDOW_NOT_FOCUSABLE : 0);
 #endif
 #ifdef __PSP__
     /* No renderer: plat_present writes the screen itself. */
@@ -942,6 +945,12 @@ bool plat_init(const char *title)
         return false;
     }
     SDL_SetWindowMinimumSize(window, SCREEN_W, ASPECT_H);
+#if !defined(__EMSCRIPTEN__) && !defined(__PSP__)
+    if (SDL_getenv("FJ_SHOTS")) {
+        SDL_SetWindowPosition(window, -30000, -30000);
+        SDL_ShowWindow(window);
+    }
+#endif
     if (renderer)
         SDL_SetRenderVSync(renderer, 1);
     /* Without it the game just has no gamepad. Pads already plugged in
