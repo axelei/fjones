@@ -295,8 +295,14 @@ static void draw_grate(const drawseg_t *ds, int x1, int x2)
     const sprite_t *pic = r_sprite(seg->sidedef->maskedpic);
     fixed_t top = front->ceilingheight < back->ceilingheight ? front->ceilingheight : back->ceilingheight;
     fixed_t bottom = front->floorheight > back->floorheight ? front->floorheight : back->floorheight;
-    fixed_t texturemid = (pic->height <= 32 || (seg->linedef->flags & ML_DONTPEGBOTTOM)
-                              ? bottom + pic->height * FRACUNIT : top) - viewz;
+    const bool stands = pic->height <= 32 || (seg->linedef->flags & ML_DONTPEGBOTTOM);
+    fixed_t texturemid = (stands ? bottom + pic->height * FRACUNIT : top) - viewz;
+    /* A hung picture shorter than the opening repeats down to the floor
+       (as r_wall_grate does for the hardware renderers). */
+    int pieces = 1;
+    if (!stands)
+        while (pieces < 8 && top - pieces * pic->height * FRACUNIT > bottom)
+            pieces++;
 
     int lightnum = (sector_light(front) >> LIGHTSEGSHIFT) + r_extralight;
     if (lightnum < 0)
@@ -319,7 +325,11 @@ static void draw_grate(const drawseg_t *ds, int x1, int x2)
         spryscale = scale;
         sprtopscreen = centeryfrac - fixed_mul(texturemid, scale);
         int col = ds->maskedcol[x] % pic->width;
-        draw_masked_column(pic->columns[col < 0 ? col + pic->width : col]);
+        for (int k = 0; k < pieces; k++) {
+            dc_texturemid = texturemid - k * pic->height * FRACUNIT;
+            sprtopscreen = centeryfrac - fixed_mul(dc_texturemid, scale);
+            draw_masked_column(pic->columns[col < 0 ? col + pic->width : col]);
+        }
         ds->maskedcol[x] = MASKED_DONE;
     }
 }

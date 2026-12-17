@@ -62,7 +62,7 @@ fixed_t r_wall_u(const seg_t *sg)
     return sg->sidedef->textureoffset + sg->offset + r_scroll_offset(sg->sidedef->scrollx);
 }
 
-bool r_wall_grate(const seg_t *sg, int height, fixed_t *bottom, fixed_t *top, fixed_t *tex_top)
+bool r_wall_grate(const seg_t *sg, int height, int piece, fixed_t *bottom, fixed_t *top, fixed_t *tex_top)
 {
     const sector_t *fs = sg->frontsector, *bs = r_wall_back(sg);
     if (!fs || !bs)
@@ -74,7 +74,12 @@ bool r_wall_grate(const seg_t *sg, int height, fixed_t *bottom, fixed_t *top, fi
     /* Hung from the lower ceiling, or standing on the higher floor if it is
        short or the line is pegged to the bottom (a fence in an open yard). */
     const fixed_t tall = height * FRACUNIT;
-    *tex_top = (height <= 32 || (sg->linedef->flags & ML_DONTPEGBOTTOM)) ? lo + tall : hi;
+    const bool stands = height <= 32 || (sg->linedef->flags & ML_DONTPEGBOTTOM);
+    /* Where the opening is taller than the picture, a hung one repeats down to
+       the floor (piece 1, 2...), or there is a bare gap that blocks all the same. */
+    if (piece > 0 && (stands || hi - piece * tall <= lo))
+        return false;
+    *tex_top = stands ? lo + tall : hi - piece * tall;
     *bottom = *tex_top - tall > lo ? *tex_top - tall : lo;
     *top = *tex_top < hi ? *tex_top : hi;
     return true;

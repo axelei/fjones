@@ -1136,7 +1136,7 @@ static void build_walls(void)
             /* A grate across the opening. */
             const rect_f *r = sprite_slot(sd->maskedpic, 0);
             fixed_t zb, zt, tex_top;
-            if (r && r_wall_grate(sg, (int)r->h, &zb, &zt, &tex_top))
+            for (int piece = 0; r && r_wall_grate(sg, (int)r->h, piece, &zb, &zt, &tex_top); piece++)
                 quad_list(&sprites, x1, y1, x2, y2, fl(zb), fl(zt), fl(tex_top), u1, u2, *r, light);
         }
     }

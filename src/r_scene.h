@@ -73,7 +73,7 @@ fixed_t r_wall_u(const seg_t *sg);
 
 /* Where a grate `height` tall goes in the seg's opening; false if there is no
    opening. */
-bool r_wall_grate(const seg_t *sg, int height, fixed_t *bottom, fixed_t *top, fixed_t *tex_top);
+bool r_wall_grate(const seg_t *sg, int height, int piece, fixed_t *bottom, fixed_t *top, fixed_t *tex_top);
 
 /* The decals and marks of a seg's side: each picture, the column of the side
    where it starts, and the height of its middle. Between the water calls. */

@@ -597,7 +597,7 @@ static void wall(const seg_t *sg)
     /* A grate across the opening. */
     if (sd->maskedpic >= 0 && (e = sprite_entry(sd->maskedpic, 0, TEX_GRATE)) != NULL) {
         fixed_t zb, zt, tex_top;
-        if (r_wall_grate(sg, e->h, &zb, &zt, &tex_top))
+        for (int piece = 0; r_wall_grate(sg, e->h, piece, &zb, &zt, &tex_top); piece++)
             quad(e, x1, y1, x2, y2, fl(zb), fl(zt), fl(tex_top), u1, u2, light, 255);
     }
 }
