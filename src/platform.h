@@ -76,6 +76,10 @@ bool plat_gpu_has_options(void);
 bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias);
 /* Hardware renderer: motion blur on quick turns. */
 void plat_gpu_motion_blur(bool on);
+/* Stereoscopic 3D, on the 3DS with its hardware renderer: is there any, and
+   follow the depth slider or not. */
+bool plat_stereo_available(void);
+void plat_set_stereo(bool on);
 bool plat_init(const char *title);
 void plat_shutdown(void);
 

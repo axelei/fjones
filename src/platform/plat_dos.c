@@ -519,6 +519,16 @@ bool plat_gpu_active(void)
     return hw_on();
 }
 
+bool plat_stereo_available(void)
+{
+    return false;
+}
+
+void plat_set_stereo(bool on)
+{
+    (void)on;
+}
+
 bool plat_gpu_shot(const char *path)
 {
     int w, h;
@@ -550,6 +560,16 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
 bool plat_gpu_active(void)
 {
     return false;
+}
+
+bool plat_stereo_available(void)
+{
+    return false;
+}
+
+void plat_set_stereo(bool on)
+{
+    (void)on;
 }
 #endif
 

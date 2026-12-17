@@ -129,6 +129,7 @@ typedef struct {
     bool effects;      /* ... ambient occlusion, glow, vignette */
     bool antialias;    /* ... smoothed polygon edges */
     bool motion_blur;  /* ... a smear along quick turns */
+    bool stereo3d;     /* ... the 3DS's depth slider followed: two pictures, one for each eye */
     int fps_cap;       /* frames a second at most; 0: no limit */
     int voice_volume;  /* Frankie's, 0..SOUND_VOLUME_MAX */
     bool subtitles;    /* what he says, written too */
