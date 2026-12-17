@@ -540,7 +540,7 @@ src/
     gpu.c         the desktop and Android hardware renderer (SDL_GPU)
     hw_scene.c    the plainer hardware renderer's triangles, drawn by
                   hw_psp.c, hw_vita.c, hw_3ds.c and hw_voodoo.c (DOS)
-    dos_banner.c  the big letters of the DOS start and exit screens
+    dos_banner.c  the title's big letters on the DOS exit screen (generated)
 data/             game resources, packed into DATA.PAK at build time
 art/              sources that tools/build_art.py turns into data/ (faces,
                   weapons, props), and the program icon (art/icon/)
@@ -557,6 +557,7 @@ tools/
   make_sounds.py           synthesises stand-in sound effects
   gen_placeholder_art.py   generates the palette and placeholder art
   test_game.py             plays every level on Windows, DOSBox-X and 86Box (see Testing)
+  gen_dos_banner.py        writes dos_banner.c (needs pyfiglet)
   test_hardware.py         compares the hardware renderers with the software one, view by view
   glidetest/               GLIDETST.EXE: the 3dfx start-up step by step, for telling a card,
                            a driver and an emulator apart (its README says how)
@@ -2076,8 +2077,9 @@ scripts\dosbox-pentium.conf` on Windows).
 DOSBox-X is looked up through the `DOSBOX_X` environment variable, then the
 `PATH`, then `C:\DOSBox-X\dosbox-x.exe`.
 
-On quitting, the DOS version leaves the title in big coloured letters on the text
-screen (`FRANKIE JONES 3D`, from `dos_banner.c`), with a thank-you (translated:
+On quitting, the DOS version leaves the title in the title in big letters (figlet's Colossal
+font, shaded from yellow to dark red) on the text
+screen (`dos_banner.c`, made by `tools/gen_dos_banner.py`), with a thank-you (translated:
 `bye.thanks`) and the version and author.
 
 On real hardware or another emulator, copy `FJONES.EXE`, `CWSDPMI.EXE` and

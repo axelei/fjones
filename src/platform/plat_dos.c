@@ -1125,61 +1125,61 @@ void plat_boot_end(void)
         tapped[k] = false;
 }
 
+/* One line of the big title: the solid 8s of the font in `bright`, the rim
+   characters round them in `rim`, so each letter looks lit from the front. */
+static void out_shaded(int bright, int rim, const char *line, int pad)
+{
+    out_repeat(C_GRAY, ' ', pad);
+    char run[80];
+    while (*line) {
+        int solid = *line == '8', n = 0;
+        while (line[n] && (line[n] == '8') == solid && n < 79) {
+            run[n] = line[n];
+            n++;
+        }
+        run[n] = 0;
+        out(solid ? bright : rim, run);
+        line += n;
+    }
+}
+
 void plat_goodbye(const char *thanks, const char *credits)
 {
-    char l1[BANNER_ROWS][BANNER_MAX + 1], l2[BANNER_ROWS][BANNER_MAX + 1];
     char t[80], c[80];
-    dos_banner("FRANKIE", 2, l1);
-    dos_banner("JONES 3D", 2, l2);
     to_codepage(thanks, t, sizeof t);
     to_codepage(credits, c, sizeof c);
     out_nl();
-    /* two lines of big letters, lit from above: yellow to brown, then red */
-    static const int shade1[BANNER_ROWS] = { C_YELLOW, C_YELLOW, C_BROWN };
-    static const int shade2[BANNER_ROWS] = { C_RED, C_RED, C_DRED };
-    for (int r = 0; r < BANNER_ROWS; r++) {
-        out_centered(shade1[r], l1[r], 80);
-        out_nl();
-    }
-    for (int r = 0; r < BANNER_ROWS; r++) {
-        out_centered(shade2[r], l2[r], 80);
-        out_nl();
+    /* The title in Colossal letters (src/platform/dos_banner.c), fire from the
+       top down: yellow, orange, red, dark red, across both lines. */
+    static const struct { int bright, rim; } fire[] = {
+        { C_WHITE, C_YELLOW }, { C_YELLOW, C_BROWN }, { C_YELLOW, C_BROWN }, { C_YELLOW, C_BROWN },
+        { C_BROWN, C_DRED },  { C_BROWN, C_DRED },  { C_RED, C_DRED },     { C_RED, C_DRED },
+        { C_RED, C_DRED },    { C_RED, C_DRED },    { C_RED, C_DRED },     { C_DRED, C_DARK },
+        { C_DRED, C_DARK },   { C_DRED, C_DARK },   { C_DRED, C_DARK },    { C_DRED, C_DARK },
+        { C_DRED, C_DARK },   { C_DRED, C_DARK },   { C_DRED, C_DARK },
+    };
+    int row = 0;
+    for (int which = 0; which < 2; which++) {
+        int rows, width = 0;
+        const char *const *lines = dos_banner(which, &rows);
+        for (int r = 0; r < rows; r++)
+            if ((int)strlen(lines[r]) > width)
+                width = (int)strlen(lines[r]);
+        for (int r = 0; r < rows; r++, row++) {
+            int k = row < (int)(sizeof fire / sizeof fire[0]) ? row : (int)(sizeof fire / sizeof fire[0]) - 1;
+            out_shaded(fire[k].bright, fire[k].rim, lines[r], (80 - width) / 2);
+            out_nl();
+        }
     }
     out_nl();
-    /* the words in a double frame */
-    int inner = (int)strlen(t) > (int)strlen(c) ? (int)strlen(t) : (int)strlen(c);
-    inner += 6;
-    if (inner > 76)
-        inner = 76;
-    int pad = (80 - inner - 2) / 2;
-    const struct { const char *text; int attr; } rows[] = { { "", C_GRAY }, { t, C_WHITE }, { "", C_GRAY }, { c, C_GRAY }, { "", C_GRAY } };
-    out_repeat(C_GRAY, ' ', pad);
-    out(C_TEAL, "\xC9");
-    out_repeat(C_TEAL, 0xCD, inner);
-    out(C_TEAL, "\xBB");
+    out_centered(C_WHITE, t, 80);
     out_nl();
-    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
-        int len = (int)strlen(rows[i].text);
-        int left = (inner - len) / 2;
-        out_repeat(C_GRAY, ' ', pad);
-        out(C_TEAL, "\xBA");
-        out_repeat(C_GRAY, ' ', left);
-        out(rows[i].attr, rows[i].text);
-        out_repeat(C_GRAY, ' ', inner - left - len);
-        out(C_TEAL, "\xBA");
-        out_nl();
-    }
-    out_repeat(C_GRAY, ' ', pad);
-    out(C_TEAL, "\xC8");
-    out_repeat(C_TEAL, 0xCD, inner);
-    out(C_TEAL, "\xBC");
+    out_centered(C_GRAY, c, 80);
     out_nl();
     if (note_text[0]) {
         out_centered(C_YELLOW, note_text, 80);
         out_nl();
-        out_nl();
     }
-    out_nl();
     textattr(C_GRAY);
 }
 

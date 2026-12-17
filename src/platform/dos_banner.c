@@ -1,45 +1,37 @@
 #include "dos_banner.h"
 
-#include <string.h>
+/* Made by tools/gen_dos_banner.py (figlet's Colossal font): do not edit. */
 
-/* 3 wide, 5 high: one string of 15 bits per letter, row by row. */
-static const struct { char ch; const char *bits; } glyphs[] = {
-    { 'A', "010101111101101" }, { 'D', "110101101101110" }, { 'E', "111100110100111" },
-    { 'F', "111100110100100" }, { 'I', "111010010010111" }, { 'J', "001001001101010" },
-    { 'K', "101101110101101" }, { 'N', "101111111101101" }, { 'O', "010101101101010" },
-    { 'R', "110101110101101" }, { 'S', "011100010001110" }, { '3', "110001010001110" },
+static const char *const banner0[] = {
+    "88888888888888888b.        d8888888b    888888    d8P 88888888888888888",
+    "888       888   Y88b      d888888888b   888888   d8P    888  888",
+    "888       888    888     d88P88888888b  888888  d8P     888  888",
+    "8888888   888   d88P    d88P 888888Y88b 888888d88K      888  8888888",
+    "888       8888888P\"    d88P  888888 Y88b8888888888b     888  888",
+    "888       888 T88b    d88P   888888  Y88888888  Y88b    888  888",
+    "888       888  T88b  d8888888888888   Y8888888   Y88b   888  888",
+    "888       888   T88bd88P     888888    Y888888    Y88b88888888888888888",
 };
 
-static const char *glyph_for(char c)
-{
-    for (size_t i = 0; i < sizeof glyphs / sizeof glyphs[0]; i++)
-        if (glyphs[i].ch == c)
-            return glyphs[i].bits;
-    return NULL;
-}
+static const char *const banner1[] = {
+    "  888888 .d88888b. 888b    8888888888888 .d8888b.     .d8888b. 8888888b.",
+    "    \"88bd88P\" \"Y88b8888b   888888       d88P  Y88b   d88P  Y88b888  \"Y88b",
+    "     888888     88888888b  888888       Y88b.             .d88P888    888",
+    "     888888     888888Y88b 8888888888    \"Y888b.         8888\" 888    888",
+    "     888888     888888 Y88b888888           \"Y88b.        \"Y8b.888    888",
+    "     888888     888888  Y88888888             \"888   888    888888    888",
+    "     88PY88b. .d88P888   Y8888888       Y88b  d88P   Y88b  d88P888  .d88P",
+    "     888 \"Y88888P\" 888    Y8888888888888 \"Y8888P\"     \"Y8888P\" 8888888P\"",
+    "   .d88P",
+    " .d88P\"",
+    "888P\"",
+};
 
-int dos_banner(const char *text, int scale, char out[BANNER_ROWS][BANNER_MAX + 1])
+const char *const *dos_banner(int which, int *rows)
 {
-    int width = 0;
-    for (const char *p = text; *p; p++)
-        width += (glyph_for(*p) ? 3 * scale : 2 * scale) + (p[1] ? 1 : 0);
-    if (width > BANNER_MAX)
-        return 0;
-    for (int r = 0; r < BANNER_ROWS; r++) {
-        int n = 0;
-        for (const char *p = text; *p; p++) {
-            const char *g = glyph_for(*p);
-            int cols = g ? 3 : 2;
-            for (int c = 0; c < cols * scale; c++) {
-                int px = c / scale;
-                int top = g && g[(2 * r) * 3 + px] == '1';
-                int low = g && 2 * r + 1 < 5 && g[(2 * r + 1) * 3 + px] == '1';
-                out[r][n++] = top && low ? (char)0xDB : top ? (char)0xDF : low ? (char)0xDC : ' ';
-            }
-            if (p[1])
-                out[r][n++] = ' ';
-        }
-        out[r][n] = '\0';
-    }
-    return width;
+    static const char *const *const all[] = { banner0, banner1 };
+    static const int count[] = { sizeof banner0 / sizeof banner0[0],
+                                 sizeof banner1 / sizeof banner1[0] };
+    *rows = count[which];
+    return all[which];
 }
