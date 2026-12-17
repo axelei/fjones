@@ -346,6 +346,16 @@ void r_walk_visible(void (*subsector)(int num), void (*seg)(const seg_t *seg))
     r_hw_seg = NULL;
 }
 
+void r_walk_visible_from(fixed_t x, fixed_t y, void (*subsector)(int num), void (*seg)(const seg_t *seg))
+{
+    const fixed_t was_x = viewx, was_y = viewy;
+    viewx = x;
+    viewy = y;
+    r_walk_visible(subsector, seg);
+    viewx = was_x;
+    viewy = was_y;
+}
+
 void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
 {
     if (r_gpu_view) {

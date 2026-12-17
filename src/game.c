@@ -131,6 +131,7 @@ settings_t settings = {
     .effects = true,
     .antialias = true,
     .motion_blur = false,
+    .stereo3d = true,
     .mouse = true,
     .mouse_look = true,
     .mouse_sensitivity = 5,
@@ -649,6 +650,8 @@ static void load_settings(void)
                 settings.antialias = v != 0;
             else if (sscanf(line, "motionblur = %d", &v) == 1)
                 settings.motion_blur = v != 0;
+            else if (sscanf(line, "stereo3d = %d", &v) == 1)
+                settings.stereo3d = v != 0;
             else if (sscanf(line, "mipmaps = %d", &v) == 1)
                 settings.mipmaps = v != 0;
             else if (sscanf(line, "fps_cap = %d", &v) == 1 && v >= 0 && v <= 1000)
@@ -686,6 +689,7 @@ static void load_settings(void)
     }
     settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
     plat_gpu_motion_blur(settings.motion_blur);
+    plat_set_stereo(settings.stereo3d);
     r_set_flat_floors(!settings.floor_textures);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
@@ -746,6 +750,7 @@ void game_apply_settings(void)
     r_set_fov(settings.fov);
     settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
     plat_gpu_motion_blur(settings.motion_blur);
+    plat_set_stereo(settings.stereo3d);
     r_set_flat_floors(!settings.floor_textures);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
@@ -794,6 +799,7 @@ void game_apply_settings(void)
         fprintf(f, "marks = %d\nhardware = %d\ntextures = %d\nmipmaps = %d\neffects = %d\nantialias = %d\nmotionblur = %d\n",
                 settings.marks, settings.hardware, settings.textures, settings.mipmaps, settings.effects,
                 settings.antialias, settings.motion_blur);
+        fprintf(f, "stereo3d = %d\n", settings.stereo3d);
         fprintf(f, "voice_volume = %d\nsubtitles = %d\ngamepad = %d\npad_sensitivity = %d\n",
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);

@@ -22,6 +22,8 @@
 #define FAR_Z   20000.0f
 #define SKY_Z   16000.0f
 #define PIECE   128.0f /* walls are cut so that their light follows the distance */
+#define EYE_MAX   1.5f   /* stereoscopic 3D: each eye this far from the middle, with the slider all the way up */
+#define CONVERGE  160.0f /* ... and what is this far away is where the screen is */
 
 #ifdef __DJGPP__ /* its maths library is older than these */
 static inline float fminf(float a, float b)
@@ -222,6 +224,12 @@ static r_point_t *poly_xy;
 static int *poly_start, *poly_count, poly_total, poly_cap;
 static uint32_t *sector_seen; /* the frame each was last walked */
 static uint32_t frame_no;
+/* With two eyes the level is walked twice: what both saw is listed once. */
+static uint32_t *sub_stamp, *seg_stamp;
+static bool stamping;
+static bool stereo_wanted = true;
+/* What the view is cut to is wider by wide_k * z + wide_c to each side. */
+static float wide_k, wide_c;
 
 static int *vis_sub, *vis_seg;
 static int nvis_sub, nvis_seg, max_vis_sub, max_vis_seg;
@@ -248,6 +256,9 @@ static void free_level(void)
     free(poly_xy);
     free(poly_start);
     free(poly_count);
+    free(sub_stamp);
+    free(seg_stamp);
+    sub_stamp = seg_stamp = NULL;
     free(sector_seen);
     free(vis_sub);
     free(vis_seg);
@@ -351,8 +362,8 @@ static float plane_dist(const vert_t *p, int plane)
 {
     switch (plane) {
     case 0: return p->z - NEAR_Z;
-    case 1: return p->z * frame.tx - p->x;
-    case 2: return p->z * frame.tx + p->x;
+    case 1: return p->z * (frame.tx + wide_k) + wide_c - p->x;
+    case 2: return p->z * (frame.tx + wide_k) + wide_c + p->x;
     case 3: return p->z * frame.ty - p->y;
     default: return p->z * frame.ty + p->y;
     }
@@ -736,8 +747,9 @@ static void sky(float angle, float focal, float horizon)
             row1 = 8.0f - row1;
         }
         float base = 0;
+        const float span = 1.0f + (wide_k + wide_c / SKY_Z) / frame.tx + (wide_k > 0 ? 0.01f : 0.0f);
         for (int i = 0; i < strips; i++) {
-            float nx0 = (float)i / strips * 2 - 1, nx1 = (float)(i + 1) / strips * 2 - 1;
+            float nx0 = ((float)i / strips * 2 - 1) * span, nx1 = ((float)(i + 1) / strips * 2 - 1) * span;
             float u0 = (angle - atanf(nx0 * frame.tx)) * (1024.0f / 6.2831853f);
             float u1 = (angle - atanf(nx1 * frame.tx)) * (1024.0f / 6.2831853f);
             if (i == 0)
@@ -755,6 +767,11 @@ static void sky(float angle, float focal, float horizon)
 
 static void seen_subsector(int num)
 {
+    if (stamping) {
+        if (sub_stamp[num] == frame_no)
+            return;
+        sub_stamp[num] = frame_no;
+    }
     if (nvis_sub == max_vis_sub) {
         int cap = max_vis_sub ? max_vis_sub * 2 : 256;
         int *grown = realloc(vis_sub, (size_t)cap * sizeof *grown);
@@ -770,6 +787,11 @@ static void seen_subsector(int num)
 static void seen_seg(const seg_t *sg)
 {
     int num = (int)(sg - segs);
+    if (stamping) {
+        if (seg_stamp[num] == frame_no)
+            return;
+        seg_stamp[num] = frame_no;
+    }
     /* A wall part hidden behind pillars comes in several runs: once is enough. */
     if (nvis_seg && vis_seg[nvis_seg - 1] == num)
         return;
@@ -806,11 +828,33 @@ static void hw_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look
     float half = (float)r_fov_degrees() * (3.14159265f / 360.0f);
     float focal = (float)r_view_w / 2 / tanf(half);
     frame = (hw_frame_t){ gfx_width, gfx_height, r_view_h, (float)r_view_w / 2 / focal, (float)r_view_h / 2 / focal,
-                          NEAR_Z, FAR_Z };
+                          NEAR_Z, FAR_Z, 0, CONVERGE };
+    float depth = stereo_wanted ? hwb_stereo_depth() : 0.0f;
+    if (depth > 0.0f && (!sub_stamp || !seg_stamp)) {
+        sub_stamp = calloc((size_t)numsubsectors + 1, sizeof *sub_stamp);
+        seg_stamp = calloc((size_t)numsegs + 1, sizeof *seg_stamp);
+        if (!sub_stamp || !seg_stamp) {
+            free(sub_stamp);
+            free(seg_stamp);
+            sub_stamp = seg_stamp = NULL;
+        }
+    }
+    stamping = depth > 0.0f && sub_stamp && seg_stamp;
+    frame.eye = stamping ? depth * EYE_MAX : 0.0f;
+    /* Each eye's view is the middle one moved by eye (and turned to meet at the
+       convergence): cut to a little more than both of them. */
+    wide_k = frame.eye / CONVERGE;
+    wide_c = frame.eye;
 
     r_water_raise(z);
     nvis_sub = nvis_seg = 0;
-    r_walk_visible(seen_subsector, seen_seg);
+    if (stamping) {
+        const fixed_t side_x = (fixed_t)(sin_a * frame.eye * 65536.0f), side_y = (fixed_t)(-cos_a * frame.eye * 65536.0f);
+        r_walk_visible_from(x - side_x, y - side_y, seen_subsector, seen_seg);
+        r_walk_visible_from(x + side_x, y + side_y, seen_subsector, seen_seg);
+    } else {
+        r_walk_visible(seen_subsector, seen_seg);
+    }
 
     hwb_begin(&frame);
     batch_tex = NULL;
@@ -828,8 +872,17 @@ static void hw_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look
     drops_fall();
     flush();
     hwb_end();
+    stamping = false;
+    wide_k = wide_c = 0.0f;
 
     r_water_restore();
+}
+
+void hw_set_stereo(bool want)
+{
+    stereo_wanted = want;
+    if (on)
+        hwb_stereo_enable(want);
 }
 
 bool hw_start(void)
@@ -846,6 +899,7 @@ bool hw_start(void)
         return false;
     }
     on = true;
+    hwb_stereo_enable(stereo_wanted);
     level_dirty = true;
     r_gpu_view = hw_view;
     r_gpu_level = level_loaded;

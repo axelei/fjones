@@ -89,6 +89,11 @@ static inline void plat_boot_hardware(void) {}
 static inline void plat_boot_line(const char *label, const char *value) { (void)label; (void)value; }
 static inline void plat_boot_end(void) {}
 #endif
+
+/* Stereoscopic 3D, on the 3DS with its hardware renderer: is there any, and
+   follow the depth slider or not. */
+bool plat_stereo_available(void);
+void plat_set_stereo(bool on);
 bool plat_init(const char *title);
 void plat_shutdown(void);
 
