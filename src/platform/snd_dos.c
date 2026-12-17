@@ -5,7 +5,10 @@
 
 #include "snd_dos.h"
 
+#include "lang.h"
+
 #include <dos.h>
+#include <time.h>
 
 /* Best first: the first one found is the one used unless another is picked.
    A card with a Windows Sound System mode beside its Sound Blaster one is
@@ -23,7 +26,7 @@ int plat_sound_detect(plat_sound_caps_t *list, int max)
     static int nfound = -1;
     if (nfound < 0) {
         nfound = 0;
-        for (int i = 0; i < NUM_DRIVERS; i++) {
+        for (int i = 0; plat_probe_hardware() && i < NUM_DRIVERS; i++) {
             found[nfound].voices = 0; /* mixed by sound_mix(), unless the driver says */
             found[nfound].tones = false;
             if (drivers[i]->detect(&found[nfound]))
@@ -36,13 +39,42 @@ int plat_sound_detect(plat_sound_caps_t *list, int max)
     return n;
 }
 
+/* A card that plays by interrupts: did one come? The buffer's halves last
+   about 1/50 s, so a tenth of a second is plenty. */
+static bool heard(const snd_dos_driver_t *d)
+{
+    const unsigned before = d->interrupts();
+    const uclock_t end = uclock() + UCLOCKS_PER_SEC / 10;
+    while (d->interrupts() == before && uclock() < end)
+        ;
+    return d->interrupts() != before;
+}
+
 bool plat_sound_open(int id, int rate, bool stereo)
 {
-    for (int i = 0; i < NUM_DRIVERS && !opened; i++)
-        if (drivers[i]->id == id && drivers[i]->open(rate, stereo)) {
-            opened = drivers[i];
-            return true;
+    for (int i = 0; i < NUM_DRIVERS && !opened; i++) {
+        const snd_dos_driver_t *d = drivers[i];
+        if (d->id != id || !d->open(rate, stereo))
+            continue;
+        if (d->interrupts) {
+            bool good = heard(d);
+            /* Silent: the IRQ may be wrong. Try the others there are. */
+            while (!good && d->next_irq && d->next_irq()) {
+                plat_detect_log("sound %d: no interrupts, trying the next IRQ", d->id);
+                d->close();
+                good = d->open(rate, stereo) && heard(d);
+            }
+            if (!good) {
+                plat_detect_log("sound %d: the card gave no interrupts: left off", d->id);
+                d->close();
+                plat_detect_note(T(TXT_BOOT_NO_IRQ));
+                return false;
+            }
         }
+        plat_detect_log("sound %d: playing", d->id);
+        opened = d;
+        return true;
+    }
     return false;
 }
 

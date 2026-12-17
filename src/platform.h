@@ -227,6 +227,24 @@ void plat_set_vsync(bool on);
 /* The memory the program holds (KB; for the tests) and, where it is known, the
    memory the machine has left (else 0). */
 void plat_memory(unsigned long *used_kb, unsigned long *free_kb);
+#ifdef FJ_PLATFORM_DOS
+/* The processor: 3 (386), 4 (486), 5 (Pentium), 6 (Pentium Pro and later);
+   looked up once. */
+int plat_cpu_family(void);
+/* Probing the hardware (sound cards, music chips, the Voodoo) can hang a
+   machine that has something else at those ports. `mode`: 0 probe unless the
+   last probe never finished (FJDETECT.LCK is left over), 1 never (-nodetect),
+   2 probe anyway, and forget the last hang (-detect). */
+void plat_detect_mode(int mode);
+bool plat_probe_hardware(void);
+/* Stops the sound and music hardware: at exit, and in a crash, so a card
+   isn't left playing its buffer over and over. Safe to call twice. */
+void plat_hardware_stop(void);
+/* A line for FJDETECT.LOG (next to the saves), rewritten at each start. */
+void plat_detect_log(const char *format, ...);
+/* A warning to show after the game, on the text screen it leaves. */
+void plat_detect_note(const char *text);
+#endif
 /* A second screen (the 3DS's lower one): its size, if there is one. */
 bool plat_second_screen(int *w, int *h);
 /* A keyboard to type with (not on the handhelds and phones): else a save gets

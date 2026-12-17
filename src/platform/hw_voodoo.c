@@ -170,7 +170,7 @@ bool voodoo_available(void)
         const unsigned long kb = (unsigned long)sbrk(0) / 1024 + _go32_dpmi_remaining_physical_memory() / 1024;
         there = kb >= LEAST_KB && driver_path(path, sizeof path);
     }
-    return there && !failed;
+    return there && !failed && plat_probe_hardware();
 }
 
 static void at_the_end(void)

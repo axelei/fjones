@@ -185,8 +185,16 @@ static void fill_half(int which)
     isa_fill(buf_linear + (unsigned long)which * half_bytes, (int)half_frames, half_bytes, &format);
 }
 
+static volatile unsigned isr_count;
+
+static unsigned wss_interrupts(void)
+{
+    return isr_count;
+}
+
 static void wss_isr(void)
 {
+    isr_count++;
     outportb(base + 6, 0); /* acknowledge */
     /* The card has moved on to the other half: mix the one it played. */
     int done = half;
@@ -244,4 +252,5 @@ static void wss_close(void)
 /* sound.c does its mixing: the card only plays it. */
 const snd_dos_driver_t snd_wss = {
     .id = SND_DOS_WSS, .detect = wss_detect, .open = wss_open, .close = wss_close,
+    .interrupts = wss_interrupts,
 };

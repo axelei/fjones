@@ -82,7 +82,8 @@ static void on_signal(int sig)
             fprintf(f, "\n");
             fclose(f);
         }
-        /* The text screen and the keyboard back, then the message. */
+        /* The cards stopped, the text screen and the keyboard back, then the message. */
+        plat_hardware_stop();
         plat_shutdown();
         printf("\nSorry, the game has crashed (%s).\n\nThe details were written to:\n%s\n\n",
                signal_name(sig), log_path);

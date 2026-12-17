@@ -11,6 +11,20 @@ void profile_apply(settings_t *s)
 #if defined(FJ_PLATFORM_DOS)
     /* What the generic defaults in game.c are tuned for: a 486 DX2-66. */
     s->resolution = RES_320X200;
+    /* What the processor can keep up with in a fight (measured in DOSBox-X,
+       see "Performance" in README.md): a Pentium Pro or later has room for
+       320x240 and every effect, a Pentium the normal ones at 320x200. A 486
+       or 386 keeps the generic defaults (320x200, normal effects, high
+       detail). A saved FJONES.CFG overrides all this. */
+    {
+        const int family = plat_cpu_family();
+        int want = family >= 6 ? RES_320X240 : RES_320X200;
+        while (want > RES_320X200 && !plat_res_available(want))
+            want--;
+        s->resolution = want;
+        if (family >= 6)
+            s->marks = MARKS_HIGH;
+    }
     s->hud_scale = UI_SCALE_INTEGER;
     s->sound_rate = 11025;
     s->sound_channels = 4;

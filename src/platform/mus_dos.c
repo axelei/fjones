@@ -1103,6 +1103,8 @@ bool plat_music_available(int d)
        probing would stop an AWE32, and upset the OPL driver. */
     static int awe = -1, opl = -1;
     bool is3 = false;
+    if (!plat_probe_hardware())
+        return false;
     if (awe < 0)
         awe = emu_usable();
     if (opl < 0)

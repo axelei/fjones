@@ -222,6 +222,9 @@
     X(TXT_BOOT_3D, "boot.3d", "") \
     X(TXT_BOOT_SOUND, "boot.sound", "") \
     X(TXT_BOOT_MUSIC, "boot.music", "") \
+    X(TXT_BOOT_SKIPPED, "boot.skipped", "") \
+    X(TXT_BOOT_SAFE, "boot.safe", "") \
+    X(TXT_BOOT_NO_IRQ, "boot.no_irq", "") \
     X(TXT_BOOT_FOUND, "boot.found", "") \
     X(TXT_BOOT_NONE, "boot.none", "") \
     X(TXT_BOOT_LOADING, "boot.loading", "") \

@@ -1573,6 +1573,72 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
         awake_ms = plat_ticks_ms() - t0;
     }
     bench_memory(path, "after the awake simulation");
+    /* A fight: every monster after the player, who sweeps the room firing the
+       submachine gun, the shotgun and the grenade launcher in turn. Each tic
+       is simulated, drawn and shown, and its whole cost kept: what the machine
+       has to keep up with at the settings of this run. */
+    if (scene == SCENE_PLAY) {
+        enum { FIGHT_TICS = 350 };
+        static uint16_t cost[FIGHT_TICS];
+        uint32_t sim = 0, draw = 0, show = 0;
+        int peak = 0, kills0, kills1, total, items, totalitems;
+        p_level_counts(&kills0, &total, &items, &totalitems);
+        for (int w = 0; w < NUMWEAPONS; w++)
+            player.stats.weaponowned[w] = true;
+        for (int a = 0; a < NUMAMMO; a++)
+            player.stats.ammo[a] = maxammo[a];
+        ticcmd_t cmd;
+        memset(&cmd, 0, sizeof cmd);
+        for (int i = 0; i < FIGHT_TICS; i++) {
+            cmd.weapon = i == 0 ? WP_SMG : i == 120 ? WP_SHOTGUN : i == 240 ? WP_LAUNCHER : WP_NONE;
+            cmd.attack = true;
+            cmd.turn = (i / 35) % 2 ? 300 : -300;
+            player.stats.health = 1000000;
+            for (int a = 0; a < NUMAMMO; a++)
+                player.stats.ammo[a] = maxammo[a];
+            if (i % 70 == 0)
+                p_wake_all();
+            uint32_t t0 = plat_ticks_ms();
+            p_ticker(&cmd);
+            uint32_t t1 = plat_ticks_ms();
+            game_draw();
+            uint32_t t2 = plat_ticks_ms();
+            plat_present(gfx_framebuffer, gfx_width, gfx_height);
+            uint32_t t3 = plat_ticks_ms();
+            sim += t1 - t0;
+            draw += t2 - t1;
+            show += t3 - t2;
+            cost[i] = (uint16_t)(t3 - t0);
+            int live = 0;
+            for (int k = 0; k < MAX_PARTICLES; k++)
+                live += particles[k].tics != 0;
+            if (live > peak)
+                peak = live;
+        }
+        p_level_counts(&kills1, &total, &items, &totalitems);
+        int over = 0;
+        for (int i = 0; i < FIGHT_TICS; i++)
+            over += cost[i] > 1000 / GAME_TICK_HZ;
+        for (int i = 1; i < FIGHT_TICS; i++) { /* sorted, for the 90th percentile */
+            uint16_t v = cost[i];
+            int k = i - 1;
+            for (; k >= 0 && cost[k] > v; k--)
+                cost[k + 1] = cost[k];
+            cost[k + 1] = v;
+        }
+        FILE *ff = fopen(path, "a");
+        if (ff) {
+            fprintf(ff, "  fight at %dx%d, detail %d, detail amount %d: %lu.%lu ms a tic (simulate %lu.%lu, draw %lu.%lu,"
+                        " show %lu.%lu), 90%% under %d ms, worst %d ms, %d of %d tics over %d ms, %d kills, %d particles at most\n",
+                    gfx_width, gfx_height, settings.detail, p_detail_amount,
+                    (unsigned long)((sim + draw + show) / FIGHT_TICS), (unsigned long)((sim + draw + show) * 10 / FIGHT_TICS % 10),
+                    (unsigned long)(sim / FIGHT_TICS), (unsigned long)(sim * 10 / FIGHT_TICS % 10),
+                    (unsigned long)(draw / FIGHT_TICS), (unsigned long)(draw * 10 / FIGHT_TICS % 10),
+                    (unsigned long)(show / FIGHT_TICS), (unsigned long)(show * 10 / FIGHT_TICS % 10),
+                    cost[FIGHT_TICS * 9 / 10], cost[FIGHT_TICS - 1], over, FIGHT_TICS, 1000 / GAME_TICK_HZ, kills1 - kills0, peak);
+            fclose(ff);
+        }
+    }
     FILE *f = fopen(path, "a");
     if (f && scene != SCENE_PLAY) {
         fprintf(f, "(did not get into the level)\n");
@@ -1585,6 +1651,9 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
                 (unsigned long)(draw_ms / frames), (unsigned long)(draw_ms * 10 / frames % 10),
                 (unsigned long)(present_ms / frames), (unsigned long)(present_ms * 10 / frames % 10),
                 (unsigned long)(total ? frames * 1000UL / total : 0), frames);
+#ifdef FJ_PLATFORM_DOS
+        fprintf(f, "  cpu family %d\n", plat_cpu_family());
+#endif
         fprintf(f, "  overflows (planes/segs/sprites): %d/%d/%d\n", r_overflow_planes,
                 r_overflow_segs, r_overflow_sprites);
         fprintf(f, "  simulation: %lu.%lu ms per tic, with every monster awake %lu.%lu\n",

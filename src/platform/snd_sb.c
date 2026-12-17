@@ -280,8 +280,30 @@ static void fill_half(int which)
     isa_fill(buf_linear + (unsigned long)which * half_bytes, (int)half_frames, half_bytes, &format);
 }
 
+static volatile unsigned isr_count;
+static unsigned irq_tried; /* bit n: IRQ n has been tried (and was silent) */
+
+static unsigned sb_interrupts(void)
+{
+    return isr_count;
+}
+
+/* The IRQ was a guess, or BLASTER is wrong: the next of the usual ones. */
+static bool sb_next_irq(void)
+{
+    static const int usual[] = { 7, 5, 10, 9 };
+    irq_tried |= 1u << sb_irq;
+    for (size_t i = 0; i < sizeof usual / sizeof usual[0]; i++)
+        if (!(irq_tried & 1u << usual[i])) {
+            sb_irq = usual[i];
+            return true;
+        }
+    return false;
+}
+
 static void sb_isr(void)
 {
+    isr_count++;
     if (priming) {
         primed = true;
     } else {
@@ -403,6 +425,7 @@ static bool sb_open(int rate, bool stereo)
     }
 
     half = 0;
+    isr_count = 0;
     fill_half(0);
     fill_half(1);
     isa_dma_start(dma_chan, buf_linear, half_bytes * 2, true);
@@ -468,4 +491,5 @@ static void sb_close(void)
 /* sound.c does its mixing: the card only plays it. */
 const snd_dos_driver_t snd_sb = {
     .id = SND_DOS_SB, .detect = sb_detect, .open = sb_open, .close = sb_close,
+    .interrupts = sb_interrupts, .next_irq = sb_next_irq,
 };

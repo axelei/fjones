@@ -31,6 +31,7 @@
 #include <dpmi.h>
 #include <go32.h>
 #include <pc.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -600,6 +601,7 @@ bool plat_init(const char *title)
     /* The screen stays in text mode: the startup report is shown on it
        (plat_boot_hardware), and plat_set_res sets the game's mode. */
     mouse_init();
+    atexit(plat_hardware_stop); /* a card isn't left playing */
 
     uclock(); /* the first call reprograms the PIT; do it before timing starts */
     return true;
@@ -776,6 +778,88 @@ static void out_centered(int attr, const char *line, int width)
 
 static uint32_t boot_start_ms;
 
+/* --- probing the hardware ------------------------------------------------------------ */
+
+static int detect_mode;            /* plat_detect_mode */
+static int probe_ok = -1;          /* -1 not decided, else 0 or 1 */
+static bool probe_lock_left;       /* a probe never finished */
+static char note_text[160];
+
+static void detect_path(char *buf, size_t size, const char *name)
+{
+    snprintf(buf, size, "%s%s", plat_save_dir(), name);
+}
+
+void plat_detect_mode(int mode)
+{
+    detect_mode = mode;
+}
+
+bool plat_probe_hardware(void)
+{
+    if (probe_ok < 0) {
+        char path[300];
+        detect_path(path, sizeof path, "FJDETECT.LCK");
+        FILE *f = fopen(path, "rb");
+        probe_lock_left = f != NULL;
+        if (f)
+            fclose(f);
+        if (detect_mode == 2)
+            remove(path);
+        probe_ok = detect_mode == 1 || getenv("FJ_NODETECT") ? 0
+                 : (probe_lock_left && detect_mode != 2) ? 0 : 1;
+    }
+    return probe_ok == 1;
+}
+
+void plat_detect_log(const char *format, ...)
+{
+    char path[300];
+    detect_path(path, sizeof path, "FJDETECT.LOG");
+    FILE *f = fopen(path, "a");
+    if (!f)
+        return;
+    va_list ap;
+    va_start(ap, format);
+    vfprintf(f, format, ap);
+    va_end(ap);
+    fputc('\n', f);
+    fclose(f);
+}
+
+void plat_detect_note(const char *text)
+{
+    to_codepage(text, note_text, sizeof note_text);
+}
+
+/* The lock file stands while the hardware is looked for, and until the game
+   has opened what it found: a hang leaves it behind. */
+static void lock_set(bool on)
+{
+    char path[300];
+    detect_path(path, sizeof path, "FJDETECT.LCK");
+    if (on) {
+        FILE *f = fopen(path, "wb");
+        if (f) {
+            fputs("probing\n", f);
+            fclose(f);
+        }
+    } else {
+        remove(path);
+    }
+}
+
+void plat_hardware_stop(void)
+{
+    static bool stopping;
+    if (stopping)
+        return;
+    stopping = true;
+    plat_sound_close();
+    plat_music_close();
+    stopping = false;
+}
+
 void plat_boot_line(const char *label, const char *value)
 {
     char l[80], v[80];
@@ -833,6 +917,23 @@ static bool flag_changes(unsigned mask)
 static void cpuid(unsigned leaf, unsigned *a, unsigned *b, unsigned *c, unsigned *d)
 {
     __asm__ volatile(".byte 0x0f, 0xa2" : "=a"(*a), "=b"(*b), "=c"(*c), "=d"(*d) : "0"(leaf));
+}
+
+/* 3 for a 386, 4 a 486, 5 a Pentium, 6 and more the Pentium Pro and later. */
+int plat_cpu_family(void)
+{
+    static int family;
+    if (family)
+        return family;
+    if (!flag_changes(0x40000))
+        return family = 3;
+    if (!flag_changes(0x200000))
+        return family = 4;
+    unsigned a, b, c, d;
+    cpuid(0, &a, &b, &c, &d);
+    cpuid(1, &a, &b, &c, &d);
+    family = (int)(a >> 8 & 15);
+    return family < 4 ? 4 : family;
 }
 
 static void report_cpu(void)
@@ -899,7 +1000,9 @@ static void report_sound(void)
         size_t len = strlen(text);
         snprintf(text + len, sizeof text - len, "%s%s", i ? ", " : "", list[i].name[0] ? list[i].name : "?");
     }
-    plat_boot_line(T(TXT_BOOT_SOUND), n ? text : T(TXT_BOOT_NONE));
+    plat_boot_line(T(TXT_BOOT_SOUND), n ? text : plat_probe_hardware() ? T(TXT_BOOT_NONE) : T(TXT_BOOT_SKIPPED));
+    for (int i = 0; i < n; i++)
+        plat_detect_log("sound card %d: %s", list[i].id, list[i].name);
 }
 
 static void report_music(void)
@@ -921,7 +1024,8 @@ static void report_music(void)
         size_t len = strlen(text);
         snprintf(text + len, sizeof text - len, "%s%s", len ? ", " : "", devices[i].name);
     }
-    plat_boot_line(T(TXT_BOOT_MUSIC), text[0] ? text : T(TXT_BOOT_NONE));
+    plat_boot_line(T(TXT_BOOT_MUSIC), text[0] ? text : plat_probe_hardware() ? T(TXT_BOOT_NONE) : T(TXT_BOOT_SKIPPED));
+    plat_detect_log("music: %s", text[0] ? text : "none");
 }
 
 void plat_boot_hardware(void)
@@ -936,7 +1040,21 @@ void plat_boot_hardware(void)
     }
     out_nl();
     boot_start_ms = plat_ticks_ms();
+    {
+        char path[300];
+        detect_path(path, sizeof path, "FJDETECT.LOG");
+        FILE *f = fopen(path, "w"); /* a new log */
+        if (f)
+            fclose(f);
+    }
+    const bool probing = plat_probe_hardware();
+    plat_detect_log("probing hardware: %s (mode %d, lock file %s)", probing ? "yes" : "no", detect_mode,
+                    probe_lock_left ? "left over" : "none");
+    if (probing)
+        lock_set(true);
     plat_boot_line(T(TXT_BOOT_DETECT), NULL);
+    if (!probing && probe_lock_left && detect_mode != 1)
+        out(C_YELLOW, T(TXT_BOOT_SAFE)), out_nl();
     /* Looked for once, here: what asks later is told what was found. */
     report_cpu();
     unsigned long used, free_kb;
@@ -958,6 +1076,10 @@ void plat_boot_hardware(void)
 
 void plat_boot_end(void)
 {
+    if (plat_probe_hardware()) {
+        lock_set(false);
+        plat_detect_log("done: the lock file is gone");
+    }
     /* Long enough to read, unless a key says it was. */
     for (int k = 0; k < KEY_COUNT; k++)
         tapped[k] = false;
@@ -1022,6 +1144,11 @@ void plat_goodbye(const char *thanks, const char *credits)
     out_repeat(C_TEAL, 0xCD, inner);
     out(C_TEAL, "\xBC");
     out_nl();
+    if (note_text[0]) {
+        out_centered(C_YELLOW, note_text, 80);
+        out_nl();
+        out_nl();
+    }
     out_nl();
     textattr(C_GRAY);
 }

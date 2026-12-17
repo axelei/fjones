@@ -22,6 +22,12 @@ typedef struct {
     void (*stop)(int voice);
     void (*volume)(int voice, int vol_l, int vol_r);
     bool (*playing)(int voice);
+    /* For a card that plays by interrupts: how many there have been since it
+       opened (plat_sound_open waits to hear some), and, if the IRQ may have
+       been guessed wrong, a way to the next one to try (NULL when there are
+       no more). */
+    unsigned (*interrupts)(void);
+    bool (*next_irq)(void);
 } snd_dos_driver_t;
 
 extern const snd_dos_driver_t snd_sb, snd_gus, snd_wss, snd_speaker;

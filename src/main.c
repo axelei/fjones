@@ -127,6 +127,12 @@ int main(int argc, char *argv[])
             lang = next;
         else if (strcmp(argv[i], "-checkmaps") == 0)
             checkmaps = true;
+#ifdef FJ_PLATFORM_DOS
+        else if (strcmp(argv[i], "-nodetect") == 0)
+            plat_detect_mode(1);
+        else if (strcmp(argv[i], "-detect") == 0)
+            plat_detect_mode(2);
+#endif
 #ifdef FJ_ASM
         else if (strcmp(argv[i], "-noasm") == 0)
             r_set_asm(false);

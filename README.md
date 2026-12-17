@@ -633,6 +633,60 @@ So the higher resolutions want a fast Pentium or better, and low or potato
 detail. The DOS build waits for vertical retrace before copying a frame, so
 the frame rate moves in steps (70/n at 320x200: 70, 35, 23.3, 17.5, ...).
 
+**Defaults by processor.** With no `FJONES.CFG` (or none that sets them) the
+DOS build starts, by the processor's CPUID family, at 320x200 with the *normal*
+detail amount on a 386, 486 or Pentium, and 320x240 with *high* on a Pentium
+Pro or later. Detail stays high: low halves the columns.
+
+They come from `-bench`, which after the turn and the simulation plays a fight:
+every monster awake and after the player, who fires the submachine gun, the
+shotgun and the grenade launcher in turn for 350 tics, each tic simulated,
+drawn and copied to the screen. Milliseconds per tic on average (35 frames per
+second is 28.6 ms; the retrace steps frames to 14, 29, 43, 57 ms), by detail
+and detail amount (low / normal / high; the 486's also off):
+
+| Machine (DOSBox-X cycles) | Setting | amount low | normal | high |
+|---------------------------|---------|-----------|--------|------|
+| 486 DX2-66 (26800) | 320x200 high | 52 | 54 | 56 (off: 46) |
+|                    | 320x200 low | 39 | 40 | 42 (off: 35) |
+|                    | 320x200 potato | 31 | 31 | 33 (off: 31) |
+| Pentium 75 (40000) | 320x200 high | 38 | 39 | 41 |
+|                    | 320x200 low | 29 | 30 | 30 |
+|                    | 320x240 high | 51 | 52 | 54 |
+| Pentium 133 (71240) | 320x200 high | 28 | 28 | 28 |
+|                    | 320x240 high | 33 | 33 | 34 |
+|                    | 640x400 high | 65 | 66 | 68 |
+| Pentium 200 (130000) | 320x240 high | 17 | 18 | 19 |
+|                    | 640x400 low | 29 | 29 | 29 |
+|                    | 640x400 high | 42 | 42 | 43 |
+| Pentium II 300 (300000) | 640x400 high | 28 | 28 | 28 |
+|                    | 640x480 high | 29 | 29 | 29 |
+|                    | 800x600 high | 29 | 32 | 34 |
+
+So full speed (about 35 fps) in a fight: a 486 can't at high or low detail
+(only potato is near), a Pentium 75 needs low detail, a Pentium 133 holds it at
+320x200 and about 30 fps at 320x240, a Pentium 200 has plenty at 320x240 and
+reaches 35 fps at 640x400 only with low detail, and a Pentium II 300 or better
+does 640x480 at high detail. The detail amount costs 2 to 4 ms from low to high
+on a 486 and about 1 to 3 ms on a Pentium. A 486 keeps high detail and the
+normal amount (19 fps in a fight); low detail with low amount (25 fps) is the
+choice there if the picture matters less than the speed. A machine of the speed of the last row can raise the
+resolution in the Options menu. These are emulator figures, for level 1 with
+whatever monsters are near; an ISA video card copies frames more slowly than
+the PCI one emulated.
+
+**When the hardware probing fails (DOS).** While the game looks for sound cards,
+music chips and a Voodoo it keeps `FJDETECT.LCK` next to the saves, and removes
+it once everything it found is open. If a probe hangs the machine, the lock is
+still there at the next start: the game then probes nothing (sound and music
+say "skipped"), and `FJONES -detect` tries again. `-nodetect` skips the
+probing for good. `FJDETECT.LOG` lists what was found and what happened to
+each card. A Sound Blaster or Windows Sound System card that opens but sends
+no interrupts (a wrong IRQ in `BLASTER`) is retried on the other usual IRQs
+(7, 5, 10, 9); if none answers it is left off, and the exit screen says so.
+The sound and music hardware is stopped at exit and in a crash, so that a card
+isn't left playing its buffer over and over.
+
 The Pentium DOS build copies each frame to the screen 8 bytes at a time through
 the FPU (320x200 and the linear framebuffer modes).
 
@@ -756,6 +810,8 @@ window.
 | `-gpu`, `-gpusmooth` | draws the 3D view on the graphics card instead of in software (see [Hardware rendering](#hardware-rendering)); `-gpusmooth` is the same (the hardware renderer starts with smooth textures and the enhancements on except motion blur; change them in the video menu) |
 | `-drawtest` | checks that the assembly and C drawing loops give the same pixels, writes the result to `FJBENCH.TXT` and quits (builds with assembly only) |
 | `-noasm` | draws with the C loops (builds with assembly only) |
+| `-nodetect` | DOS: looks for no sound card, music chip or Voodoo (for a machine where probing hangs); also `FJ_NODETECT` in the environment |
+| `-detect` | DOS: looks again after a start that never finished its probing (see below) |
 
 On Windows, Linux and macOS, `-bench`, `-checkmaps` and `-drawtest` play any
 music with TinySoundFont, so a run with `SDL_VIDEO_DRIVER=dummy` and
