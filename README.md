@@ -1069,7 +1069,8 @@ can be got there), monsters, ammo,
 health and treasure for that level number, and `levelgen/reach.py` plays the level out
 (keys, switches, teleporters, steps) to repair what cannot be finished (pits the player
 could not climb out of are raised into stairs, switches out of reach get a new one,
-`check.playability_check` verifies the result). Level 32 (the boss arena) is still made by
+`check.playability_check` verifies the result, including that no door can close for good behind the player
+with nothing on their side to open it again: `python tools/levelgen/test_lockin.py` tests that check). Level 32 (the boss arena) is still made by
 the generator below.
 
 Two more passes keep converted levels fair. `levelgen/telecheck.py` takes out any

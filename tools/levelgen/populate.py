@@ -136,6 +136,7 @@ class Populator:
         self.place_exit()
         self.fix_gates()
         self.fix_traps()
+        self.fix_lock_ins()
         self.add_teleporters()
         self.add_exit_sign()
         self.populate()
@@ -277,6 +278,35 @@ class Populator:
                 return
             self.log.append("raised %d pit sectors" % fixed)
             self.M = reach.Map(self.level)
+
+    def fix_lock_ins(self):
+        """A line or switch that closes a door for good, when nothing on the far side opens
+        it again (the map's own way of reopening it was out of reach, and gone), would shut
+        the player in: it is taken out, and the door stays as it was."""
+        lv = self.level
+        for _ in range(8):
+            exits = [self.M.sector_at(t["x"], t["y"]) for t in lv["things"] if t["type"] == "exit"]
+            seen, keys, tags = self.M.solve(self.start, self.key_sectors)
+            shut = {trig for trig, _, _, _ in self.M.lock_ins(self.start, keys, [e for e in exits if e is not None])}
+            if not shut:
+                return
+            for s in lv["sectors"]:
+                for ring in [s["poly"]] + [h if isinstance(h, list) else h["poly"] for h in s.get("holes", [])]:
+                    for pt in ring:
+                        at = pt[2] if len(pt) > 2 else None
+                        if not at:
+                            continue
+                        for kind in TRIGGERS:
+                            if kind in at and (at[kind], at.get("action")) in {(tr[0], tr[1]) for tr in shut}:
+                                self.log.append("took out the %s that closes tag %s for good" % (kind, at[kind]))
+                                del at[kind]
+                                at.pop("action", None)
+                                at.pop("lock", None)
+            lv["lines"] = [fl for fl in lv.get("lines", []) if not any(
+                kind in fl and (fl[kind], fl.get("action")) in {(tr[0], tr[1]) for tr in shut} for kind in TRIGGERS)]
+            if not lv["lines"]:
+                lv.pop("lines")
+            self.M = reach.Map(lv)
 
     # --- teleporters and the exit sign ------------------------------------------------------
 
@@ -806,12 +836,24 @@ class Populator:
         for k in ("type", "hidden", "upper", "lower", "tag", "remote"):
             d.pop(k, None)
         d["wall"] = tex
+        # a wall that is a teleporter or a switch from the other side stays what it is
+        active = set()
+        for sec in secs:
+            for ring in [sec["poly"]] + [h if isinstance(h, list) else h["poly"] for h in sec.get("holes", [])]:
+                for k in range(len(ring)):
+                    p, q = ring[k], ring[(k + 1) % len(ring)]
+                    if len(p) > 2 and any(key in p[2] for key in ACTIVE):
+                        pts = self.M.split((p[0], p[1]), (q[0], q[1]))
+                        for u, v in zip(pts, pts[1:]):
+                            active.update(((u, v), (v, u)))
         for si, sec in enumerate(secs):
             for ring in [sec["poly"]] + [h if isinstance(h, list) else h["poly"] for h in sec.get("holes", [])]:
                 n = len(ring)
                 for k in range(n):
                     p, q = ring[k], ring[(k + 1) % n]
                     pts = self.M.split((p[0], p[1]), (q[0], q[1]))
+                    if any(seg in active for seg in zip(pts, pts[1:])):
+                        continue
                     if si == i:
                         owners = {self.M.directed.get((b, a)) for a, b in zip(pts, pts[1:])}
                         if None in owners:

@@ -144,10 +144,11 @@ level 02  1000 Lines 3 Community Project 1a, MAP32
           by: Liberation and others
           license: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
           source: https://www.doomworld.com/idgames/levels/doom2/megawads/1k3v1a
-level 03  Scimitar, MAP06
-          by: Cycloid
+level 03  TNT: Revilution, MAP23
+          map: MAP23 "Desolation" by Jaws in Space
+          by: Various (TNT: Revilution team)
           license: idgames readme: authors may use the contents as a base, with credit
-          source: https://www.doomworld.com/idgames/levels/doom2/Ports/megawads/scimitar
+          source: https://www.doomworld.com/idgames/levels/doom2/megawads/tntr
 level 04  1000 Line Community Project 1.0, MAP12
           by: Liberation and others
           license: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)

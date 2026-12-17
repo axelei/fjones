@@ -21,6 +21,8 @@ PLAYER_H = 56
 USE_RANGE = 60       # a switch is used from this far at most (the engine's USERANGE is 64)
 SHOT_RANGE = 512     # how far back a switch that is shot is looked for
 MIN_OPENING = 34
+# what shuts something for good (until another trigger of its tag opens it again)
+CLOSING = ("door_close", "ceiling_floor")
 
 
 def point_in_ring(x, y, ring):
@@ -131,6 +133,16 @@ class Map:
                     if at.get("block"):
                         blocked.update(zip(pts, pts[1:]))
         self.directed = directed
+        # where each trigger is, for reports
+        self.trigger_at = defaultdict(list)
+        for kind in ("switch", "button", "shoot", "walk", "rewalk"):
+            for si, s in enumerate(secs):
+                for ring in [s["poly"]] + s.get("holes", []):
+                    for i, pt in enumerate(ring):
+                        if len(pt) > 2 and kind in pt[2]:
+                            q = ring[(i + 1) % len(ring)]
+                            self.trigger_at[(pt[2][kind], pt[2].get("action"), pt[2].get("lock") if kind != "walk" else None)].append(
+                                ((pt[0] + q[0]) // 2, (pt[1] + q[1]) // 2))
         # lines inside a room that set something off, and monsters whose death does
         for fl in self.level.get("lines", []):
             a, b = fl["a"], fl["b"]
@@ -392,9 +404,10 @@ class Map:
         return ({s["lock"] for s in self.secs if s.get("lock")}
                 | {t[2] for t in self.switch_sectors if t[2]})
 
-    def play(self, start, keys=()):
-        """Reachable sectors and the triggers set off, with these cards held."""
-        thrown = set()
+    def play(self, start, keys=(), thrown=()):
+        """Reachable sectors and the triggers set off, with these cards held (and these
+        triggers already set off)."""
+        thrown = set(thrown)
         while True:
             seen = self.reach(start, keys, thrown)
             more = self.pulled(seen, set(keys))
@@ -420,6 +433,34 @@ class Map:
                     ok.add(a)
                     stack.append(a)
         return fwd - ok, ok
+
+    def lock_ins(self, start, keys, exits):
+        """Ways to be shut in: a trigger that closes something for good (a door whose only
+        switches are out of reach from the other side) which the player can set off, and
+        after which the exit can't be reached from where they stand.
+
+        The triggers set off before count as still set off, except the ones of the closed
+        thing's own tag: they have to be set off again from where the player is. Taking
+        everything else as done is generous, so what is reported is a real trap.
+        Returns [(trigger, sector the player is in, x, y)]."""
+        keys = set(keys)
+        seen, thrown = self.play(start, keys)
+        out = []
+        for trig, ss in self.switch_sectors.items():
+            base = (trig[1] or "")
+            base = base[:-5] if base.endswith("_fast") else base
+            if base not in CLOSING or (trig[2] and trig[2] not in keys):
+                continue
+            tag = trig[0]
+            if not any(s.get("tag") == tag for s in self.secs):
+                continue
+            after = {t for t in thrown if t[0] != tag}
+            for r in sorted(ss & seen):
+                seen2, _ = self.play(r, keys, after)
+                if not any(e in seen2 for e in exits):
+                    where = self.trigger_at.get(trig) or [(0, 0)]
+                    out.append((trig, r, where[0][0], where[0][1]))
+        return out
 
     def solve(self, start, key_sectors):
         """Plays the level out: grabs every key in reach, sets off everything in reach,

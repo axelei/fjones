@@ -125,6 +125,14 @@ def playability_check(level):
     trapped, _ = M.trapped(start, held, tags)
     if trapped:
         out.append("%d sectors the player can't get out of" % len(trapped))
+    # a door that closes behind the player and nothing on their side opens again
+    exits = [M.sector_at(t["x"], t["y"]) for t in level["things"] if t["type"] == "exit"]
+    shut = {}
+    for trig, sector, x, y in M.lock_ins(start, held, [e for e in exits if e is not None]):
+        shut.setdefault((trig[0], x, y), (trig, sector))
+    for (tag, x, y), (trig, sector) in sorted(shut.items()):
+        out.append("can be shut in: %s (tag %s, near %d,%d) closes it for good, and from S%d the exit can't "
+                   "be reached" % (trig[1], tag, x, y, sector))
     # what only a switch or trigger can move (crushers aside: they need not be set off)
     targets = {s.get("tag") for s in S if s.get("tag") and not s.get("cycle")
                and (s.get("remote") or s.get("type") in ("floor", "ceiling"))}
