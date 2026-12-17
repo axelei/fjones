@@ -301,6 +301,49 @@ bool voodoo_shot(const char *path, int view_h, int fb_h)
     return fclose(f) == 0 && ok;
 }
 
+static char next_shot[128];
+
+bool voodoo_shot_next(const char *path)
+{
+    if (!screen || !dlsym(driver, "_grLfbReadRegion") || strlen(path) >= sizeof next_shot)
+        return false;
+    strcpy(next_shot, path);
+    return true;
+}
+
+/* The back buffer, which has everything on it, as a bottom-up 24-bit BMP. */
+static void save_next_shot(void)
+{
+    int (*read_region)(int, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, void *) = NULL;
+    *(void **)&read_region = dlsym(driver, "_grLfbReadRegion");
+    FILE *f = read_region ? fopen(next_shot, "wb") : NULL;
+    next_shot[0] = 0;
+    if (!f)
+        return;
+    const uint32_t w = (uint32_t)screen_wide, h = (uint32_t)screen_high, stride = (w * 3 + 3) & ~3u;
+    const uint32_t size = 54 + stride * h;
+    const uint32_t fields[] = { size, 0, 54, 40, w, h, 1u | (24u << 16), 0, stride * h, 2835, 2835, 0, 0 };
+    static const int at[] = { 2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50 };
+    uint8_t head[54] = { 'B', 'M' };
+    for (int i = 0; i < 13; i++)
+        for (int b = 0; b < 4; b++)
+            head[at[i] + b] = (uint8_t)(fields[i] >> (8 * b));
+    grFinish();
+    bool ok = fwrite(head, sizeof head, 1, f) == 1;
+    for (int y = (int)h - 1; ok && y >= 0; y--) {
+        uint16_t row[800];
+        uint8_t line[800 * 3 + 4] = { 0 };
+        ok = read_region(1 /* the back buffer */, 0, (uint32_t)y, w, 1, w * 2, row) != 0;
+        for (uint32_t x = 0; x < w; x++) { /* 5-6-5 to B, G, R */
+            line[x * 3] = (uint8_t)((row[x] & 31) * 255 / 31);
+            line[x * 3 + 1] = (uint8_t)((row[x] >> 5 & 63) * 255 / 63);
+            line[x * 3 + 2] = (uint8_t)((row[x] >> 11) * 255 / 31);
+        }
+        ok = ok && fwrite(line, stride, 1, f) == 1;
+    }
+    fclose(f);
+}
+
 void voodoo_want_size(int w, int h)
 {
     screen_wide = w;
@@ -566,6 +609,8 @@ void voodoo_present(const uint8_t *framebuffer, int w, int h, const gfx_color pa
         grAlphaBlendFunction(BLEND_SRC_ALPHA, BLEND_ONE_MINUS_SRC_ALPHA, BLEND_ONE, BLEND_ZERO);
         draw_over(dim, w, h, view_rows, 0, 0x80FFFFFF);
     }
+    if (next_shot[0])
+        save_next_shot();
     grBufferSwap(vsync ? 1 : 0);
     grFinish();
     frame_drawn = false;

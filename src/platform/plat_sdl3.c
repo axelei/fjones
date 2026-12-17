@@ -52,6 +52,7 @@ static SDL_Window *window;
 static SDL_Renderer *renderer;
 static int want_gpu;
 static bool using_gpu;
+static char shot_path[512]; /* a picture to save at the next plat_present (plat_shot_next) */
 static SDL_Texture *screen_tex;  /* tex_w x tex_h, nearest */
 static int tex_w, tex_h;
 static SDL_Texture *scaled_tex;  /* integer upscale of screen_tex, linear */
@@ -102,6 +103,7 @@ static void init_keymap(void)
     sdl_to_pc[SDL_SCANCODE_PERIOD] = KEY_PERIOD;
     for (int i = 0; i < 10; i++)
         sdl_to_pc[SDL_SCANCODE_F1 + i] = (uint8_t)(KEY_F1 + i);
+    sdl_to_pc[SDL_SCANCODE_PRINTSCREEN] = KEY_PRTSC;
     sdl_to_pc[SDL_SCANCODE_F11] = KEY_F11;
     sdl_to_pc[SDL_SCANCODE_F12] = KEY_F12;
     sdl_to_pc[SDL_SCANCODE_MINUS] = KEY_MINUS;
@@ -894,6 +896,18 @@ bool plat_gpu_shot(const char *path)
 #endif
 }
 
+bool plat_shot_next(const char *path)
+{
+#ifdef FJ_GPU
+    if (using_gpu && gpu_scene_texture()) {
+        SDL_snprintf(shot_path, sizeof shot_path, "%s", path);
+        return true;
+    }
+#endif
+    (void)path;
+    return false;
+}
+
 bool plat_gpu_has_options(void)
 {
 #ifdef FJ_GPU
@@ -1612,6 +1626,17 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
     }
 #endif
     SDL_RenderTexture(renderer, src, NULL, &dst);
+#ifdef FJ_GPU
+    if (shot_path[0]) { /* Print Screen: what is drawn so far, the game's rectangle of it */
+        const SDL_Rect area = { (int)dst.x, (int)dst.y, (int)dst.w, (int)dst.h };
+        SDL_Surface *shot = SDL_RenderReadPixels(renderer, &area);
+        if (shot) {
+            SDL_SaveBMP(shot, shot_path);
+            SDL_DestroySurface(shot);
+        }
+        shot_path[0] = 0;
+    }
+#endif
     draw_touch_controls();
 #ifdef FJ_GPU
     if (using_gpu) {

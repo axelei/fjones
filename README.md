@@ -99,7 +99,7 @@ placeholder art first. See *Requirements* below for the tools they need.
 These are the controls to begin with. Options > Controls > Key bindings
 changes any of them: up to three keys or mouse buttons for each action, and a
 gamepad button. Enter on an action adds the next key or button pressed,
-Delete clears it. (Esc, F5, F6, F9, F11 and F12 keep their jobs.)
+Delete clears it. (Esc, F5, F6, F9, F11, F12 and Print Screen keep their jobs.)
 
 | Key | Action |
 |-----|--------|
@@ -114,6 +114,7 @@ Delete clears it. (Esc, F5, F6, F9, F11 and F12 keep their jobs.)
 | F5 | detail: high (320 columns), low (160), potato (80); also in Options |
 | F6 / F9 | quick save / quick load, as in Doom: the slot is the one you last saved to or loaded from (F6 with none yet lets you pick one); both ask for Enter first |
 | F12 | frame counter on/off |
+| Print Screen | saves the screen as `FJSHOT1.BMP`, `FJSHOT2.BMP`... next to the saves (SDL and DOS, with the hardware renderer too: the whole picture, 3D view included) |
 | Page Up / Page Down | look up / down |
 | End | look straight ahead |
 | Mouse | turn, and look up and down; left button fires, right button uses, middle button looks straight ahead |

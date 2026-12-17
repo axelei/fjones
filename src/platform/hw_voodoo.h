@@ -26,6 +26,11 @@ bool voodoo_size_is(int w, int h);
    rows of the screen, as a PPM. */
 bool voodoo_shot(const char *path, int view_h, int fb_h);
 
+/* The whole screen, as the next picture will be when it is complete (just
+   before it is shown), saved to path as a 24-bit BMP. False if the driver
+   can't read the screen back. */
+bool voodoo_shot_next(const char *path);
+
 /* The picture over what was drawn in 3D (nothing, in menus and the like),
    stretched to the card's screen, and shown. In the top view_rows rows the
    key colour is see-through, and darkened where dim says (or dim is NULL). */

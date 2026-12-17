@@ -158,6 +158,8 @@
     X(TXT_MENU_CONFIRM_QSAVE, "menu.confirm_qsave",       "")  \
     X(TXT_MENU_CONFIRM_QLOAD, "menu.confirm_qload",       "")  \
     X(TXT_QUICK_NO_SAVE,      "game.quick_no_save",       "")  \
+    X(TXT_SHOT_SAVED,         "game.shot_saved",          "")  \
+    X(TXT_SHOT_FAILED,        "game.shot_failed",         "")  \
     X(TXT_QUICK_NO_SLOT,      "game.quick_no_slot",       "")  \
     X(TXT_MENU_YES_NO,        "menu.yes_no",              "")  \
     X(TXT_MENU_TEXT_HINT,     "menu.text_hint",           "")  \

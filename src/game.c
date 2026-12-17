@@ -1382,6 +1382,60 @@ static bool confirm_pressed(void)
     return keys_pressed[KEY_ENTER] || keys_pressed[KEY_SPACE];
 }
 
+/* Writes the screen as an 8-bit BMP (bottom-up rows padded to 4 bytes). */
+static bool save_bmp(const char *path, const uint8_t *pixels, int w, int h, const gfx_color *pal)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f)
+        return false;
+    const int stride = (w + 3) & ~3;
+    const uint32_t offset = 14 + 40 + 1024, size = offset + (uint32_t)stride * (uint32_t)h;
+    uint8_t head[14 + 40] = { 'B', 'M' };
+    const uint32_t fields[] = { size, 0, offset, 40, (uint32_t)w, (uint32_t)h, 1u | (8u << 16), 0,
+                                (uint32_t)stride * (uint32_t)h, 2835, 2835, 256, 0 };
+    /* Each field is little-endian whatever the machine: BMP header offsets 2, 6, 10, 14, ... */
+    static const int at[] = { 2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50 };
+    for (int i = 0; i < 13; i++)
+        for (int b = 0; b < 4; b++)
+            head[at[i] + b] = (uint8_t)(fields[i] >> (8 * b));
+    uint8_t table[1024];
+    for (int i = 0; i < 256; i++) {
+        table[i * 4 + 0] = pal[i].b;
+        table[i * 4 + 1] = pal[i].g;
+        table[i * 4 + 2] = pal[i].r;
+        table[i * 4 + 3] = 0;
+    }
+    bool ok = fwrite(head, sizeof head, 1, f) == 1 && fwrite(table, sizeof table, 1, f) == 1;
+    static const uint8_t pad[3];
+    for (int y = h - 1; ok && y >= 0; y--)
+        ok = fwrite(pixels + (size_t)y * (size_t)w, (size_t)w, 1, f) == 1 &&
+             (stride == w || fwrite(pad, (size_t)(stride - w), 1, f) == 1);
+    return fclose(f) == 0 && ok;
+}
+
+/* Print Screen: the picture as FJSHOT<n>.BMP where the saves are (the next
+   number not taken): the one shown next with the hardware renderer, which has
+   the 3D view, else the one last shown. */
+static void take_screenshot(void)
+{
+    char path[512];
+    for (int n = 1; n < 10000; n++) {
+        snprintf(path, sizeof path, "%sFJSHOT%d.BMP", plat_save_dir(), n);
+        FILE *f = fopen(path, "rb");
+        if (!f)
+            break;
+        fclose(f);
+    }
+    /* The hardware renderer has the 3D view: it saves the whole picture itself. */
+    const bool ok = plat_shot_next(path) ||
+                    save_bmp(path, gfx_framebuffer, gfx_width, gfx_height, gfx_palette);
+    plat_save_sync();
+    if (scene == SCENE_PLAY && !menu_active()) {
+        player.message = T(ok ? TXT_SHOT_SAVED : TXT_SHOT_FAILED);
+        player.message_tics = 2 * GAME_TICK_HZ;
+    }
+}
+
 bool game_update(void)
 {
     static bool screen_set;
@@ -1408,6 +1462,8 @@ bool game_update(void)
                           ? TOUCH_PLAY
                           : TOUCH_MENU);
     read_keys();
+    if (keys_pressed[KEY_PRTSC])
+        take_screenshot();
     scene_tick++;
     if (disk_tics > 0)
         disk_tics--;

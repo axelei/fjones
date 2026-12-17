@@ -51,6 +51,7 @@ enum {
     KEY_DOWN   = 0x50,
     KEY_PGDN   = 0x51,
     KEY_DELETE = 0x53,
+    KEY_PRTSC  = 0x54, /* Print Screen (Alt+Print Screen on an old keyboard) */
     KEY_F11    = 0x57,
     KEY_F12    = 0x58,
     KEY_COUNT  = 0x80
@@ -65,6 +66,10 @@ bool plat_gpu_active(void);
 /* For tests: the 3D view the card has just drawn, as an image file. False if
    the card isn't drawing or this platform can't read it back. */
 bool plat_gpu_shot(const char *path);
+/* Print Screen with the hardware renderer on: the next picture shown is saved to
+   path as a BMP, the 3D view and the picture over it as they are on the screen.
+   False if the hardware renderer isn't drawing (the game saves its own picture). */
+bool plat_shot_next(const char *path);
 /* 1 + the texture mode asked for (0 crisp, 1 balanced, 2 smooth), while it is active. */
 int plat_gpu_mode(void);
 /* Can this build draw with the graphics card at all? */

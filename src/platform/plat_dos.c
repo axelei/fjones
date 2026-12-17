@@ -311,13 +311,24 @@ void plat_screen_size(int *w, int *h)
 
 static void kbd_handler(void)
 {
+    static bool extended;
     uint8_t sc = inportb(KBD_DATA);
-    /* 0xE0 prefixes extended keys; ignoring it folds them onto the keypad. */
-    if (sc != 0xE0) {
-        bool down = (sc & 0x80) == 0;
-        keys[sc & 0x7F] = down;
-        if (down)
-            tapped[sc & 0x7F] = true;
+    /* 0xE0 prefixes extended keys; ignoring it folds them onto the keypad,
+       except Print Screen, which sends E0 2A E0 37 (the shift is not one). */
+    if (sc == 0xE0) {
+        extended = true;
+    } else {
+        const int code = sc & 0x7F;
+        const bool down = (sc & 0x80) == 0;
+        if (extended && code == 0x2A) {
+            /* the shift Print Screen brings along */
+        } else {
+            const int key = extended && code == 0x37 ? KEY_PRTSC : code;
+            keys[key] = down;
+            if (down)
+                tapped[key] = true;
+        }
+        extended = false;
     }
     outportb(PIC1_COMMAND, PIC_EOI);
 }
@@ -543,7 +554,18 @@ bool plat_gpu_shot(const char *path)
     plat_res_size(resolution, &w, &h);
     return hw_on() && voodoo_shot(path, r_view_h < h ? r_view_h : h, h); /* a PPM */
 }
+
+bool plat_shot_next(const char *path)
+{
+    return hw_on() && voodoo_shot_next(path);
+}
 #else
+bool plat_shot_next(const char *path)
+{
+    (void)path;
+    return false;
+}
+
 bool plat_gpu_shot(const char *path)
 {
     (void)path;

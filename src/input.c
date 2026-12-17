@@ -140,11 +140,11 @@ bool action_pressed(action_t a)
 }
 
 /* Keys the game keeps for itself: the menu, quick save and load, detail,
-   full screen and the frame counter. So does the pad's Start. */
+   full screen, the frame counter and the screenshot. So does the pad's Start. */
 static bool reserved(int code)
 {
     return code == KEY_ESCAPE || code == KEY_F1 + 4 || code == KEY_F1 + 5 || code == KEY_F1 + 8 ||
-           code == KEY_F11 || code == KEY_F12 || code == IN_PAD + PAD_START;
+           code == KEY_F11 || code == KEY_F12 || code == KEY_PRTSC || code == IN_PAD + PAD_START;
 }
 
 int input_any_pressed(void)
