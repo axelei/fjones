@@ -20,7 +20,7 @@ STEP = 24
 PLAYER_H = 56
 USE_RANGE = 60       # a switch is used from this far at most (the engine's USERANGE is 64)
 SHOT_RANGE = 512     # how far back a switch that is shot is looked for
-MIN_OPENING = 34
+MIN_OPENING = 32     # the player is 32 wide, and the engine lets a box through a gap of exactly that
 # what shuts something for good (until another trigger of its tag opens it again)
 CLOSING = ("door_close", "ceiling_floor")
 

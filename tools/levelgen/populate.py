@@ -996,6 +996,15 @@ class Populator:
         for ls in self.M.tele_links.values():
             keep |= ls
         if len(keep) != len(lv["sectors"]):
+            def area(s):
+                p = s["poly"]
+                return abs(sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1]
+                               for i in range(len(p)))) / 2
+            total = sum(area(s) for s in lv["sectors"]) or 1
+            lost = sum(area(s) for i, s in enumerate(lv["sectors"]) if i not in keep)
+            if lost / total > 0.25:
+                # usually monster-only pods and scripted areas, but worth a look at the source map
+                self.log.append("warning: %d%% of the map's area can't be reached and was dropped" % round(100 * lost / total))
             lv["sectors"] = [s for i, s in enumerate(lv["sectors"]) if i in keep]
             M = reach.Map(lv)
             lv["things"] = [t for t in lv["things"] if M.sector_at(t["x"], t["y"]) is not None]
