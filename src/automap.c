@@ -17,6 +17,7 @@
 #include "font.h"
 #include "game.h"
 #include "hud.h"
+#include "input.h"
 #include "lang.h"
 #include "level.h"
 #include "platform.h"
@@ -117,6 +118,13 @@ void am_update(const bool *pressed, const bool *down)
     if (down[KEY_DOWN] || down[KEY_LEFT] || down[KEY_MINUS] || down[KEY_SLASH] ||
         down[KEY_KP_MINUS] || down[KEY_PGDN])
         zoom = fixed_div(zoom, ZOOM_STEP);
+    /* A notch of the mouse wheel zooms by six tics' worth: up in, down out. */
+    if (input_pressed(IN_WHEEL_UP))
+        for (int i = 0; i < 6; i++)
+            zoom = fixed_mul(zoom, ZOOM_STEP);
+    if (input_pressed(IN_WHEEL_DOWN))
+        for (int i = 0; i < 6; i++)
+            zoom = fixed_div(zoom, ZOOM_STEP);
     clamp_view();
 }
 

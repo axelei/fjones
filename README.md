@@ -162,7 +162,7 @@ exit), and doors locked by a keycard are red, yellow or blue.
 | Key | On the map |
 |-----|------------|
 | W, A, S, D | move the map (faster with Shift) |
-| up, right, +, PgUp / down, left, -, PgDn | zoom in / out |
+| up, right, +, PgUp / down, left, -, PgDn, or the mouse wheel up / down | zoom in / out |
 | Home | back to the player |
 | End | the whole level |
 | Tab, Esc | back to the game |
