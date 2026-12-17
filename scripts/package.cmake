@@ -701,16 +701,18 @@ foreach(target IN LISTS targets)
             endforeach()
             file(COPY_FILE "${root}/art/icon/icon.png" "${appdir}/fjones.png")
             file(COPY_FILE "${root}/art/icon/icon.png" "${appdir}/usr/share/icons/hicolor/128x128/apps/fjones.png")
-            write_text("${appdir}/fjones.desktop" LF
-                "[Desktop Entry]"
-                "Type=Application"
-                "Name=Frankie Jones 3D"
-                "Comment=A first-person 3D game in 320x200 and 256 colors"
-                "Exec=fjones"
-                "Icon=fjones"
-                "Terminal=false"
-                "Categories=Game;ActionGame;"
-            )
+            # (file(WRITE) with one string: the semicolons of Categories would split the lines
+            # of write_text's arguments in two, and appimagetool refuses the file.)
+            file(WRITE "${appdir}/fjones.desktop"
+"[Desktop Entry]
+Type=Application
+Name=Frankie Jones 3D
+Comment=A first-person 3D game in 320x200 and 256 colors
+Exec=fjones
+Icon=fjones
+Terminal=false
+Categories=Game;ActionGame;
+")
             write_text("${appdir}/AppRun" LF
                 "#!/bin/sh"
                 "HERE=\"$(dirname \"$(readlink -f \"$0\")\")\""
