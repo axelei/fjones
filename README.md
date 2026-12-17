@@ -814,6 +814,8 @@ freezes, try Staging, or choose the software renderer. To try it in DOSBox-X, us
 `scripts/dosbox-pentium.conf` (the 486 profile has no PCI bus) with
 `voodoo_card = software` in a `[voodoo]` section.
 
+**Other emulators.** 86Box 6.0 emulating a Voodoo3 (card `voodoo3_2k_pci`) runs the game on the hardware renderer. With an emulated Voodoo 1 (86Box, PCem 17) or Voodoo 2 (PCem) the game stops inside the driver's start-up, in a loop that waits for the card to go idle; a rebuilt driver with extra counters in those loops did get through once, so it looks timing-dependent and is probably the emulators, not the game. `tools/glidetest` builds `GLIDETST.EXE`, a small program that does the same start-up step by step and logs each one to `GLIDETST.TXT`, for telling a card, a driver and an emulator apart (run it with a `GLIDE` folder next to it; `SET SST_INITDEBUG=1` makes the Voodoo 1 driver print its own steps). It has not been tried on a real card.
+
 The shaders are in `shaders/` and are compiled by `python tools/build_shaders.py`
 (needs `glslangValidator` and `spirv-cross`; on Windows it runs them through
 WSL) into `src/platform/gpu_shaders.h` as SPIR-V and Metal source. That header

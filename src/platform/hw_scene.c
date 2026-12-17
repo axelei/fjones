@@ -21,6 +21,7 @@
 #define NEAR_Z  8.0f /* the player keeps farther than this from walls */
 #define FAR_Z   20000.0f
 #define SKY_Z   16000.0f
+#define WALL_OVERLAP 1.0f /* map units a wall goes past each end */
 #define PIECE   128.0f /* walls are cut so that their light follows the distance */
 #define EYE_MAX   1.5f   /* stereoscopic 3D: each eye this far from the middle, with the slider all the way up */
 #define CONVERGE  160.0f /* ... and what is this far away is where the screen is */
@@ -570,6 +571,19 @@ static void wall(const seg_t *sg)
     float u2 = u1 + len;
     int light = sector_light(fs);
     const entry_t *e;
+    /* The map's lines are cut where the BSP splits them, at corners rounded to
+       whole units: the walls either side of a cut can be a unit apart, and a
+       thin slit of sky shows between them. Each goes a little past its ends,
+       into the wall that is nearer there. */
+    if (len > 0.001f) {
+        const float ex = (x2 - x1) / len * WALL_OVERLAP, ey = (y2 - y1) / len * WALL_OVERLAP;
+        x1 -= ex;
+        y1 -= ey;
+        x2 += ex;
+        y2 += ey;
+        u1 -= WALL_OVERLAP;
+        u2 += WALL_OVERLAP;
+    }
     r_wallpart_t part[2];
     int parts = r_wall_parts(sg, part);
     for (int i = 0; i < parts; i++) {

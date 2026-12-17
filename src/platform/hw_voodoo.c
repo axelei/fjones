@@ -454,6 +454,8 @@ void hwb_begin(const hw_frame_t *f)
     frame_drawn = true;
 }
 
+#define GROW 0.6f /* pixels */
+
 void hwb_draw(const hw_tex_t *tex, const hw_vertex_t *verts, int count, bool blend)
 {
     tex_info info = { tex->large, tex->large, tex->aspect, FORMAT_P8, NULL };
@@ -472,6 +474,21 @@ void hwb_draw(const hw_tex_t *tex, const hw_vertex_t *verts, int count, bool ble
             const float q = 1.0f / a->z;
             v[k] = (vertex){ centre_x + a->x * q * scale_x, centre_y - a->y * q * scale_y, a->color, q,
                              a->u * tex->s * q, a->v * tex->t * q };
+        }
+        if (!blend) {
+            /* Polygons that meet along an edge leave gaps a pixel wide here and
+               there (the card keeps 12.4 bits of the corners, and a polygon cut
+               at a distance has a corner the next one's edge does not): each
+               goes a little past its edges, which the depth test hides where
+               something nearer is, and which closes the gaps. */
+            const float cx = (v[0].x + v[1].x + v[2].x) / 3, cy = (v[0].y + v[1].y + v[2].y) / 3;
+            for (int k = 0; k < 3; k++) {
+                const float dx = v[k].x - cx, dy = v[k].y - cy, len = sqrtf(dx * dx + dy * dy);
+                if (len > 0.001f) {
+                    v[k].x += dx / len * GROW;
+                    v[k].y += dy / len * GROW;
+                }
+            }
         }
         grDrawTriangle(&v[0], &v[1], &v[2]);
     }

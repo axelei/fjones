@@ -1416,8 +1416,15 @@ static bool save_bmp(const char *path, const uint8_t *pixels, int w, int h, cons
 /* Print Screen: the picture as FJSHOT<n>.BMP where the saves are (the next
    number not taken): the one shown next with the hardware renderer, which has
    the 3D view, else the one last shown. */
+static const char *shot_note; /* what to say about it */
+static int shot_note_wait;
+
 static void take_screenshot(void)
 {
+    /* One the note of a shot still shows would be in this one. */
+    if (shot_note || (player.message && player.message_tics > 0 &&
+                      (player.message == T(TXT_SHOT_SAVED) || player.message == T(TXT_SHOT_FAILED))))
+        return;
     char path[512];
     for (int n = 1; n < 10000; n++) {
         snprintf(path, sizeof path, "%sFJSHOT%d.BMP", plat_save_dir(), n);
@@ -1430,10 +1437,22 @@ static void take_screenshot(void)
     const bool ok = plat_shot_next(path) ||
                     save_bmp(path, gfx_framebuffer, gfx_width, gfx_height, gfx_palette);
     plat_save_sync();
+    /* Said two pictures from now: the hardware renderer saves the next one
+       shown, and the note is not to be in it. */
+    shot_note = T(ok ? TXT_SHOT_SAVED : TXT_SHOT_FAILED);
+    shot_note_wait = 2;
+}
+
+/* Called as each picture is drawn: the screenshot's note, once it is safe. */
+static void say_shot_note(void)
+{
+    if (!shot_note || --shot_note_wait > 0)
+        return;
     if (scene == SCENE_PLAY && !menu_active()) {
-        player.message = T(ok ? TXT_SHOT_SAVED : TXT_SHOT_FAILED);
+        player.message = shot_note;
         player.message_tics = 2 * GAME_TICK_HZ;
     }
+    shot_note = NULL;
 }
 
 bool game_update(void)
@@ -2524,6 +2543,7 @@ static void update_second(void)
 
 void game_draw(void)
 {
+    say_shot_note();
     hud_set_split(has_second() && scene == SCENE_PLAY);
     layout();
     const gfx_color *palette = menu_fullscreen()    ? menu_palette(game_palette)

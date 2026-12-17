@@ -312,7 +312,15 @@ void plat_screen_size(int *w, int *h)
 static void kbd_handler(void)
 {
     static bool extended;
+    static int pause_left;
     uint8_t sc = inportb(KBD_DATA);
+    /* Pause sends E1 1D 45 E1 9D C5 and no release of its own: taken as it
+       came, it would be a tap of Ctrl, which fires. The five after E1 go. */
+    if (pause_left > 0 || sc == 0xE1) {
+        pause_left = sc == 0xE1 && pause_left == 0 ? 5 : pause_left - 1;
+        outportb(PIC1_COMMAND, PIC_EOI);
+        return;
+    }
     /* 0xE0 prefixes extended keys; ignoring it folds them onto the keypad,
        except Print Screen, which sends E0 2A E0 37 (the shift is not one). */
     if (sc == 0xE0) {
@@ -1297,6 +1305,14 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
 {
 #ifdef FJ_HW
     if (hw_on()) {
+        /* A menu's box dims the 3D view where nothing was drawn over it when
+           the box was: what is drawn later (its text) is not to be dimmed too. */
+        if (gfx_dimmed && gfx_dim_plane) {
+            const int view = w * (r_view_h < h ? r_view_h : h);
+            for (int i = 0; i < view; i++)
+                if (gfx_dim_plane[i] && framebuffer[i] != GPU_KEY_COLOR)
+                    gfx_dim_plane[i] = 0;
+        }
         voodoo_present(framebuffer, w, h, pending_palette, r_view_h < h ? r_view_h : h,
                        gfx_dimmed ? gfx_dim_plane : NULL, GPU_KEY_COLOR, vsync);
         return;
