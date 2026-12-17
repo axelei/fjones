@@ -15,9 +15,14 @@ function(fj_vita target)
     set(fj_vita_minor "${PROJECT_VERSION_MINOR}0")
     string(SUBSTRING "${fj_vita_minor}" 0 2 fj_vita_minor)
     set(fj_vita_version "${fj_vita_major}.${fj_vita_minor}")
-    target_link_libraries(${target} PRIVATE m)
+    # The hardware renderer (src/platform/hw_vita.c).
+    target_link_libraries(${target} PRIVATE vita2d SceGxm_stub SceDisplay_stub SceCommonDialog_stub SceSysmodule_stub m)
     vita_create_self(${target}.self ${target} UNSAFE)
-    vita_create_vpk(${target}.vpk FJNS00001 ${target}.self
+    set(fj_vita_id FJNS00001)
+    if(FJ_TEST_DIR)
+        set(fj_vita_id FJHW00001) # beside the real one, not over it
+    endif()
+    vita_create_vpk(${target}.vpk ${fj_vita_id} ${target}.self
         VERSION "${fj_vita_version}"
         NAME "Frankie Jones 3D"
         FILE "${CMAKE_BINARY_DIR}/DATA.PAK" DATA.PAK

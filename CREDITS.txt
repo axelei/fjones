@@ -4,6 +4,24 @@ Frankie Jones 3D credits and third-party notices
 Frankie Jones 3D (fjones) is free software under the GNU GPL v3 (see LICENSE). It includes the
 following work by others.
 
+Additional permission (3dfx Glide)
+----------------------------------
+
+Additional permission under GNU GPL version 3 section 7: if you modify this Program, or any
+covered work, by linking or combining it with 3dfx Glide (or a modified version of that
+library), the licensors of this Program grant you additional permission to convey the
+resulting work.
+
+3dfx Glide (DOS 486 and Pentium builds)
+---------------------------------------
+
+The Voodoo drivers in the GLIDE folder are Glide 3, copyright 3dfx Interactive, Inc. 1999,
+as ported to DJGPP by Daniel Borca and others, built unmodified from
+https://github.com/sezero/glide. They are under the 3dfx Glide Source Code General Public
+License (GLIDE/COPYING). Their source is published with each release of the game
+(GLIDE/SOURCE.TXT says where). They come with no
+warranty of any kind.
+
 Fonts (data/fonts/)
 -------------------
 

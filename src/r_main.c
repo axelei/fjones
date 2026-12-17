@@ -1,9 +1,11 @@
 #include "r_local.h"
+#include "r_scene.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "gfx.h"
 #include "pak.h"
 
 static int fieldofview = FINEANGLES / 4; /* fine angles: 90 degrees */
@@ -308,7 +310,7 @@ const uint8_t *r_light_colormap(int lightlevel)
         light = 0;
     if (light >= LIGHTLEVELS)
         light = LIGHTLEVELS - 1;
-    return scalelight[light][MAXLIGHTSCALE - 1];
+    return scalelight[light][HUD_LIGHTSCALE];
 }
 
 const uint8_t *r_colormap(int level)
@@ -320,8 +322,41 @@ const uint8_t *r_colormap(int level)
     return colormaps + level * 256;
 }
 
+void (*r_gpu_view)(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look);
+void (*r_gpu_level)(void);
+
+int r_fov_degrees(void)
+{
+    return fieldofview * 360 / FINEANGLES;
+}
+
+void r_walk_visible(void (*subsector)(int num), void (*seg)(const seg_t *seg))
+{
+    if (!view_ok)
+        return;
+    viewsin = finesine[viewangle >> ANGLETOFINESHIFT];
+    viewcos = finecosine[viewangle >> ANGLETOFINESHIFT];
+    validcount++;
+    r_clear_clip_segs();
+    r_clear_draw_segs();
+    r_hw_subsector = subsector;
+    r_hw_seg = seg;
+    r_render_bsp_node(level_root_node());
+    r_hw_subsector = NULL;
+    r_hw_seg = NULL;
+}
+
 void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
 {
+    if (r_gpu_view) {
+        viewx = x;
+        viewy = y;
+        viewz = z;
+        viewangle = angle;
+        r_gpu_view(x, y, z, angle, r_look);
+        gfx_key_begin(r_view_h, GPU_KEY_COLOR);
+        return;
+    }
     if (!view_ok)
         return;
     set_horizon();
@@ -338,20 +373,11 @@ void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
     r_clear_planes();
     r_clear_sprites();
 
-    /* Shallow water is drawn as a floor at its surface, while the eye is above it. */
-    for (int i = 0; i < numsectors; i++) {
-        sector_t *s = &sectors[i];
-        if (s->water == NO_WATER)
-            continue;
-        s->bed = s->floorheight;
-        s->floorheight = sector_seen_floor(s, viewz);
-    }
+    r_water_raise(viewz);
     r_render_bsp_node(level_root_node());
     r_add_particles();
     r_draw_planes();
     r_draw_masked();
-    for (int i = 0; i < numsectors; i++)
-        if (sectors[i].water != NO_WATER)
-            sectors[i].floorheight = sectors[i].bed;
+    r_water_restore();
     r_draw_weather();
 }

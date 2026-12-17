@@ -14,8 +14,13 @@
 #include "platform.h"
 
 #include "clock_dos.h"
+#ifdef FJ_HW /* not the 386 build */
+#include "gfx.h"
+#include "hw.h"
+#include "hw_voodoo.h"
+#include "render.h"
+#endif
 
-#include <cpuid.h>
 #include <crt0.h>
 #include <dpmi.h>
 #include <go32.h>
@@ -52,6 +57,7 @@ static bool video_set;
 
 static gfx_color pending_palette[256];
 static bool palette_dirty;
+static bool vsync = true;
 
 /* --- video modes --------------------------------------------------------------- */
 
@@ -228,23 +234,19 @@ static bool set_vesa(int res)
     return true;
 }
 
-/* A 486 or older has no CPUID instruction, or says family 4. */
-static bool pentium_or_better(void)
-{
-    unsigned a, b, c, d;
-    return __get_cpuid(1, &a, &b, &c, &d) && ((a >> 8) & 15) >= 5;
-}
-
 bool plat_res_available(int res)
 {
+#ifdef FJ_HW
+    if (hw_on()) { /* the Voodoo's own screen, whatever the VGA can do */
+        int w, h;
+        plat_res_size(res, &w, &h);
+        return (res == RES_640X480 || res == RES_800X600) && voodoo_has_size(w, h);
+    }
+#endif
     if (res == RES_320X200 || res == RES_320X240)
         return true; /* any VGA */
     if (res < RES_640X400 || res > RES_800X600)
         return false; /* adaptive: there's no window */
-    /* The high resolutions are too much for a 486: slow, and on 8 MB it
-       swaps to disk until the game all but stops. */
-    if (!pentium_or_better())
-        return false;
     probe_vesa();
     return vesa[res].found;
 }
@@ -253,6 +255,24 @@ bool plat_set_res(int res)
 {
     if (!plat_res_available(res))
         return false;
+#ifdef FJ_HW
+    if (hw_on()) { /* the VGA is left as it is */
+        int w, h;
+        plat_res_size(res, &w, &h);
+        if (!voodoo_size_is(w, h)) { /* opened again, at the new size */
+            hw_stop();
+            voodoo_want_size(w, h);
+            hw_start();
+        }
+        if (hw_on()) {
+            if (!voodoo_size_is(w, h))
+                return false;
+            resolution = res;
+            palette_dirty = true;
+            return true;
+        }
+    }
+#endif
     unmap_lfb();
     cur_vesa = NULL;
     bool ok = true;
@@ -454,6 +474,90 @@ bool plat_pad(plat_pad_t *p)
     return true;
 }
 
+void plat_request_gpu(int mode)
+{
+    (void)mode;
+}
+
+void plat_gpu_motion_blur(bool on)
+{
+    (void)on;
+}
+
+int plat_gpu_mode(void)
+{
+    return 0;
+}
+
+#ifdef FJ_HW
+/* The 3D view on a Voodoo card (hw_scene.c, hw_voodoo.c). */
+bool plat_gpu_available(void)
+{
+    return voodoo_available();
+}
+
+bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
+{
+    (void)texmode;
+    (void)mipmaps;
+    (void)effects;
+    (void)antialias;
+    if (on && voodoo_available())
+        return hw_start();
+    if (hw_on()) {
+        hw_stop();
+        gfx_key_end();
+        /* Some cards are the VGA too: its mode again. */
+        if (!plat_set_res(resolution))
+            plat_set_res(RES_320X200);
+    }
+    return false;
+}
+
+bool plat_gpu_active(void)
+{
+    return hw_on();
+}
+
+bool plat_gpu_shot(const char *path)
+{
+    int w, h;
+    plat_res_size(resolution, &w, &h);
+    return hw_on() && voodoo_shot(path, r_view_h < h ? r_view_h : h, h); /* a PPM */
+}
+#else
+bool plat_gpu_shot(const char *path)
+{
+    (void)path;
+    return false;
+}
+
+bool plat_gpu_available(void)
+{
+    return false;
+}
+
+bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
+{
+    (void)on;
+    (void)texmode;
+    (void)mipmaps;
+    (void)effects;
+    (void)antialias;
+    return false;
+}
+
+bool plat_gpu_active(void)
+{
+    return false;
+}
+#endif
+
+bool plat_gpu_has_options(void)
+{
+    return false;
+}
+
 bool plat_init(const char *title)
 {
     (void)title;
@@ -488,6 +592,9 @@ void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
 void plat_shutdown(void)
 {
     dos_clock_shutdown();
+#ifdef FJ_HW
+    hwb_shutdown(); /* the Voodoo lets go of the monitor, for the text screen */
+#endif
     unmap_lfb();
     if (video_set) {
         set_video_mode(0x03);
@@ -722,8 +829,6 @@ static void present_mode_x(const uint8_t *fb, int w, int h)
     }
 }
 
-static bool vsync = true;
-
 void plat_set_vsync(bool on)
 {
     vsync = on;
@@ -765,6 +870,13 @@ static void vram_copy(const uint8_t *src, int sel, unsigned off, size_t n)
 
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
+#ifdef FJ_HW
+    if (hw_on()) {
+        voodoo_present(framebuffer, w, h, pending_palette, r_view_h < h ? r_view_h : h,
+                       gfx_dimmed ? gfx_dim_plane : NULL, GPU_KEY_COLOR, vsync);
+        return;
+    }
+#endif
     /* A new palette still waits for the retrace, or it would flicker. */
     if (vsync || palette_dirty)
         wait_vretrace();

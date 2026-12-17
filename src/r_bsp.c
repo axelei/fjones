@@ -5,11 +5,14 @@
  */
 
 #include "r_local.h"
+#include "r_scene.h"
 
 #include <stdlib.h>
 
 drawseg_t drawsegs[MAXDRAWSEGS], *ds_p;
 seg_t *curline;
+void (*r_hw_subsector)(int num);
+void (*r_hw_seg)(const seg_t *seg);
 sector_t *frontsector, *backsector;
 
 /* Column ranges fully occluded by solid walls, sorted, with sentinels. */
@@ -152,9 +155,7 @@ static void add_line(seg_t *line)
     if (x1 == x2)
         return;
 
-    backsector = line->backsector;
-    if (backsector && line->linedef->special == SPECIAL_ILLUSORY)
-        backsector = NULL; /* looks like a wall, from both sides */
+    backsector = r_wall_back(line);
     if (!backsector) {
         clip_solid_wall_segment(x1, x2 - 1);
         return;
@@ -237,6 +238,13 @@ static void render_subsector(int num)
 {
     subsector_t *sub = &subsectors[num];
     frontsector = sub->sector;
+
+    if (r_hw_subsector) {
+        r_hw_subsector(num);
+        for (int i = 0; i < sub->numlines; i++)
+            add_line(&segs[sub->firstline + i]);
+        return;
+    }
 
     floorplane = frontsector->floorheight < viewz
                ? r_find_plane(frontsector->floorheight, frontsector->floorpic,

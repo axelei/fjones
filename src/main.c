@@ -119,7 +119,11 @@ int main(int argc, char *argv[])
 #endif
     for (int i = 1; i < argc; i++) {
         const char *next = i + 1 < argc ? argv[i + 1] : NULL;
-        if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)
+        if (strcmp(argv[i], "-gpu") == 0)
+            plat_request_gpu(3);
+        else if (strcmp(argv[i], "-gpusmooth") == 0)
+            plat_request_gpu(3);
+        else if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)
             lang = next;
         else if (strcmp(argv[i], "-checkmaps") == 0)
             checkmaps = true;
@@ -146,6 +150,17 @@ int main(int argc, char *argv[])
         else if (strcmp(argv[i], "-skill") == 0 && next)
             skill = atoi(next);
     }
+
+#ifdef FJ_TEST_DIR
+    /* A console's test build (tools/test_hardware.py): no command line. */
+    int setenv(const char *, const char *, int); /* not in strict C */
+    setenv("FJ_TEST", "1", 1);
+    setenv("FJ_SHOTS", FJ_TEST_DIR "shots", 1);
+    testlevels = 1;
+    positions = 8;
+    tics = 1;
+    detail = 0;
+#endif
 
     /* The data file is opened before the screen, so a missing one is
        reported in text mode / a plain message box; the rest loads with the

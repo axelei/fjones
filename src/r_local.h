@@ -28,7 +28,11 @@
 /* Lighting */
 #define LIGHTLEVELS     16
 #define LIGHTSEGSHIFT   4
-#define MAXLIGHTSCALE   48
+/* Walls and sprites get one step brighter for every 2 of this, up to full
+   brightness for the darkest sector: 48 stopped short of it for anything close,
+   where the hardware renderers go on (1280 / distance, the same). */
+#define MAXLIGHTSCALE   128
+#define HUD_LIGHTSCALE  47 /* the old last entry: the weapon's, which stays as it was */
 #define LIGHTSCALESHIFT 12
 #define MAXLIGHTZ       128
 #define LIGHTZSHIFT     20
@@ -138,6 +142,11 @@ extern sector_t *frontsector, *backsector;
 void r_clear_clip_segs(void);
 void r_clear_draw_segs(void);
 void r_render_bsp_node(unsigned bspnum);
+/* For the consoles' hardware renderer: walks the BSP as for a frame, but only
+   says which subsectors and walls can be seen. */
+extern void (*r_hw_subsector)(int num);
+extern void (*r_hw_seg)(const seg_t *seg);
+void r_walk_visible(void (*subsector)(int num), void (*seg)(const seg_t *seg));
 bool r_bsp_resize(int w);
 
 /* r_segs.c */

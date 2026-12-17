@@ -56,6 +56,26 @@ enum {
     KEY_COUNT  = 0x80
 };
 
+/* Asks for the hardware renderer (SDL3 desktop builds with it: gpu.h) the
+   next time plat_init runs; it falls back to the ordinary one if the machine
+   can't. 0: no, else 1 + the texture mode (0 crisp, 1 balanced, 2 smooth). */
+void plat_request_gpu(int mode);
+/* Is it drawing the 3D view? */
+bool plat_gpu_active(void);
+/* For tests: the 3D view the card has just drawn, as an image file. False if
+   the card isn't drawing or this platform can't read it back. */
+bool plat_gpu_shot(const char *path);
+/* 1 + the texture mode asked for (0 crisp, 1 balanced, 2 smooth), while it is active. */
+int plat_gpu_mode(void);
+/* Can this build draw with the graphics card at all? */
+bool plat_gpu_available(void);
+/* Has it texture, mipmap, effect and anti-aliasing options (the desktop's)? */
+bool plat_gpu_has_options(void);
+/* Switches to the hardware renderer or back, now; returns whether the hardware one is in use
+   afterwards (it is not if the machine can't). The other two only matter to it. */
+bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias);
+/* Hardware renderer: motion blur on quick turns. */
+void plat_gpu_motion_blur(bool on);
 bool plat_init(const char *title);
 void plat_shutdown(void);
 

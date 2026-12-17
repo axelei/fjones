@@ -99,6 +99,17 @@
     X(TXT_OPT_FOV,              "options.fov",              "")  \
     X(TXT_OPT_VSYNC,            "options.vsync",            "")  \
     X(TXT_OPT_FLOORS,           "options.floors",           "")  \
+    X(TXT_OPT_RENDERER,         "options.renderer",         "")  \
+    X(TXT_OPT_RENDERER_SW,      "options.renderer.software","")  \
+    X(TXT_OPT_RENDERER_HW,      "options.renderer.hardware","")  \
+    X(TXT_OPT_TEXTURES,         "options.textures",         "")  \
+    X(TXT_OPT_TEXTURES_CRISP,   "options.textures.crisp",   "")  \
+    X(TXT_OPT_TEXTURES_SMOOTH,  "options.textures.smooth",  "")  \
+    X(TXT_OPT_MIPMAPS,          "options.mipmaps",          "")  \
+    X(TXT_OPT_TEXTURES_BALANCED,"options.textures.balanced","")  \
+    X(TXT_OPT_EFFECTS,          "options.effects",          "")  \
+    X(TXT_OPT_ANTIALIAS,        "options.antialias",        "")  \
+    X(TXT_OPT_MOTION,           "options.motion",           "")  \
     X(TXT_OPT_FPS_CAP,          "options.fps_cap",          "")  \
     X(TXT_OPT_VOICE_VOLUME,     "options.voice_volume",     "")  \
     X(TXT_OPT_SUBTITLES,        "options.subtitles",        "")  \

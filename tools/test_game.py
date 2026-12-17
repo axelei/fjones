@@ -314,12 +314,12 @@ def run_86box(args):
     if not (os.path.exists(exe) and os.path.isdir(vm) and os.path.isdir(share)):
         return ["86Box is not set up at %s (machine %s)" % (BOX86_DIR, BOX86_VM)], []
     stamp = time.strftime("%H%M%S")
-    folder = os.path.join(share, "FJT" + stamp)  # a new folder each time
+    folder = os.path.join(share, "FJ" + stamp)  # a new folder each time
     os.makedirs(folder)
     err = dos_files(folder)
     if err:
         return [err], []
-    name = "FJT" + stamp
+    name = "FJ" + stamp  # DOS names stop at 8 characters
     with open(os.path.join(folder, "GO.BAT"), "w", newline="") as f:
         f.write("@ECHO OFF\r\nIF NOT EXIST C:\\%s\\NUL MD C:\\%s\r\nCOPY D:\\%s\\*.* C:\\%s > NUL\r\nC:\r\nCD \\%s\r\n"
                 "SET FJ_TEST=1\r\nFJONES -testlevels %d %d -res 0 -detail %d\r\n"

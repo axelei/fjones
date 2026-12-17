@@ -48,6 +48,7 @@ set(fj_sources
     src/menu.c
     src/padicons.c
     src/r_main.c
+    src/r_scene.c
     src/r_bsp.c
     src/r_segs.c
     src/r_plane.c
@@ -140,6 +141,9 @@ if(FJ_PLATFORM STREQUAL "dos")
     set(FJ_DOS_CPU "i486" CACHE STRING "CPU the DOS build is for: i386, i486 or pentium")
     set_property(CACHE FJ_DOS_CPU PROPERTY STRINGS i386 i486 pentium)
     target_compile_options(fjones PRIVATE -march=${FJ_DOS_CPU} -mtune=${FJ_DOS_CPU})
+    # gnu99 lets the x87 keep doubles at 80 bits in registers, so a value can
+    # compare unequal to its own stored copy (p_use_lines looped forever).
+    target_compile_options(fjones PRIVATE -fexcess-precision=standard)
     if(FJ_DOS_CPU STREQUAL "i386")
         # A 386SX has no maths coprocessor: DJGPP's emulator stands in
         # (and stays out of the way if there is a 387).
@@ -165,6 +169,12 @@ if(FJ_PLATFORM STREQUAL "dos")
         SUFFIX .exe
     )
     fj_copy_cwsdpmi(fjones)
+    # 3dfx Voodoo cards (not the 386 build): the driver, GLIDE\*.DXE next to
+    # the game, is loaded at run time and is not part of this repository.
+    if(NOT FJ_DOS_CPU STREQUAL "i386")
+        target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_voodoo.c)
+        target_compile_definitions(fjones PRIVATE FJ_HW)
+    endif()
     target_sources(fjones PRIVATE src/platform/crash_dos.c)
     target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
 else()
@@ -177,6 +187,30 @@ else()
     include(SDL3)
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_SDL3)
     target_link_libraries(fjones PRIVATE SDL3::SDL3)
+    # The hardware renderer (SDL_GPU: Vulkan, Metal), for the desktop and Android
+    # builds. Shaders: shaders/, built by tools/build_shaders.py.
+    if(NOT EMSCRIPTEN AND NOT PSP AND NOT VITA AND NOT FJ_3DS)
+        target_sources(fjones PRIVATE src/platform/gpu.c)
+        target_compile_definitions(fjones PRIVATE FJ_GPU)
+        # The compiled shaders are committed: say so if the sources have changed since.
+        file(GLOB FJ_SHADER_SRC "${CMAKE_SOURCE_DIR}/shaders/*.vert" "${CMAKE_SOURCE_DIR}/shaders/*.frag")
+        list(SORT FJ_SHADER_SRC)
+        set(FJ_SHADER_TEXT "")
+        foreach(f ${FJ_SHADER_SRC})
+            file(READ ${f} t)
+            string(REPLACE "\r\n" "\n" t "${t}")
+            string(APPEND FJ_SHADER_TEXT "${t}")
+        endforeach()
+        string(SHA256 FJ_SHADER_HASH "${FJ_SHADER_TEXT}")
+        file(STRINGS "${CMAKE_SOURCE_DIR}/src/platform/gpu_shaders.h" FJ_SHADER_LINE REGEX "^/\\* sources: ")
+        if(NOT FJ_SHADER_LINE MATCHES "${FJ_SHADER_HASH}")
+            message(WARNING "shaders/ changed since src/platform/gpu_shaders.h was made: run python tools/build_shaders.py")
+        endif()
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${FJ_SHADER_SRC})
+        if(NOT MSVC)
+            target_link_libraries(fjones PRIVATE m)
+        endif()
+    endif()
     if(WIN32)
         target_link_libraries(fjones PRIVATE winmm psapi)
         # A message box and a log file if the game crashes.
@@ -240,6 +274,23 @@ else()
         include(Web)
         fj_web(fjones)
     endif()
+    # The consoles' own hardware renderer (see src/platform/hw.h).
+    if(PSP)
+        target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_psp.c)
+        target_compile_definitions(fjones PRIVATE FJ_HW)
+    elseif(FJ_3DS)
+        target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_3ds.c)
+        target_compile_definitions(fjones PRIVATE FJ_HW)
+    elseif(VITA)
+        target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_vita.c)
+        target_compile_definitions(fjones PRIVATE FJ_HW)
+    endif()
+    # For tools/test_hardware.py only: a console has no command line, so this
+    # build plays the level test by itself, keeping its files in this folder.
+    set(FJ_TEST_DIR "" CACHE STRING "Console test build: the folder for its files")
+    if(FJ_TEST_DIR)
+        target_compile_definitions(fjones PRIVATE "FJ_TEST_DIR=\"${FJ_TEST_DIR}\"")
+    endif()
     if(PSP)
         include(PSP)
         fj_psp(fjones)
@@ -250,6 +301,7 @@ else()
         fj_vita(fjones)
     endif()
     if(FJ_3DS)
+        enable_language(ASM) # for the built-in shader
         include(N3DS)
         fj_3ds(fjones)
     endif()

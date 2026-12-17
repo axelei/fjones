@@ -62,6 +62,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The Glide source, for the Voodoo drivers of the 486 and Pentium builds.
+          submodules: ${{ matrix.target == 'dos-486dx' || matrix.target == 'dos-pentium' }}
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -101,6 +104,12 @@ jobs:
           echo "8464f17017d6ab1b2bb2df4ed82357b5bf692e6e2b7fee37e315638f3d505f00  djgpp.tar.bz2" | sha256sum -c -
           sudo tar -xjf djgpp.tar.bz2 -C /opt
           echo "DJGPP_PREFIX=/opt/djgpp" >> "$GITHUB_ENV"
+
+      - name: Build the Voodoo drivers
+        if: matrix.target == 'dos-486dx' || matrix.target == 'dos-pentium'
+        run: |
+          sudo apt-get install -y nasm gcc-multilib libfl2
+          sh scripts/build_glide.sh
 
       - name: Package
         run: cmake -P scripts/package.cmake ${{ matrix.target }}
@@ -403,6 +412,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # Both DOS packages bring the same Glide source: one copy is enough.
+          first=""
+          for f in dist/*-glide-source.zip; do
+            [ -e "$f" ] || continue
+            if [ -z "$first" ]; then
+              first="dist/fjones-$GITHUB_REF_NAME-glide-source.zip"
+              mv "$f" "$first"
+            else
+              rm "$f"
+            fi
+          done
           missing=""
           for p in windows:'*-windows.zip' linux:'*-linux.tar.gz' linux-arm64:'*-linux-arm64.tar.gz' \
                    macos:'*-macos*.tar.gz' freebsd:'*-freebsd.tar.gz' \

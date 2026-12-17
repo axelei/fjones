@@ -126,6 +126,11 @@ settings_t settings = {
     .fov = 90,
     .floor_textures = true,
     .vsync = true,
+    .textures = 2,
+    .mipmaps = true,
+    .effects = true,
+    .antialias = true,
+    .motion_blur = false,
     .mouse = true,
     .mouse_look = true,
     .mouse_sensitivity = 5,
@@ -144,7 +149,12 @@ settings_t settings = {
 };
 static image comic; /* the page showing, only while it does */
 static char *comic_text;
+/* For tools/test_hardware.py: where the next 3D view drawn is to be saved,
+   without what is laid over it. Empty for none. */
+static char view_shot[300];
 static int screen_res = -1; /* the resolution set, once the screen is up */
+static bool screen_gpu;     /* ... and whether the card was drawing then */
+static int software_res = -1; /* to go back to, when the card needed another */
 static int saved_res = -1;  /* written instead of settings.resolution, if set */
 
 void game_resolution_on_trial(int res)
@@ -200,7 +210,8 @@ static void show_loading(void)
 static int nearest_color(const gfx_color *pal, gfx_color c)
 {
     int best = 0, best_d = 1 << 30;
-    for (int i = 0; i < 256; i++) {
+    /* Not 255: over the hardware renderer's 3D view that index is see-through. */
+    for (int i = 0; i < 255; i++) {
         int dr = pal[i].r - c.r, dg = pal[i].g - c.g, db = pal[i].b - c.b;
         int d = dr * dr * 3 + dg * dg * 4 + db * db * 2;
         if (d < best_d) {
@@ -624,6 +635,20 @@ static void load_settings(void)
                 settings.floor_textures = v != 0;
             else if (sscanf(line, "vsync = %d", &v) == 1)
                 settings.vsync = v != 0;
+            else if (sscanf(line, "hardware = %d", &v) == 1)
+                settings.hardware = v != 0;
+            else if (sscanf(line, "smooth = %d", &v) == 1) /* older files */
+                settings.textures = v ? 2 : 0;
+            else if (sscanf(line, "textures = %d", &v) == 1 && v >= 0 && v <= 2)
+                settings.textures = v;
+            else if (sscanf(line, "effects = %d", &v) == 1)
+                settings.effects = v != 0;
+            else if (sscanf(line, "antialias = %d", &v) == 1)
+                settings.antialias = v != 0;
+            else if (sscanf(line, "motionblur = %d", &v) == 1)
+                settings.motion_blur = v != 0;
+            else if (sscanf(line, "mipmaps = %d", &v) == 1)
+                settings.mipmaps = v != 0;
             else if (sscanf(line, "fps_cap = %d", &v) == 1 && v >= 0 && v <= 1000)
                 settings.fps_cap = v;
             else if (sscanf(line, "voice_volume = %d", &v) == 1 && v >= 0 && v <= SOUND_VOLUME_MAX)
@@ -653,6 +678,12 @@ static void load_settings(void)
     r_set_detail(settings.detail);
     p_set_marks(settings.marks);
     r_set_fov(settings.fov);
+    if (plat_gpu_active()) { /* asked for on the command line: that wins */
+        settings.hardware = true;
+        settings.textures = plat_gpu_mode() - 1;
+    }
+    settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
+    plat_gpu_motion_blur(settings.motion_blur);
     r_set_flat_floors(!settings.floor_textures);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
@@ -665,6 +696,19 @@ static void load_settings(void)
 /* Switches to settings.resolution, or back to the one set if it can't. */
 static void set_resolution(void)
 {
+    /* Another renderer may have other resolutions (a Voodoo card on DOS starts
+       at 640x480), and leaves the screen to be set again. */
+    if (plat_gpu_active() != screen_gpu) {
+        screen_gpu = plat_gpu_active();
+        screen_res = -1;
+        if (!screen_gpu && software_res >= 0) {
+            settings.resolution = software_res;
+            software_res = -1;
+        } else if (screen_gpu && !plat_res_available(settings.resolution)) {
+            software_res = settings.resolution;
+            settings.resolution = RES_640X480;
+        }
+    }
     if (settings.resolution == screen_res)
         return;
     if (plat_res_available(settings.resolution) && plat_set_res(settings.resolution))
@@ -673,8 +717,9 @@ static void set_resolution(void)
         settings.resolution = screen_res;
     else {
         /* At startup: 320x200 always works. */
-        settings.resolution = screen_res = RES_320X200;
-        plat_set_res(RES_320X200);
+        const int res = plat_gpu_active() ? RES_640X480 : RES_320X200;
+        settings.resolution = screen_res = res;
+        plat_set_res(res);
     }
 }
 
@@ -697,6 +742,8 @@ void game_apply_settings(void)
     r_set_detail(settings.detail);
     p_set_marks(settings.marks);
     r_set_fov(settings.fov);
+    settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
+    plat_gpu_motion_blur(settings.motion_blur);
     r_set_flat_floors(!settings.floor_textures);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
@@ -742,7 +789,9 @@ void game_apply_settings(void)
                    "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\nfloor_textures = %d\n",
                 settings.crosshair_color, settings.auto_aim, settings.auto_switch, settings.blood,
                 settings.gamma, settings.fov, settings.vsync, settings.fps_cap, settings.floor_textures);
-        fprintf(f, "marks = %d\n", settings.marks);
+        fprintf(f, "marks = %d\nhardware = %d\ntextures = %d\nmipmaps = %d\neffects = %d\nantialias = %d\nmotionblur = %d\n",
+                settings.marks, settings.hardware, settings.textures, settings.mipmaps, settings.effects,
+                settings.antialias, settings.motion_blur);
         fprintf(f, "voice_volume = %d\nsubtitles = %d\ngamepad = %d\npad_sensitivity = %d\n",
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);
@@ -857,6 +906,7 @@ const char *game_init(const char *lang)
     if ((err = lang_init(lang ? lang : settings.language)) ||
         (err = check_memory()) ||
         (err = load_palette("palette.pal", game_palette)) ||
+        (memcpy(gfx_base_palette, game_palette, sizeof gfx_base_palette), false) ||
         (err = loading_screen()) ||
         (err = font_init(game_palette)) ||
         (err = load_ending()) ||
@@ -1562,6 +1612,29 @@ static void test_place(int i, angle_t angle)
     player.viewz = player.mo->z + 41 * FRACUNIT;
 }
 
+/* Could the player stand where test_place puts it for subsector i? Views from
+   inside a wall mean nothing, and each renderer fills them its own way. */
+static bool test_place_clear(int i)
+{
+    test_place(i, 0);
+    const sector_t *sec = subsectors[i].sector;
+    if (point_in_subsector(player.mo->x, player.mo->y) != &subsectors[i] ||
+        sec->ceilingheight - sec->floorheight < 48 * FRACUNIT)
+        return false;
+    const double x = player.mo->x / 65536.0, y = player.mo->y / 65536.0;
+    for (int k = 0; k < numlines; k++) {
+        const double x1 = lines[k].v1->x / 65536.0, y1 = lines[k].v1->y / 65536.0;
+        const double dx = lines[k].v2->x / 65536.0 - x1, dy = lines[k].v2->y / 65536.0 - y1;
+        const double len2 = dx * dx + dy * dy;
+        double t = len2 > 0 ? ((x - x1) * dx + (y - y1) * dy) / len2 : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const double ex = x1 + dx * t - x, ey = y1 + dy * t - y;
+        if (ex * ex + ey * ey < 20.0 * 20.0)
+            return false;
+    }
+    return true;
+}
+
 int game_test_levels(int res, int detail, int skill, int positions, int tics, const char *path)
 {
     if (res >= 0 && res < NUM_RES)
@@ -1612,9 +1685,15 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
         int frames = 0, bad_views = 0;
         for (int p = 0; p < positions && numsubsectors > 0; p++) {
             int i = (int)((long long)p * numsubsectors / positions);
+            if (getenv("FJ_SHOTS")) /* comparing pictures: the next place to stand in */
+                for (int k = 0; k < numsubsectors && !test_place_clear(i); k++)
+                    i = (i + 1) % numsubsectors;
             for (int turn = 0; turn < 2; turn++) {
                 test_place(i, (angle_t)((unsigned)p * 0x13579BDFu + (unsigned)turn * 0x80000000u));
                 int before = r_overflow_planes + r_overflow_segs + r_overflow_sprites;
+                const char *shots = getenv("FJ_SHOTS"); /* a folder: every view is saved in it */
+                if (shots)
+                    snprintf(view_shot, sizeof view_shot, "%s/%02d%03d%d", shots, n, p, turn);
                 game_draw();
                 plat_present(gfx_framebuffer, gfx_width, gfx_height);
                 frames++;
@@ -2111,6 +2190,25 @@ static void draw_hurt_sides(void)
     }
 }
 
+static void save_view_shot(void)
+{
+    char path[320];
+    if (plat_gpu_active()) {
+        snprintf(path, sizeof path, "%s.img", view_shot);
+        plat_gpu_shot(path);
+    } else {
+        snprintf(path, sizeof path, "%s.ppm", view_shot);
+        FILE *f = fopen(path, "wb");
+        if (f) {
+            fprintf(f, "P6 %d %d 255\n", gfx_width, r_view_h);
+            for (int i = 0; i < gfx_width * r_view_h; i++)
+                fwrite(&game_palette[gfx_framebuffer[i]], 1, 3, f);
+            fclose(f);
+        }
+    }
+    view_shot[0] = '\0';
+}
+
 static void draw_play(void)
 {
     const mobj_t *mo = player.mo;
@@ -2124,6 +2222,8 @@ static void draw_play(void)
     r_hide_clutter = settings.marks <= MARKS_LOW;
     r_hide_blood = !settings.blood;
     r_render_view(mo->x, mo->y, player.viewz + shake_z, mo->angle);
+    if (view_shot[0])
+        save_view_shot();
     draw_hurt_sides();
 
     fps_frames++;
@@ -2155,6 +2255,13 @@ static void draw_play(void)
 /* Back to 320x200, which needs no extra memory. */
 static void fall_back(void)
 {
+    /* A card that has no 320x200 (Voodoo) is given up first. */
+    if (!plat_res_available(RES_320X200)) {
+        settings.hardware = plat_set_gpu(false, settings.textures, settings.mipmaps, settings.effects,
+                                         settings.antialias);
+        screen_gpu = false;
+        software_res = -1;
+    }
     settings.resolution = screen_res = RES_320X200;
     plat_set_res(RES_320X200);
     gfx_set_size(SCREEN_W, SCREEN_H);
@@ -2311,7 +2418,11 @@ set_palette:;
         gfx_palette[i].r = bright[r];
         gfx_palette[i].g = bright[g];
         gfx_palette[i].b = bright[b];
+        gfx_base_palette[i].r = bright[game_palette[i].r];
+        gfx_base_palette[i].g = bright[game_palette[i].g];
+        gfx_base_palette[i].b = bright[game_palette[i].b];
     }
+    gfx_tint_red = red;
     plat_set_palette(gfx_palette);
     update_second();
 }

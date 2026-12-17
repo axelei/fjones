@@ -9,7 +9,7 @@ function(fj_psp target)
     # All the memory the system leaves (the module's heap is its default
     # 64 KB otherwise); see src/platform/plat_sdl3.c.
     # pspdebug: the exception handler (src/platform/crash_psp.c).
-    target_link_libraries(${target} PRIVATE pspdebug pspdisplay pspge pspctrl m c pspuser pspkernel)
+    target_link_libraries(${target} PRIVATE pspdebug pspgu pspdisplay pspge pspctrl m c pspuser pspkernel)
     create_pbp_file(
         TARGET ${target}
         TITLE "Frankie Jones 3D"
