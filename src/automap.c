@@ -12,7 +12,6 @@
 
 #include "automap.h"
 
-#include <math.h>
 #include <stdio.h>
 
 #include "font.h"
@@ -24,28 +23,31 @@
 #include "play.h"
 #include "render.h"
 
-#define ZOOM_START 0.25 /* page pixels per map unit */
-#define ZOOM_MAX   4.0
-#define ZOOM_STEP  1.04 /* per tic held: twice as big in half a second */
-#define MINI_ZOOM  0.3  /* for am_draw_mini */
-#define PAN_SPEED  5.0  /* page pixels per tic (twice with Shift) */
+/* All in 16.16 fixed point, as Doom's map was: with an emulated coprocessor (the 386
+   build) doubles made every frame of the map take seconds. */
+#define ZOOM_START (FRACUNIT / 4)   /* page pixels per map unit */
+#define ZOOM_MAX   (4 * FRACUNIT)
+#define ZOOM_STEP  68157            /* 1.04 per tic held: twice as big in half a second */
+#define MINI_ZOOM  19661            /* 0.3, for am_draw_mini */
+#define PAN_SPEED  (5 * FRACUNIT)   /* page pixels per tic (twice with Shift) */
 
 static bool active;
-static double cx, cy;               /* map position at the screen's centre */
-static double zoom = ZOOM_START;
-static double minx, miny, maxx, maxy; /* the level's extent */
+static fixed_t cx, cy;                /* map position at the screen's centre */
+static fixed_t zoom = ZOOM_START;
+static fixed_t minx, miny, maxx, maxy; /* the level's extent */
 
-static double fit_zoom(void)
+static fixed_t fit_zoom(void)
 {
-    double w = maxx - minx, h = maxy - miny;
-    double zx = w > 0 ? 300.0 / w : ZOOM_MAX, zy = h > 0 ? 120.0 / h : ZOOM_MAX;
-    double z = zx < zy ? zx : zy;
+    int64_t w = (int64_t)maxx - minx, h = (int64_t)maxy - miny; /* a level can be 64000 units wide */
+    fixed_t zx = w > 0 ? fixed_div(300 * FRACUNIT, w > FIXED_MAX ? FIXED_MAX : (fixed_t)w) : ZOOM_MAX;
+    fixed_t zy = h > 0 ? fixed_div(120 * FRACUNIT, h > FIXED_MAX ? FIXED_MAX : (fixed_t)h) : ZOOM_MAX;
+    fixed_t z = zx < zy ? zx : zy;
     return z > ZOOM_MAX ? ZOOM_MAX : z;
 }
 
 static void clamp_view(void)
 {
-    double zmin = fit_zoom();
+    fixed_t zmin = fit_zoom();
     if (zoom < zmin)
         zoom = zmin;
     if (zoom > ZOOM_MAX)
@@ -58,18 +60,18 @@ static void clamp_view(void)
 
 static void centre_on_player(void)
 {
-    cx = player.mo->x / 65536.0;
-    cy = player.mo->y / 65536.0;
+    cx = player.mo->x;
+    cy = player.mo->y;
 }
 
 void am_open(void)
 {
     if (numvertices <= 0 || !player.mo)
         return;
-    minx = maxx = vertices[0].x / 65536.0;
-    miny = maxy = vertices[0].y / 65536.0;
+    minx = maxx = vertices[0].x;
+    miny = maxy = vertices[0].y;
     for (int i = 1; i < numvertices; i++) {
-        double x = vertices[i].x / 65536.0, y = vertices[i].y / 65536.0;
+        fixed_t x = vertices[i].x, y = vertices[i].y;
         if (x < minx) minx = x;
         if (x > maxx) maxx = x;
         if (y < miny) miny = y;
@@ -99,28 +101,28 @@ void am_update(const bool *pressed, const bool *down)
     if (pressed[KEY_HOME])
         centre_on_player();
     if (pressed[KEY_END]) {
-        cx = (minx + maxx) / 2;
-        cy = (miny + maxy) / 2;
+        cx = minx / 2 + maxx / 2;
+        cy = miny / 2 + maxy / 2;
         zoom = fit_zoom();
     }
-    double step = PAN_SPEED / zoom * (down[KEY_LSHIFT] || down[KEY_RSHIFT] ? 2 : 1);
+    fixed_t step = fixed_div(PAN_SPEED, zoom) * (down[KEY_LSHIFT] || down[KEY_RSHIFT] ? 2 : 1);
     if (down[KEY_LEFT])  cx -= step;
     if (down[KEY_RIGHT]) cx += step;
     if (down[KEY_UP])    cy += step;
     if (down[KEY_DOWN])  cy -= step;
     if (down[KEY_W] || down[KEY_D] || down[KEY_EQUALS] || down[KEY_RBRACKET] ||
         down[KEY_KP_PLUS] || down[KEY_PGUP])
-        zoom *= ZOOM_STEP;
+        zoom = fixed_mul(zoom, ZOOM_STEP);
     if (down[KEY_S] || down[KEY_A] || down[KEY_MINUS] || down[KEY_SLASH] ||
         down[KEY_KP_MINUS] || down[KEY_PGDN])
-        zoom /= ZOOM_STEP;
+        zoom = fixed_div(zoom, ZOOM_STEP);
     clamp_view();
 }
 
 /* --- drawing ------------------------------------------------------------- */
 
-static double unit;  /* screen pixels per page pixel */
-static double scale; /* screen pixels per map unit */
+static fixed_t unit;  /* screen pixels per page pixel */
+static fixed_t scale; /* screen pixels per map unit */
 static int brush;    /* line thickness in screen pixels */
 
 static int nearest(const gfx_color *pal, int r, int g, int b)
@@ -149,30 +151,61 @@ static void plot(int x, int y, uint8_t c)
     }
 }
 
-/* A line between screen positions, clipped to the screen (Liang-Barsky). */
-static void screen_line(double x0, double y0, double x1, double y1, uint8_t c)
+/* Screen positions are 16.16 in pixels (int64: a zoomed-in map has lines far off the
+   screen); the line is clipped in 24.8 (Cohen-Sutherland, as Doom did) and drawn
+   with Bresenham. */
+#define SUB 8
+
+static int32_t to_sub(int64_t v)
 {
-    double xmax = gfx_width - 1, ymax = gfx_height - 1;
-    double dx = x1 - x0, dy = y1 - y0, t0 = 0, t1 = 1;
-    const double p[4] = { -dx, dx, -dy, dy };
-    const double q[4] = { x0, xmax - x0, y0, ymax - y0 };
-    for (int i = 0; i < 4; i++) {
-        if (p[i] == 0) {
-            if (q[i] < 0)
-                return;
-            continue;
-        }
-        double t = q[i] / p[i];
-        if (p[i] < 0) {
-            if (t > t1) return;
-            if (t > t0) t0 = t;
+    v >>= FRACBITS - SUB;
+    return v > INT32_MAX / 2 ? INT32_MAX / 2 : v < INT32_MIN / 2 ? INT32_MIN / 2 : (int32_t)v;
+}
+
+enum { OUT_LEFT = 1, OUT_RIGHT = 2, OUT_TOP = 4, OUT_BOTTOM = 8 };
+
+static int outcode(int32_t x, int32_t y, int32_t xmax, int32_t ymax)
+{
+    return (x < 0 ? OUT_LEFT : x > xmax ? OUT_RIGHT : 0) | (y < 0 ? OUT_TOP : y > ymax ? OUT_BOTTOM : 0);
+}
+
+static void screen_line(int64_t fx0, int64_t fy0, int64_t fx1, int64_t fy1, uint8_t c)
+{
+    int32_t x0 = to_sub(fx0), y0 = to_sub(fy0), x1 = to_sub(fx1), y1 = to_sub(fy1);
+    const int32_t xmax = (gfx_width - 1) << SUB, ymax = (gfx_height - 1) << SUB;
+    int c0 = outcode(x0, y0, xmax, ymax), c1 = outcode(x1, y1, xmax, ymax);
+    for (;;) {
+        if (!(c0 | c1))
+            break;
+        if (c0 & c1)
+            return;
+        int out = c0 ? c0 : c1;
+        int32_t x, y;
+        if (out & OUT_BOTTOM) {
+            y = ymax;
+            x = (int32_t)(x0 + ((int64_t)x1 - x0) * (ymax - y0) / ((int64_t)y1 - y0));
+        } else if (out & OUT_TOP) {
+            y = 0;
+            x = (int32_t)(x0 + ((int64_t)x1 - x0) * (0 - y0) / ((int64_t)y1 - y0));
+        } else if (out & OUT_RIGHT) {
+            x = xmax;
+            y = (int32_t)(y0 + ((int64_t)y1 - y0) * (xmax - x0) / ((int64_t)x1 - x0));
         } else {
-            if (t < t0) return;
-            if (t < t1) t1 = t;
+            x = 0;
+            y = (int32_t)(y0 + ((int64_t)y1 - y0) * (0 - x0) / ((int64_t)x1 - x0));
+        }
+        if (out == c0) {
+            x0 = x;
+            y0 = y;
+            c0 = outcode(x0, y0, xmax, ymax);
+        } else {
+            x1 = x;
+            y1 = y;
+            c1 = outcode(x1, y1, xmax, ymax);
         }
     }
-    int ax = (int)(x0 + t0 * dx + 0.5), ay = (int)(y0 + t0 * dy + 0.5);
-    int bx = (int)(x0 + t1 * dx + 0.5), by = (int)(y0 + t1 * dy + 0.5);
+    int ax = (x0 + (1 << (SUB - 1))) >> SUB, ay = (y0 + (1 << (SUB - 1))) >> SUB;
+    int bx = (x1 + (1 << (SUB - 1))) >> SUB, by = (y1 + (1 << (SUB - 1))) >> SUB;
     int sx = ax < bx ? 1 : -1, sy = ay < by ? 1 : -1;
     int ex = bx > ax ? bx - ax : ax - bx, ey = by > ay ? by - ay : ay - by;
     int err = ex - ey;
@@ -186,10 +219,11 @@ static void screen_line(double x0, double y0, double x1, double y1, uint8_t c)
     }
 }
 
-static double to_sx(double x) { return gfx_width / 2.0 + (x - cx) * scale; }
-static double to_sy(double y) { return gfx_height / 2.0 - (y - cy) * scale; }
+/* A map position on the screen, in 16.16 pixels. */
+static int64_t to_sx(fixed_t x) { return ((int64_t)gfx_width << (FRACBITS - 1)) + ((int64_t)(x - cx) * scale >> FRACBITS); }
+static int64_t to_sy(fixed_t y) { return ((int64_t)gfx_height << (FRACBITS - 1)) - ((int64_t)(y - cy) * scale >> FRACBITS); }
 
-static void map_line(double x0, double y0, double x1, double y1, uint8_t c)
+static void map_line(fixed_t x0, fixed_t y0, fixed_t x1, fixed_t y1, uint8_t c)
 {
     screen_line(to_sx(x0), to_sy(y0), to_sx(x1), to_sy(y1), c);
 }
@@ -260,12 +294,13 @@ static void draw_map(const gfx_color *pal)
     const uint8_t col_blue = (uint8_t)nearest(pal, 70, 110, 245);
     const uint8_t col_player = (uint8_t)nearest(pal, 255, 255, 255);
 
-    double ux = gfx_width / (double)SCREEN_W, uy = gfx_height / (double)SCREEN_H;
+    fixed_t ux = fixed_div(gfx_width * FRACUNIT, SCREEN_W * FRACUNIT);
+    fixed_t uy = fixed_div(gfx_height * FRACUNIT, SCREEN_H * FRACUNIT);
     unit = ux < uy ? ux : uy;
-    if (unit < 1)
-        unit = 1;
-    scale = zoom * unit;
-    brush = (int)unit;
+    if (unit < FRACUNIT)
+        unit = FRACUNIT;
+    scale = fixed_mul(zoom, unit);
+    brush = unit >> FRACBITS;
 
     gfx_clear(0);
 
@@ -299,18 +334,17 @@ static void draw_map(const gfx_color *pal)
             c = col_ceil;
         else
             continue; /* nothing changes there: no line, as in Doom */
-        map_line(ld->v1->x / 65536.0, ld->v1->y / 65536.0, ld->v2->x / 65536.0,
-                 ld->v2->y / 65536.0, c);
+        map_line(ld->v1->x, ld->v1->y, ld->v2->x, ld->v2->y, c);
     }
 
     /* The exit, once the room it is in has been seen. */
     for (const mobj_t *mo = mobjs; mo; mo = mo->next) {
         if (!(mo->flags & MF_EXIT) || !mo->subsector || !sector_seen(mo->subsector->sector))
             continue;
-        double r = mo->radius / 65536.0 * scale;
+        int64_t r = fixed_mul(mo->radius, scale);
         if (r < 3 * unit)
             r = 3 * unit;
-        double x = to_sx(mo->x / 65536.0), y = to_sy(mo->y / 65536.0);
+        int64_t x = to_sx(mo->x), y = to_sy(mo->y);
         screen_line(x - r, y - r, x + r, y - r, col_use);
         screen_line(x + r, y - r, x + r, y + r, col_use);
         screen_line(x + r, y + r, x - r, y + r, col_use);
@@ -320,14 +354,14 @@ static void draw_map(const gfx_color *pal)
     }
 
     /* The player: an arrow the way they face, the same size at any zoom. */
-    static const double arrow[][4] = {
+    static const int arrow[][4] = {
         { -7, 0, 7, 0 }, { 7, 0, 2, 4 }, { 7, 0, 2, -4 }, { -7, 0, -10, 3 }, { -7, 0, -10, -3 },
     };
-    double a = player.mo->angle * (2 * 3.14159265358979 / 4294967296.0);
-    double ca = cos(a) * unit, sa = sin(a) * unit;
-    double px = to_sx(player.mo->x / 65536.0), py = to_sy(player.mo->y / 65536.0);
+    unsigned fine = player.mo->angle >> ANGLETOFINESHIFT;
+    int64_t ca = fixed_mul(finecosine[fine], unit), sa = fixed_mul(finesine[fine], unit);
+    int64_t px = to_sx(player.mo->x), py = to_sy(player.mo->y);
     for (unsigned i = 0; i < sizeof arrow / sizeof *arrow; i++) {
-        const double *l = arrow[i];
+        const int *l = arrow[i];
         screen_line(px + l[0] * ca - l[1] * sa, py - (l[0] * sa + l[1] * ca),
                     px + l[2] * ca - l[3] * sa, py - (l[2] * sa + l[3] * ca), col_player);
     }
@@ -342,7 +376,7 @@ void am_draw(const gfx_color *pal, int level, const char *level_name)
 void am_draw_mini(const gfx_color *pal)
 {
     /* Round the player, at a set zoom; the map's own view is left as it was. */
-    double keep_x = cx, keep_y = cy, keep_zoom = zoom;
+    fixed_t keep_x = cx, keep_y = cy, keep_zoom = zoom;
     centre_on_player();
     zoom = MINI_ZOOM;
     draw_map(pal);

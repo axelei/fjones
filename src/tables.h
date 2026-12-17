@@ -32,6 +32,8 @@ extern fixed_t finetangent[FINEANGLES / 2];
 extern angle_t tantoangle[SLOPERANGE + 1];
 
 void tables_init(void);
+/* What each level (0..255) of a colour becomes with gamma correction `level` (0..4). */
+const uint8_t *tables_gamma(int level);
 
 /* Angle of the vector (x, y), 0 = east, counter-clockwise. */
 angle_t vector_to_angle(fixed_t x, fixed_t y);

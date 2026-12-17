@@ -9,7 +9,6 @@
 
 #include "render.h"
 
-#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -123,7 +122,7 @@ void p_mark_floor(fixed_t x, fixed_t y, int pic)
 
 /* Puts a mark on a side of a line, `along` units from the line's first
    vertex, at height z, if there is wall there. */
-static void mark_side(const line_t *ld, int side, double along, fixed_t z, int pic)
+static void mark_side(const line_t *ld, int side, fixed_t along, fixed_t z, int pic)
 {
     if (ld->special == SPECIAL_ILLUSORY || ld->sidenum[side] < 0)
         return;
@@ -148,7 +147,7 @@ static void mark_side(const line_t *ld, int side, double along, fixed_t z, int p
         back = NULL;
     }
 
-    double length = hypot(ld->dx / 65536.0, ld->dy / 65536.0);
+    fixed_t length = fixed_hypot(ld->dx, ld->dy);
     if (side)
         along = length - along; /* the back side starts at the other end */
     if (along < 0 || along > length)
@@ -159,7 +158,7 @@ static void mark_side(const line_t *ld, int side, double along, fixed_t z, int p
     m->side = sd;
     m->sector = front;
     m->other = back;
-    m->x = (fixed_t)(along * 65536.0);
+    m->x = along;
     m->y = z - front->floorheight;
     m->width = (int16_t)r_sprite(m->sprite)->width;
     m->left = (int16_t)((m->x >> FRACBITS) - m->width / 2);
@@ -172,20 +171,20 @@ static void mark_side(const line_t *ld, int side, double along, fixed_t z, int p
 }
 
 /* How far along the line, in units, the point nearest to (x, y) is. */
-static double nearest_along(const line_t *ld, double x, double y)
+static fixed_t nearest_along(const line_t *ld, fixed_t x, fixed_t y)
 {
-    double ex = ld->dx / 65536.0, ey = ld->dy / 65536.0;
-    double length = hypot(ex, ey);
+    fixed_t length = fixed_hypot(ld->dx, ld->dy);
     if (length <= 0)
         return 0;
-    double a = ((x - ld->v1->x / 65536.0) * ex + (y - ld->v1->y / 65536.0) * ey) / length;
-    return a < 0 ? 0 : a > length ? length : a;
+    int64_t dot = (int64_t)(x - ld->v1->x) * ld->dx + (int64_t)(y - ld->v1->y) * ld->dy;
+    int64_t a = dot / length;
+    return a < 0 ? 0 : a > length ? length : (fixed_t)a;
 }
 
 void p_mark_wall_hit(const line_t *ld, int side, fixed_t x, fixed_t y, fixed_t z)
 {
     if (p_detail_amount != MARKS_OFF)
-        mark_side(ld, side, nearest_along(ld, x / 65536.0, y / 65536.0), z, MARK_HOLE);
+        mark_side(ld, side, nearest_along(ld, x, y), z, MARK_HOLE);
 }
 
 void p_mark_blast(fixed_t x, fixed_t y, fixed_t z, bool big)
@@ -200,19 +199,19 @@ void p_mark_blast(fixed_t x, fixed_t y, fixed_t z, bool big)
 
     /* The walls close by, as high up as the blast. */
     fixed_t at = z + (big ? 24 : 4) * FRACUNIT;
-    double px = x / 65536.0, py = y / 65536.0;
     int left = 3; /* at a corner, not every line around */
     lineiter_t li;
     lineiter_box(&li, x - reach * FRACUNIT, y - reach * FRACUNIT,
                  x + reach * FRACUNIT, y + reach * FRACUNIT);
     for (const line_t *ld; left && (ld = lineiter_next(&li));) {
-        double along = nearest_along(ld, px, py);
-        double length = hypot(ld->dx / 65536.0, ld->dy / 65536.0);
-        if (length < 16)
+        fixed_t along = nearest_along(ld, x, y);
+        fixed_t length = fixed_hypot(ld->dx, ld->dy);
+        if (length < 16 * FRACUNIT)
             continue;
-        double cx = ld->v1->x / 65536.0 + ld->dx / 65536.0 * along / length;
-        double cy = ld->v1->y / 65536.0 + ld->dy / 65536.0 * along / length;
-        if (hypot(px - cx, py - cy) > reach)
+        fixed_t cx = ld->v1->x + (fixed_t)((int64_t)ld->dx * along / length);
+        fixed_t cy = ld->v1->y + (fixed_t)((int64_t)ld->dy * along / length);
+        int64_t rx = x - cx, ry = y - cy, reach_f = (int64_t)reach * FRACUNIT;
+        if (rx * rx + ry * ry > reach_f * reach_f)
             continue;
         mark_side(ld, point_on_line_side(x, y, ld), along, at, pic);
         left--;
@@ -222,24 +221,18 @@ void p_mark_blast(fixed_t x, fixed_t y, fixed_t z, bool big)
 /* The first wall met going from (x, y) by (dx, dy) units at height z: the
    line, how far there (0..1) and how far along the line; NULL if the way is
    clear. */
-static const line_t *first_wall(fixed_t x, fixed_t y, double dx, double dy, fixed_t z,
-                                double *at, double *along)
+static const line_t *first_wall(fixed_t x, fixed_t y, fixed_t dx, fixed_t dy, fixed_t z, fixed_t *along)
 {
-    double x0 = x / 65536.0, y0 = y / 65536.0;
     const line_t *best = NULL;
-    double best_t = 1, best_along = 0;
-    fixed_t x1 = x + (fixed_t)(dx * 65536.0), y1 = y + (fixed_t)(dy * 65536.0);
+    fixed_t best_t = FRACUNIT, best_along = 0;
+    fixed_t x1 = x + dx, y1 = y + dy;
     lineiter_t li;
     lineiter_box(&li, x < x1 ? x : x1, y < y1 ? y : y1, x < x1 ? x1 : x, y < y1 ? y1 : y);
     for (const line_t *ld; (ld = lineiter_next(&li));) {
-        double ex = ld->dx / 65536.0, ey = ld->dy / 65536.0;
-        double den = dx * ey - dy * ex;
-        if (fabs(den) < 1e-6)
+        fixed_t t, u; /* along the way, and along the line */
+        if (!fixed_ray_line(dx, dy, ld->v1->x - x, ld->v1->y - y, ld->dx, ld->dy, &t, &u))
             continue;
-        double ax = ld->v1->x / 65536.0 - x0, ay = ld->v1->y / 65536.0 - y0;
-        double t = (ax * ey - ay * ex) / den; /* along the way */
-        double u = (ax * dy - ay * dx) / den; /* along the line */
-        if (t < 0 || t >= best_t || u < 0 || u > 1)
+        if (t < 0 || t >= best_t || u < 0 || u > FRACUNIT)
             continue;
         if (ld->backsector) {
             opening_t o = line_opening(ld);
@@ -248,10 +241,8 @@ static const line_t *first_wall(fixed_t x, fixed_t y, double dx, double dy, fixe
         }
         best = ld;
         best_t = t;
-        best_along = u * hypot(ex, ey);
+        best_along = fixed_mul(u, fixed_hypot(ld->dx, ld->dy));
     }
-    if (at)
-        *at = best_t;
     if (along)
         *along = best_along;
     return best;
@@ -280,7 +271,7 @@ bool p_in_pool(fixed_t x, fixed_t y, fixed_t z)
 
 bool p_wall_between(fixed_t x, fixed_t y, fixed_t x2, fixed_t y2, fixed_t z)
 {
-    return first_wall(x, y, (x2 - x) / 65536.0, (y2 - y) / 65536.0, z, NULL, NULL) != NULL;
+    return first_wall(x, y, x2 - x, y2 - y, z, NULL) != NULL;
 }
 
 void p_mark_blood(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
@@ -295,11 +286,11 @@ void p_mark_blood(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
 
     /* The nearest wall the blood reaches, carrying on the way the shot was
        going and dropping a little. */
-    double dx = finecosine[angle >> ANGLETOFINESHIFT] / 65536.0 * BLOOD_REACH;
-    double dy = finesine[angle >> ANGLETOFINESHIFT] / 65536.0 * BLOOD_REACH;
+    fixed_t dx = finecosine[angle >> ANGLETOFINESHIFT] * BLOOD_REACH;
+    fixed_t dy = finesine[angle >> ANGLETOFINESHIFT] * BLOOD_REACH;
     fixed_t at = z - dice(16) * FRACUNIT;
-    double along;
-    const line_t *best = first_wall(x, y, dx, dy, at, NULL, &along);
+    fixed_t along;
+    const line_t *best = first_wall(x, y, dx, dy, at, &along);
     if (best)
         mark_side(best, point_on_line_side(x, y, best), along, at, pic);
 }

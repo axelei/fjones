@@ -62,13 +62,21 @@ static bool opl3;
 static opl_write_fn opl_write;
 static midi_chan chans[16];
 static uint32_t voice_clock;
+#ifdef FJ_BAKED_TABLES
+/* The 386 build has them computed when it is built (tools/build_tables.py, where the
+   boost is too): its coprocessor is emulated, and pow() and log10() are slow. */
+#define FJ_BAKE_OPL
+#include "tables_baked.h"
+#else
 static uint16_t fnum_table[384]; /* one octave from C4, block 4, in 1/32 semitones */
 static uint8_t atten_table[128]; /* volume 0-127 -> OPL attenuation steps */
+#endif
 
 static const uint8_t op_offset[9] = { 0x00, 0x01, 0x02, 0x08, 0x09, 0x0A, 0x10, 0x11, 0x12 };
 
 static void build_opl_tables(void)
 {
+#ifndef FJ_BAKED_TABLES
     for (int k = 0; k < 384; k++) {
         double f = 261.6255653 * pow(2.0, k / 384.0);
         fnum_table[k] = (uint16_t)(f * 65536.0 / 49716.0 + 0.5); /* 2^(20-4) */
@@ -82,6 +90,7 @@ static void build_opl_tables(void)
         int steps = db > 0 ? (int)(db / 0.75 + 0.5) : 0;
         atten_table[v] = (uint8_t)(steps > 63 ? 63 : steps);
     }
+#endif
 }
 
 static void opl_set_level(const opl_voice *ov)

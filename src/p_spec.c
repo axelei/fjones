@@ -6,7 +6,6 @@
 #include "zone.h"
 #include "sound.h"
 
-#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -151,8 +150,8 @@ static bool crosses_line(const line_t *ld, fixed_t x1, fixed_t y1, fixed_t x2, f
     if (!den)
         return false;
     int64_t qx = (int64_t)ld->v1->x - x1, qy = (int64_t)ld->v1->y - y1;
-    double u = (double)(qx * dy - qy * dx) / (double)den;
-    return u >= 0 && u <= 1;
+    int64_t num = qx * dy - qy * dx; /* u = num / den, from 0 to 1 along the line */
+    return den > 0 ? num >= 0 && num <= den : num <= 0 && num >= den;
 }
 
 /* Is something solid and alive standing where `mo` would arrive? */
@@ -258,20 +257,21 @@ bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
             if (!to)
                 continue;
             /* The same spot along the other line, turned as the lines are. */
-            double len2 = (double)ld->dx * ld->dx + (double)ld->dy * ld->dy;
-            double u = len2 > 0 ? ((double)(mo->x - ld->v1->x) * ld->dx + (double)(mo->y - ld->v1->y) * ld->dy) / len2
-                                : 0.5;
-            u = u < 0 ? 0 : u > 1 ? 1 : u;
+            int64_t len2 = (int64_t)ld->dx * ld->dx + (int64_t)ld->dy * ld->dy;
+            fixed_t u = len2 > 0 ? fixed_ratio((int64_t)(mo->x - ld->v1->x) * ld->dx +
+                                               (int64_t)(mo->y - ld->v1->y) * ld->dy, len2)
+                                 : FRACUNIT / 2;
+            u = u < 0 ? 0 : u > FRACUNIT ? FRACUNIT : u;
             bool reversed = ld->action & TEL_REVERSED;
             if (!reversed)
-                u = 1 - u;
+                u = FRACUNIT - u;
             turn = vector_to_angle(to->dx, to->dy) - vector_to_angle(ld->dx, ld->dy) + (reversed ? 0 : ANG180);
             angle = mo->angle + turn;
             /* just off the line, on the side one comes out of */
             angle_t out = vector_to_angle(to->dx, to->dy) + (reversed ? ANG90 : 0u - ANG90);
             fixed_t off = mo->radius + FRACUNIT;
-            x = to->v1->x + (fixed_t)(to->dx * u) + fixed_mul(off, finecosine[out >> ANGLETOFINESHIFT]);
-            y = to->v1->y + (fixed_t)(to->dy * u) + fixed_mul(off, finesine[out >> ANGLETOFINESHIFT]);
+            x = to->v1->x + fixed_mul(to->dx, u) + fixed_mul(off, finecosine[out >> ANGLETOFINESHIFT]);
+            y = to->v1->y + fixed_mul(to->dy, u) + fixed_mul(off, finesine[out >> ANGLETOFINESHIFT]);
             silent = true;
         } else {
             dest = pad_of(ld->tag);
@@ -1087,21 +1087,16 @@ static bool usable(const sector_t *sec)
 }
 
 /* Is there a solid wall or closed door between the two points? */
-static bool sight_blocked(double x1, double y1, double x2, double y2)
+static bool sight_blocked(fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2)
 {
-    double dx = x2 - x1, dy = y2 - y1;
+    fixed_t dx = x2 - x1, dy = y2 - y1;
     lineiter_t li;
-    lineiter_segment(&li, (fixed_t)(x1 * 65536.0), (fixed_t)(y1 * 65536.0),
-                     (fixed_t)(x2 * 65536.0), (fixed_t)(y2 * 65536.0));
+    lineiter_segment(&li, x1, y1, x2, y2);
     for (const line_t *ld; (ld = lineiter_next(&li));) {
-        double ex = ld->dx / 65536.0, ey = ld->dy / 65536.0;
-        double den = dx * ey - dy * ex;
-        if (den == 0)
+        fixed_t t, u;
+        if (!fixed_ray_line(dx, dy, ld->v1->x - x1, ld->v1->y - y1, ld->dx, ld->dy, &t, &u))
             continue;
-        double qx = ld->v1->x / 65536.0 - x1, qy = ld->v1->y / 65536.0 - y1;
-        double t = (qx * ey - qy * ex) / den;
-        double u = (qx * dy - qy * dx) / den;
-        if (t > 0 && t < 1 && u >= 0 && u <= 1 &&
+        if (t > 0 && t < FRACUNIT && u >= 0 && u <= FRACUNIT &&
             (!ld->backsector || ld->special == SPECIAL_ILLUSORY || line_opening(ld).range <= 0))
             return true;
     }
@@ -1116,29 +1111,28 @@ static void damage_wall(sector_t *sec, int damage);
    the damage at the centre, in map units (64 for a barrel). */
 void p_blast_walls(fixed_t x, fixed_t y, int damage)
 {
-    double bx = x / 65536.0, by = y / 65536.0, reach = damage / 2.0;
+    fixed_t bx = x, by = y, reach = damage * (FRACUNIT / 2);
     for (int i = 0; i < numsectors; i++) {
         sector_t *sec = &sectors[i];
         if (!(sec->flags & SF_BREAKABLE) || sec->ceilingheight >= sec->altheight)
             continue;
         bool hit = false;
-        double best = reach;
+        fixed_t best = reach;
         for (int k = 0; k < sec->linecount; k++) {
             const line_t *ld = sec->lines[k];
-            double ax = ld->v1->x / 65536.0, ay = ld->v1->y / 65536.0;
-            double ex = ld->dx / 65536.0, ey = ld->dy / 65536.0;
-            double len2 = ex * ex + ey * ey;
-            double t = len2 > 0 ? ((bx - ax) * ex + (by - ay) * ey) / len2 : 0;
-            t = t < 0 ? 0 : t > 1 ? 1 : t;
-            double cx = ax + t * ex, cy = ay + t * ey; /* nearest point of the wall */
-            double dx = bx - cx, dy = by - cy, dist = sqrt(dx * dx + dy * dy);
+            int64_t len2 = (int64_t)ld->dx * ld->dx + (int64_t)ld->dy * ld->dy;
+            fixed_t t = len2 > 0 ? fixed_ratio((int64_t)(bx - ld->v1->x) * ld->dx +
+                                               (int64_t)(by - ld->v1->y) * ld->dy, len2) : 0;
+            t = t < 0 ? 0 : t > FRACUNIT ? FRACUNIT : t;
+            fixed_t cx = ld->v1->x + fixed_mul(ld->dx, t), cy = ld->v1->y + fixed_mul(ld->dy, t); /* nearest point of the wall */
+            fixed_t dx = bx - cx, dy = by - cy, dist = fixed_hypot(dx, dy);
             if (dist >= best)
                 continue;
             /* Looked at from just in front of the wall, so the wall itself
                is not what blocks the view. */
-            if (dist > 2) {
-                cx += dx / dist * 2;
-                cy += dy / dist * 2;
+            if (dist > 2 * FRACUNIT) {
+                cx += (fixed_t)((int64_t)dx * 2 * FRACUNIT / dist);
+                cy += (fixed_t)((int64_t)dy * 2 * FRACUNIT / dist);
             }
             if (!sight_blocked(bx, by, cx, cy)) {
                 hit = true;
@@ -1146,7 +1140,7 @@ void p_blast_walls(fixed_t x, fixed_t y, int damage)
             }
         }
         if (hit)
-            damage_wall(sec, damage - (int)best);
+            damage_wall(sec, damage - (int)(best >> FRACBITS));
     }
 }
 
@@ -1154,20 +1148,19 @@ void p_blast_walls(fixed_t x, fixed_t y, int damage)
    breakable wall within `reach` map units of the point comes down. */
 void p_hit_wall(fixed_t x, fixed_t y, int reach, int damage)
 {
-    double px = x / 65536.0, py = y / 65536.0;
+    const int64_t reach2 = (int64_t)reach * FRACUNIT * ((int64_t)reach * FRACUNIT);
     for (int i = 0; i < numsectors; i++) {
         sector_t *sec = &sectors[i];
         if (!(sec->flags & SF_BREAKABLE) || sec->ceilingheight >= sec->altheight)
             continue;
         for (int k = 0; k < sec->linecount; k++) {
             const line_t *ld = sec->lines[k];
-            double ax = ld->v1->x / 65536.0, ay = ld->v1->y / 65536.0;
-            double ex = ld->dx / 65536.0, ey = ld->dy / 65536.0;
-            double len2 = ex * ex + ey * ey;
-            double t = len2 > 0 ? ((px - ax) * ex + (py - ay) * ey) / len2 : 0;
-            t = t < 0 ? 0 : t > 1 ? 1 : t;
-            double dx = px - (ax + t * ex), dy = py - (ay + t * ey);
-            if (dx * dx + dy * dy <= (double)reach * reach) {
+            int64_t len2 = (int64_t)ld->dx * ld->dx + (int64_t)ld->dy * ld->dy;
+            fixed_t t = len2 > 0 ? fixed_ratio((int64_t)(x - ld->v1->x) * ld->dx +
+                                               (int64_t)(y - ld->v1->y) * ld->dy, len2) : 0;
+            t = t < 0 ? 0 : t > FRACUNIT ? FRACUNIT : t;
+            int64_t dx = x - (ld->v1->x + fixed_mul(ld->dx, t)), dy = y - (ld->v1->y + fixed_mul(ld->dy, t));
+            if (dx * dx + dy * dy <= reach2) {
                 damage_wall(sec, damage);
                 break;
             }
@@ -1207,21 +1200,21 @@ static void damage_wall(sector_t *sec, int damage)
 }
 
 /* Uses the nearest usable thing in front of the player, if any. */
-static bool use_things(double px, double py, double cosa, double sina)
+static bool use_things(fixed_t px, fixed_t py, fixed_t cosa, fixed_t sina)
 {
     const mobj_t *best = NULL;
-    double best_along = 0;
+    fixed_t best_along = 0;
     thingiter_t ti;
-    thingiter_box(&ti, (fixed_t)((px - USERANGE) * 65536.0), (fixed_t)((py - USERANGE) * 65536.0),
-                  (fixed_t)((px + USERANGE) * 65536.0), (fixed_t)((py + USERANGE) * 65536.0));
+    thingiter_box(&ti, px - USERANGE * FRACUNIT, py - USERANGE * FRACUNIT,
+                  px + USERANGE * FRACUNIT, py + USERANGE * FRACUNIT);
     for (const mobj_t *t; (t = thingiter_next(&ti));) {
         if (!(t->flags & MF_EXIT))
             continue;
-        double dx = t->x / 65536.0 - px, dy = t->y / 65536.0 - py;
-        double radius = t->radius / 65536.0;
-        double along = dx * cosa + dy * sina;
-        double across = -dx * sina + dy * cosa;
-        if (along <= 0 || along > USERANGE + radius || across > radius || across < -radius)
+        fixed_t dx = t->x - px, dy = t->y - py;
+        fixed_t radius = t->radius;
+        fixed_t along = fixed_mul(dx, cosa) + fixed_mul(dy, sina);
+        fixed_t across = -fixed_mul(dx, sina) + fixed_mul(dy, cosa);
+        if (along <= 0 || along > USERANGE * FRACUNIT + radius || across > radius || across < -radius)
             continue;
         if ((!best || along < best_along) && !sight_blocked(px, py, px + dx, py + dy)) {
             best = t;
@@ -1240,33 +1233,28 @@ void p_use_lines(player_t *pl)
 {
     const mobj_t *mo = pl->mo;
     unsigned fine = mo->angle >> ANGLETOFINESHIFT;
-    double px = mo->x / 65536.0, py = mo->y / 65536.0;
-    double cosa = finecosine[fine] / 65536.0, sina = finesine[fine] / 65536.0;
+    fixed_t px = mo->x, py = mo->y;
+    fixed_t cosa = finecosine[fine], sina = finesine[fine];
     if (use_things(px, py, cosa, sina))
         return;
-    double dx = USERANGE * cosa;
-    double dy = USERANGE * sina;
+    fixed_t dx = USERANGE * cosa;
+    fixed_t dy = USERANGE * sina;
 
     /* Walk the lines crossed by the use ray, nearest first. An open door
        or lowered lift on the way is only used if there is no switch past it:
        some switches sit just inside a doorway. */
-    double last = 0;
+    fixed_t last = 0;
     sector_t *passed = NULL;
     for (;;) {
         line_t *best = NULL;
-        double best_t = 2;
+        fixed_t best_t = 2 * FRACUNIT;
         lineiter_t li;
-        lineiter_segment(&li, (fixed_t)(px * 65536.0), (fixed_t)(py * 65536.0),
-                         (fixed_t)((px + dx) * 65536.0), (fixed_t)((py + dy) * 65536.0));
+        lineiter_segment(&li, px, py, px + dx, py + dy);
         for (line_t *ld; (ld = lineiter_next(&li));) {
-            double ex = ld->dx / 65536.0, ey = ld->dy / 65536.0;
-            double den = dx * ey - dy * ex;
-            if (den == 0)
+            fixed_t t, u;
+            if (!fixed_ray_line(dx, dy, ld->v1->x - px, ld->v1->y - py, ld->dx, ld->dy, &t, &u))
                 continue;
-            double qx = ld->v1->x / 65536.0 - px, qy = ld->v1->y / 65536.0 - py;
-            double t = (qx * ey - qy * ex) / den;
-            double u = (qx * dy - qy * dx) / den;
-            if (t > last && t <= 1 && u >= 0 && u <= 1 && t < best_t) {
+            if (t > last && t <= FRACUNIT && u >= 0 && u <= FRACUNIT && t < best_t) {
                 best_t = t;
                 best = ld;
             }

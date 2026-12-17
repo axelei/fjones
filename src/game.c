@@ -1720,6 +1720,22 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
                              (unsigned)(player.mo->angle >> 24), (int)(subsectors[i].sector - sectors));
             }
         }
+        if (getenv("FJ_SHOTS")) { /* and the map with every line known (to compare its drawing) */
+            for (int k = 0; k < numlines; k++)
+                lines[k].flags |= ML_MAPPED;
+            am_open();
+            am_draw(game_palette, n, "test");
+            char shot[320];
+            snprintf(shot, sizeof shot, "%s/%02dmap.ppm", getenv("FJ_SHOTS"), n);
+            FILE *f = fopen(shot, "wb");
+            if (f) {
+                fprintf(f, "P6 %d %d 255\n", gfx_width, gfx_height);
+                for (int k = 0; k < gfx_width * gfx_height; k++)
+                    fwrite(&game_palette[gfx_framebuffer[k]], 1, 3, f);
+                fclose(f);
+            }
+            am_close();
+        }
         test_log(path, "level %02d:   drew %d frames, overflows (planes/segs/sprites) %d/%d/%d, at most %d planes and %d segs in a frame\n", n,
                  frames, r_overflow_planes - planes, r_overflow_segs - segs_over,
                  r_overflow_sprites - sprites, r_peak_planes, r_peak_segs);
@@ -2309,15 +2325,7 @@ static void layout(void)
    which lifts the dark and middle tones and leaves black and white. */
 static const uint8_t *gamma_table(void)
 {
-    static const float gammas[GAMMA_MAX + 1] = { 1.0f, 1.15f, 1.3f, 1.5f, 1.75f };
-    static uint8_t table[256];
-    static int made = -1;
-    if (made != settings.gamma) {
-        made = settings.gamma;
-        for (int i = 0; i < 256; i++)
-            table[i] = (uint8_t)(pow(i / 255.0, 1.0 / gammas[made]) * 255.0 + 0.5);
-    }
-    return table;
+    return tables_gamma(settings.gamma);
 }
 
 /* A second screen (the 3DS's lower one) shows the status bar and a small map

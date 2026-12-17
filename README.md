@@ -1856,9 +1856,12 @@ There for the fun of it, **on a best effort basis: no guarantees** that it
 works, keeps working or gets fixed. It runs on a 386SX or DX, with or without
 a maths coprocessor (without one, DJGPP's emulator does that work), still
 needs 8 MB, and is **atrociously slow**. On a 386SX at 25 MHz it takes about a
-minute and a half to reach the title screen. The sine and tangent tables are
-computed when it is built, and there is no star transition between screens,
-as both would take minutes on the emulator. It has been tried briefly in 86Box
+minute and a half to reach the title screen. The sine, tangent, gamma and
+FM-synthesiser tables are computed when it is built, and there is no star
+transition between screens, as they would take minutes on the emulator. The
+rest of the floating point is gone too: the map, the bullet and blood marks and
+the "use" and line tests work in 16.16 fixed point and 64-bit integers on every
+platform, as Doom did (`fixed.h`), so no frame of the map waits for the emulator. It has been tried briefly in 86Box
 (DOSBox-X can't stand in for a machine without a coprocessor: with
 `fpu=false` it shows a black screen). The releases include it, as
 `fjones-<ver>-dos-386.zip`, with the same warning in its `README.TXT`.

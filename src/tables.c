@@ -2,6 +2,9 @@
 
 #ifdef FJ_BAKED_TABLES
 /* Computed when the game is built (tools/build_tables.py). */
+#include <stdint.h>
+#define FJ_BAKE_TRIG
+#define FJ_BAKE_GAMMA
 #include "tables_baked.h"
 
 fixed_t *const finecosine = &finesine[FINEANGLES / 4];
@@ -30,6 +33,25 @@ void tables_init(void)
         tantoangle[i] = (angle_t)(atan((double)i / SLOPERANGE) / (2 * pi) * 4294967296.0);
 }
 #endif
+
+const uint8_t *tables_gamma(int level)
+{
+#ifdef FJ_BAKED_TABLES
+    return gamma_baked + 256 * (level < 0 ? 0 : level > 4 ? 4 : level);
+#else
+    static const float gammas[5] = { 1.0f, 1.15f, 1.3f, 1.5f, 1.75f };
+    static uint8_t table[256];
+    static int made = -1;
+    if (level < 0 || level > 4)
+        level = 0;
+    if (made != level) {
+        made = level;
+        for (int i = 0; i < 256; i++) /* gamma 1.0 leaves every level as it is: no pow() for the default */
+            table[i] = level ? (uint8_t)(pow(i / 255.0, 1.0 / gammas[level]) * 255.0 + 0.5) : (uint8_t)i;
+    }
+    return table;
+#endif
+}
 
 /* num / den scaled to 0..SLOPERANGE, for num <= den. */
 static unsigned slope_div(unsigned num, unsigned den)
