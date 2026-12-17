@@ -106,14 +106,15 @@ void am_update(const bool *pressed, const bool *down)
         zoom = fit_zoom();
     }
     fixed_t step = fixed_div(PAN_SPEED, zoom) * (down[KEY_LSHIFT] || down[KEY_RSHIFT] ? 2 : 1);
-    if (down[KEY_LEFT])  cx -= step;
-    if (down[KEY_RIGHT]) cx += step;
-    if (down[KEY_UP])    cy += step;
-    if (down[KEY_DOWN])  cy -= step;
-    if (down[KEY_W] || down[KEY_D] || down[KEY_EQUALS] || down[KEY_RBRACKET] ||
+    /* WASD moves the map; the arrows zoom (up and right in, down and left out). */
+    if (down[KEY_A]) cx -= step;
+    if (down[KEY_D]) cx += step;
+    if (down[KEY_W]) cy += step;
+    if (down[KEY_S]) cy -= step;
+    if (down[KEY_UP] || down[KEY_RIGHT] || down[KEY_EQUALS] || down[KEY_RBRACKET] ||
         down[KEY_KP_PLUS] || down[KEY_PGUP])
         zoom = fixed_mul(zoom, ZOOM_STEP);
-    if (down[KEY_S] || down[KEY_A] || down[KEY_MINUS] || down[KEY_SLASH] ||
+    if (down[KEY_DOWN] || down[KEY_LEFT] || down[KEY_MINUS] || down[KEY_SLASH] ||
         down[KEY_KP_MINUS] || down[KEY_PGDN])
         zoom = fixed_div(zoom, ZOOM_STEP);
     clamp_view();
