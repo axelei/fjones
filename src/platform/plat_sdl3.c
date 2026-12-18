@@ -1001,15 +1001,21 @@ bool plat_gpu_has_filtering(void)
     return plat_gpu_has_options();
 }
 
+#ifdef _WIN32
+int dinput_win_ok(unsigned ms); /* dinput_win.c: windows.h stays out of this file */
+#endif
+
 bool plat_init(const char *title)
 {
     /* Fingers are the on-screen pad's, not a mouse. */
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 #ifdef _WIN32
-    /* DirectInput asks every HID device for its name; one that never answers (seen with a headset's
-       runtime and stale USB entries) hangs the window at startup. Pads still work through XInput and
-       raw input. */
-    SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
+    /* DirectInput asks every HID device for its name; one that never answers hangs the window at
+       startup. If it doesn't answer in 3 seconds, pads go through XInput and raw input only. */
+    if (!dinput_win_ok(3000)) {
+        SDL_Log("DirectInput didn't answer: pads without XInput or HID support won't be seen");
+        SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
+    }
 #endif
 #ifdef __ANDROID__
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");

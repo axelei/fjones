@@ -233,7 +233,7 @@ else()
     if(WIN32)
         target_link_libraries(fjones PRIVATE winmm psapi)
         # A message box and a log file if the game crashes.
-        target_sources(fjones PRIVATE src/platform/crash_win.c src/platform/mem_win.c)
+        target_sources(fjones PRIVATE src/platform/crash_win.c src/platform/mem_win.c src/platform/dinput_win.c)
         target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
         # The program icon (the hero's face), built by tools/build_icon.py.
         enable_language(RC)
