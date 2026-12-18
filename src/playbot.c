@@ -1498,6 +1498,8 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
     nav_flood(player.mo->x / 65536.0, player.mo->y / 65536.0, 0xffffffffu, false);
     if (getenv("FJ_BOT_PGMEND"))
         nav_dump_pgm(getenv("FJ_BOT_PGMEND"));
+    if (getenv("FJ_BOT_FRONTIER"))
+        nav_frontier(path);
     if (getenv("FJ_BOT_DUMPEND")) {
         uint8_t *t = malloc((size_t)numsectors);
         nav_touched(t, numsectors);
@@ -1615,12 +1617,16 @@ static void static_coverage(const char *path, int n)
             bot_log(path, "K level=%d exit not reachable even with a 16 unit box\n", n);
         } else {
             double cx[200], cy[200];
-            int k = nav_choke_points(cell, found + 1, cx, cy, 200);
-            bot_log(path, "K level=%d the exit is reachable with a box %d wider than the real one; %d cells on the way don't fit one unit more\n", n, found, k);
+            int k = nav_choke_points(cell, 0, cx, cy, 200);
+            bot_log(path, "K level=%d the exit is reachable with a box %d wider than the real one; %d cells on the way don't fit the real box\n", n, found, k);
             for (int i = 0; i < k && i < 12; i++)
                 bot_log(path, "K   %d,%d\n", (int)cx[i], (int)cy[i]);
         }
         nav_set_margin(0);
+        if (getenv("FJ_BOT_FRONTIER")) {
+            nav_flood(sx, sy, 0xffffffffu, true);
+            nav_frontier(path);
+        }
     }
     if (getenv("FJ_BOT_SEG")) { /* "x0,y0,x1,y1": what lines cross it */
         double a0, b0, a1, b1;

@@ -912,3 +912,53 @@ int nav_choke_points(int cell, int real_margin, double *xs, double *ys, int max)
     margin = saved;
     return n;
 }
+
+/* For debugging: where the flood from the last nav_flood() stops. Sectors next to the reached
+   cells that were not reached, how many cells, and what is in the way (a gate, a step, head room). */
+void nav_frontier(const char *path)
+{
+    FILE *f = fopen(path, "a");
+    if (!f)
+        return;
+    int *count = calloc((size_t)numsectors, sizeof *count);
+    int *why[3];
+    for (int k = 0; k < 3; k++)
+        why[k] = calloc((size_t)numsectors, sizeof **why);
+    for (int y = 0; y < gh; y++)
+        for (int x = 0; x < gw; x++) {
+            int i = cell_of(x, y);
+            if (st[i] != 1 || stamp[i] != gen)
+                continue;
+            static const int dx[4] = { 1, -1, 0, 0 }, dy[4] = { 0, 0, 1, -1 };
+            for (int d = 0; d < 4; d++) {
+                int nx = x + dx[d], ny = y + dy[d];
+                if (nx < 0 || ny < 0 || nx >= gw || ny >= gh)
+                    continue;
+                int n = cell_of(nx, ny);
+                ensure(n);
+                if (st[n] != 1 || stamp[n] == gen)
+                    continue;
+                int s = csc[n];
+                count[s]++;
+                if (sgate[s])
+                    why[0][s]++;
+                else {
+                    int lo, hi, top;
+                    vert(n, &lo, &hi, &top);
+                    if (top - lo < 56) why[1][s]++;   /* head room */
+                    else why[2][s]++;                  /* a step or a drop */
+                }
+            }
+        }
+    for (int s = 0; s < numsectors; s++)
+        if (count[s]) {
+            const sector_t *sec = &sectors[s];
+            fprintf(f, "F sector %d cells %d gate %d headroom %d step %d type %d lock %d flags %x dyn %d floor %d ceil %d alt %d\n", s, count[s],
+                    why[0][s], why[1][s], why[2][s], sec->type, sec->lock, sec->flags, sdyn[s], sec->floorheight >> 16, sec->ceilingheight >> 16,
+                    sec->altheight >> 16);
+        }
+    for (int k = 0; k < 3; k++)
+        free(why[k]);
+    free(count);
+    fclose(f);
+}
