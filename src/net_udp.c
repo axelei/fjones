@@ -32,7 +32,21 @@ typedef struct {
     net_transport_t tr;
     sock_t s;
     unsigned port;
+    bool local_only;
 } udp_t;
+
+static bool udp_broadcast(net_transport_t *t, const void *data, int len)
+{
+    udp_t *u = (udp_t *)t;
+    int on = 1;
+    setsockopt(u->s, SOL_SOCKET, SO_BROADCAST, (const char *)&on, sizeof on);
+    struct sockaddr_in sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sin_family = AF_INET;
+    sa.sin_addr.s_addr = htonl(u->local_only ? INADDR_LOOPBACK : INADDR_BROADCAST); /* (a test asks the machine itself) */
+    sa.sin_port = htons(27960);
+    return sendto(u->s, (const char *)data, len, 0, (struct sockaddr *)&sa, sizeof sa) == len;
+}
 
 static bool udp_send(net_transport_t *t, const net_addr_t *to, const void *data, int len)
 {
@@ -47,7 +61,68 @@ static bool udp_send(net_transport_t *t, const net_addr_t *to, const void *data,
     return sendto(u->s, (const char *)data, len, 0, (struct sockaddr *)&sa, sizeof sa) == len;
 }
 
+/* For tests on real sockets: FJ_NET_LOSS=percent drops that share of what arrives, FJ_NET_DELAY=ms (plus up to a
+   quarter of it, at random) holds it back, so a pair of programs on one machine see a bad line. */
+#define HELD_MAX 128
+typedef struct {
+    uint32_t due;
+    net_addr_t from;
+    int len;
+    uint8_t data[1400];
+} held_t;
+static held_t *held;
+static int num_held, impair_loss = -1, impair_delay;
+static uint32_t impair_rng = 12345;
+
+static unsigned impair_rand(void)
+{
+    impair_rng = impair_rng * 1664525u + 1013904223u;
+    return impair_rng >> 8;
+}
+
+static int udp_recv_raw(net_transport_t *t, net_addr_t *from, void *buf, int size);
+
 static int udp_recv(net_transport_t *t, net_addr_t *from, void *buf, int size)
+{
+    if (impair_loss < 0) {
+        const char *l = getenv("FJ_NET_LOSS"), *d = getenv("FJ_NET_DELAY");
+        impair_loss = l ? atoi(l) : 0;
+        impair_delay = d ? atoi(d) : 0;
+        impair_rng += (uint32_t)(size_t)t;
+    }
+    if (!impair_loss && !impair_delay)
+        return udp_recv_raw(t, from, buf, size);
+    uint32_t now = net_now();
+    for (;;) { /* take in what has come */
+        uint8_t tmp[1400];
+        net_addr_t f;
+        int n = udp_recv_raw(t, &f, tmp, sizeof tmp);
+        if (n <= 0)
+            break;
+        if ((int)(impair_rand() % 100) < impair_loss)
+            continue;
+        if (!held)
+            held = calloc(HELD_MAX, sizeof *held);
+        if (!held || num_held == HELD_MAX)
+            continue;
+        held_t *h = &held[num_held++];
+        h->due = now + (uint32_t)(impair_delay ? impair_delay + (int)(impair_rand() % (unsigned)(impair_delay / 4 + 1)) : 0);
+        h->from = f;
+        h->len = n;
+        memcpy(h->data, tmp, (size_t)n);
+    }
+    for (int i = 0; i < num_held; i++) /* the oldest that is due (they may pass each other: a jittery line) */
+        if ((int32_t)(now - held[i].due) >= 0) {
+            int n = held[i].len < size ? held[i].len : size;
+            *from = held[i].from;
+            memcpy(buf, held[i].data, (size_t)n);
+            held[i] = held[--num_held];
+            return n;
+        }
+    return 0;
+}
+
+static int udp_recv_raw(net_transport_t *t, net_addr_t *from, void *buf, int size)
 {
     udp_t *u = (udp_t *)t;
     struct sockaddr_in sa;
@@ -104,6 +179,7 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
         return NULL;
     }
     u->s = s;
+    u->local_only = local_only;
     if (port == 0) {
 #ifdef _WIN32
         int sl = sizeof sa;
@@ -120,6 +196,7 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
     u->tr.max_peers = 32;
     u->tr.send = udp_send;
     u->tr.recv = udp_recv;
+    u->tr.broadcast = udp_broadcast;
     u->tr.priv = u;
     return &u->tr;
 }

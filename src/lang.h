@@ -60,6 +60,9 @@
     X(TXT_SCORE_KILLS, "score.kills", "") \
     X(TXT_SCORE_SCORE, "score.score", "") \
     X(TXT_OPT_NET_COLOR, "options.net_color", "") \
+    X(TXT_NET_FAILED, "menu.net_failed", "") \
+    X(TXT_OPT_NET_FIND, "options.net_find", "") \
+    X(TXT_NET_SEARCHING, "menu.net_searching", "") \
     X(TXT_MATCH_WINNER,       "match.winner",             "s")    \
     X(TXT_PICKUP_SHOTGUN,     "pickup.shotgun",           "")    \
     X(TXT_PICKUP_REDCARD,     "pickup.redcard",           "")    \

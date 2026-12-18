@@ -33,6 +33,8 @@ typedef struct {
     uint32_t frame_seq;
     uint32_t last_packet;     /* when we sent last */
     uint32_t instance;        /* the level they have been told of */
+    struct { int slot; char text[NET_SAY_LEN + 1]; } says[8]; /* chat lines waiting for room */
+    int num_says;
     unsigned roster_dirty;    /* players whose names they have not been told */
     frame_t ring[NET_FRAMES];
     fent_t *cur;              /* what is near them */
@@ -249,6 +251,12 @@ static void send_reliable(client_t *c)
         c->state = CS_LOADING;
         c->roster_dirty = ~0u;
     }
+    while (c->num_says > 0 && netchan_reliable_space(&c->chan) >= (int)strlen(c->says[0].text) + 4) {
+        msg_write_u8(m, SVC_PRINT);
+        msg_write_u8(m, (unsigned)c->says[0].slot);
+        msg_write_string(m, c->says[0].text);
+        memmove(c->says, c->says + 1, (size_t)(--c->num_says) * sizeof c->says[0]);
+    }
     for (int i = 0; i < MAXPLAYERS && c->roster_dirty; i++) {
         if (!(c->roster_dirty & (1u << i)))
             continue;
@@ -264,6 +272,35 @@ static void roster_changed(int slot)
     for (int i = 0; i < MAXPLAYERS; i++)
         if (sv->clients[i].state != CS_FREE)
             sv->clients[i].roster_dirty |= 1u << slot;
+}
+
+void (*sv_say_hook)(int slot, const char *text);
+
+void sv_say(int slot, const char *text)
+{
+    char clean[NET_SAY_LEN + 1];
+    size_t n = 0;
+    for (; *text && n < NET_SAY_LEN; text++) /* capitals and what can be typed: the small font has no more */
+        if ((unsigned char)*text >= ' ' && (unsigned char)*text < 127)
+            clean[n++] = *text >= 'a' && *text <= 'z' ? (char)(*text - 32) : *text;
+    clean[n] = '\0';
+    if (!n)
+        return;
+    if (sv)
+        for (int i = 0; i < MAXPLAYERS; i++) {
+            client_t *c = &sv->clients[i];
+            if (c->state == CS_FREE)
+                continue;
+            if (c->num_says == 8) {
+                memmove(c->says, c->says + 1, 7 * sizeof c->says[0]);
+                c->num_says--;
+            }
+            c->says[c->num_says].slot = slot;
+            snprintf(c->says[c->num_says].text, sizeof c->says[0].text, "%s", clean);
+            c->num_says++;
+        }
+    if (sv_say_hook)
+        sv_say_hook(slot, clean);
 }
 
 void sv_level_changed(const char *map)
@@ -407,7 +444,7 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         oob_reply(from, b, m.cursize);
     } else if (what == OOB_INFO) {
         msg_write_u8(&m, OOB_INFO_REPLY);
-        msg_write_string(&m, "Frankie Jones");
+        msg_write_string(&m, players[consoleplayer].name[0] ? players[consoleplayer].name : "Frankie Jones");
         int n = 0;
         for (int i = 0; i < MAXPLAYERS; i++)
             n += playeringame[i];
@@ -494,6 +531,13 @@ static void parse_client(client_t *c, netmsg_t *m)
                 c->world_base = 0;
                 c->ev_seq = net_ev_newest();
             }
+            break;
+        }
+        case CLC_SAY: {
+            char text[NET_SAY_LEN + 1];
+            msg_read_string(m, text, sizeof text);
+            if (!m->badread && text[0])
+                sv_say(c->slot, text);
             break;
         }
         case CLC_NAME: {
@@ -859,6 +903,7 @@ void sv_tick(const ticcmd_t *local)
         if (c->state == CS_ACTIVE && i != consoleplayer)
             lag = (c->ping_ms * 35 + 500) / 1000 + sv->info.update_tics;
         players[i].lag_tics = lag > al_max_tics() ? al_max_tics() : lag;
+        players[i].ping = c->state == CS_ACTIVE && i != consoleplayer ? c->ping_ms : 0;
     }
     p_ticker(cmds);
 

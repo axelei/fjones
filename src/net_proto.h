@@ -36,7 +36,7 @@ enum {
     SVC_LEVEL,       /* (reliable) load this level: string map, uvar instance; the guest then says ready */
     SVC_PLAYER,      /* (reliable) one player of the roster: u8 slot, u8 present, string name, u8 colour */
     SVC_SCORES,      /* (reliable) u8 slot, then svar frags, deaths, kills: the scoreboard */
-    SVC_PRINT,       /* (reliable) u8 slot (who it is for, 255: all), string */
+    SVC_PRINT,       /* (reliable) a chat line: u8 slot (who said it), string */
     SVC_FRAME        /* (not reliable) the world as it is: see sv_main.c */
 };
 
@@ -52,6 +52,7 @@ enum {
 };
 
 /* The game as the host runs it, sent when a guest joins and when it changes. */
+#define NET_SAY_LEN 60 /* the longest chat line */
 enum { GAME_COOP, GAME_DEATHMATCH };
 enum { RESPAWN_ON_KEY, RESPAWN_AFTER_DELAY, RESPAWN_NEXT_LEVEL };
 typedef struct {
@@ -132,6 +133,7 @@ typedef struct {
     int32_t psp_sy;
     uint16_t damagecount, bonustics, bootstics, invulntics, berserktics, attacktics, deadtics;
     int16_t frags, deaths, kills;
+    uint8_t ping;              /* in 20 ms */
 } netplayer_t;
 
 enum { NP_ARMORHEAVY = 1, NP_DEAD = 2, NP_CHEATED = 4 };

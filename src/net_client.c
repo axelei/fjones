@@ -206,6 +206,21 @@ static void parse_server(net_client_t *c, netmsg_t *m)
             c->roster[i].color = (int)color;
             break;
         }
+        case SVC_PRINT: {
+            unsigned slot = msg_read_u8(m);
+            char text[NET_SAY_LEN + 1];
+            msg_read_string(m, text, sizeof text);
+            if (m->badread)
+                return;
+            if (c->num_says == 8) { /* the oldest goes */
+                memmove(c->says, c->says + 1, 7 * sizeof c->says[0]);
+                c->num_says--;
+            }
+            c->says[c->num_says].slot = (int)slot;
+            snprintf(c->says[c->num_says].text, sizeof c->says[0].text, "%s", text);
+            c->num_says++;
+            break;
+        }
         case SVC_FRAME:
             if (c->state == CL_ACTIVE)
                 parse_frame(c, m);
@@ -272,8 +287,31 @@ void cl_level_ready(net_client_t *c)
     c->state = CL_ACTIVE;
 }
 
+bool cl_say(net_client_t *c, const char *text)
+{
+    if (c->state < CL_CONNECTED || c->num_out == 4)
+        return false;
+    snprintf(c->say_out[c->num_out++], sizeof c->say_out[0], "%s", text);
+    return true;
+}
+
+bool cl_take_say(net_client_t *c, int *slot, char *text, size_t size)
+{
+    if (c->num_says == 0)
+        return false;
+    *slot = c->says[0].slot;
+    snprintf(text, size, "%s", c->says[0].text);
+    memmove(c->says, c->says + 1, (size_t)(--c->num_says) * sizeof c->says[0]);
+    return true;
+}
+
 void cl_send_move(net_client_t *c, const ticcmd_t *cmd)
 {
+    while (c->num_out > 0 && netchan_reliable_space(&c->chan) >= (int)strlen(c->say_out[0]) + 4) {
+        msg_write_u8(&c->chan.message, CLC_SAY);
+        msg_write_string(&c->chan.message, c->say_out[0]);
+        memmove(c->say_out, c->say_out + 1, (size_t)(--c->num_out) * sizeof c->say_out[0]);
+    }
     if (c->state < CL_CONNECTED)
         return;
     c->cmd_seq++;

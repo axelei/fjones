@@ -283,6 +283,7 @@ typedef struct player_s {
     char name[PLAYER_NAME_LEN];
     int color;        /* which of the player colours (translations) it is drawn in */
     int frags, deaths, kills; /* the scoreboard's */
+    int ping;         /* the round trip to the host, ms (what the scoreboard says; 0 for the host itself) */
     int lag_tics;     /* (the host) how far back its shots are judged: what it was seeing (see p_antilag.c) */
 } player_t;
 

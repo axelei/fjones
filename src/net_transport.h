@@ -37,6 +37,8 @@ typedef struct net_transport_s {
     bool (*send)(struct net_transport_s *t, const net_addr_t *to, const void *data, int len);
     /* The next packet waiting: its length (0: none). Longer than `size` is cut. */
     int (*recv)(struct net_transport_s *t, net_addr_t *from, void *buf, int size);
+    /* Says it to every machine that may be listening, if the medium can (NULL: it cannot). */
+    bool (*broadcast)(struct net_transport_s *t, const void *data, int len);
     void *priv;
 } net_transport_t;
 

@@ -25,6 +25,9 @@ bool sv_active(void);
 void sv_level_changed(const char *map); /* NULL: there is no level for now */
 /* Between levels (no game running): keeps the guests, lets new ones in. */
 void sv_idle(void);
+/* Chat: a line from a player (the host's own is `consoleplayer`) goes to every guest and to `sv_say_hook`. */
+void sv_say(int slot, const char *text);
+extern void (*sv_say_hook)(int slot, const char *text);
 /* One game tic: reads what has come, runs the game (`local`: what the host's own player does,
    NULL if there is none) and sends the frames. Replaces p_tick_one. */
 void sv_tick(const ticcmd_t *local);

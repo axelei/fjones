@@ -102,6 +102,16 @@ static mobj_t *mobj_of(unsigned id)
 
 static int match_over_tics;
 
+bool guest_say(const char *text)
+{
+    return g.cl && cl_say(g.cl, text);
+}
+
+bool guest_take_say(int *slot, char *text, size_t size)
+{
+    return g.cl && cl_take_say(g.cl, slot, text, size);
+}
+
 bool guest_match_over(void)
 {
     return match_over_tics > 0;
@@ -375,6 +385,7 @@ static void apply_own(const frame_t *f)
     pl->dead = (np->flags & NP_DEAD) != 0;
     pl->frags = np->frags;
     pl->deaths = np->deaths;
+    pl->ping = np->ping * 20;
     pl->kills = np->kills;
     pl->psp.phase = (psp_phase_t)np->phase;
     pl->psp.flashtics = np->flashtics;

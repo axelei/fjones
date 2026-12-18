@@ -44,6 +44,8 @@ bool game_networked(void); /* hosting or a guest */
 #define NUM_DM_MAPS 6 /* maps/dm01.map ... */
 int game_test_host(int res, int detail, int skill, unsigned port, int guests, int tics, int level, const char *path);
 int game_test_guest(int res, int detail, int skill, const char *host, int tics, const char *path);
+int game_test_link(const char *mode, const char *path);
+int game_test_browse(const char *path);
 int game_test_dm(int res, int detail, int skill, int count, int tics, const char *path);
 int game_test_coop(int res, int detail, int skill, const char *path);
 int game_test_multi(int res, int detail, int skill, int players, int tics, const char *path);

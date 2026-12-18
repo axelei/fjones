@@ -45,6 +45,10 @@ typedef struct net_client_s {
     uint32_t instance;
     bool level_pending;       /* told to load `map`: whoever is on top loads it, then cl_level_ready */
     cl_player_t roster[MAXPLAYERS];
+    struct { int slot; char text[NET_SAY_LEN + 1]; } says[8]; /* chat lines not taken yet */
+    int num_says;
+    char say_out[4][NET_SAY_LEN + 1]; /* lines to say, waiting for room in the reliable lot */
+    int num_out;
 
     ticcmd_t cmds[64];        /* what was done lately, by sequence (sent again, and played again
                                  when the host says where the player was) */
@@ -78,5 +82,9 @@ bool cl_set_world(net_client_t *c, const worldstate_t *init);
 /* One tic of what the player does: sent to the host (with the last few again). */
 void cl_send_move(net_client_t *c, const ticcmd_t *cmd);
 void cl_disconnect(net_client_t *c);
+
+/* Chat: says a line to everybody; takes the next line that came (false: none). */
+bool cl_say(net_client_t *c, const char *text);
+bool cl_take_say(net_client_t *c, int *slot, char *text, size_t size);
 
 #endif

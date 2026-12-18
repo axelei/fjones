@@ -130,7 +130,8 @@ int main(int argc, char *argv[])
     bool testlang = false;
     int testmulti = 0; /* -testmulti [players] */
     bool testnet = false;
-    bool testcoop = false, testdm = false;
+    bool testcoop = false, testdm = false, testbrowse = false;
+    const char *testlink = NULL;
     int dm_players = 16, dm_tics = 700;
     const char *testhost = NULL, *testguest = NULL; /* -testhost PORT [guests [tics [level]]], -testguest HOST:PORT [tics] */
     const char *host_port = NULL, *connect_to = NULL; /* -host [port], -connect host[:port] */
@@ -181,6 +182,10 @@ int main(int argc, char *argv[])
             testlang = true;
         else if (strcmp(argv[i], "-testcoop") == 0)
             testcoop = true;
+        else if (strcmp(argv[i], "-testlink") == 0 && next)
+            testlink = next;
+        else if (strcmp(argv[i], "-testbrowse") == 0)
+            testbrowse = true;
         else if (strcmp(argv[i], "-testdm") == 0) {
             testdm = true;
             if (next && next[0] >= '0' && next[0] <= '9')
@@ -306,7 +311,7 @@ int main(int argc, char *argv[])
     /* The developer runs play their music with TinySoundFont, never the
        system's MIDI synth: it goes through SDL's audio, so a test that sets
        SDL_AUDIO_DRIVER=dummy is silent. Not saved to the settings. */
-    bool developer_run = bench || checkmaps || testlevels || testlang || testmulti || testnet || testhost || testguest || testcoop || testdm ||
+    bool developer_run = bench || checkmaps || testlevels || testlang || testmulti || testnet || testhost || testguest || testcoop || testdm || testbrowse || testlink ||
                          getenv("FJ_NET_QUIT") != NULL;
 #ifdef FJ_PLAYBOT
     developer_run = developer_run || botroutes;
@@ -371,6 +376,26 @@ int main(int argc, char *argv[])
         return bad;
     }
 #endif
+
+    if (testlink) {
+        char path[512];
+        snprintf(path, sizeof path, "%sFJLINK.TXT", plat_save_dir());
+        int bad = game_test_link(testlink, path);
+        plat_shutdown();
+        game_shutdown();
+        pak_close();
+        return bad;
+    }
+
+    if (testbrowse) {
+        char path[512];
+        snprintf(path, sizeof path, "%sFJBROWSE.TXT", plat_save_dir());
+        int bad = game_test_browse(path);
+        plat_shutdown();
+        game_shutdown();
+        pak_close();
+        return bad;
+    }
 
     if (testdm) {
         char path[512];

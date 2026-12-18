@@ -38,6 +38,13 @@ static void say(const char *format, ...)
 
 /* --- messages ----------------------------------------------------------------------- */
 
+/* The packet size the simulated network carries: FJ_NET_MTU, to try what a smaller medium (IPX: 546) does. */
+static int test_mtu(void)
+{
+    const char *m = getenv("FJ_NET_MTU");
+    return m && atoi(m) > 100 ? atoi(m) : 1400;
+}
+
 static void test_messages(void)
 {
     uint8_t buf[256];
@@ -100,8 +107,8 @@ static void test_channel(const line_t_ *line, unsigned seed)
     netsim_t *sim = netsim_create(seed);
     netsim_use_clock(sim);
     netsim_set_link(sim, 1, line->latency, line->jitter, line->loss, line->dup);
-    net_transport_t *ts = netsim_endpoint(sim, 0, 1400);
-    net_transport_t *tc = netsim_endpoint(sim, 1, 1400);
+    net_transport_t *ts = netsim_endpoint(sim, 0, test_mtu());
+    net_transport_t *tc = netsim_endpoint(sim, 1, test_mtu());
     net_addr_t server_addr = netsim_addr(0), client_addr = netsim_addr(1);
     netchan_t sv, cl;
     netchan_init(&sv, ts, &client_addr, false, 7);
@@ -275,7 +282,7 @@ int net_test_level(const char *path, int level, const char *map, int guests, int
     int start_failures = failures;
     netsim_t *sim = netsim_create((unsigned)level * 31 + (unsigned)guests);
     netsim_use_clock(sim);
-    net_transport_t *ts = netsim_endpoint(sim, 0, 1400);
+    net_transport_t *ts = netsim_endpoint(sim, 0, test_mtu());
     ts->default_rate = 12000; /* what a modem or a poor line carries: bytes a second to each guest */
     sv_info_t info;
     memset(&info, 0, sizeof info);
@@ -297,9 +304,10 @@ int net_test_level(const char *path, int level, const char *map, int guests, int
         netsim_set_link(sim, g, latency, latency / 4, loss, loss / 4);
         char name[16];
         snprintf(name, sizeof name, "Guest %d", g);
-        cl[g] = cl_create(netsim_endpoint(sim, g, 1400), &server, name, g % 6, 1000 + (unsigned)g);
+        cl[g] = cl_create(netsim_endpoint(sim, g, test_mtu()), &server, name, g % 6, 1000 + (unsigned)g);
         cl_set_world(cl[g], &init0);
     }
+    bool said_ok = false;
     uint32_t checked[MAXPLAYERS] = { 0 };
     int ring_bad = 0, truth_bad = 0, frames_checked = 0, world_bad = 0, world_checked = 0;
     uint32_t world_seen[MAXPLAYERS] = { 0 };
@@ -335,6 +343,13 @@ int net_test_level(const char *path, int level, const char *map, int guests, int
             !players[cl[1]->slot].dead) { /* a guest's player dies: a backpack, a corpse, and later (on its use key) a new start */
             players[cl[1]->slot].invulntics = 0;
             p_damage_mobj(players[cl[1]->slot].mo, NULL, 1000);
+        }
+        bool all_in = true;
+        for (int g = 1; g <= guests; g++)
+            all_in &= cl[g]->state == CL_ACTIVE;
+        if (t >= tics / 4 && !said_ok && guests >= 1 && all_in) { /* chat: one guest speaks, then the host */
+            said_ok = cl_say(cl[1], "hello all");
+            sv_say(0, "hi guests");
         }
         ticcmd_t host;
         script_cmd(&host, 0, t);
@@ -396,6 +411,17 @@ int net_test_level(const char *path, int level, const char *map, int guests, int
         }
     }
     int active = 0, in_roster = 0;
+    for (int g = 1; g <= guests && said_ok; g++) {
+        bool from_guest = false, from_host = false;
+        int slot;
+        char text[NET_SAY_LEN + 1];
+        while (cl_take_say(cl[g], &slot, text, sizeof text)) {
+            from_host |= slot == 0 && strcmp(text, "HI GUESTS") == 0;
+            from_guest |= slot == cl[1]->slot && strcmp(text, "HELLO ALL") == 0;
+        }
+        CHECK(from_host, "level %02d: guest %d did not get the host's chat line", level, g);
+        CHECK(from_guest, "level %02d: guest %d did not get guest 1's chat line", level, g);
+    }
     CHECK(!change || changed, "level %02d: the level was not changed", level);
     for (int g = 1; g <= guests; g++) {
         CHECK(!changed || cl[g]->instance == 3, "level %02d: guest %d was not told of the new level", level, g);

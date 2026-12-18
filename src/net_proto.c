@@ -248,6 +248,7 @@ void net_player_from(netplayer_t *n, const player_t *pl)
     n->frags = clamp16(pl->frags);
     n->deaths = clamp16(pl->deaths);
     n->kills = clamp16(pl->kills);
+    n->ping = (uint8_t)(pl->ping / 20 > 255 ? 255 : pl->ping / 20);
 }
 
 static unsigned player_groups(const netplayer_t *a, const netplayer_t *b, bool rule)
@@ -285,7 +286,7 @@ static unsigned player_groups(const netplayer_t *a, const netplayer_t *b, bool r
         a->attacktics != b->attacktics || a->deadtics != b->deadtics) {
         g |= NPG_TIMERS;
     }
-    if (a->frags != b->frags || a->deaths != b->deaths || a->kills != b->kills)
+    if (a->frags != b->frags || a->deaths != b->deaths || a->kills != b->kills || a->ping != b->ping)
         g |= NPG_COUNTS;
     if (a->floorz != b->floorz || a->ceilingz != b->ceilingz)
         g |= NPG_FLOORS;
@@ -374,6 +375,7 @@ void net_player_write(netmsg_t *m, const netplayer_t *from, const netplayer_t *t
         msg_write_svar(m, to->frags);
         msg_write_svar(m, to->deaths);
         msg_write_svar(m, to->kills);
+        msg_write_u8(m, to->ping);
     }
     if (g & NPG_FLOORS) {
         msg_write_svar(m, to->floorz);
@@ -439,6 +441,7 @@ void net_player_read(netmsg_t *m, netplayer_t *p)
         p->frags = (int16_t)msg_read_svar(m);
         p->deaths = (int16_t)msg_read_svar(m);
         p->kills = (int16_t)msg_read_svar(m);
+        p->ping = (uint8_t)msg_read_u8(m);
     }
     if (g & NPG_FLOORS) {
         p->floorz = msg_read_svar(m);

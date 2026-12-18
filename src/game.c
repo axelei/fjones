@@ -3,8 +3,9 @@
 #include "game.h"
 #include "net_test.h"
 #include "net_guest.h"
+#include "net_browse.h"
 #include "net_server.h"
-#include "net_udp.h"
+#include "net_link.h"
 #include "padicons.h"
 
 #include <math.h>
@@ -921,13 +922,16 @@ void game_new_game(int skill)
     leave_to(SCENE_PLAY);
 }
 
+static void chat_add(int slot, const char *text);
+static bool chat_typing;
+
 bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs, int deathmatch,
                    int time_limit_minutes, int frag_limit, bool friendly_fire, int dm_start_map)
 {
     if (net_role != NET_OFF)
         return false;
     dm_map = deathmatch ? (dm_start_map >= 1 && dm_start_map <= NUM_DM_MAPS ? dm_start_map : 1) : 0;
-    net_tr = net_udp_open(port, getenv("FJ_NET_LOCAL") != NULL);
+    net_tr = net_link_open(port, getenv("FJ_NET_LOCAL") != NULL);
     if (!net_tr)
         return false;
     sv_info_t info;
@@ -940,6 +944,8 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     info.update_tics = 2;
     info.skill = skill;
     sv_start(net_tr, &info);
+    sv_say_hook = chat_add;
+    chat_typing = false;
     p_rules.friendly_fire = info.friendly_fire != 0;
     p_rules.frag_limit = frag_limit;
     p_rules.time_limit = time_limit_minutes * 60 * GAME_TICK_HZ;
@@ -962,16 +968,16 @@ bool game_net_join(const char *host)
     net_addr_t addr;
     if (net_role != NET_OFF)
         return false;
-    net_tr = net_udp_open(0, getenv("FJ_NET_LOCAL") != NULL); /* (first: sockets start up here) */
+    net_tr = net_link_open(0, getenv("FJ_NET_LOCAL") != NULL); /* (first: sockets start up here) */
     if (!net_tr)
         return false;
-    if (!net_udp_resolve(host, NET_DEFAULT_PORT, &addr)) {
-        net_udp_close(net_tr);
+    if (!net_link_resolve(host, NET_DEFAULT_PORT, &addr)) {
+        net_link_close(net_tr);
         net_tr = NULL;
         return false;
     }
     if (!guest_start(net_tr, &addr, settings.net_name, settings.net_color, test_guest_load)) {
-        net_udp_close(net_tr);
+        net_link_close(net_tr);
         net_tr = NULL;
         return false;
     }
@@ -1117,7 +1123,7 @@ void game_shutdown(void)
 {
     guest_stop();
     sv_stop();
-    net_udp_close(net_tr);
+    net_link_close(net_tr);
     net_tr = NULL;
     net_role = NET_OFF;
     z_free(half_logo);
@@ -1432,7 +1438,7 @@ static void net_lost(const char *why)
         fprintf(stderr, "NETRESULT lost: %s\n", why);
     guest_stop();
     sv_stop();
-    net_udp_close(net_tr);
+    net_link_close(net_tr);
     net_tr = NULL;
     net_role = NET_OFF; /* (the level goes when the screen has faded out) */
     dm_map = 0;
@@ -1459,8 +1465,100 @@ static void update_guest(bool idle)
         hud_tick(CONPLAYER);
 }
 
+/* --- chat: T, a line, Enter --- */
+
+#define CHAT_LINES 5
+#define CHAT_SHOWN (8 * GAME_TICK_HZ)
+#define KEY_CHAT   0x14
+static struct { char text[NET_SAY_LEN + PLAYER_NAME_LEN + 4]; int tics; } chat[CHAT_LINES];
+static char chat_buf[NET_SAY_LEN + 1];
+
+static void chat_add(int slot, const char *text)
+{
+    memmove(chat, chat + 1, (CHAT_LINES - 1) * sizeof chat[0]);
+    snprintf(chat[CHAT_LINES - 1].text, sizeof chat[0].text, "%s: %s",
+             slot >= 0 && slot < MAXPLAYERS && players[slot].name[0] ? players[slot].name : "?", text);
+    chat[CHAT_LINES - 1].tics = CHAT_SHOWN;
+}
+
+/* Runs each tic of a network game; true while a line is being typed (the player stands still). */
+static bool update_chat(void)
+{
+    for (int i = 0; i < CHAT_LINES; i++)
+        if (chat[i].tics > 0)
+            chat[i].tics--;
+    int slot;
+    char said[NET_SAY_LEN + 1];
+    while (net_role == NET_GUEST && guest_take_say(&slot, said, sizeof said))
+        chat_add(slot, said);
+    if (!chat_typing) {
+        if (keys_pressed[KEY_CHAT] && plat_has_keyboard()) {
+            chat_typing = true;
+            chat_buf[0] = '\0';
+            return true;
+        }
+        return false;
+    }
+    size_t len = strlen(chat_buf);
+    if (keys_pressed[KEY_ESCAPE]) {
+        chat_typing = false;
+    } else if (keys_pressed[KEY_ENTER]) {
+        chat_typing = false;
+        if (len) {
+            if (net_role == NET_HOST)
+                sv_say(consoleplayer, chat_buf);
+            else
+                guest_say(chat_buf);
+        }
+    } else if (keys_pressed[KEY_BACKSPACE] && len) {
+        chat_buf[len - 1] = '\0';
+    } else {
+        bool shift = keys_down[KEY_LSHIFT] || keys_down[KEY_RSHIFT];
+        for (int k = 0; k < KEY_COUNT; k++) {
+            char c = keys_pressed[k] ? key_char(k, shift) : 0;
+            if (k == 0x27 && shift && keys_pressed[k])
+                c = ':';
+            if (k == KEY_SLASH && shift && keys_pressed[k])
+                c = '?';
+            if (c && len + 1 < sizeof chat_buf) {
+                chat_buf[len++] = c;
+                chat_buf[len] = '\0';
+            }
+        }
+    }
+    return true;
+}
+
+static void draw_chat(void)
+{
+    int y = 2, line = font_line_height(FONT_SMALL);
+    for (int i = 0; i < CHAT_LINES; i++)
+        if (chat[i].tics > 0 || chat_typing) {
+            if (chat[i].text[0])
+                font_draw(FONT_SMALL, 4, y, chat[i].text, TINT_CHROME);
+            y += line;
+        }
+    if (chat_typing) {
+        char buf[NET_SAY_LEN + 8];
+        snprintf(buf, sizeof buf, "> %s%s", chat_buf, (leveltime / 12) % 2 ? "_" : "");
+        font_draw(FONT_SMALL, 4, r_view_h - line - 2, buf, TINT_GOLD);
+    }
+}
+
 static void update_play(void)
 {
+    if (net_role != NET_OFF && update_chat()) {
+        if (net_role == NET_GUEST) {
+            update_guest(true);
+        } else {
+            ticcmd_t idle;
+            memset(&idle, 0, sizeof idle);
+            idle.weapon = WP_NONE;
+            net_play_tick(&idle);
+            hud_tick(CONPLAYER);
+        }
+        return;
+    }
     if (net_role == NET_GUEST) {
         update_guest(false);
         return;
@@ -2492,7 +2590,7 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
         test_log(path, "host: FAIL loading: %s\n", problem);
         return 1;
     }
-    net_transport_t *tr = net_udp_open(port, true);
+    net_transport_t *tr = net_link_open(port, true);
     if (!tr) {
         test_log(path, "host: FAIL no socket on port %u\n", port);
         return 1;
@@ -2509,8 +2607,9 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
     sv_level_changed(map);
     test_log(path, "host: level %d on port %u, waiting for %d guests\n", level, port, guests);
     uint32_t seen[MAXPLAYERS] = { 0 };
-    int played = -1, waited = 0;
-    for (int t = 0; played < tics && waited < 35 * 40; t++) {
+    int played = -1;
+    uint32_t began = plat_ticks_ms(); /* (the guests may take a while to start: waiting is by the clock) */
+    for (int t = 0; played < tics && (played >= 0 || plat_ticks_ms() - began < 120000u); t++) {
         uint32_t start = plat_ticks_ms();
         ticcmd_t cmd;
         net_script(&cmd, 0, t);
@@ -2520,8 +2619,6 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
             ready += sv_guest_active(i);
         if (played >= 0 || ready >= guests)
             played++;
-        else
-            waited++;
         for (int i = 0; i < MAXPLAYERS; i++)
             if (playeringame[i] && players[i].mo)
                 test_log(path, "H %u %d %d %d %d\n", leveltime, i, players[i].mo->x, players[i].mo->y, players[i].mo->z);
@@ -2544,7 +2641,7 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
     test_log(path, "host: %u frames, %u bytes, %d tics played%s\n", st->frames_sent, st->bytes_frames, played,
              played < tics ? " (FAIL: the guests did not come)" : "");
     sv_stop();
-    net_udp_close(tr);
+    net_link_close(tr);
     return played < tics;
 }
 
@@ -2573,9 +2670,25 @@ static const char *test_guest_load(const char *map)
 int game_test_guest(int res, int detail, int skill, const char *host, int tics, const char *path)
 {
     net_test_settings(res, detail, skill);
-    net_transport_t *tr = net_udp_open(0, true);
+    char found[48];
+    if (strcmp(host, "AUTO") == 0) { /* the first game that answers a broadcast (IPX has no address to type in a script) */
+        found[0] = '\0';
+        if (browse_start()) {
+            uint32_t end = plat_ticks_ms() + 60000;
+            while (plat_ticks_ms() < end && browse_count() == 0) {
+                browse_poll();
+                plat_sleep_ms(20);
+            }
+            if (browse_count() > 0)
+                browse_address(browse_game(0), found, sizeof found);
+            browse_stop();
+        }
+        host = found;
+        test_log(path, "guest: found %s\n", found);
+    }
+    net_transport_t *tr = net_link_open(0, true);
     net_addr_t addr;
-    if (!tr || !net_udp_resolve(host, NET_DEFAULT_PORT, &addr)) {
+    if (!tr || !net_link_resolve(host, NET_DEFAULT_PORT, &addr)) {
         test_log(path, "guest: FAIL no socket or address\n");
         return 1;
     }
@@ -2584,7 +2697,8 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
     guest_start(tr, &addr, name, 2, test_guest_load);
     uint32_t seen = 0;
     int played = 0, waited = 0, bad = 0;
-    for (int t = 0; played < tics && waited < 35 * 40; t++) {
+    uint32_t began = plat_ticks_ms();
+    for (int t = 0; played < tics && (played > 0 || plat_ticks_ms() - began < 120000u); t++) {
         uint32_t start = plat_ticks_ms();
         const net_client_t *cl = guest_client();
         ticcmd_t cmd;
@@ -2643,7 +2757,7 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
         }
     }
     guest_stop();
-    net_udp_close(tr);
+    net_link_close(tr);
     p_free_level();
     return bad || played < tics - 5;
 }
@@ -3171,6 +3285,72 @@ int game_test_dm(int res, int detail, int skill, int count, int tics, const char
     return failures != 0;
 }
 
+/* -testbrowse: asks for games for a few seconds and says what answered (the game under test is
+   started by hand, with FJ_NET_LOCAL=1 on both). */
+int game_test_browse(const char *path)
+{
+    test_log(path, "testbrowse: start\n");
+    if (!browse_start()) {
+        test_log(path, "testbrowse: FAIL (cannot start)\n");
+        return 1;
+    }
+    uint32_t end = plat_ticks_ms() + 4000;
+    while (plat_ticks_ms() < end && browse_count() == 0) {
+        browse_poll();
+        plat_sleep_ms(20);
+    }
+    for (int i = 0; i < browse_count(); i++) {
+        const net_game_t *g = browse_game(i);
+        char a[32];
+        browse_address(g, a, sizeof a);
+        test_log(path, "game: %s at %s, %d of %d players, mode %d\n", g->name, a, g->players, g->max, g->mode);
+    }
+    int n = browse_count();
+    browse_stop();
+    test_log(path, n ? "testbrowse: PASS\n" : "testbrowse: FAIL (nobody answered)\n");
+    return n == 0;
+}
+
+/* -testlink listen|send: two programs on a link, for finding out why they do not hear each other: "listen" answers
+   whatever reaches its socket; "send" broadcasts a line a few times a second and counts the answers (FJLINK.TXT). */
+int game_test_link(const char *mode, const char *path)
+{
+    bool send = strcmp(mode, "send") == 0;
+    net_transport_t *tr = net_link_open(send ? 0 : NET_DEFAULT_PORT, true);
+    if (!tr) {
+        test_log(path, "link: FAIL cannot open\n");
+        return 1;
+    }
+    uint32_t end = plat_ticks_ms() + (send ? 25000 : 40000), next = 0;
+    int heard = 0, sent = 0;
+    while (plat_ticks_ms() < end) {
+        uint32_t now = plat_ticks_ms();
+        if (send && now >= next) {
+            const char *ping = "PING";
+            tr->broadcast(tr, ping, 4);
+            sent++;
+            next = now + 250;
+        }
+        uint8_t buf[64];
+        net_addr_t from;
+        int n;
+        while ((n = tr->recv(tr, &from, buf, sizeof buf)) > 0) {
+            char a[48];
+            net_link_format(&from, a, sizeof a);
+            test_log(path, "link: %d bytes from %s: %.*s\n", n, a, n, buf);
+            heard++;
+            if (!send)
+                tr->send(tr, &from, "PONG", 4);
+            if (!send && heard >= 3)
+                end = now + 2000;
+        }
+        plat_sleep_ms(10);
+    }
+    test_log(path, "link: %s sent %d, heard %d\n", mode, sent, heard);
+    net_link_close(tr);
+    return heard == 0;
+}
+
 int game_test_languages(int res, int detail, int skill, const char *path)
 {
     static const char *const codes[] = { "en", "es", "pt", "fr", "de", "it", "nl", "pl", "ca" };
@@ -3615,10 +3795,29 @@ static void save_view_shot(void)
 static uint8_t score_dim[256];
 static bool score_dim_ready;
 
+/* Is this a deathmatch (on a guest, what the host said)? */
+static bool net_is_dm(void)
+{
+    if (net_role == NET_GUEST)
+        return guest_client() && guest_client()->info.mode == GAME_DEATHMATCH;
+    return p_rules.deathmatch;
+}
+
+/* Tics left of a timed deathmatch, or -1. */
+static int net_time_left(void)
+{
+    int limit = net_role == NET_GUEST ? (guest_client() ? guest_client()->info.time_limit * 60 * GAME_TICK_HZ : 0)
+                                      : p_rules.time_limit;
+    if (!net_is_dm() || limit <= 0)
+        return -1;
+    int left = limit - (int)leveltime;
+    return left < 0 ? 0 : left;
+}
+
 static int score_order(const void *a, const void *b)
 {
     const player_t *p = &players[*(const int *)a], *q = &players[*(const int *)b];
-    long x = p_rules.deathmatch ? p->frags : p->stats.score, y = p_rules.deathmatch ? q->frags : q->stats.score;
+    long x = net_is_dm() ? p->frags : p->stats.score, y = net_is_dm() ? q->frags : q->stats.score;
     if (x != y)
         return x < y ? 1 : -1;
     return *(const int *)a - *(const int *)b;
@@ -3650,13 +3849,14 @@ static void draw_scoreboard(void)
     gfx_remap_rect(x, y, w, h, score_dim);
     font_draw_centered(f, y + 4, T(TXT_ACT_SCORES), TINT_GOLD);
     /* The columns, right-aligned at their edges. */
-    const char *heads[3];
+    const char *heads[4];
     int cols = 2;
-    heads[0] = T(p_rules.deathmatch ? TXT_SCORE_FRAGS : TXT_SCORE_KILLS);
+    heads[0] = T(net_is_dm() ? TXT_SCORE_FRAGS : TXT_SCORE_KILLS);
     heads[1] = T(TXT_SCORE_DEATHS);
-    if (!p_rules.deathmatch)
+    if (!net_is_dm())
         heads[cols++] = T(TXT_SCORE_SCORE);
-    int right = x + w - 6, colw = 52;
+    heads[cols++] = "MS";
+    int right = x + w - 6, colw = 46;
     for (int c = 0; c < cols; c++)
         font_draw(f, right - (cols - 1 - c) * colw - font_width(f, heads[c]), y + 4 + line, heads[c], TINT_GRAY);
     for (int r = 0; r < n; r++) {
@@ -3664,10 +3864,13 @@ static void draw_scoreboard(void)
         int ry = y + 4 + (r + 2) * line;
         tint_id tint = order[r] == consoleplayer ? TINT_GOLD : p->dead ? TINT_RED : TINT_CHROME;
         font_draw(f, x + 6, ry, p->name[0] ? p->name : "?", tint);
-        char v[3][16];
-        snprintf(v[0], sizeof v[0], "%d", p_rules.deathmatch ? p->frags : p->kills);
+        char v[4][16];
+        snprintf(v[0], sizeof v[0], "%d", net_is_dm() ? p->frags : p->kills);
         snprintf(v[1], sizeof v[1], "%d", p->deaths);
         snprintf(v[2], sizeof v[2], "%ld", (long)p->stats.score);
+        snprintf(v[cols - 1], sizeof v[0], "%d", p->ping);
+        if (order[r] == 0 && net_role != NET_OFF && !p->ping) /* (the host has no round trip) */
+            snprintf(v[cols - 1], sizeof v[0], "-");
         for (int c = 0; c < cols; c++)
             font_draw(f, right - (cols - 1 - c) * colw - font_width(f, v[c]), ry, v[c], tint);
     }
@@ -3699,6 +3902,14 @@ static void draw_play(void)
     }
     hud_draw(VIEWPLAYER, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
     light_glows(false);
+    if (net_role != NET_OFF)
+        draw_chat();
+    if (net_role != NET_OFF && net_time_left() >= 0) {
+        char t[16];
+        int secs = net_time_left() / GAME_TICK_HZ;
+        snprintf(t, sizeof t, "%d:%02d", secs / 60, secs % 60);
+        font_draw(FONT_SMALL, r_view_w - font_width(FONT_SMALL, t) - 4, 2, t, secs < 30 ? TINT_RED : TINT_CHROME);
+    }
     if (net_role != NET_OFF && !menu_active() &&
         (action_down(ACT_SCORES) || (net_role == NET_GUEST ? guest_match_over() : exit_timer && p_rules.deathmatch)))
         draw_scoreboard();

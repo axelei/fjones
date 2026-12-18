@@ -1126,6 +1126,7 @@ void p_run_pickups(void)
         if (mo) {
             p_stand(mo);
             p_spawn_effect(mo->x, mo->y, mo->z, p_find_mobjinfo("teleorb"));
+            sound_start_at(NULL, mo->x, mo->y, SFX_TELEPORT);
         }
         pickup_queue[k] = pickup_queue[--pickup_queued];
         k--;
