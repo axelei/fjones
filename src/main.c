@@ -104,8 +104,19 @@ static void web_frame(void)
 }
 #endif
 
+#ifdef _WIN32
+void dinput_win_probe(void); /* platform/dinput_win.c */
+#endif
+
 int main(int argc, char *argv[])
 {
+#ifdef _WIN32
+    /* The child that asks DirectInput if it hangs (see platform/dinput_win.c): nothing else. */
+    if (argc > 1 && strcmp(argv[1], "-dinputprobe") == 0) {
+        dinput_win_probe();
+        return 0;
+    }
+#endif
     /* -lang CODE picks the language; otherwise the system's is used. */
     const char *lang = NULL;
     /* Developer options: -bench [frames] times the drawing; -res N and

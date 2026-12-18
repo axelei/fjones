@@ -1002,7 +1002,7 @@ bool plat_gpu_has_filtering(void)
 }
 
 #ifdef _WIN32
-int dinput_win_ok(unsigned ms); /* dinput_win.c: windows.h stays out of this file */
+int dinput_win_ok(unsigned ms, const char *verdict); /* dinput_win.c: windows.h stays out of this file */
 #endif
 
 bool plat_init(const char *title)
@@ -1012,7 +1012,9 @@ bool plat_init(const char *title)
 #ifdef _WIN32
     /* DirectInput asks every HID device for its name; one that never answers hangs the window at
        startup. If it doesn't answer in 3 seconds, pads go through XInput and raw input only. */
-    if (!dinput_win_ok(3000)) {
+    char verdict[1024];
+    SDL_snprintf(verdict, sizeof verdict, "%sNODINPUT.TXT", plat_save_dir());
+    if (!dinput_win_ok(3000, verdict)) {
         SDL_Log("DirectInput didn't answer: pads without XInput or HID support won't be seen");
         SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
     }
