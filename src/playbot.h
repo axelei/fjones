@@ -15,8 +15,15 @@
 #include "play.h"
 
 /* -playbot ROUTES [seed [maxtics]]: plays every level and logs to `path`. 0 if the run finished
-   (whatever happened to the bot); set FJ_BOT_PROFILE to 0 (novice), 1 (average, the default) or
-   2 (expert) for how well it aims and how fast it reacts. */
+   (whatever happened to the bot); set FJ_BOT_PROFILE to 0 (novice), 1 (average, the default),
+   2 (expert), 3 (speedrun: the exit as soon as it can be got to) or 4 (ghost: can't die, for
+   coverage) for how it plays. ROUTES is a route file from tools/playbot_routes.py, or "-" for the
+   explorer, which finds its own way over a grid of the level (src/botnav.c) and what its goals
+   are as it plays: pickups it needs, keys, switches, triggers, the exit. Other settings, all in the
+   environment: FJ_BOT_LEVELS=a-b, FJ_BOT_TRIES=n, FJ_BOT_TRACE=n (a line every n tics), FJ_BOT_STATIC=1
+   (log what the level lets the player reach before playing: S lines), FJ_BOT_STATIC_ONLY=1,
+   FJ_BOT_FRESH=1 (each level from the start kit). tools/botsweep.py runs many bots, tools/botreport.py
+   reads the logs. */
 int playbot_run(int res, int detail, int skill, const char *routes, unsigned seed, int maxtics, const char *path);
 
 /* Called when the player is hurt, with who by (or NULL) and how much got through the armour. */
