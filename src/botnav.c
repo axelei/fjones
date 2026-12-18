@@ -962,3 +962,61 @@ void nav_frontier(const char *path)
     free(count);
     fclose(f);
 }
+
+/* For debugging: the way to (tx, ty) with everything open, and the first place on it that is shut
+   to the bot as things stand (a key, a switch it hasn't thrown, a step too high). */
+void nav_block_report(double sx, double sy, double tx, double ty, const char *path)
+{
+    FILE *f = fopen(path, "a");
+    if (!f)
+        return;
+    nav_flood(sx, sy, 0xffffffffu, true);
+    int t = cell_of(cell_x(tx), cell_y(ty));
+    ensure(t);
+    if (st[t] != 1 || stamp[t] != gen) {
+        fprintf(f, "B %d,%d: not reachable even with everything open\n", (int)tx, (int)ty);
+        fclose(f);
+        return;
+    }
+    int n = 0, *chain = malloc((size_t)gw * gh * sizeof *chain);
+    for (int i = t; i >= 0; i = par[i])
+        chain[n++] = i;
+    fprintf(f, "B route:");
+    for (int k = n - 1, last = -1; k >= 0; k--)
+        if (csc[chain[k]] != last) {
+            last = csc[chain[k]];
+            int lo_, hi_, top_;
+            vert(chain[k], &lo_, &hi_, &top_);
+            fprintf(f, " %d@%d,%d[%d..%d]", last, ox + (chain[k] % gw) * NAV_CELL, oy + (chain[k] / gw) * NAV_CELL, lo_, hi_);
+        }
+    fprintf(f, "\n");
+    nav_flood(sx, sy, 0xffffffffu, false);
+    int prev = -1;
+    for (int k = n - 1; k >= 0; k--) {
+        int i = chain[k];
+        if (stamp[i] != gen) {
+            int s = csc[i];
+            const sector_t *sec = &sectors[s];
+            int lo, hi, top;
+            vert(i, &lo, &hi, &top);
+            fprintf(f, "B %d,%d: first shut cell %d,%d sector %d (type %d lock %d dyn %d gate %d floor %d ceil %d alt %d lo %d hi %d top %d) after sector %d",
+                    (int)tx, (int)ty, ox + (i % gw) * NAV_CELL, oy + (i / gw) * NAV_CELL, s, sec->type, sec->lock, sdyn[s], sgate[s],
+                    sec->floorheight >> 16, sec->ceilingheight >> 16, sec->altheight >> 16, lo, hi, top, prev >= 0 ? csc[prev] : -1);
+            if (prev >= 0) {
+                vert(prev, &lo, &hi, &top);
+                fprintf(f, " (lo %d hi %d top %d)", lo, hi, top);
+            }
+            fprintf(f, " ids:");
+            for (int q = 0; q < NIDS; q++)
+                fprintf(f, " %d", cids[(size_t)i * NIDS + q]);
+            fprintf(f, "\n");
+            free(chain);
+            fclose(f);
+            return;
+        }
+        prev = i;
+    }
+    fprintf(f, "B %d,%d: reachable as things stand\n", (int)tx, (int)ty);
+    free(chain);
+    fclose(f);
+}

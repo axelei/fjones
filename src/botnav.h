@@ -54,6 +54,7 @@ void nav_touched(uint8_t *out, int nsec);
 
 void nav_debug_sector(int sector, const char *path);
 void nav_frontier(const char *path);
+void nav_block_report(double sx, double sy, double tx, double ty, const char *path);
 
 void nav_dump_pgm(const char *path);
 

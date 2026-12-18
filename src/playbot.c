@@ -85,7 +85,7 @@ static const profile_t profiles[] = {
     { "average", 12, 1800, 4.0, 60, 40, 30, 3200, false, false },
     { "expert", 5, 3200, 2.5, 70, 40, 40, 5000, false, false },
     { "speedrun", 5, 3200, 2.5, 60, 40, 40, 800, true, false },
-    { "ghost", 5, 3200, 2.5, 100, 40, 0, 1e9, false, true },
+    { "ghost", 5, 3200, 2.5, 100, 40, 0, 1200, false, true },
 };
 #define NUM_PROFILES 5
 static const profile_t *prof = &profiles[1];
@@ -802,6 +802,29 @@ static bool real_ok(double x, double y)
 }
 
 /* Where to stand to use a switch, and what to face. */
+/* Can a use from (sx, sy) reach the point (lx, ly) of line `ld`? The use ray goes through windows
+   and rails (two-sided lines with some opening) and stops at a wall. */
+static bool use_clear(double sx, double sy, double lx, double ly, const line_t *ld)
+{
+    lineiter_t it;
+    lineiter_segment(&it, (fixed_t)(sx * 65536.0), (fixed_t)(sy * 65536.0), (fixed_t)(lx * 65536.0), (fixed_t)(ly * 65536.0));
+    for (const line_t *o; (o = lineiter_next(&it));) {
+        if (o == ld)
+            continue;
+        if (o->backsector && line_opening(o).range > 0)
+            continue;
+        double ax = o->v1->x / 65536.0, ay = o->v1->y / 65536.0, bx = o->v2->x / 65536.0, by = o->v2->y / 65536.0;
+        double d1x = lx - sx, d1y = ly - sy, d2x = bx - ax, d2y = by - ay;
+        double den = d1x * d2y - d1y * d2x;
+        if (fabs(den) < 1e-9)
+            continue;
+        double t = ((ax - sx) * d2y - (ay - sy) * d2x) / den, u = ((ax - sx) * d1y - (ay - sy) * d1x) / den;
+        if (t > 0.0 && t < 0.99 && u >= 0 && u <= 1)
+            return false;
+    }
+    return true;
+}
+
 static bool switch_spot(const line_t *ld, goal_t *g)
 {
     double dx = ld->dx / 65536.0, dy = ld->dy / 65536.0, len = hypot(dx, dy);
@@ -809,15 +832,18 @@ static bool switch_spot(const line_t *ld, goal_t *g)
     front_normal(ld, &nx, &ny);
     line_mid(ld, &mx, &my);
     static const double ts[3] = { 0.5, 0.25, 0.75 };
-    static const double stand[3] = { 30, 42, 20 };
+    /* (farther out: a switch behind a window can only be used from across it, up to 64 away) */
+    static const double stand[5] = { 30, 42, 20, 50, 58 };
     unsigned best = 0xffffffffu;
     bool found = false;
     for (int a = 0; a < (len > 80 ? 3 : 1); a++)
-        for (int s = 0; s < 3; s++) {
+        for (int s = 0; s < 5; s++) {
             double lx = mx + (ts[a] - 0.5) * dx, ly = my + (ts[a] - 0.5) * dy;
             double sx = lx + nx * stand[s], sy = ly + ny * stand[s];
             unsigned c;
             if (!nav_reach(sx, sy, 6, &c, NULL))
+                continue;
+            if (s >= 3 && !use_clear(sx, sy, lx, ly, ld))
                 continue;
             if (c < best && real_ok(sx, sy)) {
                 best = c;
@@ -1289,7 +1315,7 @@ static void think_explore(ticcmd_t *cmd, int tic)
         b->pxl = (int)px;
         b->pyl = (int)py;
         b->check_tics = 0;
-        bool at_goal = (g->kind == G_EXIT && gd < 30) || (g->kind == G_SWITCH && gd < 24);
+        bool at_goal = (g->kind == G_EXIT && gd < 30) || (g->kind == G_SWITCH && gd < 24 && (hypot(px - g->ax, py - g->ay) < 56 || gd < 5));
         if (moved < 14 && !at_goal && trace && b->stuck == 2) {
             bot_log(trace_path, "  path (goal %s %d,%d):", goal_names[g->kind], (int)g->x, (int)g->y);
             for (int k = 0; k < ex.pn; k++) {
@@ -1364,7 +1390,8 @@ static void think_explore(ticcmd_t *cmd, int tic)
     }
 
     /* At a switch or the exit: face it and use it. */
-    if ((g->kind == G_SWITCH || g->kind == G_EXIT) && gd < (g->kind == G_EXIT ? 22 : 24)) {
+    if ((g->kind == G_SWITCH || g->kind == G_EXIT) && gd < (g->kind == G_EXIT ? 22 : 24) &&
+        (g->kind != G_SWITCH || hypot(px - g->ax, py - g->ay) < 56 || gd < 5)) { /* (a use reaches 64) */
         double ax = g->kind == G_EXIT ? g->ax : g->ax, ay = g->kind == G_EXIT ? g->ay : g->ay;
         turn_to(cmd, angle_to_xy(ax, ay));
         cmd->forward = 0;
@@ -1500,6 +1527,17 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
         nav_dump_pgm(getenv("FJ_BOT_PGMEND"));
     if (getenv("FJ_BOT_FRONTIER"))
         nav_frontier(path);
+    if (getenv("FJ_BOT_BLOCK")) /* "x,y;x,y": the first shut place on the way to each */
+        for (const char *q = getenv("FJ_BOT_BLOCK"); *q;) {
+            double bx, by;
+            if (sscanf(q, "%lf,%lf", &bx, &by) != 2)
+                break;
+            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, bx, by, path);
+            while (*q && *q != ';')
+                q++;
+            if (*q == ';')
+                q++;
+        }
     if (getenv("FJ_BOT_DUMPEND")) {
         uint8_t *t = malloc((size_t)numsectors);
         nav_touched(t, numsectors);
@@ -1531,6 +1569,8 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
             continue; /* it wasn't needed */
         bot_log(path, "U level=%d try=%d kind=pickup what=%s x=%d y=%d why=%s\n", n, try, m->info->name, m->x >> 16, m->y >> 16,
                 reach ? "left" : "unreachable");
+        if (!reach && pass == 0 && getenv("FJ_BOT_BLOCKALL"))
+            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, m->x / 65536.0, m->y / 65536.0, path);
         shown++;
     }
     shown = 0;
@@ -1543,6 +1583,12 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
         bot_log(path, "U level=%d try=%d kind=switch what=action%d x=%d y=%d why=%s\n", n, try, ld->action & ~ACT_FAST,
                 (ld->v1->x + ld->v2->x) >> 17, (ld->v1->y + ld->v2->y) >> 17,
                 ex.lstate[i] == 2 ? "failed" : reach ? "left" : "unreachable");
+        if (!reach && getenv("FJ_BOT_BLOCKALL") && shown < 12) {
+            double mx, my, nx, ny;
+            front_normal(ld, &nx, &ny);
+            line_mid(ld, &mx, &my);
+            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, mx + nx * 30, my + ny * 30, path);
+        }
         shown++;
     }
 }
@@ -1640,6 +1686,18 @@ static void static_coverage(const char *path, int n)
             }
         }
     }
+    if (getenv("FJ_BOT_PROBE")) /* "x,y;x,y": does the engine let the player stand there? */
+        for (const char *q = getenv("FJ_BOT_PROBE"); *q;) {
+            double bx, by;
+            if (sscanf(q, "%lf,%lf", &bx, &by) != 2)
+                break;
+            bool ok = p_check_position(player.mo, (fixed_t)(bx * 65536.0), (fixed_t)(by * 65536.0));
+            bot_log(path, "P %d,%d %s\n", (int)bx, (int)by, ok ? "fits" : "blocked");
+            while (*q && *q != ';')
+                q++;
+            if (*q == ';')
+                q++;
+        }
     if (getenv("FJ_BOT_WHY")) /* "x,y;x,y" */
         for (const char *q = getenv("FJ_BOT_WHY"); *q;) {
             double wx, wy;
@@ -1708,6 +1766,10 @@ static result_t play_level(int n, int try_no, const player_stats_t *entry, unsig
     nheat = 0;
     last_by[0] = 0;
     if (explore_mode) {
+        if (getenv("FJ_BOT_ALLKEYS")) /* (to tell a lock that can't be opened from a way that can't be found) */
+            for (int k = 0; k < 8; k++)
+                if (k < (int)(sizeof player.cards / sizeof *player.cards) && (atoi(getenv("FJ_BOT_ALLKEYS")) & (1 << k)))
+                    player.cards[k] = true;
         explore_begin(n);
         if (getenv("FJ_BOT_STATIC") && try_no == 1)
             static_coverage(trace_path, n);
