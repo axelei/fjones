@@ -863,23 +863,31 @@ static bool trigger_spot(const line_t *ld, goal_t *g)
     double nx, ny, mx, my;
     front_normal(ld, &nx, &ny);
     line_mid(ld, &mx, &my);
-    unsigned ca, cb;
-    bool ra = nav_reach(mx + nx * 24, my + ny * 24, 8, &ca, NULL);
-    bool rb = nav_reach(mx - nx * 24, my - ny * 24, 8, &cb, NULL);
-    if (getenv("FJ_BOT_TRIGDBG"))
-        bot_log(trace_path, "  trigger line (%d,%d)-(%d,%d): front %d,%d reach %d, back reach %d\n", ld->v1->x >> 16, ld->v1->y >> 16,
-                ld->v2->x >> 16, ld->v2->y >> 16, (int)(mx + nx * 24), (int)(my + ny * 24), ra, rb);
-    if (!ra || !rb)
-        return false;
-    bool far_is_b = cb >= ca;
-    g->x = far_is_b ? mx - nx * 24 : mx + nx * 24;
-    g->y = far_is_b ? my - ny * 24 : my + ny * 24;
-    g->x2 = far_is_b ? mx + nx * 24 : mx - nx * 24;
-    g->y2 = far_is_b ? my + ny * 24 : my - ny * 24;
-    g->ax = mx;
-    g->ay = my;
-    g->score = ca > cb ? ca : cb;
-    return true;
+    double dx = ld->dx / 65536.0, dy = ld->dy / 65536.0, len = hypot(dx, dy);
+    static const double ts[3] = { 0.5, 0.25, 0.75 };
+    static const double off[3] = { 24, 14, 9 }; /* (a strip only 16 wide has to be crossed with short steps) */
+    for (int a = 0; a < (len > 64 ? 3 : 1); a++)
+        for (int o = 0; o < 3; o++) {
+            double lx = mx + (ts[a] - 0.5) * dx, ly = my + (ts[a] - 0.5) * dy;
+            unsigned ca, cb;
+            bool ra = nav_reach(lx + nx * off[o], ly + ny * off[o], 8, &ca, NULL);
+            bool rb = nav_reach(lx - nx * off[o], ly - ny * off[o], 8, &cb, NULL);
+            if (getenv("FJ_BOT_TRIGDBG"))
+                bot_log(trace_path, "  trigger line (%d,%d)-(%d,%d): front %d,%d reach %d, back reach %d\n", ld->v1->x >> 16, ld->v1->y >> 16,
+                        ld->v2->x >> 16, ld->v2->y >> 16, (int)(lx + nx * off[o]), (int)(ly + ny * off[o]), ra, rb);
+            if (!ra || !rb)
+                continue;
+            bool far_is_b = cb >= ca;
+            g->x = far_is_b ? lx - nx * off[o] : lx + nx * off[o];
+            g->y = far_is_b ? ly - ny * off[o] : ly + ny * off[o];
+            g->x2 = far_is_b ? lx + nx * off[o] : lx - nx * off[o];
+            g->y2 = far_is_b ? ly + ny * off[o] : ly - ny * off[o];
+            g->ax = lx;
+            g->ay = ly;
+            g->score = ca > cb ? ca : cb;
+            return true;
+        }
+    return false;
 }
 
 /* Everything it might go for, with how dear each is: fills `out`, returns the count. */
@@ -1532,7 +1540,7 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
             double bx, by;
             if (sscanf(q, "%lf,%lf", &bx, &by) != 2)
                 break;
-            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, bx, by, path);
+            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, bx, by, path, true);
             while (*q && *q != ';')
                 q++;
             if (*q == ';')
@@ -1570,7 +1578,7 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
         bot_log(path, "U level=%d try=%d kind=pickup what=%s x=%d y=%d why=%s\n", n, try, m->info->name, m->x >> 16, m->y >> 16,
                 reach ? "left" : "unreachable");
         if (!reach && pass == 0 && getenv("FJ_BOT_BLOCKALL"))
-            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, m->x / 65536.0, m->y / 65536.0, path);
+            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, m->x / 65536.0, m->y / 65536.0, path, true);
         shown++;
     }
     shown = 0;
@@ -1587,10 +1595,177 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
             double mx, my, nx, ny;
             front_normal(ld, &nx, &ny);
             line_mid(ld, &mx, &my);
-            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, mx + nx * 30, my + ny * 30, path);
+            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, mx + nx * 30, my + ny * 30, path, true);
         }
         shown++;
     }
+}
+
+
+/* The flood-fill check: from the start with nothing, take every keycard that can be got to, set off
+   every switch, button and trigger that can be got to (so what they move counts as open from then
+   on), flood again, and go on until nothing new. What is still out of reach at the end can't be got
+   to by any order of play (it assumes every trigger only ever opens things, and that a line that is
+   shot can be shot from anywhere in 400 units that can be walked to). One Z line for each thing
+   left, and a summary. */
+static const char *pickup_class(const mobj_t *m)
+{
+    switch (m->info->pickup) {
+    case PICKUP_REDCARD: case PICKUP_YELLOWCARD: case PICKUP_BLUECARD: return "key";
+    case PICKUP_SHOTGUN: case PICKUP_SMG: case PICKUP_PLASMAGUN: case PICKUP_LAUNCHER: return "weapon";
+    case PICKUP_BULLETS: case PICKUP_SHELLS: case PICKUP_GRENADES: case PICKUP_PLASMA: return "ammo";
+    case PICKUP_HEALTH: case PICKUP_LIFEFORCE: return "health";
+    case PICKUP_ARMOR: return "armor";
+    case PICKUP_TREASURE: return "treasure";
+    default: return "powerup";
+    }
+}
+
+static void closure_check(const char *path, int n, int margin)
+{
+    double sx = player.mo->x / 65536.0, sy = player.mo->y / 65536.0;
+    bool had[NUMCARDS];
+    for (int c = 0; c < NUMCARDS; c++) {
+        had[c] = player.cards[c];
+        player.cards[c] = false;
+    }
+    nav_set_margin(margin);
+    nav_set_thrown(-1, false);
+    nav_set_breakables_open(true); /* (a wall that can be blown up is assumed blown up) */
+    /* monsters can be killed: they don't stand in the way of where the player could stand */
+    enum { MAXM = 1024 };
+    static mobj_t *solid_mons[MAXM];
+    int nsm = 0;
+    for (mobj_t *m = mobjs; m && nsm < MAXM; m = m->next)
+        if (is_monster(m) && (m->flags & MF_SOLID)) {
+            m->flags &= ~MF_SOLID;
+            solid_mons[nsm++] = m;
+        }
+    static uint8_t line_done[8192];
+    int nl = numlines < 8192 ? numlines : 8192;
+    memset(line_done, 0, sizeof line_done);
+    int iter = 0, shot = 0;
+    for (bool changed = true; changed && iter < 80; iter++) {
+        changed = false;
+        nav_flood(sx, sy, 0xffffffffu, false);
+        for (const mobj_t *m = mobjs; m; m = m->next) {
+            int card;
+            if ((m->flags & MF_SPECIAL) && m->info && is_card(m, &card) && !player.cards[card] &&
+                nav_reach(m->x / 65536.0, m->y / 65536.0, 14, NULL, NULL)) {
+                player.cards[card] = true;
+                changed = true;
+            }
+        }
+        for (int i = 0; i < nl; i++) {
+            const line_t *ld = &lines[i];
+            if (line_done[i] || !ld->tag || closing_action(ld->action))
+                continue;
+            goal_t g = { 0 };
+            bool got = false;
+            if (LINE_IS_SWITCH(ld))
+                got = switch_spot(ld, &g);
+            else if (ld->special == SPECIAL_WALK || ld->special == SPECIAL_REWALK)
+                got = trigger_spot(ld, &g);
+            else if (ld->special == SPECIAL_SHOOT) {
+                double nx, ny, mx, my;
+                front_normal(ld, &nx, &ny);
+                line_mid(ld, &mx, &my);
+                for (int d = 40; d <= 400 && !got; d += 120)
+                    got = nav_reach(mx + nx * d, my + ny * d, 6, NULL, NULL);
+                shot += got;
+            } else
+                continue;
+            if (got) {
+                line_done[i] = 1;
+                if (!nav_is_thrown(ld->tag)) {
+                    nav_set_thrown(ld->tag, true);
+                    changed = true;
+                }
+            }
+        }
+    }
+    nav_flood(sx, sy, 0xffffffffu, false);
+    struct { int total, left; } cls[8] = { { 0 } };
+    static const char *names[8] = { "key", "weapon", "ammo", "health", "armor", "treasure", "powerup", "switch" };
+    int shown = 0;
+    for (const mobj_t *m = mobjs; m; m = m->next) {
+        if (!(m->flags & MF_SPECIAL) || !m->info || m->info->pickup == PICKUP_NONE)
+            continue;
+        const char *cl = pickup_class(m);
+        int ci = 0;
+        while (strcmp(names[ci], cl))
+            ci++;
+        cls[ci].total++;
+        if (!nav_reach(m->x / 65536.0, m->y / 65536.0, 14, NULL, NULL)) {
+            cls[ci].left++;
+            if (shown++ < 60)
+                bot_log(path, "Z level=%d kind=%s what=%s x=%d y=%d%s\n", n, cl, m->info->name, m->x >> 16, m->y >> 16, margin ? " squeeze" : "");
+            if (!margin && (!strcmp(cl, "key") || !strcmp(cl, "weapon") || getenv("FJ_BOT_EXPLAIN_ALL")) && getenv("FJ_BOT_EXPLAIN") && shown < 12)
+                nav_block_report(sx, sy, m->x / 65536.0, m->y / 65536.0, path, true);
+        }
+    }
+    for (int i = 0; i < nl; i++) {
+        const line_t *ld = &lines[i];
+        if (!LINE_IS_SWITCH(ld) || closing_action(ld->action))
+            continue;
+        cls[7].total++;
+        goal_t g = { 0 };
+        if (!ld->tag ? false : line_done[i])
+            continue;
+        if (!ld->tag && switch_spot(ld, &g))
+            continue;
+        cls[7].left++;
+        bot_log(path, "Z level=%d kind=switch what=action%d x=%d y=%d%s\n", n, ld->action & ~ACT_FAST, (ld->v1->x + ld->v2->x) >> 17,
+                (ld->v1->y + ld->v2->y) >> 17, margin ? " squeeze" : "");
+        if (!margin && getenv("FJ_BOT_EXPLAIN_SWITCHES")) {
+            double mx, my, nx, ny;
+            front_normal(ld, &nx, &ny);
+            line_mid(ld, &mx, &my);
+            bot_log(path, "Z   (tag %d) ", ld->tag);
+            nav_block_report(sx, sy, mx + nx * 30, my + ny * 30, path, true);
+        }
+    }
+    const mobj_t *e = find_exit();
+    const mobj_t *boss = find_boss();
+    unsigned c;
+    bool fin = e ? nav_reach(e->x / 65536.0, e->y / 65536.0, 72, &c, NULL)
+                 : boss ? nav_reach(boss->x / 65536.0, boss->y / 65536.0, 200, &c, NULL) : false;
+    if (!fin && !margin && getenv("FJ_BOT_EXPLAIN")) {
+        const mobj_t *tg = e ? e : boss;
+        for (int k = 0; k < 8 && tg; k++)
+            if (nav_block_report(sx, sy, tg->x / 65536.0 + cos(k * PB_PI / 4) * 44, tg->y / 65536.0 + sin(k * PB_PI / 4) * 44, path, false))
+                break;
+    }
+    if (!margin && getenv("FJ_BOT_PROBE_CLOSURE")) /* "x,y;x,y": can the player get there once everything possible has been done? */
+        for (const char *q = getenv("FJ_BOT_PROBE_CLOSURE"); *q;) {
+            double bx, by;
+            if (sscanf(q, "%lf,%lf", &bx, &by) != 2)
+                break;
+            bot_log(path, "Z level=%d probe %d,%d %s\n", n, (int)bx, (int)by, nav_reach(bx, by, 14, NULL, NULL) ? "reachable" : "NOT reachable");
+            while (*q && *q != ';')
+                q++;
+            if (*q == ';')
+                q++;
+        }
+    int tags = 0;
+    for (int t = 1; t < 4096; t++)
+        tags += nav_is_thrown(t);
+    char keys[8] = "";
+    if (player.cards[CARD_RED]) strcat(keys, "r");
+    if (player.cards[CARD_YELLOW]) strcat(keys, "y");
+    if (player.cards[CARD_BLUE]) strcat(keys, "b");
+    bot_log(path, "Z level=%d summary %s=%s mode=%s rounds=%d keys=%s tags=%d shot=%d", n, e ? "exit" : "boss", fin ? "ok" : "NO",
+            margin ? "squeeze" : "strict", iter, keys[0] ? keys : "-", tags, shot);
+    for (int k = 0; k < 8; k++)
+        bot_log(path, " %s=%d/%d", names[k], cls[k].total - cls[k].left, cls[k].total);
+    bot_log(path, "\n");
+    for (int k = 0; k < NUMCARDS; k++)
+        player.cards[k] = had[k];
+    nav_set_thrown(-1, false);
+    nav_set_breakables_open(false);
+    nav_set_margin(0);
+    for (int k = 0; k < nsm; k++)
+        solid_mons[k]->flags |= MF_SOLID;
 }
 
 /* Before any play, with every door open and every switch thrown: what the player's own box can
@@ -1667,6 +1842,14 @@ static void static_coverage(const char *path, int n)
             bot_log(path, "K level=%d the exit is reachable with a box %d wider than the real one; %d cells on the way don't fit the real box\n", n, found, k);
             for (int i = 0; i < k && i < 12; i++)
                 bot_log(path, "K   %d,%d\n", (int)cx[i], (int)cy[i]);
+        }
+        if (found != 99 && found < 0) {
+            nav_set_margin(found);
+            nav_flood(sx, sy, 0xffffffffu, true);
+            nav_snapshot();
+            nav_set_margin(0);
+            nav_flood(sx, sy, 0xffffffffu, true);
+            nav_gap_report(path);
         }
         nav_set_margin(0);
         if (getenv("FJ_BOT_FRONTIER")) {
@@ -1773,6 +1956,10 @@ static result_t play_level(int n, int try_no, const player_stats_t *entry, unsig
         explore_begin(n);
         if (getenv("FJ_BOT_STATIC") && try_no == 1)
             static_coverage(trace_path, n);
+        if (getenv("FJ_BOT_CLOSURE") && try_no == 1) {
+            closure_check(trace_path, n, 0);
+            closure_check(trace_path, n, -4); /* (what a squeeze through a gap of exactly the player's width would open) */
+        }
         if (ghost)
             p_cheats |= CHEAT_GOD;
         else

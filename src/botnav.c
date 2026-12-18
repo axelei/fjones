@@ -84,6 +84,8 @@ static inline fixed_t fx(int units)
 
 static span_t *span_tab;
 static uint8_t *trig_moved; /* a switch or trigger has this sector's tag */
+static bool breakables_open; /* closure mode: a breakable wall counts as blown */
+static uint8_t thrown_tags[4096]; /* closure mode: tags something has been set off for (see nav_set_thrown) */
 
 static void span_raw(const sector_t *s, span_t *o)
 {
@@ -390,11 +392,14 @@ static void gates(bool open_all)
         /* a floor or ceiling that goes up and down by itself will be open before long */
         if (dyn && (sec->flags & SF_CYCLE) && (!(sec->flags & SF_REMOTE) || sec->mover))
             dyn = false;
+        /* what has been set off (in a closure) is as good as open */
+        if (dyn && sec->tag > 0 && sec->tag < 4096 && thrown_tags[sec->tag])
+            dyn = false;
         bool shut = false;
         if (!open_all) {
             if (sec->type == SECTOR_DOOR && sec->lock && !player.cards[sec->lock - 1] && !curopen)
                 shut = true;
-            if ((sec->flags & SF_BREAKABLE) && !curopen)
+            if ((sec->flags & SF_BREAKABLE) && !curopen && !breakables_open)
                 shut = true;
         }
         sgate[s] = shut;
@@ -965,18 +970,19 @@ void nav_frontier(const char *path)
 
 /* For debugging: the way to (tx, ty) with everything open, and the first place on it that is shut
    to the bot as things stand (a key, a switch it hasn't thrown, a step too high). */
-void nav_block_report(double sx, double sy, double tx, double ty, const char *path)
+bool nav_block_report(double sx, double sy, double tx, double ty, const char *path, bool say)
 {
     FILE *f = fopen(path, "a");
     if (!f)
-        return;
+        return false;
     nav_flood(sx, sy, 0xffffffffu, true);
     int t = cell_of(cell_x(tx), cell_y(ty));
     ensure(t);
     if (st[t] != 1 || stamp[t] != gen) {
-        fprintf(f, "B %d,%d: not reachable even with everything open\n", (int)tx, (int)ty);
+        if (say)
+            fprintf(f, "B %d,%d: not reachable even with everything open\n", (int)tx, (int)ty);
         fclose(f);
-        return;
+        return false;
     }
     int n = 0, *chain = malloc((size_t)gw * gh * sizeof *chain);
     for (int i = t; i >= 0; i = par[i])
@@ -1012,11 +1018,73 @@ void nav_block_report(double sx, double sy, double tx, double ty, const char *pa
             fprintf(f, "\n");
             free(chain);
             fclose(f);
-            return;
+            return true;
         }
         prev = i;
     }
     fprintf(f, "B %d,%d: reachable as things stand\n", (int)tx, (int)ty);
     free(chain);
+    fclose(f);
+    return true;
+}
+
+/* Closure mode: tell the navigator which tags have been set off, so the sectors they move count as open
+   (flag false for all with tag < 0). */
+void nav_set_thrown(int tag, bool on)
+{
+    if (tag < 0)
+        memset(thrown_tags, 0, sizeof thrown_tags);
+    else if (tag > 0 && tag < 4096)
+        thrown_tags[tag] = on;
+}
+
+void nav_set_breakables_open(bool on)
+{
+    breakables_open = on;
+}
+
+bool nav_is_thrown(int tag)
+{
+    return tag > 0 && tag < 4096 && thrown_tags[tag];
+}
+
+/* For debugging: remember what the last flood reached, and later list where a flood that reaches less
+   (a wider box) stops short of it: the narrow gaps. */
+static uint8_t *snap;
+
+void nav_snapshot(void)
+{
+    free(snap);
+    snap = calloc((size_t)gw * gh, 1);
+    for (int i = 0; i < gw * gh; i++)
+        snap[i] = (st[i] == 1 && stamp[i] == gen);
+}
+
+void nav_gap_report(const char *path)
+{
+    FILE *f = fopen(path, "a");
+    if (!f || !snap) {
+        if (f)
+            fclose(f);
+        return;
+    }
+    int shown = 0;
+    for (int y = 1; y < gh - 1 && shown < 30; y++)
+        for (int x = 1; x < gw - 1 && shown < 30; x++) {
+            int i = cell_of(x, y);
+            if (!snap[i] || (st[i] == 1 && stamp[i] == gen))
+                continue;
+            static const int dx[4] = { 1, -1, 0, 0 }, dy[4] = { 0, 0, 1, -1 };
+            bool edge = false;
+            for (int d = 0; d < 4; d++) {
+                int n = cell_of(x + dx[d], y + dy[d]);
+                if (st[n] == 1 && stamp[n] == gen)
+                    edge = true;
+            }
+            if (edge) {
+                fprintf(f, "G gap cell %d,%d sector %d\n", ox + x * NAV_CELL, oy + y * NAV_CELL, csc[i]);
+                shown++;
+            }
+        }
     fclose(f);
 }

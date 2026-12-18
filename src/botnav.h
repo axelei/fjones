@@ -54,7 +54,12 @@ void nav_touched(uint8_t *out, int nsec);
 
 void nav_debug_sector(int sector, const char *path);
 void nav_frontier(const char *path);
-void nav_block_report(double sx, double sy, double tx, double ty, const char *path);
+void nav_snapshot(void);
+void nav_gap_report(const char *path);
+void nav_set_thrown(int tag, bool on);
+bool nav_is_thrown(int tag);
+void nav_set_breakables_open(bool on);
+bool nav_block_report(double sx, double sy, double tx, double ty, const char *path, bool say);
 
 void nav_dump_pgm(const char *path);
 
