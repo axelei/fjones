@@ -16,6 +16,7 @@
 #include "pak.h"
 #include "platform.h"
 #include "play.h"
+#include "net_events.h"
 
 #define CLIP_DIST  1200 /* map units: farther away, not heard */
 #define CLOSE_DIST 160  /* nearer, full volume */
@@ -709,6 +710,7 @@ static void start(const void *key, const mobj_t *origin, bool positional, fixed_
 
 void sound_start(const mobj_t *origin, sfx_id id)
 {
+    net_ev_sound(origin, (int)id);
     if (!origin) {
         start(NULL, NULL, false, 0, 0, id);
         return;
@@ -719,6 +721,7 @@ void sound_start(const mobj_t *origin, sfx_id id)
 
 void sound_start_at(const void *key, fixed_t x, fixed_t y, sfx_id id)
 {
+    net_ev_sound_at(x, y, (int)id);
     start(key, NULL, true, x, y, id);
 }
 

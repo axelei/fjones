@@ -21,6 +21,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include "net_hooks.h"
 
 #define SHOOTHEIGHT (36 * FRACUNIT) /* gun height above the shooter's feet */
 #define PULLBACK    (4 * FRACUNIT)  /* effects sit this far in front of a surface */

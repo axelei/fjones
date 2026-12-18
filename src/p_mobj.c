@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "render.h"
+#include "net_events.h"
 
 #define VIEWHEIGHT (41 * FRACUNIT)
 
@@ -255,6 +256,21 @@ int consoleplayer, displayplayer;
 unsigned leveltime;
 bool level_exited;
 
+int p_mobjinfo_index(const mobjinfo_t *info)
+{
+    return info >= mobjinfo && info < mobjinfo + NUMINFO ? (int)(info - mobjinfo) : -1;
+}
+
+const mobjinfo_t *p_mobjinfo_at(int index)
+{
+    return index >= 0 && index < NUMINFO ? &mobjinfo[index] : NULL;
+}
+
+int p_num_mobjinfo(void)
+{
+    return NUMINFO;
+}
+
 int p_num_players(void)
 {
     int n = 0;
@@ -408,6 +424,7 @@ mobj_t *p_spawn_effect(fixed_t x, fixed_t y, fixed_t z, const mobjinfo_t *info)
     if (mo->z < mo->floorz)
         mo->z = mo->floorz;
     mo->momz = info->rise;
+    net_ev_effect(x, y, z, info);
     mo->tics = info->anim_tics - (p_random() & 1); /* effects of one shot drift apart */
     if (mo->tics < 1)
         mo->tics = 1;
@@ -720,6 +737,45 @@ static mobj_t *spawn_player(int i, fixed_t x, fixed_t y, angle_t angle)
     return mo;
 }
 
+/* Puts a player's thing on a free spot near a start, in sight of the first player if possible. */
+static void place_near(mobj_t *mo, const start_t *st)
+{
+    mobj_t *first = NULL;
+    for (int k = 0; k < MAXPLAYERS && !first; k++)
+        if (playeringame[k] && players[k].mo && players[k].mo != mo)
+            first = players[k].mo;
+    p_stand(mo);
+    bool placed = false;
+    /* (the second time round, any free spot will do: a start in a tiny room) */
+    for (int pass = 0; pass < 2 && !placed; pass++)
+        for (int ring = 1; ring <= (pass ? 20 : 8) && !placed; ring++)
+            for (int k = 0; k < 16 && !placed; k++) {
+                angle_t a = (angle_t)k * (ANG45 / 2);
+                unsigned fine = a >> ANGLETOFINESHIFT;
+                fixed_t x = st->x + fixed_mul(36 * ring * FRACUNIT, finecosine[fine]);
+                fixed_t y = st->y + fixed_mul(36 * ring * FRACUNIT, finesine[fine]);
+                /* (not p_try_move: nothing is to be picked up or set off yet) */
+                if (!p_check_position(mo, x, y) || tmceilingz - tmfloorz < mo->height ||
+                    (pass == 0 && tmfloorz - mo->z > 24 * FRACUNIT))
+                    continue;
+                p_unset_thing_position(mo);
+                mo->x = x;
+                mo->y = y;
+                p_set_thing_position(mo);
+                mo->floorz = tmfloorz;
+                mo->ceilingz = tmceilingz;
+                mo->z = tmfloorz;
+                placed = pass == 1 || !first || p_check_sight(first, mo);
+                if (!placed) { /* through a wall: back to the start, for the next try */
+                    p_unset_thing_position(mo);
+                    mo->x = st->x;
+                    mo->y = st->y;
+                    p_set_thing_position(mo);
+                    p_stand(mo);
+                }
+            }
+}
+
 const char *p_setup_level(const char *map, const player_stats_t *carry)
 {
     static char error[96];
@@ -796,6 +852,8 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
             total_kills++;
         } else {
             mo->health = info->health;
+            /* nothing about it will ever change: a network guest need not be told of it */
+            mo->mapstatic = !info->anim && !(info->flags & (MF_SPECIAL | MF_SHOOTABLE | MF_MISSILE | MF_GRENADE | MF_EXPLODES | MF_BREAKABLE)) && !info->breaks;
         }
         if (mo->flags & MF_SPECIAL) {
             mo->flags |= MF_COUNTITEM;
@@ -818,38 +876,8 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
             p_free_level();
             return "out of memory";
         }
-        if (st == &coop_start[0]) { /* no start of its own: a free spot near the first's, in sight of it */
-            p_stand(mo);
-            bool placed = false;
-            /* (the second time round, any free spot will do: a start in a tiny room) */
-            for (int pass = 0; pass < 2 && !placed; pass++)
-              for (int ring = 1; ring <= (pass ? 20 : 8) && !placed; ring++)
-                for (int k = 0; k < 16 && !placed; k++) {
-                    angle_t a = (angle_t)k * (ANG45 / 2);
-                    unsigned fine = a >> ANGLETOFINESHIFT;
-                    fixed_t x = st->x + fixed_mul(36 * ring * FRACUNIT, finecosine[fine]);
-                    fixed_t y = st->y + fixed_mul(36 * ring * FRACUNIT, finesine[fine]);
-                    /* (not p_try_move: nothing is to be picked up or set off yet) */
-                    if (!p_check_position(mo, x, y) || tmceilingz - tmfloorz < mo->height ||
-                        (pass == 0 && tmfloorz - mo->z > 24 * FRACUNIT))
-                        continue;
-                    p_unset_thing_position(mo);
-                    mo->x = x;
-                    mo->y = y;
-                    p_set_thing_position(mo);
-                    mo->floorz = tmfloorz;
-                    mo->ceilingz = tmceilingz;
-                    mo->z = tmfloorz;
-                    placed = pass == 1 || p_check_sight(players[0].mo, mo);
-                    if (!placed) { /* through a wall: back to the start, for the next try */
-                        p_unset_thing_position(mo);
-                        mo->x = st->x;
-                        mo->y = st->y;
-                        p_set_thing_position(mo);
-                        p_stand(mo);
-                    }
-                }
-        }
+        if (st == &coop_start[0])  /* no start of its own: a free spot near the first's, in sight of it */
+            place_near(mo, st);
     }
 
     /* Settle floor and ceiling heights against nearby lines. */
@@ -925,4 +953,49 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         pl->viewz = pl->mo->z + VIEWHEIGHT;
     }
     return NULL;
+}
+
+bool p_join_player(int i)
+{
+    if (i < 0 || i >= MAXPLAYERS || !mobjs || !coop_start[0].set)
+        return false;
+    if (playeringame[i] && players[i].mo)
+        return true;
+    const start_t *st = i < 4 && coop_start[i].set ? &coop_start[i] : &coop_start[0];
+    playeringame[i] = true;
+    mobj_t *mo = spawn_player(i, st->x, st->y, st->angle);
+    if (!mo) {
+        playeringame[i] = false;
+        return false;
+    }
+    if (st == &coop_start[0])
+        place_near(mo, st);
+    mo->floorz = tmfloorz;
+    mo->z = mo->floorz;
+    player_t *pl = &players[i];
+    pl->stats = p_new_game_stats();
+    memset(pl->cards, 0, sizeof pl->cards);
+    pl->invulntics = INVULN_TICS;
+    p_bring_up_weapon(pl);
+    pl->viewheight = VIEWHEIGHT;
+    pl->viewz = mo->z + VIEWHEIGHT;
+    p_enable_player_looks();
+    update_nodraw();
+    return true;
+}
+
+void p_leave_player(int i)
+{
+    if (i < 0 || i >= MAXPLAYERS || !playeringame[i])
+        return;
+    mobj_t *mo = players[i].mo;
+    if (mo) { /* stays in the level as nothing: others may still point at it */
+        mo->flags = MF_NODRAW;
+        mo->health = 0;
+        mo->player = NULL;
+        players[i].mo = NULL;
+    }
+    playeringame[i] = false;
+    if (displayplayer == i)
+        displayplayer = consoleplayer;
 }

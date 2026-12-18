@@ -1,6 +1,7 @@
 #include "scores.h"
 #include "frankie.h"
 #include "game.h"
+#include "net_test.h"
 #include "padicons.h"
 
 #include <math.h>
@@ -2162,6 +2163,59 @@ int game_test_multi(int res, int detail, int skill, int count, int tics, const c
     }
     memset(playeringame, 0, sizeof playeringame);
     test_log(path, failures ? "testmulti: FAIL (%d)\n" : "testmulti: PASS\n", failures);
+    return failures ? 1 : 0;
+}
+
+/* For the network test: loads the level after (or before) the one loaded; its map. */
+static int test_change_level(char *map, int size)
+{
+    next_level = level < NUM_LEVELS ? level + 1 : level - 1;
+    new_game = true;
+    if (start_level())
+        return 0;
+    map_path(level, map, (size_t)size);
+    return 1;
+}
+
+/* The levels with guests joining over a simulated network (net_test.c). */
+int game_test_net(int res, int detail, int skill, int guests, int tics, int loss, int latency,
+                  const char *path)
+{
+    if (res >= 0 && res < NUM_RES)
+        settings.resolution = res;
+    if (detail >= 0 && detail < DETAIL_COUNT)
+        settings.detail = detail;
+    r_set_detail(settings.detail);
+    settings.show_fps = false;
+    settings.music_volume = 0;
+    settings.sound_on = false;
+    game_update();
+    p_skill = skill >= 0 && skill < NUM_SKILLS ? skill : SKILL_NORMAL;
+    int failures = 0;
+    test_log(path, "testnet: %d guests, %d tics, %d%% loss, %d ms\n", guests, tics, loss, latency);
+    for (int n = 1; n <= NUM_LEVELS; n++) {
+        memset(playeringame, 0, sizeof playeringame);
+        playeringame[0] = true;
+        consoleplayer = displayplayer = 0;
+        scene = SCENE_PLAY;
+        leaving = false;
+        fade = FADE_TICKS;
+        next_level = n;
+        new_game = true;
+        const char *problem = start_level();
+        if (problem) {
+            test_log(path, "level %02d: FAIL loading: %s\n", n, problem);
+            failures++;
+            continue;
+        }
+        char map[32];
+        map_path(n, map, sizeof map);
+        failures += net_test_level(path, n, map, guests, tics, loss, latency, n % 4 == 0 ? test_change_level : NULL);
+        p_free_level();
+        r_purge_level();
+    }
+    memset(playeringame, 0, sizeof playeringame);
+    test_log(path, failures ? "testnet: FAIL (%d)\n" : "testnet: PASS\n", failures);
     return failures ? 1 : 0;
 }
 

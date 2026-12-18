@@ -1,0 +1,240 @@
+#include "net_world.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+enum {
+    SF_B_FLOOR = 1, SF_B_CEIL = 2, SF_B_LIGHT = 4, SF_B_FPIC = 8, SF_B_CPIC = 16, SF_B_NEWPIC = 32,
+    SF_B_DAMAGE = 64, SF_B_HEALTH = 128, SF_B_WATER = 256
+};
+
+bool world_alloc(worldstate_t *w, int nsec, int nline)
+{
+    w->sec = calloc((size_t)(nsec ? nsec : 1), sizeof *w->sec);
+    w->line = calloc((size_t)(nline ? nline : 1), sizeof *w->line);
+    w->nsec = nsec;
+    w->nline = nline;
+    if (!w->sec || !w->line) {
+        world_free(w);
+        return false;
+    }
+    return true;
+}
+
+void world_free(worldstate_t *w)
+{
+    free(w->sec);
+    free(w->line);
+    memset(w, 0, sizeof *w);
+}
+
+static void sector_state(secstate_t *s, const sector_t *sec)
+{
+    s->floor = sec->floorheight;
+    s->ceil = sec->ceilingheight;
+    s->water = sec->water;
+    s->light = (int16_t)sec->lightlevel;
+    s->floorpic = (int16_t)sec->floorpic;
+    s->ceilingpic = (int16_t)sec->ceilingpic;
+    s->newpic = sec->newpic;
+    s->damage = (int16_t)sec->damage;
+    s->health = (int16_t)sec->health;
+}
+
+bool world_capture(worldstate_t *w)
+{
+    if (w->nsec != numsectors || w->nline != numlines || !w->sec) {
+        world_free(w);
+        if (!world_alloc(w, numsectors, numlines))
+            return false;
+    }
+    for (int i = 0; i < numsectors; i++)
+        sector_state(&w->sec[i], &sectors[i]);
+    for (int i = 0; i < numlines; i++)
+        w->line[i] = lines[i].switchtics;
+    return true;
+}
+
+bool world_equal(const worldstate_t *a, const worldstate_t *b)
+{
+    return a->nsec == b->nsec && a->nline == b->nline &&
+           !memcmp(a->sec, b->sec, (size_t)a->nsec * sizeof *a->sec) &&
+           !memcmp(a->line, b->line, (size_t)a->nline * sizeof *a->line);
+}
+
+void world_apply(const worldstate_t *w)
+{
+    for (int i = 0; i < w->nsec && i < numsectors; i++) {
+        sector_t *s = &sectors[i];
+        s->floorheight = w->sec[i].floor;
+        s->ceilingheight = w->sec[i].ceil;
+        s->water = w->sec[i].water;
+        s->lightlevel = w->sec[i].light;
+        s->floorpic = w->sec[i].floorpic;
+        s->ceilingpic = w->sec[i].ceilingpic;
+        s->newpic = w->sec[i].newpic;
+        s->damage = w->sec[i].damage;
+        s->health = w->sec[i].health;
+    }
+    for (int i = 0; i < w->nline && i < numlines; i++) {
+        line_t *l = &lines[i];
+        if (!LINE_HAS_STATE(l) || l->switchtics == w->line[i])
+            continue;
+        l->switchtics = w->line[i];
+        if (LINE_IS_SWITCH(l) && l->sidenum[0] >= 0)
+            sides[l->sidenum[0]].midtexture = w->line[i] ? l->ontexture : l->offtexture;
+    }
+}
+
+/* --- the host ---------------------------------------------------------------------------------- */
+
+bool wt_start(worldtrack_t *t)
+{
+    wt_free(t);
+    if (!world_capture(&t->init) || !world_capture(&t->cur))
+        return false;
+    t->sec_stamp = calloc((size_t)(numsectors ? numsectors : 1), sizeof *t->sec_stamp);
+    t->line_stamp = calloc((size_t)(numlines ? numlines : 1), sizeof *t->line_stamp);
+    if (!t->sec_stamp || !t->line_stamp) {
+        wt_free(t);
+        return false;
+    }
+    return true;
+}
+
+void wt_free(worldtrack_t *t)
+{
+    world_free(&t->init);
+    world_free(&t->cur);
+    free(t->sec_stamp);
+    free(t->line_stamp);
+    memset(t, 0, sizeof *t);
+}
+
+void wt_update(worldtrack_t *t, uint32_t tic)
+{
+    if (!t->sec_stamp || t->cur.nsec != numsectors || t->cur.nline != numlines)
+        return;
+    for (int i = 0; i < numsectors; i++) {
+        secstate_t s;
+        memset(&s, 0, sizeof s);
+        sector_state(&s, &sectors[i]);
+        if (memcmp(&s, &t->cur.sec[i], sizeof s)) {
+            t->cur.sec[i] = s;
+            t->sec_stamp[i] = tic;
+        }
+    }
+    for (int i = 0; i < numlines; i++)
+        if (lines[i].switchtics != t->cur.line[i]) {
+            t->cur.line[i] = lines[i].switchtics;
+            t->line_stamp[i] = tic;
+        }
+}
+
+void wt_write(const worldtrack_t *t, netmsg_t *m, uint32_t base, int budget, bool *complete)
+{
+    *complete = true;
+    int nsec = 0, nline = 0;
+    uint8_t secbuf[400], linebuf[112];
+    netmsg_t sb, lb;
+    if (!t->sec_stamp) {
+        msg_write_uvar(m, 0);
+        msg_write_uvar(m, 0);
+        return;
+    }
+    msg_init(&sb, secbuf, budget > (int)sizeof secbuf ? (int)sizeof secbuf : budget);
+    msg_init(&lb, linebuf, budget / 4 < (int)sizeof linebuf ? budget / 4 : (int)sizeof linebuf);
+    int prev = 0;
+    for (int i = 0; i < t->cur.nsec; i++) {
+        if (t->sec_stamp[i] <= base)
+            continue;
+        const secstate_t *c = &t->cur.sec[i], *o = &t->init.sec[i];
+        unsigned mask = (c->floor != o->floor ? SF_B_FLOOR : 0) | (c->ceil != o->ceil ? SF_B_CEIL : 0) |
+                        (c->light != o->light ? SF_B_LIGHT : 0) | (c->floorpic != o->floorpic ? SF_B_FPIC : 0) |
+                        (c->ceilingpic != o->ceilingpic ? SF_B_CPIC : 0) | (c->newpic != o->newpic ? SF_B_NEWPIC : 0) |
+                        (c->damage != o->damage ? SF_B_DAMAGE : 0) | (c->health != o->health ? SF_B_HEALTH : 0) |
+                        (c->water != o->water ? SF_B_WATER : 0);
+        uint8_t e[48];
+        netmsg_t em;
+        msg_init(&em, e, sizeof e);
+        msg_write_uvar(&em, (uint32_t)(i - prev));
+        msg_write_uvar(&em, mask);
+        if (mask & SF_B_FLOOR) msg_write_svar(&em, c->floor - o->floor);
+        if (mask & SF_B_CEIL) msg_write_svar(&em, c->ceil - o->ceil);
+        if (mask & SF_B_LIGHT) msg_write_svar(&em, c->light - o->light);
+        if (mask & SF_B_FPIC) msg_write_svar(&em, c->floorpic);
+        if (mask & SF_B_CPIC) msg_write_svar(&em, c->ceilingpic);
+        if (mask & SF_B_NEWPIC) msg_write_svar(&em, c->newpic);
+        if (mask & SF_B_DAMAGE) msg_write_svar(&em, c->damage);
+        if (mask & SF_B_HEALTH) msg_write_svar(&em, c->health);
+        if (mask & SF_B_WATER) msg_write_svar(&em, c->water - o->water);
+        if (sb.cursize + em.cursize > sb.maxsize) {
+            *complete = false;
+            break;
+        }
+        msg_write_bytes(&sb, e, em.cursize);
+        prev = i;
+        nsec++;
+    }
+    prev = 0;
+    for (int i = 0; i < t->cur.nline; i++) {
+        if (t->line_stamp[i] <= base)
+            continue;
+        uint8_t e[12];
+        netmsg_t em;
+        msg_init(&em, e, sizeof e);
+        msg_write_uvar(&em, (uint32_t)(i - prev));
+        msg_write_svar(&em, t->cur.line[i]);
+        if (lb.cursize + em.cursize > lb.maxsize) {
+            *complete = false;
+            break;
+        }
+        msg_write_bytes(&lb, e, em.cursize);
+        prev = i;
+        nline++;
+    }
+    msg_write_uvar(m, (uint32_t)nsec);
+    msg_write_bytes(m, secbuf, sb.cursize);
+    msg_write_uvar(m, (uint32_t)nline);
+    msg_write_bytes(m, linebuf, lb.cursize);
+}
+
+/* --- a guest ------------------------------------------------------------------------------------ */
+
+bool world_read(netmsg_t *m, worldstate_t *w, const worldstate_t *init)
+{
+    unsigned n = msg_read_uvar(m);
+    if (m->badread || n > (unsigned)w->nsec)
+        return false;
+    int idx = 0;
+    for (unsigned k = 0; k < n; k++) {
+        idx += (int)msg_read_uvar(m);
+        unsigned mask = msg_read_uvar(m);
+        if (m->badread || idx < 0 || idx >= w->nsec)
+            return false;
+        secstate_t *s = &w->sec[idx];
+        const secstate_t *o = &init->sec[idx];
+        *s = *o;
+        if (mask & SF_B_FLOOR) s->floor = o->floor + msg_read_svar(m);
+        if (mask & SF_B_CEIL) s->ceil = o->ceil + msg_read_svar(m);
+        if (mask & SF_B_LIGHT) s->light = (int16_t)(o->light + msg_read_svar(m));
+        if (mask & SF_B_FPIC) s->floorpic = (int16_t)msg_read_svar(m);
+        if (mask & SF_B_CPIC) s->ceilingpic = (int16_t)msg_read_svar(m);
+        if (mask & SF_B_NEWPIC) s->newpic = (int16_t)msg_read_svar(m);
+        if (mask & SF_B_DAMAGE) s->damage = (int16_t)msg_read_svar(m);
+        if (mask & SF_B_HEALTH) s->health = (int16_t)msg_read_svar(m);
+        if (mask & SF_B_WATER) s->water = o->water + msg_read_svar(m);
+    }
+    n = msg_read_uvar(m);
+    if (m->badread || n > (unsigned)w->nline)
+        return false;
+    idx = 0;
+    for (unsigned k = 0; k < n; k++) {
+        idx += (int)msg_read_uvar(m);
+        int v = msg_read_svar(m);
+        if (m->badread || idx < 0 || idx >= w->nline)
+            return false;
+        w->line[idx] = (int16_t)v;
+    }
+    return !m->badread;
+}

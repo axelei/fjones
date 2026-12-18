@@ -44,6 +44,7 @@
 
 #ifdef FJ_PLAYBOT
 #include "playbot.h"
+#include "net_hooks.h"
 #endif
 
 #define VIEWRANGE    (1024 * FRACUNIT)
@@ -959,6 +960,28 @@ void p_player_look(player_t *pl)
             mo->tics = want->tics > 0 ? want->tics : 1;
         show_frame(mo);
     }
+}
+
+/* Which of a player's animations it shows (0 idle, 1 walk, 2 attack, 3 death), or -1; and
+   showing one (a guest, from what the host says). */
+int p_player_anim(const mobj_t *mo)
+{
+    const monsterinfo_t *m = &cop_info;
+    const anim_t *a = mo->anim;
+    return a == &m->idle ? 0 : a == &m->walk ? 1 : a == &m->attack ? 2 : a == &m->death ? 3 : -1;
+}
+
+bool p_set_player_anim(mobj_t *mo, int which, int frame, int tics)
+{
+    const monsterinfo_t *m = &cop_info;
+    const anim_t *anims[4] = { &m->idle, &m->walk, &m->attack, &m->death };
+    if (which < 0 || which > 3 || frame < 0 || frame >= anims[which]->frames)
+        return false;
+    mo->anim = anims[which];
+    mo->frame = frame;
+    mo->tics = tics;
+    show_frame(mo);
+    return true;
 }
 
 void p_spawn_monster(mobj_t *mo)

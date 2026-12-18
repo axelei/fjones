@@ -180,6 +180,8 @@ typedef struct mobj_s {
     struct mobj_s *bnext, **bprev; /* blockmap thing list */
     struct mobj_s *next, *prev;    /* all things */
     struct player_s *player;       /* the player this thing is, or NULL */
+    bool mapstatic;                /* placed by the map and never changes: guests have it from their own map */
+    uint16_t netid;                /* network games: the number guests know it by (0: none yet) */
 } mobj_t;
 
 /* The things near a box (those in the blockmap squares it touches, grown by
@@ -355,6 +357,11 @@ void p_remove_mobj(mobj_t *mo);
 void p_set_thing_position(mobj_t *mo);
 void p_unset_thing_position(mobj_t *mo);
 const mobjinfo_t *p_find_mobjinfo(const char *name);
+/* The kinds of thing are numbered 0, 1, ... in a fixed order, the same in every build: what a
+   network game sends. -1 / NULL if there is no such one. */
+int p_mobjinfo_index(const mobjinfo_t *info);
+const mobjinfo_t *p_mobjinfo_at(int index);
+int p_num_mobjinfo(void);
 
 /* p_map.c */
 bool p_check_position(mobj_t *mo, fixed_t x, fixed_t y);
@@ -412,7 +419,13 @@ void p_enable_player_looks(void);
 void p_disable_player_looks(void);
 bool p_player_looks(void);
 void p_player_look(player_t *pl);
+int p_player_anim(const mobj_t *mo);
+bool p_set_player_anim(mobj_t *mo, int which, int frame, int tics);
 void p_set_display_player(int n);
+/* A player joins a level that is running (at its start, or beside the first, with the new-game
+   kit), or leaves it. */
+bool p_join_player(int i);
+void p_leave_player(int i);
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);
 /* Sets up a monster just spawned from the map. */

@@ -33,6 +33,7 @@ void game_bench(int res, int detail, int skill, int frames, const char *path);
 int game_test_levels(int res, int detail, int skill, int positions, int tics, const char *path);
 /* -testmulti [players]: every level with that many players (default 4): where they start, every
    one's view drawn, and the same tics played twice for the same result. 0 if all passed. */
+int game_test_net(int res, int detail, int skill, int guests, int tics, int loss, int latency, const char *path);
 int game_test_multi(int res, int detail, int skill, int players, int tics, const char *path);
 /* -testlang: the biggest levels with every language switched to, twice over, while playing. */
 int game_test_languages(int res, int detail, int skill, const char *path);

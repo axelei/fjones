@@ -6,6 +6,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include "net_hooks.h"
 
 #define MAXSTEP     (24 * FRACUNIT)
 #define MAX_SPECIAL 8

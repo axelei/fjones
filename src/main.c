@@ -8,6 +8,7 @@
 #include "lang.h"
 #include "menu.h"
 #include "music.h"
+#include "net_test.h"
 #include "pak.h"
 #include "platform.h"
 #include "play.h"
@@ -128,6 +129,8 @@ int main(int argc, char *argv[])
     int testlevels = 0, positions = 40, tics = 350; /* -testlevels [places [tics]] */
     bool testlang = false;
     int testmulti = 0; /* -testmulti [players] */
+    bool testnet = false;
+    int net_guests = 3, net_loss = 0, net_latency = 0; /* -testnet [guests [loss% [ms]]] */
 #ifdef FJ_PLAYBOT
     /* -playbot ROUTES [seed [maxtics]] (tools/playbot_routes.py): a bot plays all the levels. */
     const char *botroutes = NULL;
@@ -168,6 +171,16 @@ int main(int argc, char *argv[])
 #endif
         else if (strcmp(argv[i], "-testlang") == 0)
             testlang = true;
+        else if (strcmp(argv[i], "-testnet") == 0) {
+            testnet = true;
+            if (next && atoi(next) >= 0 && next[0] >= '0' && next[0] <= '9') {
+                net_guests = atoi(next) < MAXPLAYERS ? atoi(next) : MAXPLAYERS - 1;
+                if (i + 2 < argc)
+                    net_loss = atoi(argv[i + 2]);
+                if (i + 3 < argc)
+                    net_latency = atoi(argv[i + 3]);
+            }
+        }
         else if (strcmp(argv[i], "-testmulti") == 0)
             testmulti = next && atoi(next) >= 1 && atoi(next) <= MAXPLAYERS ? atoi(next) : 4;
 #ifdef FJ_PLAYBOT
@@ -238,7 +251,7 @@ int main(int argc, char *argv[])
     /* The developer runs play their music with TinySoundFont, never the
        system's MIDI synth: it goes through SDL's audio, so a test that sets
        SDL_AUDIO_DRIVER=dummy is silent. Not saved to the settings. */
-    bool developer_run = bench || checkmaps || testlevels || testlang || testmulti;
+    bool developer_run = bench || checkmaps || testlevels || testlang || testmulti || testnet;
 #ifdef FJ_PLAYBOT
     developer_run = developer_run || botroutes;
 #endif
@@ -302,6 +315,18 @@ int main(int argc, char *argv[])
         return bad;
     }
 #endif
+
+    if (testnet) {
+        char path[512];
+        snprintf(path, sizeof path, "%sFJTEST.TXT", plat_save_dir());
+        int bad = net_test(path);
+        if (net_guests > 0)
+            bad |= game_test_net(res, detail, skill, net_guests, tics, net_loss, net_latency, path);
+        plat_shutdown();
+        game_shutdown();
+        pak_close();
+        return bad;
+    }
 
     if (testmulti) {
         char path[512];

@@ -8,6 +8,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include "net_hooks.h"
 
 #define USERANGE   64
 #define DOOR_SPEED (2 * FRACUNIT)

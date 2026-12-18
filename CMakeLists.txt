@@ -80,6 +80,16 @@ set(fj_sources
     src/p_weapon.c
     src/p_shoot.c
     src/p_enemy.c
+    src/net_msg.c
+    src/net_chan.c
+    src/net_proto.c
+    src/net_frame.c
+    src/net_world.c
+    src/net_events.c
+    src/net_server.c
+    src/net_client.c
+    src/net_sim.c
+    src/net_test.c
     src/platform/plat_${FJ_PLATFORM}.c
 )
 if(FJ_PLATFORM STREQUAL "dos")
