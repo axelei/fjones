@@ -91,6 +91,7 @@ set(fj_sources
     src/net_client.c
     src/net_guest.c
     src/net_udp.c
+    src/net_ws.c
     src/net_browse.c
     src/net_sim.c
     src/net_test.c
@@ -304,6 +305,7 @@ else()
         VERBATIM
     )
     if(EMSCRIPTEN)
+        target_sources(fjones PRIVATE src/platform/net_wsc.c)
         include(Web)
         fj_web(fjones)
     endif()

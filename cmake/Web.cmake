@@ -22,6 +22,7 @@ function(fj_web target)
         "SHELL:--preload-file ${pak}@/DATA.PAK"
         "SHELL:--preload-file ${soundfont}@/TIMGM6MB.SF2"
         -lidbfs.js
+        -lwebsocket.js
         -sALLOW_MEMORY_GROWTH=1
         -sINITIAL_MEMORY=64MB
         -sSTACK_SIZE=1MB

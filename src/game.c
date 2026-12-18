@@ -936,6 +936,13 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     net_tr = net_link_open(port, getenv("FJ_NET_LOCAL") != NULL);
     if (!net_tr)
         return false;
+#ifndef FJ_PLATFORM_DOS
+    { /* browsers join through a WebSocket (net_ws.h); if its port is taken, the game goes on without */
+        net_transport_t *both = net_ws_wrap(net_tr, NET_WS_PORT, getenv("FJ_NET_LOCAL") != NULL);
+        if (both)
+            net_tr = both;
+    }
+#endif
     sv_info_t info;
     memset(&info, 0, sizeof info);
     info.mode = deathmatch ? GAME_DEATHMATCH : GAME_COOP;
@@ -2599,6 +2606,13 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
         test_log(path, "host: FAIL no socket on port %u\n", port);
         return 1;
     }
+#ifndef FJ_PLATFORM_DOS
+    if (getenv("FJ_NET_WS")) { /* tools/test_ws.py: a browser's door as well */
+        net_transport_t *both = net_ws_wrap(tr, NET_WS_PORT, true);
+        if (both)
+            tr = both;
+    }
+#endif
     sv_info_t info;
     memset(&info, 0, sizeof info);
     info.mode = GAME_COOP;

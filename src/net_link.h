@@ -13,10 +13,22 @@ int net_link_com(void); /* (the menu setting) */
 #define net_link_close(t)          ((t) && (t)->name[0] == 's' ? net_serial_close(t) : net_ipx_close(t))
 bool net_link_resolve(const char *text, unsigned default_port, net_addr_t *out);
 void net_link_format(const net_addr_t *a, char *buf, int size);
+#elif defined(__EMSCRIPTEN__)
+#include "net_ws.h"
+/* The browser: only a guest, over a WebSocket (platform/net_wsc.c). */
+net_transport_t *net_wsc_open(void);
+void net_wsc_close(net_transport_t *t);
+bool net_wsc_resolve(const char *text, unsigned default_port, net_addr_t *out);
+void net_wsc_format(const net_addr_t *a, char *buf, int size);
+#define net_link_open(port, local)  ((void)(port), (void)(local), net_wsc_open())
+#define net_link_close(t)           net_wsc_close(t)
+#define net_link_resolve(s, p, out) net_wsc_resolve((s), (p), (out))
+#define net_link_format(a, buf, n)  net_wsc_format((a), (buf), (n))
 #else
 #include "net_udp.h"
+#include "net_ws.h"
 #define net_link_open(port, local)  net_udp_open((port), (local))
-#define net_link_close(t)           net_udp_close(t)
+/* net_link_close is in net_ws.c: it closes a host's WebSocket listener too */
 #define net_link_resolve(s, p, out) net_udp_resolve((s), (p), (out))
 #define net_link_format(a, buf, n)  net_udp_format((a), (buf), (n))
 #endif

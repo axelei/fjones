@@ -835,8 +835,10 @@ static void multi_page(void)
 #ifdef FJ_PLATFORM_DOS
     options[numoptions++] = OPT_NET_LINK;
 #endif
+#ifndef __EMSCRIPTEN__ /* (a browser can only join: no UDP to host or search with) */
     options[numoptions++] = OPT_NET_HOST;
     options[numoptions++] = OPT_NET_FIND;
+#endif
     options[numoptions++] = OPT_NET_ADDRESS;
     options[numoptions++] = OPT_NET_JOIN;
     option = 0;

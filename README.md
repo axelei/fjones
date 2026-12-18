@@ -158,6 +158,25 @@ arenas, up to 16 on desktop, Android and the web, 8 on DOS and the handhelds) or
 (the *Scoreboard* control, a gamepad's left-stick click) for the scoreboard: frags or kills, deaths, score
 and each player's ping. **T** opens a chat line: type, **Enter** says it, **Esc** drops it.
 
+#### Playing from a browser
+
+The web build can join games, not host them (a browser cannot open UDP sockets). A desktop host
+also listens for browsers on TCP port **27961**, speaking WebSocket; nothing else has to run. A bare
+address on the Multiplayer page, or `?connect=` on the game's URL, joins:
+`https://your.page/fjones.html?connect=203.0.113.5` (or `host:port`, `ws://...`, `wss://...`).
+`tools/test_ws.py` checks the host's WebSocket side (handshake, packets, ping) without a browser.
+
+**From an `https://` page** the browser only allows `wss://` (TLS), and the game does not do TLS itself.
+Put a reverse proxy that does in front of the host's port 27961. With [Caddy](https://caddyserver.com)
+(it gets its certificate by itself; the name must point at the host's machine, ports 80 and 443 open):
+
+    caddy reverse-proxy --from game.example.com --to 127.0.0.1:27961
+
+Then `https://your.page/fjones.html?connect=game.example.com` joins it (on an https page a bare host
+means `wss://host`, port 443). nginx works too: a `location /` with `proxy_pass http://127.0.0.1:27961;`,
+`proxy_http_version 1.1;` and the `Upgrade`/`Connection` headers passed on. UDP players join the same
+game on port 27960 as ever. (Only the Caddy route is described here; I have not run either.)
+
 ## The map
 
 Tab shows the level from above, north up, with the player as an arrow.
