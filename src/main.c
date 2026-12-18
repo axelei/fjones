@@ -10,6 +10,7 @@
 #include "music.h"
 #include "pak.h"
 #include "platform.h"
+#include "play.h"
 #ifdef FJ_PLAYBOT
 #include "playbot.h"
 #endif
@@ -168,7 +169,7 @@ int main(int argc, char *argv[])
         else if (strcmp(argv[i], "-testlang") == 0)
             testlang = true;
         else if (strcmp(argv[i], "-testmulti") == 0)
-            testmulti = next && atoi(next) >= 1 && atoi(next) <= 8 ? atoi(next) : 4;
+            testmulti = next && atoi(next) >= 1 && atoi(next) <= MAXPLAYERS ? atoi(next) : 4;
 #ifdef FJ_PLAYBOT
         else if (strcmp(argv[i], "-playbot") == 0 && next) {
             botroutes = next;

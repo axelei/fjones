@@ -892,7 +892,7 @@ window.
 | `-lang CODE` | language (`en`, `es`) |
 | `-skill N` | difficulty for `-bench`: 0 easy, 1 normal (default), 2 hard |
 | `-testlevels [places [tics]]` | plays every level for the tests: draws it from `places` points (default 40), runs `tics` tics asleep and awake (350), saves and loads it, and logs the memory to `FJTEST.TXT` (see [Testing](#testing)) |
-| `-testmulti [players]` | every level with that many players in the game (default 4, 1-8): checks that each has a place of its own, draws the view of each, plays `-testlevels`-style tics, and logs to `FJTEST.TXT` |
+| `-testmulti [players]` | every level with that many players in the game (default 4, from 1 to the most the platform has: 16, or 8 on DOS and the handhelds): checks that each has a place of its own, draws the view of each, plays `-testlevels`-style tics, and logs to `FJTEST.TXT` |
 | `-gpu`, `-gpusmooth` | draws the 3D view on the graphics card instead of in software (see [Hardware rendering](#hardware-rendering)); `-gpusmooth` is the same (the hardware renderer starts with smooth textures and the enhancements on except motion blur; change them in the video menu) |
 | `-gpuapi NAME` | the graphics API of the hardware renderer: `vulkan`, `d3d12` (or `direct3d12`) or `metal`; also turns the hardware renderer on. One the machine lacks falls back to the best it has |
 | `-drawtest` | checks that the assembly and C drawing loops give the same pixels, writes the result to `FJBENCH.TXT` and quits (builds with assembly only) |

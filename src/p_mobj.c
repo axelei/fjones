@@ -823,7 +823,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
             bool placed = false;
             /* (the second time round, any free spot will do: a start in a tiny room) */
             for (int pass = 0; pass < 2 && !placed; pass++)
-              for (int ring = 1; ring <= 8 && !placed; ring++)
+              for (int ring = 1; ring <= (pass ? 20 : 8) && !placed; ring++)
                 for (int k = 0; k < 16 && !placed; k++) {
                     angle_t a = (angle_t)k * (ANG45 / 2);
                     unsigned fine = a >> ANGLETOFINESHIFT;
@@ -831,7 +831,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
                     fixed_t y = st->y + fixed_mul(36 * ring * FRACUNIT, finesine[fine]);
                     /* (not p_try_move: nothing is to be picked up or set off yet) */
                     if (!p_check_position(mo, x, y) || tmceilingz - tmfloorz < mo->height ||
-                        tmfloorz - mo->z > 24 * FRACUNIT)
+                        (pass == 0 && tmfloorz - mo->z > 24 * FRACUNIT))
                         continue;
                     p_unset_thing_position(mo);
                     mo->x = x;
