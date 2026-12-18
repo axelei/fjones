@@ -10,6 +10,24 @@ YIELD = {"clip": 10 * 6, "shells": 4 * 20, "grenades": 5 * 60, "plasmapack": 20 
          "smg": 20 * 6, "shotgun": 8 * 20, "plasmagun": 40 * 9, "glauncher": 5 * 60}
 
 
+# Health pickups (turkeys, 25 each) a level gets for its monsters' health. Health is scarce, but
+# from level 9 on it was capped (24 turkeys) while the monsters grew to nine times that of
+# level 1, so the damage the play-test bot took outran what it could heal (tools/playbot_routes.py,
+# src/playbot.c): from there one turkey per HEALTH_PER_TURKEY_LATE and a higher cap.
+HEALTH_PER_TURKEY = 220
+HEALTH_PER_TURKEY_LATE = 180
+LATE_LEVEL = 9
+MAX_TURKEYS = 24
+MAX_TURKEYS_LATE = 40
+
+
+def turkeys_for(monster_health, level):
+    """How many turkeys a level with this much monster health (the boss not counted) gets."""
+    if level >= LATE_LEVEL:
+        return min(MAX_TURKEYS_LATE, monster_health // HEALTH_PER_TURKEY_LATE + 2)
+    return min(MAX_TURKEYS, monster_health // HEALTH_PER_TURKEY + 2)
+
+
 def supply_damage(things):
     """Damage the ammo lying in the open is worth (secrets and drops not counted)."""
     total = 0

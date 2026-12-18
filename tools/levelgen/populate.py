@@ -19,10 +19,8 @@ import themes
 
 MONSTERS = {"zombie", "cop", "dog", "gazer", "cyborg", "cyborgred", "beast", "beastgrey", "goblin",
             "goblinred", "charger", "turret", "turretsmg", "turretgren", "demon"}
-# health pickups: fewer than the monsters could take off you
-HEALTH_PER_TURKEY = 220
+# health pickups: fewer than the monsters could take off you (see check.turkeys_for)
 TREASURE = ("goldbar", "moneybag", "coins", "bills")
-MAX_TURKEYS = 24
 MAX_BEERS = 20
 # armour, where the map had it
 MAX_ARMOR = {"armor": 2, "megaarmor": 1}
@@ -684,8 +682,8 @@ class Populator:
             kind = rng.choice(types)
             if self.put(kind, rng.choices(wa, ww)[0], margin=20):
                 supply += check.YIELD[kind]
-        # health is scarce: a turkey for every HEALTH_PER_TURKEY of monster health
-        turkeys = min(MAX_TURKEYS, total // HEALTH_PER_TURKEY + 2)
+        # health is scarce: a turkey for so much monster health (check.turkeys_for)
+        turkeys = check.turkeys_for(total, n)
         for _ in range(turkeys - self.use_spots("turkey", turkeys)):
             self.put("turkey", rng.choices(wa, ww)[0], margin=20)
         beers = min(MAX_BEERS, max(2, len(rooms) // 12))

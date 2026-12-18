@@ -925,7 +925,7 @@ class Builder:
                 supply += check.YIELD[kind]
         # health is scarce, as in the converted maps (the boss's arena has its own)
         minions = sum(check.HEALTH[m["type"]] for m in monsters if m["type"] != "demon")
-        for _ in range(min(24, minions // 220 + 2)):
+        for _ in range(check.turkeys_for(minions, n)):
             self.put("turkey", rng.choices(wa, ww)[0], jitter=10)
         for _ in range(max(1, min(20, len(areas) // 6))):
             self.put("beer", rng.choice(areas), jitter=10)
