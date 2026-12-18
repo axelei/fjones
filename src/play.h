@@ -297,6 +297,8 @@ typedef struct {
     bool use;
     bool attack;
     weapontype_t weapon; /* weapon to switch to, or WP_NONE */
+    bool skip;    /* (a network host) the player's move has not come yet: it waits this tic, and does it
+                     when it does, so that it ends where the guest, playing ahead, thinks */
 } ticcmd_t;
 
 /* The players: those with playeringame set are in the game (a single game has only
@@ -335,6 +337,15 @@ void p_ticker(const ticcmd_t *cmds);
 /* One tic with only this machine's player doing anything (single games, tests); the
    others, if there are any, stand still. */
 void p_tick_one(const ticcmd_t *cmd);
+/* A guest runs its own player's movement alone, ahead of the host (nothing is picked up, set
+   off or heard: that is the host's). */
+void p_predict_move(player_t *pl, const ticcmd_t *cmd);
+extern bool p_predicting;
+/* A guest: the level is set up without what the host tells of (monsters, pickups, players: they
+   come in frames), and what is told makes things here. */
+extern bool p_guest_level;
+/* Steps the animation of a thing the host moves (the guest only shows it). */
+void p_animate_remote(mobj_t *mo);
 /* Moves a thing by its momentum, sliding along walls, then applies
    friction (unless `pushing`, the player walking). */
 void p_xy_movement(mobj_t *mo, bool pushing);

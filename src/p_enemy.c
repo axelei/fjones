@@ -984,6 +984,36 @@ bool p_set_player_anim(mobj_t *mo, int which, int frame, int tics)
     return true;
 }
 
+static bool next_frame(mobj_t *mo);
+
+void p_animate_remote(mobj_t *mo)
+{
+    if (mo->info->anim && (mo->flags & (MF_MISSILE | MF_GRENADE))) { /* a bolt or a grenade tumbles */
+        if (--mo->tics <= 0) {
+            mo->frame = (mo->frame + 1) % mo->info->numanim;
+            mo->sprite = r_sprite_num(mo->info->anim[mo->frame]);
+            mo->tics = mo->info->anim_tics;
+        }
+        return;
+    }
+    if (!mo->anim || mo->tics <= 0 || --mo->tics != 0)
+        return;
+    if (mo->info->monster) {
+        next_frame(mo);
+        return;
+    }
+    /* a player: the cop's frames */
+    if (mo->frame + 1 < mo->anim->frames)
+        mo->frame++;
+    else if (mo->anim == &cop_info.death)
+        mo->tics = -1;
+    else
+        mo->frame = 0;
+    if (mo->tics == 0)
+        mo->tics = mo->anim->tics > 0 ? mo->anim->tics : 1;
+    show_frame(mo);
+}
+
 void p_spawn_monster(mobj_t *mo)
 {
     const monsterinfo_t *m = mo->info->monster;

@@ -130,6 +130,9 @@ int main(int argc, char *argv[])
     bool testlang = false;
     int testmulti = 0; /* -testmulti [players] */
     bool testnet = false;
+    const char *testhost = NULL, *testguest = NULL; /* -testhost PORT [guests [tics [level]]], -testguest HOST:PORT [tics] */
+    const char *host_port = NULL, *connect_to = NULL; /* -host [port], -connect host[:port] */
+    int host_guests = 1, host_level = 1, host_tics = 350;
     int net_guests = 3, net_loss = 0, net_latency = 0; /* -testnet [guests [loss% [ms]]] */
 #ifdef FJ_PLAYBOT
     /* -playbot ROUTES [seed [maxtics]] (tools/playbot_routes.py): a bot plays all the levels. */
@@ -171,7 +174,23 @@ int main(int argc, char *argv[])
 #endif
         else if (strcmp(argv[i], "-testlang") == 0)
             testlang = true;
-        else if (strcmp(argv[i], "-testnet") == 0) {
+        else if (strcmp(argv[i], "-host") == 0)
+            host_port = next && next[0] >= '0' && next[0] <= '9' ? next : "27960";
+        else if (strcmp(argv[i], "-connect") == 0 && next)
+            connect_to = next;
+        else if (strcmp(argv[i], "-testhost") == 0 && next) {
+            testhost = next;
+            if (i + 2 < argc)
+                host_guests = atoi(argv[i + 2]);
+            if (i + 3 < argc)
+                host_tics = atoi(argv[i + 3]);
+            if (i + 4 < argc)
+                host_level = atoi(argv[i + 4]);
+        } else if (strcmp(argv[i], "-testguest") == 0 && next) {
+            testguest = next;
+            if (i + 2 < argc)
+                host_tics = atoi(argv[i + 2]);
+        } else if (strcmp(argv[i], "-testnet") == 0) {
             testnet = true;
             if (next && atoi(next) >= 0 && next[0] >= '0' && next[0] <= '9') {
                 net_guests = atoi(next) < MAXPLAYERS ? atoi(next) : MAXPLAYERS - 1;
@@ -247,11 +266,17 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    if (host_port && !game_net_host((unsigned)atoi(host_port), 4, skill >= 0 ? skill : 1))
+        fprintf(stderr, "Cannot host a game on port %s\n", host_port);
+    else if (connect_to && !game_net_join(connect_to))
+        fprintf(stderr, "Cannot connect to %s\n", connect_to);
+
 #ifdef FJ_PLATFORM_SDL3
     /* The developer runs play their music with TinySoundFont, never the
        system's MIDI synth: it goes through SDL's audio, so a test that sets
        SDL_AUDIO_DRIVER=dummy is silent. Not saved to the settings. */
-    bool developer_run = bench || checkmaps || testlevels || testlang || testmulti || testnet;
+    bool developer_run = bench || checkmaps || testlevels || testlang || testmulti || testnet || testhost || testguest ||
+                         getenv("FJ_NET_QUIT") != NULL;
 #ifdef FJ_PLAYBOT
     developer_run = developer_run || botroutes;
 #endif
@@ -315,6 +340,17 @@ int main(int argc, char *argv[])
         return bad;
     }
 #endif
+
+    if (testhost || testguest) {
+        char path[512];
+        snprintf(path, sizeof path, "%s%s", plat_save_dir(), testhost ? "FJHOST.TXT" : "FJGUEST.TXT");
+        int bad = testhost ? game_test_host(res, detail, skill, (unsigned)atoi(testhost), host_guests, host_tics, host_level, path)
+                           : game_test_guest(res, detail, skill, testguest, host_tics, path);
+        plat_shutdown();
+        game_shutdown();
+        pak_close();
+        return bad;
+    }
 
     if (testnet) {
         char path[512];

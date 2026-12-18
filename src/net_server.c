@@ -7,7 +7,7 @@
 #include <string.h>
 
 #define CMDQ 16               /* a guest's moves waiting to be played */
-#define CMDQ_COMFY 4          /* more than this waiting: play two a tic */
+#define CMDQ_COMFY 8          /* more than this waiting: play two a tic (it is then off from what the guest thinks) */
 #define MAX_CHALLENGES 32
 #define TIMEOUT_MS 15000
 #define KEEPALIVE_MS 150
@@ -242,7 +242,12 @@ void sv_level_changed(const char *map)
 {
     if (!sv)
         return;
+    if (!map) { /* no level now (the title, the screens between): guests wait */
+        sv->map[0] = 0;
+        return;
+    }
     snprintf(sv->map, sizeof sv->map, "%s", map);
+    sv->info.skill = p_skill;
     wt_start(&sv->wt);
     sv->instance++;
     sv->next_id = 0;
@@ -364,10 +369,8 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         c->instance = 0;
         snprintf(players[slot].name, sizeof players[slot].name, "%s", name[0] ? name : "Player");
         players[slot].color = (int)(color % 16);
-        if (sv->map[0])
-            p_join_player(slot);
-        else
-            playeringame[slot] = true;
+        if (!sv->map[0] || !p_join_player(slot))
+            playeringame[slot] = true; /* (no level now: it is put in the next one) */
         c->last_packet = now;
         sv->stats.joined++;
         roster_changed(slot);
@@ -507,13 +510,10 @@ static void read_packets(void)
 /* What a guest does this tic: the next move waiting, or the last repeated without what is done once. */
 static void take_cmd(client_t *c, ticcmd_t *out)
 {
-    if (c->qn == 0) {
-        *out = c->last_cmd;
-        out->use = false;
+    if (c->qn == 0) { /* not here yet: the player waits (as a lag does) and does it when it comes */
+        memset(out, 0, sizeof *out);
         out->weapon = WP_NONE;
-        out->center_view = false;
-        out->turn = 0;
-        out->look = 0;
+        out->skip = true;
         sv->stats.cmds_repeated++;
         return;
     }
@@ -766,6 +766,29 @@ static void send_keepalive(client_t *c)
     uint8_t b = CLC_NOP;
     netchan_transmit(&c->chan, &b, 1);
     c->last_packet = net_now();
+}
+
+/* Between levels: the guests are kept (and new ones let in) while the game itself does not run. */
+void sv_idle(void)
+{
+    if (!sv)
+        return;
+    uint32_t now = net_now();
+    read_packets();
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        client_t *c = &sv->clients[i];
+        if (c->state == CS_FREE)
+            continue;
+        if ((int32_t)(now - c->chan.last_received) > TIMEOUT_MS) {
+            sv->stats.timeouts++;
+            drop(c, "timed out");
+            continue;
+        }
+        send_reliable(c);
+        if (((int32_t)(now - c->last_packet) >= KEEPALIVE_MS || c->chan.message.cursize > 0) &&
+            netchan_can_send(&c->chan))
+            send_keepalive(c);
+    }
 }
 
 void sv_tick(const ticcmd_t *local)

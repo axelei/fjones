@@ -88,6 +88,8 @@ set(fj_sources
     src/net_events.c
     src/net_server.c
     src/net_client.c
+    src/net_guest.c
+    src/net_udp.c
     src/net_sim.c
     src/net_test.c
     src/platform/plat_${FJ_PLATFORM}.c
@@ -241,7 +243,7 @@ else()
         endif()
     endif()
     if(WIN32)
-        target_link_libraries(fjones PRIVATE winmm psapi)
+        target_link_libraries(fjones PRIVATE winmm psapi ws2_32)
         # A message box and a log file if the game crashes.
         target_sources(fjones PRIVATE src/platform/crash_win.c src/platform/mem_win.c src/platform/dinput_win.c)
         target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)

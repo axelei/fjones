@@ -277,7 +277,7 @@ void cl_send_move(net_client_t *c, const ticcmd_t *cmd)
     if (c->state < CL_CONNECTED)
         return;
     c->cmd_seq++;
-    c->cmds[c->cmd_seq & 7] = *cmd;
+    c->cmds[c->cmd_seq & 63] = *cmd;
     uint8_t buf[128];
     netmsg_t m;
     msg_init(&m, buf, sizeof buf);
@@ -287,7 +287,7 @@ void cl_send_move(net_client_t *c, const ticcmd_t *cmd)
     msg_write_u32(&m, c->cmd_seq);
     msg_write_u8(&m, n);
     for (unsigned i = 0; i < n; i++)
-        net_write_cmd(&m, &c->cmds[(c->cmd_seq - (n - 1 - i)) & 7]);
+        net_write_cmd(&m, &c->cmds[(c->cmd_seq - (n - 1 - i)) & 63]);
     netchan_transmit(&c->chan, buf, m.cursize);
 }
 

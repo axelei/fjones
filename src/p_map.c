@@ -101,8 +101,12 @@ bool p_check_position(mobj_t *mo, fixed_t x, fixed_t y)
     return true;
 }
 
+bool p_predicting;
+
 static void touch_special(mobj_t *toucher, mobj_t *special)
 {
+    if (p_predicting)
+        return; /* a guest running ahead: the host decides what is picked up */
     const mobjinfo_t *info = special->info;
     player_t *pl = toucher->player;
     if (!p_give_pickup(pl, info))
@@ -180,6 +184,8 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
     mo->y = y;
     p_set_thing_position(mo);
 
+    if (p_predicting) /* (nothing is set off, nobody is teleported: the host says so) */
+        return true;
     if (mo->player)
         p_cross_triggers(mo, oldx, oldy);
     if ((mo->player || mo->info->monster) && p_cross_teleporter(mo, oldx, oldy))

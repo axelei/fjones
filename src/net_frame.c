@@ -211,3 +211,35 @@ bool frame_read_delta(netmsg_t *m, const frame_t *old, frame_t *out)
     (void)cap;
     return true;
 }
+
+uint32_t frame_hash(const frame_t *f)
+{
+    uint32_t h = 2166136261u;
+#define MIX(v) (h = (h ^ (uint32_t)(v)) * 16777619u)
+    MIX(f->count);
+    for (int i = 0; i < f->count; i++) {
+        const netent_t *e = &f->ents[i].e;
+        MIX(f->ents[i].id);
+        MIX(e->type);
+        MIX(e->x8);
+        MIX(e->y8);
+        MIX(e->z8);
+        MIX(e->angle);
+        MIX(e->flags);
+        MIX(e->health);
+        MIX(e->mstate);
+        MIX(e->anim);
+        MIX(e->frame);
+        MIX(e->translation);
+        MIX(e->player);
+    }
+    MIX(f->has_player);
+    if (f->has_player) {
+        MIX(f->player.x);
+        MIX(f->player.y);
+        MIX(f->player.z);
+        MIX(f->player.health);
+    }
+#undef MIX
+    return h;
+}

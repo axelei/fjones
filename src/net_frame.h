@@ -46,4 +46,12 @@ bool frame_write_delta(netmsg_t *m, int reserve, const frame_t *old, const fent_
 /* Reads what frame_write_delta wrote: `out` is `old` with the changes. False if it is damaged. */
 bool frame_read_delta(netmsg_t *m, const frame_t *old, frame_t *out);
 
+/* A sum of what a frame says (the things, and the position of the guest's own player): the tests compare
+   what the host sent with what a guest in another program took in. */
+uint32_t frame_hash(const frame_t *f);
+
+/* A sum of what a frame says (the things, and the position of the guest's own player): the tests compare
+   what the host sent with what a guest in another program took in. */
+uint32_t frame_hash(const frame_t *f);
+
 #endif

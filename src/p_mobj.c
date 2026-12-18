@@ -776,6 +776,15 @@ static void place_near(mobj_t *mo, const start_t *st)
             }
 }
 
+bool p_guest_level;
+
+/* Things placed by the map that never change: a network guest has them from its own map. */
+static bool map_static(const mobjinfo_t *info)
+{
+    return !info->monster && !info->anim && !info->breaks &&
+           !(info->flags & (MF_SPECIAL | MF_SHOOTABLE | MF_MISSILE | MF_GRENADE | MF_EXPLODES | MF_BREAKABLE));
+}
+
 const char *p_setup_level(const char *map, const player_stats_t *carry)
 {
     static char error[96];
@@ -820,6 +829,8 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
                 dm_start[num_dm_starts++] = (start_t){ mt->x, mt->y, mt->angle, true };
             continue;
         }
+        if (p_guest_level && !map_static(info) && strcmp(info->name, "player") != 0)
+            continue; /* the host tells of it */
         /* The difficulty: easy has every third monster fewer, hard has
            every third consumable fewer (the bosses and the rest stay). */
         if (info->monster && !info->monster->boss) {
@@ -831,6 +842,8 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         }
         if (strcmp(info->name, "player") == 0) { /* the first one's start; it is spawned here, in the map's order */
             coop_start[0] = (start_t){ mt->x, mt->y, mt->angle, true };
+            if (p_guest_level)
+                continue;
             if (!spawn_player(0, mt->x, mt->y, mt->angle)) {
                 snprintf(error, sizeof error, "out of memory");
                 p_free_level();
@@ -853,7 +866,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         } else {
             mo->health = info->health;
             /* nothing about it will ever change: a network guest need not be told of it */
-            mo->mapstatic = !info->anim && !(info->flags & (MF_SPECIAL | MF_SHOOTABLE | MF_MISSILE | MF_GRENADE | MF_EXPLODES | MF_BREAKABLE)) && !info->breaks;
+            mo->mapstatic = map_static(info);
         }
         if (mo->flags & MF_SPECIAL) {
             mo->flags |= MF_COUNTITEM;
@@ -862,13 +875,13 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
                 total_treasure++;
         }
     }
-    if (!players[0].mo || !coop_start[0].set) {
+    if ((!p_guest_level && !players[0].mo) || !coop_start[0].set) {
         p_free_level();
         return "map has no player start";
     }
     /* The others, each at its own start or else beside the first. */
     for (int i = 1; i < MAXPLAYERS; i++) {
-        if (!playeringame[i])
+        if (!playeringame[i] || p_guest_level)
             continue;
         const start_t *st = i < 4 && coop_start[i].set ? &coop_start[i] : &coop_start[0];
         mobj_t *mo = spawn_player(i, st->x, st->y, st->angle);
@@ -934,7 +947,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     level_exited = false;
     level_exit_to = 0;
     frankie_reset();
-    if (p_num_players() > 1)
+    if (p_num_players() > 1 || p_guest_level)
         p_enable_player_looks();
     else
         p_disable_player_looks();
@@ -945,12 +958,14 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         if (!playeringame[i])
             continue;
         player_t *pl = &players[i];
+        if (p_guest_level)
+            players[i].mo = NULL; /* its thing comes in a frame */
         pl->stats = i == 0 && carry ? *carry : p_new_game_stats();
         memset(pl->cards, 0, sizeof pl->cards); /* keycards don't carry over */
         pl->invulntics = INVULN_TICS;
         p_bring_up_weapon(pl);
         pl->viewheight = VIEWHEIGHT;
-        pl->viewz = pl->mo->z + VIEWHEIGHT;
+        pl->viewz = pl->mo ? pl->mo->z + VIEWHEIGHT : 0;
     }
     return NULL;
 }

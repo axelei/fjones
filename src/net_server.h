@@ -22,7 +22,9 @@ bool sv_start(net_transport_t *tr, const sv_info_t *info);
 void sv_stop(void);
 bool sv_active(void);
 /* The level has just been set up (or changed): guests are told to load it. */
-void sv_level_changed(const char *map);
+void sv_level_changed(const char *map); /* NULL: there is no level for now */
+/* Between levels (no game running): keeps the guests, lets new ones in. */
+void sv_idle(void);
 /* One game tic: reads what has come, runs the game (`local`: what the host's own player does,
    NULL if there is none) and sends the frames. Replaces p_tick_one. */
 void sv_tick(const ticcmd_t *local);

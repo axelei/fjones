@@ -125,7 +125,7 @@ static void z_movement(player_t *pl)
         if (mo->momz < 0) {
             if (mo->momz < -GRAVITY * 8) {
                 pl->deltaviewheight = mo->momz >> 3; /* landing squat */
-                if (!pl->dead) {
+                if (!pl->dead && !p_predicting) {
                     sound_start(mo, SFX_OOF);
                     if (pl == CONPLAYER)
                         input_rumble(55, 0, 150);
@@ -250,6 +250,40 @@ static void player_after(player_t *pl)
         pl->stats.score = 0;
 }
 
+/* A guest plays its own player's movement ahead of the host (and again when the host says where it
+   was): what a tic of player_think does to where it is and how it looks, and nothing else. */
+void p_predict_move(player_t *pl, const ticcmd_t *cmd)
+{
+    mobj_t *mo = pl->mo;
+    if (!mo)
+        return;
+    bool was = p_predicting;
+    p_predicting = true;
+    if (pl->dead) {
+        death_think(pl);
+    } else {
+        mo->angle += (angle_t)cmd->turn << 16;
+        if (cmd->center_view)
+            pl->pitch = 0;
+        pl->pitch += cmd->look;
+        if (pl->pitch > MAXPITCH)
+            pl->pitch = MAXPITCH;
+        if (pl->pitch < -MAXPITCH)
+            pl->pitch = -MAXPITCH;
+        if (mo->z <= mo->floorz) {
+            fixed_t unit = pl->berserktics > 0 ? 3072 : 2048;
+            if (cmd->forward)
+                thrust(mo, mo->angle, cmd->forward * unit);
+            if (cmd->side)
+                thrust(mo, mo->angle - ANG90, cmd->side * unit);
+        }
+        p_xy_movement(mo, cmd->forward || cmd->side);
+        z_movement(pl);
+        calc_height(pl);
+    }
+    p_predicting = was;
+}
+
 void p_ticker(const ticcmd_t *cmds)
 {
     static const ticcmd_t nothing = { .weapon = WP_NONE };
@@ -257,7 +291,7 @@ void p_ticker(const ticcmd_t *cmds)
 
     for (int i = 0; i < MAXPLAYERS; i++) {
         player_t *pl = &players[i];
-        if (!playeringame[i] || !pl->mo)
+        if (!playeringame[i] || !pl->mo || cmds[i].skip)
             continue;
         if (pl->dead) { /* no control; the view sinks to the floor */
             death_think(pl);

@@ -2,6 +2,9 @@
 #include "frankie.h"
 #include "game.h"
 #include "net_test.h"
+#include "net_guest.h"
+#include "net_server.h"
+#include "net_udp.h"
 #include "padicons.h"
 
 #include <math.h>
@@ -106,6 +109,10 @@ static const char *fatal_error;
 #define NO_LOAD (-2)
 static int pending_load = NO_LOAD;  /* slot loaded on entering SCENE_PLAY */
 static int autosave_level;          /* level the hidden save holds, or 0 */
+/* Playing with others: this program hosts (it runs the game, and plays too), or is a guest in somebody's. */
+static enum { NET_OFF, NET_HOST, NET_GUEST } net_role;
+static net_transport_t *net_tr;
+static const char *test_guest_load(const char *map);
 static const char *title_note;      /* shown on the title for a while */
 
 static bool keys_down[KEY_COUNT], keys_pressed[KEY_COUNT];
@@ -282,6 +289,8 @@ static const char *start_level(void)
     CONPLAYER->message = msg;
     CONPLAYER->message_tics = 3 * GAME_TICK_HZ;
     exit_timer = 0;
+    if (net_role == NET_HOST)
+        sv_level_changed(path);
     return NULL;
 }
 
@@ -436,7 +445,11 @@ static void enter_scene(scene_id id)
     disk_tics = 0;
     if (id == SCENE_PLAY)
         show_loading();
-    if (id == SCENE_PLAY && pending_load != NO_LOAD) {
+    if (net_role == NET_HOST && id != SCENE_PLAY)
+        sv_level_changed(NULL);
+    if (id == SCENE_PLAY && net_role == NET_GUEST) {
+        /* The host says which level: it is loaded when it comes (guest_tick). */
+    } else if (id == SCENE_PLAY && pending_load != NO_LOAD) {
         /* A saved game, not the restart after dying. */
         bool chosen = pending_load != AUTO_SLOT;
         uint32_t since = plat_ticks_ms();
@@ -840,7 +853,7 @@ bool game_in_level(void)
 
 bool game_can_save(void)
 {
-    return scene == SCENE_PLAY && !CONPLAYER->dead && !exit_timer;
+    return net_role == NET_OFF && scene == SCENE_PLAY && !CONPLAYER->dead && !exit_timer;
 }
 
 int game_level_number(void)
@@ -868,6 +881,52 @@ void game_new_game(int skill)
     next_level = 1;
     pending_load = NO_LOAD;
     leave_to(SCENE_PLAY);
+}
+
+bool game_net_host(unsigned port, int max_players, int skill)
+{
+    if (net_role != NET_OFF)
+        return false;
+    net_tr = net_udp_open(port, getenv("FJ_NET_LOCAL") != NULL);
+    if (!net_tr)
+        return false;
+    sv_info_t info;
+    memset(&info, 0, sizeof info);
+    info.mode = GAME_COOP;
+    info.max_players = max_players > 1 && max_players <= MAXPLAYERS ? max_players : 4;
+    info.update_tics = 2;
+    info.skill = skill;
+    sv_start(net_tr, &info);
+    net_role = NET_HOST;
+    game_new_game(skill);
+    return true;
+}
+
+bool game_net_join(const char *host)
+{
+    net_addr_t addr;
+    if (net_role != NET_OFF)
+        return false;
+    net_tr = net_udp_open(0, getenv("FJ_NET_LOCAL") != NULL); /* (first: sockets start up here) */
+    if (!net_tr)
+        return false;
+    if (!net_udp_resolve(host, NET_DEFAULT_PORT, &addr)) {
+        net_udp_close(net_tr);
+        net_tr = NULL;
+        return false;
+    }
+    char name[16];
+    snprintf(name, sizeof name, "Player");
+    if (!guest_start(net_tr, &addr, name, 0, test_guest_load)) {
+        net_udp_close(net_tr);
+        net_tr = NULL;
+        return false;
+    }
+    net_role = NET_GUEST;
+    menu_close();
+    new_game = true;
+    leave_to(SCENE_PLAY);
+    return true;
 }
 
 void game_load(int slot)
@@ -1002,6 +1061,11 @@ void game_set_language(const char *code)
 
 void game_shutdown(void)
 {
+    guest_stop();
+    sv_stop();
+    net_udp_close(net_tr);
+    net_tr = NULL;
+    net_role = NET_OFF;
     z_free(half_logo);
     half_logo = NULL;
     music_shutdown();
@@ -1297,8 +1361,53 @@ static void check_cheats(void)
     }
 }
 
+/* One tic of the game: alone, as host (guests included), or as the guest. */
+static void net_play_tick(const ticcmd_t *cmd)
+{
+    if (net_role == NET_HOST)
+        sv_tick(cmd);
+    else
+        p_tick_one(cmd);
+}
+
+static void net_lost(const char *why)
+{
+    if (getenv("FJ_NET_QUIT"))
+        fprintf(stderr, "NETRESULT lost: %s\n", why);
+    guest_stop();
+    sv_stop();
+    net_udp_close(net_tr);
+    net_tr = NULL;
+    net_role = NET_OFF; /* (the level goes when the screen has faded out) */
+    title_note = why;
+    leave_to(SCENE_TITLE);
+}
+
+/* The guest's tic: what the player does goes to the host and is played here at once. */
+static void update_guest(bool idle)
+{
+    ticcmd_t cmd;
+    if (idle) {
+        memset(&cmd, 0, sizeof cmd);
+        cmd.weapon = WP_NONE;
+    } else {
+        build_ticcmd(&cmd);
+    }
+    if (!guest_tick(&cmd)) {
+        const net_client_t *cl = guest_client();
+        net_lost(cl && cl->reject[0] ? cl->reject : "Disconnected");
+        return;
+    }
+    if (guest_playing())
+        hud_tick(CONPLAYER);
+}
+
 static void update_play(void)
 {
+    if (net_role == NET_GUEST) {
+        update_guest(false);
+        return;
+    }
     if (keys_pressed[KEY_F1 + 5]) { /* F6: quick save */
         if (game_can_save()) {
             menu_quick_save();
@@ -1335,7 +1444,7 @@ static void update_play(void)
         /* Level done: keep the world running briefly, ignore input. */
         memset(&cmd, 0, sizeof cmd);
         cmd.weapon = WP_NONE;
-        p_tick_one(&cmd);
+        net_play_tick(&cmd);
         hud_tick(CONPLAYER);
         if (++exit_timer > EXIT_DELAY) {
             int k, tk, i, ti, f, tf, s, ts;
@@ -1364,7 +1473,7 @@ static void update_play(void)
         }
         return;
     }
-    p_tick_one(&cmd);
+    net_play_tick(&cmd);
     hud_tick(CONPLAYER);
     if (CONPLAYER->dead && CONPLAYER->deadtics > DEATH_WAIT) {
         /* Dead: the level starts again, with what the player had on
@@ -1468,6 +1577,29 @@ static void say_shot_note(void)
 
 bool game_update(void)
 {
+    /* (developer runs: FJ_NET_QUIT=N stops a network game after N tics, with a line of what happened) */
+    static int quit_after = -1;
+    if (quit_after < 0)
+        quit_after = getenv("FJ_NET_QUIT") ? atoi(getenv("FJ_NET_QUIT")) : 0;
+    if (quit_after > 0 && --quit_after == 0) {
+        if (net_role == NET_OFF)
+            fprintf(stderr, "NETRESULT no network game (%s)\n", title_note ? title_note : "-");
+        if (net_role == NET_GUEST && guest_client()) {
+            fixed_t worst;
+            unsigned corr, fr;
+            guest_prediction_stats(&worst, &corr, &fr);
+            fprintf(stderr, "NETRESULT guest: slot %d, playing %d, %u frames in, %u corrected, tic %u, pos %d %d\n",
+                    guest_client()->slot, guest_playing(), fr, corr, leveltime, CONPLAYER->mo ? CONPLAYER->mo->x >> 16 : -1,
+                    CONPLAYER->mo ? CONPLAYER->mo->y >> 16 : -1);
+        } else if (net_role == NET_HOST) {
+            int n = 0;
+            for (int i = 1; i < MAXPLAYERS; i++)
+                n += sv_guest_active(i);
+            fprintf(stderr, "NETRESULT host: %d guests, level %d, tic %u, %u frames sent\n", n, level, leveltime,
+                    sv_stats()->frames_sent);
+        }
+        return false;
+    }
     static bool screen_set;
     if (!screen_set) {
         screen_set = true;
@@ -1512,10 +1644,16 @@ bool game_update(void)
     if (title_note && scene_tick > 3 * GAME_TICK_HZ)
         title_note = NULL;
     if (menu_active()) {
-        /* The game waits while the menu is up. */
+        /* The game waits while the menu is up (with others it goes on: they cannot wait). */
+        if (net_role == NET_GUEST && scene == SCENE_PLAY)
+            update_guest(true);
+        else if (net_role == NET_HOST)
+            sv_idle();
         menu_update(keys_pressed, keys_down);
         return true;
     }
+    if (net_role == NET_HOST && scene != SCENE_PLAY)
+        sv_idle();
     switch (scene) {
     case SCENE_TITLE:
         if (keys_pressed[KEY_ESCAPE] || confirm_pressed())
@@ -2219,6 +2357,197 @@ int game_test_net(int res, int detail, int skill, int guests, int tics, int loss
     return failures ? 1 : 0;
 }
 
+/* --- two programs playing together (-testhost, -testguest) ------------------------------------------------ */
+
+static void net_script(ticcmd_t *c, int who, int t)
+{
+    memset(c, 0, sizeof *c);
+    c->weapon = WP_NONE;
+    c->forward = who % 2 ? 50 : -30;
+    c->side = (t / (30 + 7 * who)) % 2 ? 24 : -24;
+    c->turn = (t / (25 + 5 * who)) % 2 ? 250 + 40 * who : -150 - 30 * who;
+    c->attack = (t + 3 * who) % 14 < 5;
+    c->use = (t + who) % 35 == 0;
+    if ((t + 9 * who) % 70 == 0)
+        c->weapon = (weapontype_t)((t / 70 + who) % NUMWEAPONS);
+}
+
+static void net_test_settings(int res, int detail, int skill)
+{
+    if (res >= 0 && res < NUM_RES)
+        settings.resolution = res;
+    if (detail >= 0 && detail < DETAIL_COUNT)
+        settings.detail = detail;
+    r_set_detail(settings.detail);
+    settings.show_fps = false;
+    settings.music_volume = 0;
+    settings.sound_on = false;
+    game_update();
+    p_skill = skill >= 0 && skill < NUM_SKILLS ? skill : SKILL_NORMAL;
+}
+
+int game_test_host(int res, int detail, int skill, unsigned port, int guests, int tics, int lvl, const char *path)
+{
+    net_test_settings(res, detail, skill);
+    memset(playeringame, 0, sizeof playeringame);
+    playeringame[0] = true;
+    consoleplayer = displayplayer = 0;
+    scene = SCENE_PLAY;
+    leaving = false;
+    fade = FADE_TICKS;
+    next_level = lvl;
+    new_game = true;
+    const char *problem = start_level();
+    if (problem) {
+        test_log(path, "host: FAIL loading: %s\n", problem);
+        return 1;
+    }
+    net_transport_t *tr = net_udp_open(port, true);
+    if (!tr) {
+        test_log(path, "host: FAIL no socket on port %u\n", port);
+        return 1;
+    }
+    sv_info_t info;
+    memset(&info, 0, sizeof info);
+    info.mode = GAME_COOP;
+    info.max_players = guests + 1;
+    info.update_tics = 2;
+    info.skill = p_skill;
+    sv_start(tr, &info);
+    char map[32];
+    map_path(level, map, sizeof map);
+    sv_level_changed(map);
+    test_log(path, "host: level %d on port %u, waiting for %d guests\n", level, port, guests);
+    uint32_t seen[MAXPLAYERS] = { 0 };
+    int played = -1, waited = 0;
+    for (int t = 0; played < tics && waited < 35 * 40; t++) {
+        uint32_t start = plat_ticks_ms();
+        ticcmd_t cmd;
+        net_script(&cmd, 0, t);
+        sv_tick(&cmd);
+        int ready = 0;
+        for (int i = 1; i < MAXPLAYERS; i++)
+            ready += sv_guest_active(i);
+        if (played >= 0 || ready >= guests)
+            played++;
+        else
+            waited++;
+        for (int i = 0; i < MAXPLAYERS; i++)
+            if (playeringame[i] && players[i].mo)
+                test_log(path, "H %u %d %d %d %d\n", leveltime, i, players[i].mo->x, players[i].mo->y, players[i].mo->z);
+        for (int i = 1; i < MAXPLAYERS; i++) {
+            uint32_t n = sv_guest_latest(i);
+            const frame_t *f = n != seen[i] ? sv_guest_frame(i, n) : NULL;
+            if (f) {
+                seen[i] = n;
+                test_log(path, "S %d %u %u %08x\n", i, n, f->tic, (unsigned)frame_hash(f));
+            }
+        }
+        uint32_t used = plat_ticks_ms() - start;
+        if (used < 1000 / GAME_TICK_HZ)
+            plat_sleep_ms(1000 / GAME_TICK_HZ - used);
+    }
+    const sv_stats_t *st = sv_stats();
+    test_log(path, "host: %u frames, %u bytes, %d tics played%s\n", st->frames_sent, st->bytes_frames, played,
+             played < tics ? " (FAIL: the guests did not come)" : "");
+    sv_stop();
+    net_udp_close(tr);
+    return played < tics;
+}
+
+static const char *test_guest_load(const char *map)
+{
+    scene = SCENE_PLAY;
+    leaving = false;
+    fade = FADE_TICKS;
+    drop_pictures(SCENE_PLAY);
+    const char *err = p_setup_level(map, NULL);
+    int n;
+    if (!err && sscanf(map, "maps/level%d.map", &n) == 1) {
+        level = n;
+        p_set_weather(level_weather(n));
+    }
+    return err;
+}
+
+int game_test_guest(int res, int detail, int skill, const char *host, int tics, const char *path)
+{
+    net_test_settings(res, detail, skill);
+    net_transport_t *tr = net_udp_open(0, true);
+    net_addr_t addr;
+    if (!tr || !net_udp_resolve(host, NET_DEFAULT_PORT, &addr)) {
+        test_log(path, "guest: FAIL no socket or address\n");
+        return 1;
+    }
+    char name[16];
+    snprintf(name, sizeof name, "Tester %d", (int)(plat_ticks_ms() & 255));
+    guest_start(tr, &addr, name, 2, test_guest_load);
+    uint32_t seen = 0;
+    int played = 0, waited = 0, bad = 0;
+    for (int t = 0; played < tics && waited < 35 * 40; t++) {
+        uint32_t start = plat_ticks_ms();
+        const net_client_t *cl = guest_client();
+        ticcmd_t cmd;
+        net_script(&cmd, cl->slot, t);
+        if (!guest_tick(&cmd)) {
+            if (played < tics - 5) {
+                test_log(path, "guest: FAIL the host went (%s)\n", cl->reject);
+                bad = 1;
+            }
+            break;
+        }
+        if (guest_playing() && cl->current) {
+            played++;
+            const player_t *me = CONPLAYER;
+            if (me->mo)
+                test_log(path, "G %u %d %d %d %d\n", leveltime, consoleplayer, me->mo->x, me->mo->y, me->mo->z);
+            if (cl->frame_no != seen) {
+                seen = cl->frame_no;
+                const frame_t *f = cl->current;
+                int known = 0;
+                for (const mobj_t *mo = mobjs; mo; mo = mo->next)
+                    known += mo->netid != 0;
+                test_log(path, "R %d %u %u %08x\n", consoleplayer, f->number, f->tic, (unsigned)frame_hash(f));
+                if (f->has_player)
+                    test_log(path, "A %u %d %d %d %d\n", f->tic, consoleplayer, f->player.x, f->player.y, f->player.z);
+                test_log(path, "K %u %d %d\n", f->number, known, f->count);
+            }
+            if (played % 6 == 0) {
+                p_set_display_player(consoleplayer);
+                game_draw();
+                plat_present(gfx_framebuffer, gfx_width, gfx_height);
+            }
+        } else {
+            waited++;
+        }
+        uint32_t used = plat_ticks_ms() - start;
+        if (used < 1000 / GAME_TICK_HZ)
+            plat_sleep_ms(1000 / GAME_TICK_HZ - used);
+    }
+    fixed_t worst;
+    unsigned corrections, frames;
+    guest_prediction_stats(&worst, &corrections, &frames);
+    const net_client_t *cl = guest_client();
+    test_log(path, "guest: slot %d, %d tics played, %u frames in (%u bad), prediction off by up to %d.%02d units, %u of %u frames corrected%s\n",
+             cl->slot, played, cl->frames_in, cl->frames_bad, worst >> 16, (worst & 0xFFFF) * 100 >> 16, corrections, frames,
+             played < tics - 5 ? " (FAIL: never got going)" : "");
+    if (getenv("FJ_SHOTS")) {
+        char shot[320];
+        snprintf(shot, sizeof shot, "%s/guest%d.ppm", getenv("FJ_SHOTS"), cl->slot);
+        FILE *fp = fopen(shot, "wb");
+        if (fp) {
+            fprintf(fp, "P6 %d %d 255\n", gfx_width, gfx_height);
+            for (int k = 0; k < gfx_width * gfx_height; k++)
+                fwrite(&game_palette[gfx_framebuffer[k]], 1, 3, fp);
+            fclose(fp);
+        }
+    }
+    guest_stop();
+    net_udp_close(tr);
+    p_free_level();
+    return bad || played < tics - 5;
+}
+
 int game_test_languages(int res, int detail, int skill, const char *path)
 {
     static const char *const codes[] = { "en", "es", "pt", "fr", "de", "it", "nl", "pl", "ca" };
@@ -2818,7 +3147,9 @@ void game_draw(void)
         draw_title();
         break;
     case SCENE_PLAY:
-        if (am_active())
+        if (net_role == NET_GUEST && !guest_playing())
+            gfx_clear(black); /* (waiting for the host) */
+        else if (am_active())
             am_draw(game_palette, level, level_names[level - 1]);
         else
             draw_play();

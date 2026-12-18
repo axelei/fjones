@@ -46,7 +46,8 @@ typedef struct net_client_s {
     bool level_pending;       /* told to load `map`: whoever is on top loads it, then cl_level_ready */
     cl_player_t roster[MAXPLAYERS];
 
-    ticcmd_t cmds[8];         /* what was done lately, by sequence (for sending again) */
+    ticcmd_t cmds[64];        /* what was done lately, by sequence (sent again, and played again
+                                 when the host says where the player was) */
     uint32_t cmd_seq;
 
     frame_t ring[NET_FRAMES];
