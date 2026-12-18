@@ -118,15 +118,21 @@ def playability_check(level):
         if t["type"] in ("redcard", "yellowcard", "bluecard"):
             keys.setdefault(t["type"][:-4], []).extend(M.takers(t["x"], t["y"]))
     seen, held, tags = M.solve(start, keys)
-    if not any(M.sector_at(t["x"], t["y"]) in seen for t in level["things"] if t["type"] == "exit"):
-        out.append("the exit can't be reached")
+    # a level ends at its exit, or, on the last one, by killing the boss: one or the other
+    # must be there and must be somewhere the player can get to
+    finish = [t for t in level["things"] if t["type"] in ("exit", "demon")]
+    if not finish:
+        out.append("the level has no exit and no boss")
+    elif not any(M.sector_at(t["x"], t["y"]) in seen for t in finish):
+        out.append("the exit can't be reached" if any(t["type"] == "exit" for t in finish)
+                   else "the boss can't be reached")
     for c in M.locks() - held:
         out.append("no reachable %s card for its door" % c)
     trapped, _ = M.trapped(start, held, tags)
     if trapped:
         out.append("%d sectors the player can't get out of" % len(trapped))
     # a door that closes behind the player and nothing on their side opens again
-    exits = [M.sector_at(t["x"], t["y"]) for t in level["things"] if t["type"] == "exit"]
+    exits = [M.sector_at(t["x"], t["y"]) for t in finish]
     shut = {}
     for trig, sector, x, y in M.lock_ins(start, held, [e for e in exits if e is not None]):
         shut.setdefault((trig[0], x, y), (trig, sector))
