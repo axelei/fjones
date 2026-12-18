@@ -35,6 +35,30 @@
     X(TXT_PICKUP_CLIP,        "pickup.clip",              "")    \
     X(TXT_PICKUP_SHELLS,      "pickup.shells",            "")    \
     X(TXT_PICKUP_BACKPACK,    "pickup.backpack",          "")    \
+    X(TXT_MENU_MULTI, "menu.multi", "") \
+    X(TXT_OPT_NET_NAME, "options.net_name", "") \
+    X(TXT_OPT_NET_ADDRESS, "options.net_address", "") \
+    X(TXT_OPT_NET_JOIN, "options.net_join", "") \
+    X(TXT_OPT_NET_HOST, "options.net_host", "") \
+    X(TXT_OPT_NET_MODE, "options.net_mode", "") \
+    X(TXT_OPT_NET_COOP, "options.net_coop", "") \
+    X(TXT_OPT_NET_DEATHMATCH, "options.net_deathmatch", "") \
+    X(TXT_OPT_NET_PLAYERS, "options.net_players", "") \
+    X(TXT_OPT_NET_RESPAWN, "options.net_respawn", "") \
+    X(TXT_OPT_NET_RESPAWN_KEY, "options.net_respawn_key", "") \
+    X(TXT_OPT_NET_RESPAWN_DELAY, "options.net_respawn_delay", "") \
+    X(TXT_OPT_NET_RESPAWN_LEVEL, "options.net_respawn_level", "") \
+    X(TXT_OPT_NET_DELAY, "options.net_delay", "") \
+    X(TXT_OPT_NET_TIME, "options.net_time", "") \
+    X(TXT_OPT_NET_FRAGS, "options.net_frags", "") \
+    X(TXT_OPT_NET_MAP, "options.net_map", "") \
+    X(TXT_OPT_NET_FF, "options.net_ff", "") \
+    X(TXT_OPT_NET_START, "options.net_start", "") \
+    X(TXT_ACT_SCORES, "action.scores", "") \
+    X(TXT_SCORE_FRAGS, "score.frags", "") \
+    X(TXT_SCORE_DEATHS, "score.deaths", "") \
+    X(TXT_SCORE_KILLS, "score.kills", "") \
+    X(TXT_SCORE_SCORE, "score.score", "") \
     X(TXT_MATCH_WINNER,       "match.winner",             "s")    \
     X(TXT_PICKUP_SHOTGUN,     "pickup.shotgun",           "")    \
     X(TXT_PICKUP_REDCARD,     "pickup.redcard",           "")    \

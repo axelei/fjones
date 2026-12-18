@@ -180,6 +180,7 @@ void input_default_bindings(void)
         [ACT_LOOK_DOWN] = { KEY_PGDN },
         [ACT_LOOK_AHEAD] = { KEY_END, IN_MOUSE_MIDDLE },
         [ACT_MAP] = { KEY_TAB },
+        [ACT_SCORES] = { KEY_CAPSLOCK },
     };
     memset(binds, 0, sizeof binds);
     for (int a = 0; a < NUM_ACTIONS; a++)
@@ -219,6 +220,7 @@ void input_default_bindings(void)
     binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_RB;
     binds[ACT_LOOK_AHEAD][BIND_PAD] = IN_PAD + PAD_RSTICK;
     binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_BACK;
+    binds[ACT_SCORES][BIND_PAD] = IN_PAD + PAD_LSTICK;
 #endif
 }
 

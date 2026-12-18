@@ -39,6 +39,7 @@ enum {
     KEY_RSHIFT = 0x36,
     KEY_ALT    = 0x38,
     KEY_SPACE  = 0x39,
+    KEY_CAPSLOCK = 0x3A,
     KEY_F1     = 0x3B, /* F1..F10 are consecutive */
     KEY_HOME   = 0x47,
     KEY_UP     = 0x48,

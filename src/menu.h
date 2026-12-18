@@ -118,6 +118,8 @@ typedef struct {
     bool auto_aim;     /* shots find their height by themselves */
     bool auto_switch;  /* to a weapon just picked up */
     bool blood;
+    char net_name[16]; /* the name in a network game (capitals: the small font has no others) */
+    char net_host[48]; /* the address last joined */
     int marks;         /* MARKS_* (marks.h): bullet holes and the like */
     int gamma;         /* 0 (none) .. GAMMA_MAX: brighter */
     int fov;           /* field of view, degrees: FOV_MIN..FOV_MAX */

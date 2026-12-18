@@ -113,7 +113,6 @@ static int autosave_level;          /* level the hidden save holds, or 0 */
 /* Playing with others: this program hosts (it runs the game, and plays too), or is a guest in somebody's. */
 /* Deathmatch is played on maps of its own (maps/dm01.map ...): the number of the one being played (0: the campaign).
    `level` is then the campaign level whose music and weather it borrows. */
-#define NUM_DM_MAPS 6
 static const int dm_theme[NUM_DM_MAPS] = { 6, 21, 10, 5, 22, 26 };
 static int dm_map;
 static enum { NET_OFF, NET_HOST, NET_GUEST } net_role;
@@ -160,6 +159,7 @@ settings_t settings = {
     .auto_aim = true,
     .auto_switch = true,
     .blood = true,
+    .net_name = "PLAYER",
     .marks = MARKS_NORMAL,
 };
 static image comic; /* the page showing, only while it does */
@@ -671,6 +671,10 @@ static void load_settings(void)
                 settings.auto_switch = v != 0;
             else if (sscanf(line, "blood = %d", &v) == 1)
                 settings.blood = v != 0;
+            else if (strncmp(line, "net_name = ", 11) == 0 && line[11] > ' ')
+                snprintf(settings.net_name, sizeof settings.net_name, "%.*s", (int)strcspn(line + 11, "\r\n"), line + 11);
+            else if (strncmp(line, "net_host = ", 11) == 0)
+                snprintf(settings.net_host, sizeof settings.net_host, "%.*s", (int)strcspn(line + 11, "\r\n"), line + 11);
             else if (sscanf(line, "marks = %d", &v) == 1 && v >= 0 && v < MARKS_COUNT)
                 settings.marks = v;
             else if (sscanf(line, "gamma = %d", &v) == 1 && v >= 0 && v <= GAMMA_MAX)
@@ -857,6 +861,7 @@ void game_apply_settings(void)
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);
         fprintf(f, "rumble = %d\n", settings.rumble);
+        fprintf(f, "net_name = %s\nnet_host = %s\n", settings.net_name, settings.net_host);
         fprintf(f, "pad_look = %d\npad_invert = %d\npad_swap = %d\npad_deadzone = %d\n",
                 settings.pad_look, settings.pad_invert, settings.pad_swap, settings.pad_deadzone);
         input_save(f);
@@ -943,6 +948,11 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     return true;
 }
 
+bool game_networked(void)
+{
+    return net_role != NET_OFF;
+}
+
 bool game_net_join(const char *host)
 {
     net_addr_t addr;
@@ -956,9 +966,7 @@ bool game_net_join(const char *host)
         net_tr = NULL;
         return false;
     }
-    char name[16];
-    snprintf(name, sizeof name, "Player");
-    if (!guest_start(net_tr, &addr, name, 0, test_guest_load)) {
+    if (!guest_start(net_tr, &addr, settings.net_name, 0, test_guest_load)) {
         net_udp_close(net_tr);
         net_tr = NULL;
         return false;
@@ -3591,6 +3599,68 @@ static void save_view_shot(void)
     view_shot[0] = '\0';
 }
 
+/* The scoreboard, held on a key (and up when a match has ended): one row a player, the best first. */
+static uint8_t score_dim[256];
+static bool score_dim_ready;
+
+static int score_order(const void *a, const void *b)
+{
+    const player_t *p = &players[*(const int *)a], *q = &players[*(const int *)b];
+    long x = p_rules.deathmatch ? p->frags : p->stats.score, y = p_rules.deathmatch ? q->frags : q->stats.score;
+    if (x != y)
+        return x < y ? 1 : -1;
+    return *(const int *)a - *(const int *)b;
+}
+
+static void draw_scoreboard(void)
+{
+    if (!score_dim_ready) {
+        for (int i = 0; i < 256; i++) {
+            gfx_color c = game_palette[i];
+            c.r = (uint8_t)(c.r * 3 / 10);
+            c.g = (uint8_t)(c.g * 3 / 10);
+            c.b = (uint8_t)(c.b * 3 / 10);
+            score_dim[i] = (uint8_t)nearest_color(game_palette, c);
+        }
+        score_dim_ready = true;
+    }
+    int order[MAXPLAYERS], n = 0;
+    for (int i = 0; i < MAXPLAYERS; i++)
+        if (playeringame[i])
+            order[n++] = i;
+    qsort(order, (size_t)n, sizeof order[0], score_order);
+    const font_id f = FONT_SMALL;
+    int line = font_line_height(f) + 1;
+    int w = r_view_w < 300 ? r_view_w - 8 : 300, h = (n + 2) * line + 8;
+    int x = (r_view_w - w) / 2, y = (r_view_h - h) / 2;
+    if (y < 2)
+        y = 2;
+    gfx_remap_rect(x, y, w, h, score_dim);
+    font_draw_centered(f, y + 4, T(TXT_ACT_SCORES), TINT_GOLD);
+    /* The columns, right-aligned at their edges. */
+    const char *heads[3];
+    int cols = 2;
+    heads[0] = T(p_rules.deathmatch ? TXT_SCORE_FRAGS : TXT_SCORE_KILLS);
+    heads[1] = T(TXT_SCORE_DEATHS);
+    if (!p_rules.deathmatch)
+        heads[cols++] = T(TXT_SCORE_SCORE);
+    int right = x + w - 6, colw = 52;
+    for (int c = 0; c < cols; c++)
+        font_draw(f, right - (cols - 1 - c) * colw - font_width(f, heads[c]), y + 4 + line, heads[c], TINT_GRAY);
+    for (int r = 0; r < n; r++) {
+        const player_t *p = &players[order[r]];
+        int ry = y + 4 + (r + 2) * line;
+        tint_id tint = order[r] == consoleplayer ? TINT_GOLD : p->dead ? TINT_RED : TINT_CHROME;
+        font_draw(f, x + 6, ry, p->name[0] ? p->name : "?", tint);
+        char v[3][16];
+        snprintf(v[0], sizeof v[0], "%d", p_rules.deathmatch ? p->frags : p->kills);
+        snprintf(v[1], sizeof v[1], "%d", p->deaths);
+        snprintf(v[2], sizeof v[2], "%ld", (long)p->stats.score);
+        for (int c = 0; c < cols; c++)
+            font_draw(f, right - (cols - 1 - c) * colw - font_width(f, v[c]), ry, v[c], tint);
+    }
+}
+
 static void draw_play(void)
 {
     const mobj_t *mo = VIEWPLAYER->mo;
@@ -3617,6 +3687,8 @@ static void draw_play(void)
     }
     hud_draw(VIEWPLAYER, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
     light_glows(false);
+    if (net_role != NET_OFF && !menu_active() && action_down(ACT_SCORES))
+        draw_scoreboard();
     if (VIEWPLAYER->dead && VIEWPLAYER->deadtics > DEATH_WAIT) {
         /* Time to start again: said in the middle of the view (the way
            the player died stays at the top). */
