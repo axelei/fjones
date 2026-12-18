@@ -183,6 +183,7 @@ typedef struct mobj_s {
     struct player_s *player;       /* the player this thing is, or NULL */
     bool mapstatic;                /* placed by the map and never changes: guests have it from their own map */
     uint16_t netid;                /* network games: the number guests know it by (0: none yet) */
+    uint16_t hist;                 /* the host's lag compensation: its place in the record of positions + 1 (0: none) */
 } mobj_t;
 
 /* The things near a box (those in the blockmap squares it touches, grown by
@@ -282,6 +283,7 @@ typedef struct player_s {
     char name[PLAYER_NAME_LEN];
     int color;        /* which of the player colours (translations) it is drawn in */
     int frags, deaths, kills; /* the scoreboard's */
+    int lag_tics;     /* (the host) how far back its shots are judged: what it was seeing (see p_antilag.c) */
 } player_t;
 
 /* As far as the view tilts, about 29 degrees: further and the picture,
@@ -569,6 +571,10 @@ typedef enum { RESPAWN_KEY, RESPAWN_DELAY, RESPAWN_LEVEL } respawn_t;
 typedef struct {
     bool net;
     bool deathmatch;    /* no spawn protection; arriving (a spawn or a teleporter) on another player kills it */
+    bool friendly_fire; /* players hurt each other (always in deathmatch; co-op: if the host says so) */
+    int frag_limit;     /* deathmatch: the match ends when a player has this many frags (0: none) */
+    int time_limit;     /* ... or this many tics have passed (0: none) */
+    bool antilag;       /* a guest's shots are judged against where it saw things (the host records positions) */
     respawn_t respawn;  /* a dead player starts again: on a key (fire or use), after respawn_tics, or with the next level */
     int respawn_tics;
 } p_rules_t;
@@ -584,6 +590,20 @@ bool p_respawn_player(int i);
 /* What each player has, to carry into the next level (called as the level ends). */
 void p_remember_players(void);
 void p_run_corpses(void);
+/* Lag compensation (p_antilag.c): the host records where the things that can be shot at are, and fires a guest's
+   weapon with them put back to where the guest saw them. */
+void al_record(void);
+void al_rewind(const mobj_t *shooter, int tics);
+void al_restore(void);
+void al_forget(mobj_t *mo);
+void al_reset(void);
+int al_max_tics(void);
+/* A pickup taken in deathmatch comes back after a while; those the map placed only. */
+void p_queue_pickup(const mobj_t *pickup);
+void p_run_pickups(void);
+/* How the deathmatch stands: 0 going on, 1 somebody reached the frag limit, 2 time is up. `*leader` is the player
+   in front (the most frags, the fewest deaths), -1 if nobody is. */
+int p_match_status(int *leader);
 /* In deathmatch, whoever arrives at (x, y) kills the players standing there. */
 void p_telefrag(mobj_t *mover, fixed_t x, fixed_t y);
 

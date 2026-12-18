@@ -312,6 +312,8 @@ void p_ticker(const ticcmd_t *cmds)
                 p_respawn_player(i);
     if (p_rules.net)
         p_check_backpacks();
+    if (p_rules.deathmatch)
+        p_run_pickups();
     p_run_corpses();
     p_run_monsters();
     p_run_missiles();
@@ -327,6 +329,8 @@ void p_ticker(const ticcmd_t *cmds)
     }
     if (!CONPLAYER->dead)
         frankie_tick();
+    if (p_rules.net && p_rules.antilag)
+        al_record(); /* (the things have moved: where they are now is what a shot a little later may need) */
     sound_update();
 }
 

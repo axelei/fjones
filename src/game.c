@@ -49,6 +49,7 @@
 #define SLOW_TURN_TICS 6
 #define EXIT_DELAY     (GAME_TICK_HZ / 2) /* "level complete" shows this long */
 #define LOGO_Y         0                  /* top of the game's name on the title */
+#define MATCH_END_TICS (7 * GAME_TICK_HZ)  /* a deathmatch is over this long before the next starts */
 #define DEATH_WAIT     GAME_TICK_HZ       /* dead this long before a restart */
 
 /* Colors present in the title, win and game palettes. */
@@ -883,7 +884,8 @@ void game_new_game(int skill)
     leave_to(SCENE_PLAY);
 }
 
-bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs)
+bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs, int deathmatch,
+                   int time_limit_minutes, int frag_limit, bool friendly_fire)
 {
     if (net_role != NET_OFF)
         return false;
@@ -892,11 +894,17 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
         return false;
     sv_info_t info;
     memset(&info, 0, sizeof info);
-    info.mode = GAME_COOP;
-    info.max_players = max_players > 1 && max_players <= MAXPLAYERS ? max_players : 4;
+    info.mode = deathmatch ? GAME_DEATHMATCH : GAME_COOP;
+    info.time_limit = time_limit_minutes;
+    info.frag_limit = frag_limit;
+    info.friendly_fire = friendly_fire || deathmatch;
+    info.max_players = max_players > 1 && max_players <= MAXPLAYERS ? max_players : deathmatch ? 8 : 4;
     info.update_tics = 2;
     info.skill = skill;
     sv_start(net_tr, &info);
+    p_rules.friendly_fire = info.friendly_fire != 0;
+    p_rules.frag_limit = frag_limit;
+    p_rules.time_limit = time_limit_minutes * 60 * GAME_TICK_HZ;
     p_rules.respawn = (respawn_t)respawn;
     p_rules.respawn_tics = respawn_secs * GAME_TICK_HZ;
     net_role = NET_HOST;
@@ -1442,6 +1450,22 @@ static void update_play(void)
 
     ticcmd_t cmd;
     build_ticcmd(&cmd);
+    if (exit_timer && net_role == NET_HOST && p_rules.deathmatch) {
+        /* The match is over: the world runs on a few seconds (the winner is named), then it starts again. */
+        memset(&cmd, 0, sizeof cmd);
+        cmd.weapon = WP_NONE;
+        net_play_tick(&cmd);
+        hud_tick(CONPLAYER);
+        if (++exit_timer > MATCH_END_TICS) {
+            for (int i = 0; i < MAXPLAYERS; i++)
+                players[i].frags = players[i].deaths = players[i].kills = 0;
+            new_game = true; /* everybody starts with the new-game kit */
+            next_level = level;
+            exit_timer = 0;
+            leave_to(SCENE_PLAY);
+        }
+        return;
+    }
     if (exit_timer) {
         /* Level done: keep the world running briefly, ignore input. */
         memset(&cmd, 0, sizeof cmd);
@@ -1493,6 +1517,17 @@ static void update_play(void)
             leave_to(SCENE_PLAY);
         }
         return;
+    }
+    if (net_role == NET_HOST && p_rules.deathmatch) {
+        int leader;
+        if (p_match_status(&leader) != 0) {
+            static char won[96];
+            snprintf(won, sizeof won, T(TXT_MATCH_WINNER), leader >= 0 ? players[leader].name : "-");
+            CONPLAYER->message = won;
+            CONPLAYER->message_tics = MATCH_END_TICS;
+            exit_timer = 1;
+        }
+        return; /* (a deathmatch is not left by the map's exit) */
     }
     if (level_exited) {
         CONPLAYER->message = T(TXT_LEVEL_DONE);
@@ -2448,6 +2483,9 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
         if (used < 1000 / GAME_TICK_HZ)
             plat_sleep_ms(1000 / GAME_TICK_HZ - used);
     }
+    for (int i = 1; i < MAXPLAYERS; i++)
+        if (sv_guest_active(i))
+            test_log(path, "host: guest %d: round trip %d ms, its shots are judged %d tics back\n", i, sv_guest_ping(i), players[i].lag_tics);
     const sv_stats_t *st = sv_stats();
     test_log(path, "host: %u frames, %u bytes, %d tics played%s\n", st->frames_sent, st->bytes_frames, played,
              played < tics ? " (FAIL: the guests did not come)" : "");
@@ -2569,7 +2607,7 @@ static void coop_tics(int n, const ticcmd_t *cmds)
 int game_test_coop(int res, int detail, int skill, const char *path)
 {
     net_test_settings(res, detail, skill);
-    int failures = 0;
+    int failures = 0, lag_tested = 0;
     test_log(path, "testcoop: start\n");
     for (int n = 1; n <= NUM_LEVELS; n++) {
         memset(playeringame, 0, sizeof playeringame);
@@ -2754,8 +2792,7 @@ int game_test_coop(int res, int detail, int skill, const char *path)
                 snprintf(why, sizeof why, "deathmatch: did not start again");
             else if (a->invulntics != 0)
                 snprintf(why, sizeof why, "deathmatch: protected after starting again (%d)", a->invulntics);
-            if (!why[0]) { /* it dies again, and somebody takes its place before it comes back */
-                p_damage_mobj(a->mo, NULL, 1000);
+            if (!why[0]) { /* arriving on somebody kills them (the start is picked by distance, so this goes by the call) */
                 b->dead = false;
                 b->stats.health = 100;
                 b->invulntics = 0;
@@ -2765,19 +2802,163 @@ int game_test_coop(int res, int detail, int skill, const char *path)
                 b->mo->y = sy;
                 p_set_thing_position(b->mo);
                 p_stand(b->mo);
-                coop_tics(40, idle);
-                coop_tics(1, press);
-                if (a->dead)
-                    snprintf(why, sizeof why, "deathmatch: did not start again the second time");
-                else if (!b->dead)
-                    snprintf(why, sizeof why, "deathmatch: the one standing on the start lived");
+                p_telefrag(a->mo, sx, sy);
+                if (b->dead == false)
+                    snprintf(why, sizeof why, "deathmatch: the one standing where another arrived lived");
             }
             p_rules.deathmatch = false;
+        }
+        if (!why[0]) { /* scores, friendly fire, pickups that come back, the end of a match */
+            player_t *a = &players[0], *b = &players[1];
+            for (int i = 0; i < 4; i++) {
+                if (!players[i].mo || players[i].mo->player != &players[i])
+                    p_respawn_player(i);
+                players[i].dead = false;
+                players[i].stats.health = 100;
+                players[i].invulntics = 0;
+                players[i].frags = players[i].deaths = 0;
+                players[i].mo->flags |= MF_SOLID | MF_SHOOTABLE;
+            }
+            p_rules.friendly_fire = false;
+            p_damage_mobj(b->mo, a->mo, 30);
+            if (b->stats.health != 100)
+                snprintf(why, sizeof why, "co-op: a friend's shot hurt (%d)", b->stats.health);
+            p_rules.friendly_fire = true;
+            p_damage_mobj(b->mo, a->mo, 30);
+            if (!why[0] && b->stats.health != 70)
+                snprintf(why, sizeof why, "friendly fire on: no damage (%d)", b->stats.health);
+            p_rules.deathmatch = true;
+            p_damage_mobj(b->mo, a->mo, 1000);
+            if (!why[0] && (a->frags != 1 || b->deaths != 1))
+                snprintf(why, sizeof why, "a frag was not counted (%d, %d)", a->frags, b->deaths);
+            p_damage_mobj(a->mo, a->mo, 1000);
+            if (!why[0] && a->frags != 0)
+                snprintf(why, sizeof why, "dying by one's own hand did not cost a frag (%d)", a->frags);
+            if (!why[0]) { /* the match */
+                int leader = -1;
+                p_rules.frag_limit = 3;
+                p_rules.time_limit = 0;
+                a->frags = 2;
+                b->frags = 1;
+                if (p_match_status(&leader) != 0)
+                    snprintf(why, sizeof why, "the match ended early");
+                a->frags = 3;
+                if (!why[0] && (p_match_status(&leader) != 1 || leader != 0))
+                    snprintf(why, sizeof why, "the frag limit did not end the match (leader %d)", leader);
+                p_rules.frag_limit = 0;
+                p_rules.time_limit = (int)leveltime + 10;
+                if (!why[0] && p_match_status(&leader) != 0)
+                    snprintf(why, sizeof why, "time ended the match early");
+                p_rules.time_limit = (int)leveltime - 1;
+                if (!why[0] && p_match_status(&leader) != 2)
+                    snprintf(why, sizeof why, "the time limit did not end the match");
+                p_rules.time_limit = 0;
+            }
+            if (!why[0]) { /* a pickup taken comes back */
+                mobj_t *item = NULL;
+                for (mobj_t *mo = mobjs; mo && !item; mo = mo->next)
+                    if (mo->info->pickup == PICKUP_BULLETS || mo->info->pickup == PICKUP_SHELLS || mo->info->pickup == PICKUP_HEALTH)
+                        item = mo;
+                if (item) {
+                    const mobjinfo_t *kind = item->info;
+                    fixed_t ix = item->x, iy = item->y;
+                    p_queue_pickup(item);
+                    p_remove_mobj(item);
+                    for (int i = 0; i < 4; i++)
+                        players[i].stats.health = 100; /* (monsters may be about) */
+                    coop_tics(29 * GAME_TICK_HZ, idle);
+                    int early = 0, late = 0;
+                    for (mobj_t *mo = mobjs; mo; mo = mo->next)
+                        early += mo->info == kind && mo->x == ix && mo->y == iy;
+                    coop_tics(2 * GAME_TICK_HZ, idle);
+                    for (mobj_t *mo = mobjs; mo; mo = mo->next)
+                        late += mo->info == kind && mo->x == ix && mo->y == iy;
+                    if (early != 0 || late != 1)
+                        snprintf(why, sizeof why, "the pickup came back %s (%d, %d)", early ? "too soon" : "never", early, late);
+                }
+            }
+            p_rules.deathmatch = false;
+            p_rules.friendly_fire = false;
+        }
+        if (!why[0]) { /* lag compensation: a shot judged where things were, then they are put back */
+            p_rules.net = true;
+            p_rules.antilag = true;
+            mobj_t *me = players[0].mo, *m = NULL;
+            for (mobj_t *mo = mobjs; mo && !m; mo = mo->next)
+                if (mo->info->monster && !mo->info->monster->turret)
+                    m = mo;
+            bool tested = false;
+            for (int k = 0; m && k < 8 && !tested && !why[0]; k++) {
+                unsigned fine = ((angle_t)k * ANG45) >> ANGLETOFINESHIFT;
+                fixed_t ax = me->x + 96 * finecosine[fine], ay = me->y + 96 * finesine[fine];
+                fixed_t bx = ax - 80 * finesine[fine], by = ay + 80 * finecosine[fine]; /* a step to the side */
+                p_unset_thing_position(m);
+                m->x = ax;
+                m->y = ay;
+                p_set_thing_position(m);
+                p_stand(m);
+                bool ok = p_check_position(m, ax, ay) && p_check_position(m, bx, by) && p_check_sight(me, m);
+                p_stand(m); /* (the last check moved the globals) */
+                if (!ok)
+                    continue;
+                {   /* (a shot at it where it stands must find it: nothing else in the way) */
+                    angle_t ang0 = vector_to_angle(ax - me->x, ay - me->y);
+                    fixed_t d0 = approx_distance(ax - me->x, ay - me->y);
+                    fixed_t s0 = fixed_div(m->z + m->height / 2 - (me->z + 32 * FRACUNIT), d0);
+                    fixed_t qx, qy, qz;
+                    mobj_t *qh = NULL;
+                    if (p_trace_shot(me, ang0, s0, 2048 * FRACUNIT, &qx, &qy, &qz, &qh) != HIT_THING || qh != m)
+                        continue;
+                }
+                tested = true;
+                al_reset();
+                m->hist = 0;
+                unsigned t0 = leveltime;
+                for (int t = 0; t < 5; t++) { /* five tics at A ... */
+                    leveltime++;
+                    al_record();
+                }
+                p_unset_thing_position(m);
+                m->x = bx;
+                m->y = by;
+                p_set_thing_position(m);
+                for (int t = 0; t < 3; t++) { /* ... three at B */
+                    leveltime++;
+                    al_record();
+                }
+                leveltime++; /* the tic of the shot */
+                angle_t ang = vector_to_angle(ax - me->x, ay - me->y);
+                fixed_t dist = approx_distance(ax - me->x, ay - me->y);
+                fixed_t slope = fixed_div(m->z + m->height / 2 - (me->z + 32 * FRACUNIT), dist);
+                fixed_t hx, hy, hz;
+                mobj_t *hit = NULL;
+                hit_t h0 = p_trace_shot(me, ang, slope, 2048 * FRACUNIT, &hx, &hy, &hz, &hit);
+                if (h0 == HIT_THING && hit == m)
+                    snprintf(why, sizeof why, "lag: hit what had moved away");
+                al_rewind(me, 4);
+                hit = NULL;
+                hit_t h1 = p_trace_shot(me, ang, slope, 2048 * FRACUNIT, &hx, &hy, &hz, &hit);
+                if (!why[0] && !(h1 == HIT_THING && hit == m))
+                    snprintf(why, sizeof why, "lag: a shot at where it was missed");
+                al_restore();
+                if (!why[0] && (m->x != bx || m->y != by))
+                    snprintf(why, sizeof why, "lag: not put back");
+                hit = NULL;
+                hit_t h2 = p_trace_shot(me, ang, slope, 2048 * FRACUNIT, &hx, &hy, &hz, &hit);
+                if (!why[0] && h2 == HIT_THING && hit == m)
+                    snprintf(why, sizeof why, "lag: hit it after the restore");
+                (void)t0;
+            }
+            if (tested)
+                lag_tested++;
+            p_rules.antilag = false;
         }
         if (!why[0]) { /* into the next level with what each has */
             players[1].stats.ammo[AM_SHELLS] = 7;
             players[1].stats.weaponowned[WP_SHOTGUN] = true;
             players[1].stats.score = 123;
+            players[1].dead = false; /* (a dead player carries the new kit: tested above) */
+            players[1].stats.health = 100;
             p_remember_players();
             player_stats_t c0 = players[0].stats;
             if (n < NUM_LEVELS) {
@@ -2798,7 +2979,11 @@ int game_test_coop(int res, int detail, int skill, const char *path)
         p_free_level();
         r_purge_level();
     }
-    test_log(path, "testcoop: %s\n", failures ? "FAIL" : "PASS");
+    if (lag_tested < 20) {
+        test_log(path, "testcoop: FAIL lag compensation was tried on only %d levels\n", lag_tested);
+        failures++;
+    }
+    test_log(path, "testcoop: %s (lag compensation tried on %d levels)\n", failures ? "FAIL" : "PASS", lag_tested);
     return failures != 0;
 }
 

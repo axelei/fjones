@@ -27,6 +27,7 @@ typedef struct {
     uint32_t last_seq;        /* the newest move taken in */
     uint32_t applied_seq;     /* the newest move played */
     uint32_t ack_frame;       /* the newest frame they say they have */
+    int ping_ms;              /* the round trip to them, smoothed (0: not known yet) */
     uint32_t world_base;      /* the level is told of what changed after this tic */
     uint32_t frame_seq;
     uint32_t last_packet;     /* when we sent last */
@@ -85,6 +86,7 @@ bool sv_start(net_transport_t *tr, const sv_info_t *info)
     if (!sv)
         return false;
     p_rules.net = true;
+    p_rules.antilag = true;
     p_rules.deathmatch = info->mode == GAME_DEATHMATCH;
     sv->clients = calloc(MAXPLAYERS, sizeof *sv->clients);
     sv->idused = calloc(65536 / 8, 1);
@@ -119,6 +121,7 @@ static void free_client(client_t *c)
 void sv_stop(void)
 {
     p_rules.net = false;
+    p_rules.antilag = false;
     p_rules.deathmatch = false;
     if (!sv)
         return;
@@ -176,6 +179,11 @@ void sv_guest_events(int slot, uint32_t *count, uint32_t *hash)
         *count = sv->clients[slot].ev_count;
         *hash = sv->clients[slot].ev_hash;
     }
+}
+
+int sv_guest_ping(int slot)
+{
+    return sv && slot >= 0 && slot < MAXPLAYERS ? sv->clients[slot].ping_ms : 0;
 }
 
 uint32_t sv_guest_latest(int slot)
@@ -442,8 +450,12 @@ static void parse_client(client_t *c, netmsg_t *m)
             if (ack > c->ack_frame && ack <= c->frame_seq) {
                 c->ack_frame = ack;
                 const frame_t *f = frame_find(c->ring, ack);
-                if (f)
+                if (f) {
                     c->world_base = f->world_to;
+                    int sample = (int)(net_now() - f->sent_ms);
+                    if (sample >= 0 && sample < 2000)
+                        c->ping_ms = c->ping_ms ? (c->ping_ms * 7 + sample) / 8 : sample;
+                }
             }
             /* The last n moves end with `newest`: those not seen yet are taken. */
             for (unsigned i = 0; i < n; i++) {
@@ -752,6 +764,7 @@ static void send_frame(client_t *c)
     out->player = keep;
     out->world_to = world_to;
     out->number = c->frame_seq;
+    out->sent_ms = net_now();
     out->tic = leveltime;
     netchan_transmit(&c->chan, buf, m.cursize);
     c->last_packet = net_now();
@@ -823,6 +836,14 @@ void sv_tick(const ticcmd_t *local)
     }
     if (local && playeringame[consoleplayer])
         cmds[consoleplayer] = *local;
+    /* Each guest's shots are judged against what it was seeing: the round trip, and the frames it shows things behind. */
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        const client_t *c = &sv->clients[i];
+        int lag = 0;
+        if (c->state == CS_ACTIVE && i != consoleplayer)
+            lag = (c->ping_ms * 35 + 500) / 1000 + sv->info.update_tics;
+        players[i].lag_tics = lag > al_max_tics() ? al_max_tics() : lag;
+    }
     p_ticker(cmds);
 
     bool frame_tic = false;

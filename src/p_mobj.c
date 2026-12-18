@@ -574,6 +574,7 @@ uint32_t p_state_hash(void)
 
 void p_remove_mobj(mobj_t *mo)
 {
+    al_forget(mo);
     sound_forget_origin(mo);
     p_unset_thing_position(mo);
     if (mo->prev)
@@ -589,6 +590,7 @@ void p_free_level(void)
 {
     sound_stop_level();
     p_free_movers();
+    al_reset();
     while (mobjs) {
         mobj_t *next = mobjs->next;
         z_free(mobjs);
@@ -782,6 +784,7 @@ static void place_near(mobj_t *mo, const start_t *st)
 
 p_rules_t p_rules = { .respawn_tics = 5 * 35 };
 static int corpses;
+static void clear_pickups(void);
 static player_stats_t net_carry[MAXPLAYERS];
 static bool net_carry_set[MAXPLAYERS];
 
@@ -794,6 +797,9 @@ static bool map_static(const mobjinfo_t *info)
            !(info->flags & (MF_SPECIAL | MF_SHOOTABLE | MF_MISSILE | MF_GRENADE | MF_EXPLODES | MF_BREAKABLE));
 }
 
+static const start_t *pick_dm_start(int me, bool level_start);
+static void move_to_start(mobj_t *mo, const start_t *st);
+
 const char *p_setup_level(const char *map, const player_stats_t *carry)
 {
     static char error[96];
@@ -801,6 +807,8 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     p_free_level();
     r_purge_level();
     p_clear_backpacks();
+    al_reset();
+    clear_pickups();
     corpses = 0;
     rndseed = 0; /* the monsters' first waits are rolled as they are spawned: the same every time */
     const char *err = level_load(map);
@@ -903,6 +911,12 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         if (st == &coop_start[0])  /* no start of its own: a free spot near the first's, in sight of it */
             place_near(mo, st);
     }
+
+    /* Deathmatch with starts of its own: each player where the others are not. */
+    if (p_rules.deathmatch && num_dm_starts > 0 && !p_guest_level)
+        for (int i = 0; i < MAXPLAYERS; i++)
+            if (playeringame[i] && players[i].mo)
+                move_to_start(players[i].mo, pick_dm_start(i, true));
 
     /* Settle floor and ceiling heights against nearby lines. */
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
@@ -1022,10 +1036,122 @@ void p_telefrag(mobj_t *mover, fixed_t x, fixed_t y)
             continue;
         fixed_t reach = t->radius + mover->radius;
         if (abs(t->x - x) < reach && abs(t->y - y) < reach && mover->z < t->z + t->height && t->z < mover->z + mover->height) {
+            bool ff = p_rules.friendly_fire;
+            p_rules.friendly_fire = true; /* (arriving on a player kills them, friends or not) */
             players[i].invulntics = 0;
             p_damage_mobj(t, mover, 10000);
+            p_rules.friendly_fire = ff;
         }
     }
+}
+
+/* --- deathmatch: where to start, what comes back, when it ends ------------------------------------------------ */
+
+/* The start farthest from the others (a little chance in it, so that two who die together do not always
+   return to the same two places). `others`: those placed already (a level beginning) or all the living. */
+static const start_t *pick_dm_start(int me, bool level_start)
+{
+    const start_t *pool[MAXDMSTARTS + 4];
+    int n = 0;
+    for (int k = 0; k < num_dm_starts; k++)
+        pool[n++] = &dm_start[k];
+    if (!n)
+        for (int k = 0; k < 4; k++)
+            if (coop_start[k].set)
+                pool[n++] = &coop_start[k];
+    const start_t *best = NULL;
+    int best_score = -1;
+    for (int k = 0; k < n; k++) {
+        int near = 1 << 20; /* units to the nearest other player */
+        for (int j = 0; j < MAXPLAYERS; j++) {
+            if (j == me || !playeringame[j] || !players[j].mo || players[j].dead || (level_start && j > me))
+                continue;
+            fixed_t d = approx_distance(players[j].mo->x - pool[k]->x, players[j].mo->y - pool[k]->y);
+            if ((d >> 16) < near)
+                near = d >> 16;
+        }
+        int score = near + (p_random() & 127);
+        if (score > best_score) {
+            best_score = score;
+            best = pool[k];
+        }
+    }
+    return best;
+}
+
+static void move_to_start(mobj_t *mo, const start_t *st)
+{
+    p_unset_thing_position(mo);
+    mo->x = st->x;
+    mo->y = st->y;
+    mo->angle = st->angle;
+    p_set_thing_position(mo);
+    p_stand(mo);
+}
+
+/* Taken pickups: back where they were, after a time. */
+#define MAX_PICKUP_QUEUE 128
+static struct {
+    fixed_t x, y;
+    const mobjinfo_t *info;
+    unsigned at;
+} pickup_queue[MAX_PICKUP_QUEUE];
+static int pickup_queued;
+
+static void clear_pickups(void)
+{
+    pickup_queued = 0;
+}
+
+void p_queue_pickup(const mobj_t *pickup)
+{
+    if (!p_rules.deathmatch || p_guest_level)
+        return;
+    const mobjinfo_t *info = pickup->info;
+    if (info->pickup == PICKUP_BACKPACK || info->pickup == PICKUP_NONE || pickup_queued >= MAX_PICKUP_QUEUE)
+        return;
+    bool big = info->pickup == PICKUP_LIFEFORCE || info->pickup == PICKUP_BERSERK || info->pickup == PICKUP_ARMOR;
+    pickup_queue[pickup_queued].x = pickup->x;
+    pickup_queue[pickup_queued].y = pickup->y;
+    pickup_queue[pickup_queued].info = info;
+    pickup_queue[pickup_queued].at = leveltime + (big ? 120 : 30) * 35;
+    pickup_queued++;
+}
+
+void p_run_pickups(void)
+{
+    for (int k = 0; k < pickup_queued; k++) {
+        if ((int)(leveltime - pickup_queue[k].at) < 0)
+            continue;
+        mobj_t *mo = p_spawn_mobj(pickup_queue[k].x, pickup_queue[k].y, pickup_queue[k].info);
+        if (mo) {
+            p_stand(mo);
+            p_spawn_effect(mo->x, mo->y, mo->z, p_find_mobjinfo("teleorb"));
+        }
+        pickup_queue[k] = pickup_queue[--pickup_queued];
+        k--;
+    }
+}
+
+int p_match_status(int *leader)
+{
+    int best = -1;
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        if (!playeringame[i])
+            continue;
+        if (best < 0 || players[i].frags > players[best].frags ||
+            (players[i].frags == players[best].frags && players[i].deaths < players[best].deaths))
+            best = i;
+    }
+    if (leader)
+        *leader = best;
+    if (!p_rules.deathmatch)
+        return 0;
+    if (p_rules.frag_limit > 0 && best >= 0 && players[best].frags >= p_rules.frag_limit)
+        return 1;
+    if (p_rules.time_limit > 0 && (int)leveltime >= p_rules.time_limit)
+        return 2;
+    return 0;
 }
 
 static bool put_player(int i, bool keep_score);
@@ -1063,7 +1189,8 @@ bool p_join_player(int i)
 
 static bool put_player(int i, bool keep_score)
 {
-    const start_t *st = i < 4 && coop_start[i].set ? &coop_start[i] : &coop_start[0];
+    const start_t *st = p_rules.deathmatch ? pick_dm_start(i, false)
+                      : i < 4 && coop_start[i].set ? &coop_start[i] : &coop_start[0];
     playeringame[i] = true;
     mobj_t *mo = spawn_player(i, st->x, st->y, st->angle);
     if (!mo) {

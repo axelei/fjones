@@ -79,6 +79,7 @@ set(fj_sources
     src/p_user.c
     src/p_weapon.c
     src/p_shoot.c
+    src/p_antilag.c
     src/p_enemy.c
     src/net_msg.c
     src/net_chan.c

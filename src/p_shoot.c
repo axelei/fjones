@@ -430,7 +430,7 @@ void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage)
     shoot(mo, angle + spread(20), slope, MISSILERANGE, damage, "puff");
 }
 
-void p_fire_weapon(player_t *pl)
+static void fire_weapon(player_t *pl)
 {
     mobj_t *mo = pl->mo;
     /* The gun kicks in the hand: heavy motor, light motor, milliseconds. */
@@ -498,4 +498,15 @@ void p_fire_weapon(player_t *pl)
     default:
         break;
     }
+}
+
+void p_fire_weapon(player_t *pl)
+{
+    /* A guest fires at what it saw, which was a little while ago: things go back there for the shot. */
+    bool lag = p_rules.net && p_rules.antilag && pl->lag_tics > 0;
+    if (lag)
+        al_rewind(pl->mo, pl->lag_tics);
+    fire_weapon(pl);
+    if (lag)
+        al_restore();
 }

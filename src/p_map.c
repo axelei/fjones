@@ -134,6 +134,8 @@ static void touch_special(mobj_t *toucher, mobj_t *special)
         pl->message = T(info->message);
         pl->message_tics = 2 * 35;
     }
+    if (p_rules.deathmatch)
+        p_queue_pickup(special);
     p_remove_mobj(special);
 }
 

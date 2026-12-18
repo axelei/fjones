@@ -133,6 +133,7 @@ int main(int argc, char *argv[])
     bool testcoop = false;
     const char *testhost = NULL, *testguest = NULL; /* -testhost PORT [guests [tics [level]]], -testguest HOST:PORT [tics] */
     const char *host_port = NULL, *connect_to = NULL; /* -host [port], -connect host[:port] */
+    int host_dm = 0, host_time = 0, host_frags = 0, host_ff = 0; /* -deathmatch [minutes [frags]], -friendlyfire */
     int host_respawn = 0, host_respawn_secs = 5; /* -respawn key|delay [secs]|level */
     int host_guests = 1, host_level = 1, host_tics = 350;
     int net_guests = 3, net_loss = 0, net_latency = 0; /* -testnet [guests [loss% [ms]]] */
@@ -180,6 +181,14 @@ int main(int argc, char *argv[])
             testcoop = true;
         else if (strcmp(argv[i], "-host") == 0)
             host_port = next && next[0] >= '0' && next[0] <= '9' ? next : "27960";
+        else if (strcmp(argv[i], "-deathmatch") == 0) {
+            host_dm = 1;
+            if (next && next[0] >= '0' && next[0] <= '9')
+                host_time = atoi(next);
+            if (i + 2 < argc && argv[i + 2][0] >= '0' && argv[i + 2][0] <= '9')
+                host_frags = atoi(argv[i + 2]);
+        } else if (strcmp(argv[i], "-friendlyfire") == 0)
+            host_ff = 1;
         else if (strcmp(argv[i], "-respawn") == 0 && next) {
             host_respawn = strcmp(next, "level") == 0 ? 2 : strcmp(next, "delay") == 0 ? 1 : 0;
             if (i + 2 < argc && argv[i + 2][0] >= '0' && argv[i + 2][0] <= '9')
@@ -274,7 +283,8 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    if (host_port && !game_net_host((unsigned)atoi(host_port), 4, skill >= 0 ? skill : 1, host_respawn, host_respawn_secs))
+    if (host_port && !game_net_host((unsigned)atoi(host_port), 0, skill >= 0 ? skill : 1, host_respawn, host_respawn_secs, host_dm,
+                      host_time, host_frags, host_ff))
         fprintf(stderr, "Cannot host a game on port %s\n", host_port);
     else if (connect_to && !game_net_join(connect_to))
         fprintf(stderr, "Cannot connect to %s\n", connect_to);

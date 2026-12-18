@@ -35,6 +35,7 @@ const frame_t *sv_guest_frame(int slot, uint32_t number);
 /* Is the guest in this slot playing (loaded the level)? */
 bool sv_guest_active(int slot);
 uint32_t sv_guest_ack(int slot);
+int sv_guest_ping(int slot);        /* the round trip to a guest in ms (0: not known) */
 uint32_t sv_guest_latest(int slot);  /* the newest frame sent */
 void sv_guest_events(int slot, uint32_t *count, uint32_t *hash); /* events told so far: how many, and a sum of them */
 int sv_guest_skipped(int slot);      /* changes of it that did not fit */

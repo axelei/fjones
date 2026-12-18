@@ -1379,6 +1379,8 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
         player_t *pl = target->player;
         if (pl->dead || pl->invulntics > 0 || (p_cheats & CHEAT_GOD))
             return;
+        if (p_rules.net && !p_rules.friendly_fire && source && source->player && source->player != pl)
+            return; /* (their own blast hurts them, a friend's does not) */
         if (source && !source->player) /* what monsters do (their blasts and shots too) */
             damage = p_skill_damage(damage);
         if (pl->berserktics > 0) /* the berserker feels half of it */
@@ -1408,8 +1410,14 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
             pl->stats.health = 0;
             pl->dead = true;
             pl->deadtics = 0;
-            if (p_rules.net)
+            if (p_rules.net) {
                 p_drop_backpack(pl);
+                pl->deaths++;
+                if (source && source->player && source->player != pl) /* a frag */
+                    source->player->frags++;
+                else if (p_rules.deathmatch) /* the world, or itself: one fewer */
+                    pl->frags--;
+            }
             death_message(pl, source);
             if (pl == CONPLAYER)
                 input_rumble(100, 100, 700);

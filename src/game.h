@@ -36,7 +36,9 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
 int game_test_net(int res, int detail, int skill, int guests, int tics, int loss, int latency, const char *path);
 /* Playing with others (see net_server.h, net_guest.h): host a game for up to `max_players` on `port`
    and start it, or join the one at "host[:port]". */
-bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs);
+/* deathmatch: a match to `frag_limit` frags and/or `time_limit_minutes` (0: none), then the level starts again. */
+bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs, int deathmatch,
+                   int time_limit_minutes, int frag_limit, bool friendly_fire);
 bool game_net_join(const char *host);
 int game_test_host(int res, int detail, int skill, unsigned port, int guests, int tics, int level, const char *path);
 int game_test_guest(int res, int detail, int skill, const char *host, int tics, const char *path);
