@@ -1651,7 +1651,7 @@ static void closure_check(const char *path, int n, int margin)
         for (const mobj_t *m = mobjs; m; m = m->next) {
             int card;
             if ((m->flags & MF_SPECIAL) && m->info && is_card(m, &card) && !player.cards[card] &&
-                nav_reach(m->x / 65536.0, m->y / 65536.0, 14, NULL, NULL)) {
+                nav_reach(m->x / 65536.0, m->y / 65536.0, 36, NULL, NULL)) {
                 player.cards[card] = true;
                 changed = true;
             }
@@ -1696,11 +1696,11 @@ static void closure_check(const char *path, int n, int margin)
         while (strcmp(names[ci], cl))
             ci++;
         cls[ci].total++;
-        if (!nav_reach(m->x / 65536.0, m->y / 65536.0, 14, NULL, NULL)) {
+        if (!nav_reach(m->x / 65536.0, m->y / 65536.0, 36, NULL, NULL)) {
             cls[ci].left++;
-            if (shown++ < 60)
+            if (shown++ < 400)
                 bot_log(path, "Z level=%d kind=%s what=%s x=%d y=%d%s\n", n, cl, m->info->name, m->x >> 16, m->y >> 16, margin ? " squeeze" : "");
-            if (!margin && (!strcmp(cl, "key") || !strcmp(cl, "weapon") || getenv("FJ_BOT_EXPLAIN_ALL")) && getenv("FJ_BOT_EXPLAIN") && shown < 12)
+            if (!margin && (!strcmp(cl, "key") || !strcmp(cl, "weapon") || getenv("FJ_BOT_EXPLAIN_ALL")) && getenv("FJ_BOT_EXPLAIN") && shown < 400)
                 nav_block_report(sx, sy, m->x / 65536.0, m->y / 65536.0, path, true);
         }
     }
@@ -1736,8 +1736,21 @@ static void closure_check(const char *path, int n, int margin)
             if (nav_block_report(sx, sy, tg->x / 65536.0 + cos(k * PB_PI / 4) * 44, tg->y / 65536.0 + sin(k * PB_PI / 4) * 44, path, false))
                 break;
     }
-    if (!margin && getenv("FJ_BOT_PROBE_CLOSURE")) /* "x,y;x,y": can the player get there once everything possible has been done? */
-        for (const char *q = getenv("FJ_BOT_PROBE_CLOSURE"); *q;) {
+    char *probe_buf = NULL;
+    if (!margin && getenv("FJ_BOT_PROBE_CLOSURE")) { /* "x,y;x,y" (or @file): can the player get there once everything possible has been done? */
+        const char *src = getenv("FJ_BOT_PROBE_CLOSURE");
+        if (*src == '@') {
+            FILE *pf = fopen(src + 1, "rb");
+            if (pf) {
+                probe_buf = calloc(1, 4 << 20);
+                size_t got = fread(probe_buf, 1, (4 << 20) - 1, pf);
+                probe_buf[got] = 0;
+                fclose(pf);
+                src = probe_buf;
+            } else
+                src = "";
+        }
+        for (const char *q = src; *q;) {
             double bx, by;
             if (sscanf(q, "%lf,%lf", &bx, &by) != 2)
                 break;
@@ -1747,6 +1760,8 @@ static void closure_check(const char *path, int n, int margin)
             if (*q == ';')
                 q++;
         }
+        free(probe_buf);
+    }
     int tags = 0;
     for (int t = 1; t < 4096; t++)
         tags += nav_is_thrown(t);
