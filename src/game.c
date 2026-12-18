@@ -2089,6 +2089,33 @@ int game_test_multi(int res, int detail, int skill, int count, int tics, const c
             r_purge_level();
             continue;
         }
+        /* The same tics on the level loaded twice must end the same way. */
+        uint32_t first = multi_run(tics);
+        p_free_level();
+        r_purge_level();
+        for (int i = 0; i < count; i++)
+            playeringame[i] = true;
+        if ((problem = start_level()) != NULL) {
+            test_log(path, "level %02d: FAIL loading again: %s\n", n, problem);
+            failures++;
+            continue;
+        }
+        uint32_t again = multi_run(tics);
+        p_free_level();
+        r_purge_level();
+        for (int i = 0; i < count; i++)
+            playeringame[i] = true;
+        if (again != first) {
+            test_log(path, "level %02d: FAIL the same tics gave %08x, then %08x after loading it again\n", n,
+                     (unsigned)first, (unsigned)again);
+            failures++;
+            continue;
+        }
+        if ((problem = start_level()) != NULL) {
+            test_log(path, "level %02d: FAIL loading again: %s\n", n, problem);
+            failures++;
+            continue;
+        }
         /* Seen through each player's eyes, before and after some playing: the others drawn. */
         int overflow = r_overflow_planes + r_overflow_segs + r_overflow_sprites;
         for (int round = 0; round < 2; round++) {

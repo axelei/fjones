@@ -726,6 +726,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
 
     p_free_level();
     r_purge_level();
+    rndseed = 0; /* the monsters' first waits are rolled as they are spawned: the same every time */
     const char *err = level_load(map);
     if (err)
         return err;
