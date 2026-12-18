@@ -111,6 +111,11 @@ static const char *fatal_error;
 static int pending_load = NO_LOAD;  /* slot loaded on entering SCENE_PLAY */
 static int autosave_level;          /* level the hidden save holds, or 0 */
 /* Playing with others: this program hosts (it runs the game, and plays too), or is a guest in somebody's. */
+/* Deathmatch is played on maps of its own (maps/dm01.map ...): the number of the one being played (0: the campaign).
+   `level` is then the campaign level whose music and weather it borrows. */
+#define NUM_DM_MAPS 6
+static const int dm_theme[NUM_DM_MAPS] = { 6, 21, 10, 5, 22, 26 };
+static int dm_map;
 static enum { NET_OFF, NET_HOST, NET_GUEST } net_role;
 static net_transport_t *net_tr;
 static const char *test_guest_load(const char *map);
@@ -274,14 +279,28 @@ static const char *start_level(void)
     drop_pictures(SCENE_PLAY);
     static char msg[80];
     char path[32];
-    level = next_level;
-    map_path(level, path, sizeof path);
+    if (dm_map) {
+        level = dm_theme[dm_map - 1];
+        snprintf(path, sizeof path, "maps/dm%02d.map", dm_map);
+    } else {
+        level = next_level;
+        map_path(level, path, sizeof path);
+    }
     const char *err = p_setup_level(path, new_game ? NULL : &carried);
     if (err)
         return err;
     p_set_weather(level_weather(level));
     new_game = false;
     carried = CONPLAYER->stats; /* what a restart after dying starts with */
+    if (dm_map) { /* (a deathmatch has no hidden save, and its title is the map's own) */
+        snprintf(msg, sizeof msg, "%s", level_name);
+        CONPLAYER->message = msg;
+        CONPLAYER->message_tics = 3 * GAME_TICK_HZ;
+        exit_timer = 0;
+        if (net_role == NET_HOST)
+            sv_level_changed(path);
+        return NULL;
+    }
     /* The hidden save: dying brings the player back here. */
     char save[512];
     game_save_path(AUTO_SLOT, save, sizeof save);
@@ -551,6 +570,15 @@ const char *game_check_maps(void)
         const char *err = p_setup_level(path, NULL);
         if (err) {
             snprintf(error, sizeof error, "level %02d: %s", n, err);
+            return error;
+        }
+    }
+    for (int n = 1; n <= NUM_DM_MAPS; n++) {
+        char path[32];
+        snprintf(path, sizeof path, "maps/dm%02d.map", n);
+        const char *err = p_setup_level(path, NULL);
+        if (err) {
+            snprintf(error, sizeof error, "deathmatch map %02d: %s", n, err);
             return error;
         }
     }
@@ -875,6 +903,8 @@ const char *game_level_title(int n)
 void game_new_game(int skill)
 {
     menu_close();
+    if (net_role != NET_HOST)
+        dm_map = 0;
     p_skill = skill >= 0 && skill < NUM_SKILLS ? skill : SKILL_NORMAL;
     new_game = true;
     game_cheated = false;
@@ -885,10 +915,11 @@ void game_new_game(int skill)
 }
 
 bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs, int deathmatch,
-                   int time_limit_minutes, int frag_limit, bool friendly_fire)
+                   int time_limit_minutes, int frag_limit, bool friendly_fire, int dm_start_map)
 {
     if (net_role != NET_OFF)
         return false;
+    dm_map = deathmatch ? (dm_start_map >= 1 && dm_start_map <= NUM_DM_MAPS ? dm_start_map : 1) : 0;
     net_tr = net_udp_open(port, getenv("FJ_NET_LOCAL") != NULL);
     if (!net_tr)
         return false;
@@ -1389,6 +1420,7 @@ static void net_lost(const char *why)
     net_udp_close(net_tr);
     net_tr = NULL;
     net_role = NET_OFF; /* (the level goes when the screen has faded out) */
+    dm_map = 0;
     title_note = why;
     leave_to(SCENE_TITLE);
 }
@@ -1460,6 +1492,8 @@ static void update_play(void)
             for (int i = 0; i < MAXPLAYERS; i++)
                 players[i].frags = players[i].deaths = players[i].kills = 0;
             new_game = true; /* everybody starts with the new-game kit */
+            if (dm_map)
+                dm_map = dm_map % NUM_DM_MAPS + 1; /* and the next arena */
             next_level = level;
             exit_timer = 0;
             leave_to(SCENE_PLAY);
@@ -2502,9 +2536,16 @@ static const char *test_guest_load(const char *map)
     drop_pictures(SCENE_PLAY);
     const char *err = p_setup_level(map, NULL);
     int n;
-    if (!err && sscanf(map, "maps/level%d.map", &n) == 1) {
+    if (!err && sscanf(map, "maps/dm%d.map", &n) == 1 && n >= 1 && n <= NUM_DM_MAPS) {
+        dm_map = n;
+        level = dm_theme[n - 1];
+        p_set_weather(level_weather(level));
+        play_scene_music();
+    } else if (!err && sscanf(map, "maps/level%d.map", &n) == 1) {
+        dm_map = 0;
         level = n;
         p_set_weather(level_weather(n));
+        play_scene_music();
     }
     return err;
 }
@@ -2984,6 +3025,129 @@ int game_test_coop(int res, int detail, int skill, const char *path)
         failures++;
     }
     test_log(path, "testcoop: %s (lag compensation tried on %d levels)\n", failures ? "FAIL" : "PASS", lag_tested);
+    return failures != 0;
+}
+
+/* --- the deathmatch maps (-testdm) --------------------------------------------------------------------- */
+
+static uint32_t dm_run(int tics, int *deaths)
+{
+    ticcmd_t cmds[MAXPLAYERS];
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        if (!playeringame[i])
+            continue;
+        for (int w = 1; w < NUMWEAPONS; w++)
+            players[i].stats.weaponowned[w] = true;
+        for (int a = 0; a < NUMAMMO; a++)
+            players[i].stats.ammo[a] = maxammo[a];
+    }
+    for (int t = 0; t < tics; t++) {
+        multi_cmds(cmds, t);
+        for (int i = 0; i < MAXPLAYERS; i++)
+            if (playeringame[i] && players[i].dead)
+                cmds[i].use = cmds[i].attack = true; /* (starts again on a key) */
+        p_ticker(cmds);
+    }
+    *deaths = 0;
+    for (int i = 0; i < MAXPLAYERS; i++)
+        if (playeringame[i])
+            *deaths += players[i].deaths;
+    return p_state_hash();
+}
+
+int game_test_dm(int res, int detail, int skill, int count, int tics, const char *path)
+{
+    net_test_settings(res, detail, skill);
+    int failures = 0;
+    test_log(path, "testdm: start, %d players, %d tics\n", count, tics);
+    for (int n = 1; n <= NUM_DM_MAPS; n++) {
+        memset(playeringame, 0, sizeof playeringame);
+        for (int i = 0; i < count; i++)
+            playeringame[i] = true;
+        for (int i = 0; i < MAXPLAYERS; i++)
+            players[i].frags = players[i].deaths = 0;
+        consoleplayer = displayplayer = 0;
+        scene = SCENE_PLAY;
+        leaving = false;
+        fade = FADE_TICKS;
+        dm_map = n;
+        new_game = true;
+        p_rules.net = true;
+        p_rules.deathmatch = true;
+        p_rules.friendly_fire = true;
+        p_rules.antilag = false;
+        p_rules.respawn = RESPAWN_KEY;
+        const char *problem = start_level();
+        char why[160] = "";
+        if (problem)
+            snprintf(why, sizeof why, "loading: %s", problem);
+        int weapons[NUMWEAPONS] = { 0 }, armor = 0, health = 0, monsters = 0, ammo = 0;
+        if (!why[0]) {
+            for (const mobj_t *mo = mobjs; mo; mo = mo->next) {
+                monsters += mo->info->monster != NULL;
+                switch (mo->info->pickup) {
+                case PICKUP_SHOTGUN: weapons[WP_SHOTGUN]++; break;
+                case PICKUP_SMG: weapons[WP_SMG]++; break;
+                case PICKUP_PLASMAGUN: weapons[WP_PLASMA]++; break;
+                case PICKUP_LAUNCHER: weapons[WP_LAUNCHER]++; break;
+                case PICKUP_ARMOR: armor++; break;
+                case PICKUP_HEALTH: health++; break;
+                case PICKUP_BULLETS: case PICKUP_SHELLS: case PICKUP_GRENADES: case PICKUP_PLASMA: ammo++; break;
+                default: break;
+                }
+            }
+            if (monsters)
+                snprintf(why, sizeof why, "%d monsters in an arena", monsters);
+            else if (!weapons[WP_SHOTGUN] || !weapons[WP_SMG] || !weapons[WP_PLASMA] || !weapons[WP_LAUNCHER])
+                snprintf(why, sizeof why, "a weapon is missing");
+            else if (armor < 1 || health < 4 || ammo < 8)
+                snprintf(why, sizeof why, "too little to pick up (armour %d, health %d, ammunition %d)", armor, health, ammo);
+        }
+        for (int i = 0; i < count && !why[0]; i++) {
+            if (!players[i].mo || players[i].mo->player != &players[i]) {
+                snprintf(why, sizeof why, "player %d has no thing", i + 1);
+                break;
+            }
+            for (int j = 0; j < i; j++) {
+                fixed_t dx = abs(players[i].mo->x - players[j].mo->x), dy = abs(players[i].mo->y - players[j].mo->y);
+                if (dx < 32 * FRACUNIT && dy < 32 * FRACUNIT) {
+                    snprintf(why, sizeof why, "players %d and %d start on top of each other", j + 1, i + 1);
+                    break;
+                }
+            }
+        }
+        uint32_t first = 0, again = 0;
+        int deaths = 0, deaths2 = 0;
+        if (!why[0]) {
+            first = dm_run(tics, &deaths);
+            p_free_level();
+            r_purge_level();
+            for (int i = 0; i < count; i++) {
+                playeringame[i] = true;
+                players[i].frags = players[i].deaths = 0;
+            }
+            new_game = true;
+            if ((problem = start_level()) != NULL)
+                snprintf(why, sizeof why, "loading again: %s", problem);
+            else
+                again = dm_run(tics, &deaths2);
+            if (!why[0] && again != first)
+                snprintf(why, sizeof why, "the same tics gave %08x, then %08x", (unsigned)first, (unsigned)again);
+        }
+        if (why[0]) {
+            test_log(path, "dm%02d: FAIL %s\n", n, why);
+            failures++;
+        } else {
+            test_log(path, "dm%02d: %s: %d players, %d tics, %d deaths, state %08x; to pick up: %d weapons, %d ammunition, %d health, %d armour\n", n,
+                     level_name, count, tics, deaths, (unsigned)first, weapons[WP_SHOTGUN] + weapons[WP_SMG] + weapons[WP_PLASMA] + weapons[WP_LAUNCHER],
+                     ammo, health, armor);
+        }
+        p_free_level();
+        r_purge_level();
+    }
+    p_rules.net = p_rules.deathmatch = p_rules.friendly_fire = false;
+    dm_map = 0;
+    test_log(path, "testdm: %s\n", failures ? "FAIL" : "PASS");
     return failures != 0;
 }
 
@@ -3589,7 +3753,7 @@ void game_draw(void)
         if (net_role == NET_GUEST && !guest_playing())
             gfx_clear(black); /* (waiting for the host) */
         else if (am_active())
-            am_draw(game_palette, level, level_names[level - 1]);
+            am_draw(game_palette, level, dm_map ? level_name : level_names[level - 1]);
         else
             draw_play();
         break;

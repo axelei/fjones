@@ -38,10 +38,11 @@ int game_test_net(int res, int detail, int skill, int guests, int tics, int loss
    and start it, or join the one at "host[:port]". */
 /* deathmatch: a match to `frag_limit` frags and/or `time_limit_minutes` (0: none), then the level starts again. */
 bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs, int deathmatch,
-                   int time_limit_minutes, int frag_limit, bool friendly_fire);
+                   int time_limit_minutes, int frag_limit, bool friendly_fire, int dm_start_map);
 bool game_net_join(const char *host);
 int game_test_host(int res, int detail, int skill, unsigned port, int guests, int tics, int level, const char *path);
 int game_test_guest(int res, int detail, int skill, const char *host, int tics, const char *path);
+int game_test_dm(int res, int detail, int skill, int count, int tics, const char *path);
 int game_test_coop(int res, int detail, int skill, const char *path);
 int game_test_multi(int res, int detail, int skill, int players, int tics, const char *path);
 /* -testlang: the biggest levels with every language switched to, twice over, while playing. */
