@@ -28,7 +28,7 @@ NAMES = ["novice", "average", "expert", "speedrun", "ghost"]
 def run_job(exe, out, profile, seed, levels, tries, skill, maxtics, static, independent):
     """One bot: returns (job name, seconds, log path)."""
     name = "p%d_s%d" % (profile, seed)
-    folder = os.path.join(out, name)
+    folder = os.path.abspath(os.path.join(out, name))
     os.makedirs(folder, exist_ok=True)
     log = os.path.join(folder, "FJBOT.TXT")
     if os.path.exists(log):
