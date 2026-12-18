@@ -154,7 +154,7 @@ static void build_spans(void)
 static bool eval_cell(int cx, int cy, int16_t *ids, int *sec_o)
 {
     fixed_t x = fx(ox + cx * NAV_CELL), y = fx(oy + cy * NAV_CELL);
-    fixed_t r = player.mo->radius + fx(margin);
+    fixed_t r = CONPLAYER->mo->radius + fx(margin);
     fixed_t box[4];
     box[BOXTOP] = y + r;
     box[BOXBOTTOM] = y - r;
@@ -185,7 +185,7 @@ static bool eval_cell(int cx, int cy, int16_t *ids, int *sec_o)
     thingiter_t ti;
     thingiter_box(&ti, box[BOXLEFT], box[BOXBOTTOM], box[BOXRIGHT], box[BOXTOP]);
     for (const mobj_t *t; (t = thingiter_next(&ti));) {
-        if (t == player.mo || !(t->flags & MF_SOLID) || (t->info && t->info->monster) || (t->flags & (MF_EXPLODES | MF_BREAKABLE)))
+        if (t == CONPLAYER->mo || !(t->flags & MF_SOLID) || (t->info && t->info->monster) || (t->flags & (MF_EXPLODES | MF_BREAKABLE)))
             continue; /* (a barrel or a smashable thing can be shot away) */
         fixed_t apart = t->radius + r;
         if (abs(t->x - x) < apart && abs(t->y - y) < apart)
@@ -380,8 +380,8 @@ static bool penalized(int x, int y)
 
 static void gates(bool open_all)
 {
-    int height = player.mo->height >> 16;
-    bool boots = player.stats.readyweapon < 0; /* (boots are a timed effect: not looked at) */
+    int height = CONPLAYER->mo->height >> 16;
+    bool boots = CONPLAYER->stats.readyweapon < 0; /* (boots are a timed effect: not looked at) */
     (void)boots;
     for (int s = 0; s < numsectors; s++) {
         const sector_t *sec = &sectors[s];
@@ -397,7 +397,7 @@ static void gates(bool open_all)
             dyn = false;
         bool shut = false;
         if (!open_all) {
-            if (sec->type == SECTOR_DOOR && sec->lock && !player.cards[sec->lock - 1] && !curopen)
+            if (sec->type == SECTOR_DOOR && sec->lock && !CONPLAYER->cards[sec->lock - 1] && !curopen)
                 shut = true;
             if ((sec->flags & SF_BREAKABLE) && !curopen && !breakables_open)
                 shut = true;
@@ -493,7 +493,7 @@ static inline bool walkable(int i)
         return false;
     int lo, hi, top;
     vert(i, &lo, &hi, &top);
-    return top - lo >= (player.mo->height >> 16);
+    return top - lo >= (CONPLAYER->mo->height >> 16);
 }
 
 static inline int floor_hi(int i)
@@ -872,7 +872,7 @@ void nav_why(double x, double y, const char *path)
         return;
     int cx = cell_x(x), cy = cell_y(y);
     fixed_t fxp = fx(ox + cx * NAV_CELL), fyp = fx(oy + cy * NAV_CELL);
-    fixed_t r = player.mo->radius + fx(margin);
+    fixed_t r = CONPLAYER->mo->radius + fx(margin);
     fixed_t box[4] = { fyp + r, fyp - r, fxp - r, fxp + r };
     fprintf(f, " why %d,%d (cell %d,%d): origin %d,%d\n", ox + cx * NAV_CELL, oy + cy * NAV_CELL, cx, cy, ox, oy);
     lineiter_t it;
@@ -891,7 +891,7 @@ void nav_why(double x, double y, const char *path)
     thingiter_box(&ti, box[BOXLEFT], box[BOXBOTTOM], box[BOXRIGHT], box[BOXTOP]);
     for (const mobj_t *t; (t = thingiter_next(&ti));) {
         fixed_t apart = t->radius + r;
-        if (t != player.mo && (t->flags & MF_SOLID) && abs(t->x - fxp) < apart && abs(t->y - fyp) < apart)
+        if (t != CONPLAYER->mo && (t->flags & MF_SOLID) && abs(t->x - fxp) < apart && abs(t->y - fyp) < apart)
             fprintf(f, "   thing %s at %d,%d solid%s\n", t->info ? t->info->name : "?", t->x >> 16, t->y >> 16,
                     (t->info && t->info->monster) ? " (monster: ignored)" : "");
     }

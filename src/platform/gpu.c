@@ -1441,7 +1441,7 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
     double a = (double)angle * (2.0 * 3.14159265358979 / 4294967296.0);
     billboard_ctx bc = { (float)sin(a), (float)-cos(a), fl(x), fl(y) };
     r_for_each_sprite(collect_light, &bc);
-    if (player.psp.flashtics > 0) { /* the muzzle flash */
+    if (VIEWPLAYER->psp.flashtics > 0) { /* the muzzle flash */
         static const float warm[3] = { 1.0f, 0.78f, 0.45f };
         subsector_t *ss = point_in_subsector(x, y);
         add_light(fl(x), fl(y), fl(z), 230.0f, warm, 0.7f, fl(x), fl(y), ss ? ss->sector : NULL);

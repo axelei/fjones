@@ -34,18 +34,19 @@ static void thrust(mobj_t *mo, angle_t angle, fixed_t move)
    Standing on it means resting on that sector's own floor: someone whose centre
    is over the pool but who rests on a higher ledge at its rim (the feet's
    floor is the highest under them) is not hurt. */
-static void check_hazard(mobj_t *mo)
+static void check_hazard(player_t *pl)
 {
+    mobj_t *mo = pl->mo;
     const sector_t *sec = mo->subsector->sector;
-    if (sec->damage <= 0 || mo->z > sec->floorheight || player.bootstics > 0)
+    if (sec->damage <= 0 || mo->z > sec->floorheight || pl->bootstics > 0)
         return;
     if (leveltime % 35 == 0) {
         if (sec->flags2 & SF2_ENDHURT) { /* Doom's way out: it can't kill, and ends the level */
             p_cheats &= ~CHEAT_GOD;
-            int hit = player.stats.health - 1 < sec->damage ? player.stats.health - 1 : sec->damage;
+            int hit = pl->stats.health - 1 < sec->damage ? pl->stats.health - 1 : sec->damage;
             if (hit > 0)
                 p_damage_mobj(mo, NULL, hit);
-            if (player.stats.health <= 10)
+            if (pl->stats.health <= 10)
                 level_exited = true;
             return;
         }
@@ -63,7 +64,7 @@ static fixed_t friction_under(const mobj_t *mo)
 void p_xy_movement(mobj_t *mo, bool pushing)
 {
     /* The berserker runs faster than the usual top speed. */
-    fixed_t max = mo == player.mo && player.berserktics > 0 ? MAXMOVE * 3 / 2 : MAXMOVE;
+    fixed_t max = mo->player && mo->player->berserktics > 0 ? MAXMOVE * 3 / 2 : MAXMOVE;
     if (mo->momx > max)
         mo->momx = max;
     else if (mo->momx < -max)
@@ -110,22 +111,24 @@ void p_xy_movement(mobj_t *mo, bool pushing)
     }
 }
 
-static void z_movement(mobj_t *mo)
+static void z_movement(player_t *pl)
 {
+    mobj_t *mo = pl->mo;
     /* Stepped up: smooth the view instead of jumping it. */
     if (mo->z < mo->floorz) {
-        player.viewheight -= mo->floorz - mo->z;
-        player.deltaviewheight = (VIEWHEIGHT - player.viewheight) >> 3;
+        pl->viewheight -= mo->floorz - mo->z;
+        pl->deltaviewheight = (VIEWHEIGHT - pl->viewheight) >> 3;
     }
 
     mo->z += mo->momz;
     if (mo->z <= mo->floorz) {
         if (mo->momz < 0) {
             if (mo->momz < -GRAVITY * 8) {
-                player.deltaviewheight = mo->momz >> 3; /* landing squat */
-                if (!player.dead) {
+                pl->deltaviewheight = mo->momz >> 3; /* landing squat */
+                if (!pl->dead) {
                     sound_start(mo, SFX_OOF);
-                    input_rumble(55, 0, 150);
+                    if (pl == CONPLAYER)
+                        input_rumble(55, 0, 150);
                 }
             }
             mo->momz = 0;
@@ -142,124 +145,149 @@ static void z_movement(mobj_t *mo)
     }
 }
 
-static void calc_height(void)
+static void calc_height(player_t *pl)
 {
-    mobj_t *mo = player.mo;
+    mobj_t *mo = pl->mo;
 
-    player.bob = (fixed_mul(mo->momx, mo->momx) + fixed_mul(mo->momy, mo->momy)) >> 2;
-    if (player.bob > MAXBOB)
-        player.bob = MAXBOB;
+    pl->bob = (fixed_mul(mo->momx, mo->momx) + fixed_mul(mo->momy, mo->momy)) >> 2;
+    if (pl->bob > MAXBOB)
+        pl->bob = MAXBOB;
 
-    player.viewheight += player.deltaviewheight;
-    if (player.viewheight > VIEWHEIGHT) {
-        player.viewheight = VIEWHEIGHT;
-        player.deltaviewheight = 0;
+    pl->viewheight += pl->deltaviewheight;
+    if (pl->viewheight > VIEWHEIGHT) {
+        pl->viewheight = VIEWHEIGHT;
+        pl->deltaviewheight = 0;
     }
-    if (player.viewheight < VIEWHEIGHT / 2) {
-        player.viewheight = VIEWHEIGHT / 2;
-        if (player.deltaviewheight <= 0)
-            player.deltaviewheight = 1;
+    if (pl->viewheight < VIEWHEIGHT / 2) {
+        pl->viewheight = VIEWHEIGHT / 2;
+        if (pl->deltaviewheight <= 0)
+            pl->deltaviewheight = 1;
     }
-    if (player.deltaviewheight) {
-        player.deltaviewheight += FRACUNIT / 4;
-        if (!player.deltaviewheight)
-            player.deltaviewheight = 1;
+    if (pl->deltaviewheight) {
+        pl->deltaviewheight += FRACUNIT / 4;
+        if (!pl->deltaviewheight)
+            pl->deltaviewheight = 1;
     }
 
     fixed_t bob = 0;
     if (mo->z <= mo->floorz) {
         unsigned angle = (FINEANGLES / 20 * leveltime) & FINEMASK;
-        bob = fixed_mul(player.bob / 2, finesine[angle]);
+        bob = fixed_mul(pl->bob / 2, finesine[angle]);
     }
-    player.viewz = mo->z + player.viewheight + bob;
-    if (player.viewz > mo->ceilingz - 4 * FRACUNIT)
-        player.viewz = mo->ceilingz - 4 * FRACUNIT;
+    pl->viewz = mo->z + pl->viewheight + bob;
+    if (pl->viewz > mo->ceilingz - 4 * FRACUNIT)
+        pl->viewz = mo->ceilingz - 4 * FRACUNIT;
 }
 
 /* Dead: no control; the view sinks to the floor while momentum dies out. */
-static void death_think(void)
+static void death_think(player_t *pl)
 {
-    mobj_t *mo = player.mo;
-    player.deadtics++;
+    mobj_t *mo = pl->mo;
+    pl->deadtics++;
     p_xy_movement(mo, false);
-    z_movement(mo);
-    player.bob = 0;
-    player.deltaviewheight = 0;
-    if (player.viewheight > 6 * FRACUNIT)
-        player.viewheight -= FRACUNIT;
-    player.viewz = mo->z + player.viewheight;
+    z_movement(pl);
+    pl->bob = 0;
+    pl->deltaviewheight = 0;
+    if (pl->viewheight > 6 * FRACUNIT)
+        pl->viewheight -= FRACUNIT;
+    pl->viewz = mo->z + pl->viewheight;
 }
 
 int p_cheats;
 
-void p_ticker(const ticcmd_t *cmd)
+/* What a living player does in a tic before the world moves: turning, walking, using,
+   firing. */
+static void player_think(player_t *pl, const ticcmd_t *cmd)
 {
-    mobj_t *mo = player.mo;
-    leveltime++;
-
-    if (player.dead) {
-        static const ticcmd_t nothing = { .weapon = WP_NONE };
-        death_think();
-        p_tick_weapon(&player, &nothing);
-        p_run_movers();
-        p_run_monsters();
-        p_run_missiles();
-        p_run_grenades();
-        p_run_explosives();
-        p_run_effects();
-        if (player.damagecount > 0)
-            player.damagecount--;
-        if (player.message_tics > 0 && --player.message_tics == 0)
-            player.message = NULL;
-        sound_update();
-        return;
-    }
-
+    mobj_t *mo = pl->mo;
     mo->angle += (angle_t)cmd->turn << 16;
     if (cmd->center_view)
-        player.pitch = 0;
-    player.pitch += cmd->look;
-    if (player.pitch > MAXPITCH)
-        player.pitch = MAXPITCH;
-    if (player.pitch < -MAXPITCH)
-        player.pitch = -MAXPITCH;
+        pl->pitch = 0;
+    pl->pitch += cmd->look;
+    if (pl->pitch > MAXPITCH)
+        pl->pitch = MAXPITCH;
+    if (pl->pitch < -MAXPITCH)
+        pl->pitch = -MAXPITCH;
     if (mo->z <= mo->floorz) {
-        fixed_t unit = player.berserktics > 0 ? 3072 : 2048; /* berserk: 3/2 */
+        fixed_t unit = pl->berserktics > 0 ? 3072 : 2048; /* berserk: 3/2 */
         if (cmd->forward)
             thrust(mo, mo->angle, cmd->forward * unit);
         if (cmd->side)
             thrust(mo, mo->angle - ANG90, cmd->side * unit);
     }
     p_xy_movement(mo, cmd->forward || cmd->side);
-    z_movement(mo);
-    calc_height();
+    z_movement(pl);
+    calc_height(pl);
 
-    p_check_secret(&player);
-    check_hazard(mo);
+    p_check_secret(pl);
+    check_hazard(pl);
     if (cmd->use)
-        p_use_lines(&player);
-    p_tick_weapon(&player, cmd);
+        p_use_lines(pl);
+    p_tick_weapon(pl, cmd);
+}
+
+/* The counters that run down after the world has moved. */
+static void player_after(player_t *pl)
+{
+    if (pl->damagecount > 0)
+        pl->damagecount--;
+    if (pl->dead) {
+        if (pl->message_tics > 0 && --pl->message_tics == 0)
+            pl->message = NULL;
+        return;
+    }
+    if (pl->bonustics > 0)
+        pl->bonustics--;
+    if (pl->berserktics > 0)
+        pl->berserktics--;
+    if (pl->bootstics > 0)
+        pl->bootstics--;
+    if (pl->invulntics > 0)
+        pl->invulntics--;
+    if (pl->message_tics > 0 && --pl->message_tics == 0)
+        pl->message = NULL;
+    if (pl->stats.cheated)
+        pl->stats.score = 0;
+}
+
+void p_ticker(const ticcmd_t *cmds)
+{
+    static const ticcmd_t nothing = { .weapon = WP_NONE };
+    leveltime++;
+
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        player_t *pl = &players[i];
+        if (!playeringame[i] || !pl->mo)
+            continue;
+        if (pl->dead) { /* no control; the view sinks to the floor */
+            death_think(pl);
+            p_tick_weapon(pl, &nothing);
+        } else {
+            player_think(pl, &cmds[i]);
+        }
+    }
     p_run_monsters();
     p_run_missiles();
     p_run_grenades();
     p_run_explosives();
     p_run_effects();
-    if (player.damagecount > 0)
-        player.damagecount--;
     p_run_movers();
-
-    if (player.bonustics > 0)
-        player.bonustics--;
-    if (player.berserktics > 0)
-        player.berserktics--;
-    if (player.bootstics > 0)
-        player.bootstics--;
-    if (player.invulntics > 0)
-        player.invulntics--;
-    if (player.message_tics > 0 && --player.message_tics == 0)
-        player.message = NULL;
-    if (player.stats.cheated)
-        player.stats.score = 0;
-    frankie_tick();
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        if (!playeringame[i] || !players[i].mo)
+            continue;
+        player_after(&players[i]);
+        p_player_look(&players[i]);
+    }
+    if (!CONPLAYER->dead)
+        frankie_tick();
     sound_update();
+}
+
+void p_tick_one(const ticcmd_t *cmd)
+{
+    ticcmd_t cmds[MAXPLAYERS];
+    for (int i = 0; i < MAXPLAYERS; i++)
+        cmds[i] = (ticcmd_t){ .weapon = WP_NONE };
+    cmds[consoleplayer] = *cmd;
+    p_ticker(cmds);
 }

@@ -272,14 +272,14 @@ static const char *start_level(void)
         return err;
     p_set_weather(level_weather(level));
     new_game = false;
-    carried = player.stats; /* what a restart after dying starts with */
+    carried = CONPLAYER->stats; /* what a restart after dying starts with */
     /* The hidden save: dying brings the player back here. */
     char save[512];
     game_save_path(AUTO_SLOT, save, sizeof save);
     autosave_level = p_save_game(save, "", level, &carried) ? level : 0;
     snprintf(msg, sizeof msg, T(TXT_LEVEL_START), level, level_names[level - 1]);
-    player.message = msg;
-    player.message_tics = 3 * GAME_TICK_HZ;
+    CONPLAYER->message = msg;
+    CONPLAYER->message_tics = 3 * GAME_TICK_HZ;
     exit_timer = 0;
     return NULL;
 }
@@ -305,7 +305,7 @@ static bool load_level(void)
     if (slot == AUTO_SLOT) {
         /* Back after dying: a cheat used since entering the level still counts. */
         entered.cheated |= game_cheated;
-        player.stats.cheated |= game_cheated;
+        CONPLAYER->stats.cheated |= game_cheated;
     } else {
         game_cheated = entered.cheated;
         p_cheats = 0;
@@ -315,14 +315,14 @@ static bool load_level(void)
     exit_timer = 0;
     if (slot == AUTO_SLOT) {
         snprintf(msg, sizeof msg, T(TXT_LEVEL_START), level, level_names[level - 1]);
-        player.message = msg;
+        CONPLAYER->message = msg;
     } else {
         /* The hidden save is of another level or game now: dying restarts
            this level from what the player entered it with. */
         autosave_level = 0;
-        player.message = T(TXT_GAME_LOADED);
+        CONPLAYER->message = T(TXT_GAME_LOADED);
     }
-    player.message_tics = 3 * GAME_TICK_HZ;
+    CONPLAYER->message_tics = 3 * GAME_TICK_HZ;
     return true;
 }
 
@@ -522,8 +522,8 @@ void game_describe(char *buf, size_t size)
 {
     snprintf(buf, size, "level %d, %s, tic %u, player at %d,%d, %dx%d, detail %d", level,
              scene == SCENE_PLAY ? "playing" : "not playing", leveltime,
-             player.mo ? (int)(player.mo->x >> FRACBITS) : 0,
-             player.mo ? (int)(player.mo->y >> FRACBITS) : 0, gfx_width, gfx_height,
+             CONPLAYER->mo ? (int)(CONPLAYER->mo->x >> FRACBITS) : 0,
+             CONPLAYER->mo ? (int)(CONPLAYER->mo->y >> FRACBITS) : 0, gfx_width, gfx_height,
              (int)settings.detail);
 }
 
@@ -839,7 +839,7 @@ bool game_in_level(void)
 
 bool game_can_save(void)
 {
-    return scene == SCENE_PLAY && !player.dead && !exit_timer;
+    return scene == SCENE_PLAY && !CONPLAYER->dead && !exit_timer;
 }
 
 int game_level_number(void)
@@ -888,8 +888,8 @@ void game_save(int slot, const char *description)
     bool ok = p_save_game(path, description, level, &carried);
     if (ok)
         plat_save_committed(path, description);
-    player.message = T(ok ? TXT_GAME_SAVED : TXT_GAME_SAVE_FAILED);
-    player.message_tics = 2 * GAME_TICK_HZ;
+    CONPLAYER->message = T(ok ? TXT_GAME_SAVED : TXT_GAME_SAVE_FAILED);
+    CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
 }
 
 void game_quit(void)
@@ -1029,7 +1029,7 @@ static void pad_keys(bool *held)
         held[KEY_ESCAPE] = true;
     /* While playing, and while a binding waits, the buttons are the pad's. */
     if (menu_capturing() ||
-        (scene == SCENE_PLAY && !menu_active() && !am_active() && !player.dead))
+        (scene == SCENE_PLAY && !menu_active() && !am_active() && !CONPLAYER->dead))
         return;
     const plat_pad_t *p = input_pad();
     const int far = PAD_AXIS_MAX / 2;
@@ -1151,9 +1151,9 @@ static void build_ticcmd(ticcmd_t *cmd)
                      settings.mouse_sensitivity * 25;
     cmd->weapon = WP_NONE;
     if (action_pressed(ACT_NEXT_WEAPON))
-        cmd->weapon = p_cycle_weapon(&player, 1);
+        cmd->weapon = p_cycle_weapon(CONPLAYER, 1);
     if (action_pressed(ACT_PREV_WEAPON))
-        cmd->weapon = p_cycle_weapon(&player, -1);
+        cmd->weapon = p_cycle_weapon(CONPLAYER, -1);
     for (int w = 0; w < NUMWEAPONS && ACT_WEAPON1 + w <= ACT_WEAPON6; w++)
         if (action_pressed((action_t)(ACT_WEAPON1 + w)))
             cmd->weapon = (weapontype_t)w;
@@ -1165,16 +1165,16 @@ static bool confirm_pressed(void);
 static void mark_cheated(void)
 {
     game_cheated = true;
-    player.stats.cheated = carried.cheated = true;
-    player.stats.score = carried.score = 0;
+    CONPLAYER->stats.cheated = carried.cheated = true;
+    CONPLAYER->stats.score = carried.score = 0;
 }
 
 void game_cheat_jump(int to)
 {
-    if (to < 1 || to > NUM_LEVELS || player.dead || exit_timer)
+    if (to < 1 || to > NUM_LEVELS || CONPLAYER->dead || exit_timer)
         return;
     mark_cheated();
-    carried = player.stats;
+    carried = CONPLAYER->stats;
     next_level = to;
     leave_to(SCENE_PLAY);
 }
@@ -1187,7 +1187,7 @@ static void apply_cheat(int which)
     case 1:
         p_cheats ^= CHEAT_GOD;
         if (p_cheats & CHEAT_GOD) {
-            player.stats.health = 100;
+            CONPLAYER->stats.health = 100;
             msg = TXT_CHEAT_GOD_ON;
         } else {
             msg = TXT_CHEAT_GOD_OFF;
@@ -1195,9 +1195,9 @@ static void apply_cheat(int which)
         break;
     case 2:
         for (int w = 0; w < NUMWEAPONS; w++)
-            player.stats.weaponowned[w] = true;
+            CONPLAYER->stats.weaponowned[w] = true;
         for (int a = 0; a < NUMAMMO; a++)
-            player.stats.ammo[a] = maxammo[a];
+            CONPLAYER->stats.ammo[a] = maxammo[a];
         msg = TXT_CHEAT_ARMS;
         break;
     default:
@@ -1206,8 +1206,8 @@ static void apply_cheat(int which)
         break;
     }
     mark_cheated();
-    player.message = T(msg);
-    player.message_tics = 2 * GAME_TICK_HZ;
+    CONPLAYER->message = T(msg);
+    CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
 }
 
 /* On a pad the same cheats are button sequences, as on Doom's consoles: the
@@ -1279,7 +1279,7 @@ static void check_cheats(void)
             typed[tl - 1] >= '0' && typed[tl - 1] <= '9') {
             int to = (typed[tl - 2] - '0') * 10 + (typed[tl - 1] - '0');
             typed[0] = '\0';
-            if (to >= 1 && to <= NUM_LEVELS && !player.dead && !exit_timer) {
+            if (to >= 1 && to <= NUM_LEVELS && !CONPLAYER->dead && !exit_timer) {
                 game_cheat_jump(to);
                 return;
             }
@@ -1303,16 +1303,16 @@ static void update_play(void)
             menu_quick_save();
             return;
         }
-        player.message = T(TXT_QUICK_NO_SAVE);
-        player.message_tics = 2 * GAME_TICK_HZ;
+        CONPLAYER->message = T(TXT_QUICK_NO_SAVE);
+        CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
     }
     if (keys_pressed[KEY_F1 + 8]) { /* F9: quick load */
         if (menu_quick_load())
             return;
-        player.message = T(TXT_QUICK_NO_SLOT);
-        player.message_tics = 2 * GAME_TICK_HZ;
+        CONPLAYER->message = T(TXT_QUICK_NO_SLOT);
+        CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
     }
-    if (!player.dead && !exit_timer)
+    if (!CONPLAYER->dead && !exit_timer)
         check_cheats();
     if (keys_pressed[KEY_F1 + 4]) { /* F5 */
         static const text_id names[DETAIL_COUNT] = {
@@ -1320,8 +1320,8 @@ static void update_play(void)
         };
         settings.detail = (settings.detail + 1) % DETAIL_COUNT;
         game_apply_settings();
-        player.message = T(names[settings.detail]);
-        player.message_tics = 2 * GAME_TICK_HZ;
+        CONPLAYER->message = T(names[settings.detail]);
+        CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
     }
     if (keys_pressed[KEY_F12]) {
         settings.show_fps = !settings.show_fps;
@@ -1334,8 +1334,8 @@ static void update_play(void)
         /* Level done: keep the world running briefly, ignore input. */
         memset(&cmd, 0, sizeof cmd);
         cmd.weapon = WP_NONE;
-        p_ticker(&cmd);
-        hud_tick(&player);
+        p_tick_one(&cmd);
+        hud_tick(CONPLAYER);
         if (++exit_timer > EXIT_DELAY) {
             int k, tk, i, ti, f, tf, s, ts;
             p_level_counts(&k, &tk, &i, &ti);
@@ -1347,25 +1347,25 @@ static void update_play(void)
             /* `carried` still has what the player came in with. A cheated
                game sets no records. */
             record_t run = { .done = true,
-                             .score = player.stats.score - carried.score,
+                             .score = CONPLAYER->stats.score - carried.score,
                              .kills = inter_kills,
                              .treasure = inter_treasure,
                              .secrets = inter_secrets,
                              /* The world ran on for exit_timer - 1 tics after
                                 the exit was reached. */
                              .seconds = (int)((leveltime - (unsigned)(exit_timer - 1)) / GAME_TICK_HZ) };
-            inter_record = !player.stats.cheated && scores_submit(p_skill, level, &run);
-            carried = player.stats;
+            inter_record = !CONPLAYER->stats.cheated && scores_submit(p_skill, level, &run);
+            carried = CONPLAYER->stats;
             /* A weapon being switched to counts as the one in hand. */
-            if (player.pendingweapon != WP_NONE)
-                carried.readyweapon = player.pendingweapon;
+            if (CONPLAYER->pendingweapon != WP_NONE)
+                carried.readyweapon = CONPLAYER->pendingweapon;
             leave_to(level == NUM_LEVELS ? SCENE_WIN : SCENE_INTERMISSION);
         }
         return;
     }
-    p_ticker(&cmd);
-    hud_tick(&player);
-    if (player.dead && player.deadtics > DEATH_WAIT) {
+    p_tick_one(&cmd);
+    hud_tick(CONPLAYER);
+    if (CONPLAYER->dead && CONPLAYER->deadtics > DEATH_WAIT) {
         /* Dead: the level starts again, with what the player had on
            entering it. */
         if (confirm_pressed() || action_pressed(ACT_FIRE) || action_pressed(ACT_USE)) {
@@ -1381,8 +1381,8 @@ static void update_play(void)
         return;
     }
     if (level_exited) {
-        player.message = T(TXT_LEVEL_DONE);
-        player.message_tics = 2 * GAME_TICK_HZ;
+        CONPLAYER->message = T(TXT_LEVEL_DONE);
+        CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
         exit_timer = 1;
     }
 }
@@ -1432,8 +1432,8 @@ static int shot_note_wait;
 static void take_screenshot(void)
 {
     /* One the note of a shot still shows would be in this one. */
-    if (shot_note || (player.message && player.message_tics > 0 &&
-                      (player.message == T(TXT_SHOT_SAVED) || player.message == T(TXT_SHOT_FAILED))))
+    if (shot_note || (CONPLAYER->message && CONPLAYER->message_tics > 0 &&
+                      (CONPLAYER->message == T(TXT_SHOT_SAVED) || CONPLAYER->message == T(TXT_SHOT_FAILED))))
         return;
     char path[512];
     for (int n = 1; n < 10000; n++) {
@@ -1459,8 +1459,8 @@ static void say_shot_note(void)
     if (!shot_note || --shot_note_wait > 0)
         return;
     if (scene == SCENE_PLAY && !menu_active()) {
-        player.message = shot_note;
-        player.message_tics = 2 * GAME_TICK_HZ;
+        CONPLAYER->message = shot_note;
+        CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
     }
     shot_note = NULL;
 }
@@ -1486,7 +1486,7 @@ bool game_update(void)
        the pointer go. */
     plat_mouse_capture(menu_capturing() || /* a mouse button may be bound */
                        (settings.mouse && scene == SCENE_PLAY && !menu_active() && !am_active()));
-    plat_touch_layout(scene == SCENE_PLAY && !menu_active() && !am_active() && !player.dead &&
+    plat_touch_layout(scene == SCENE_PLAY && !menu_active() && !am_active() && !CONPLAYER->dead &&
                               !menu_capturing()
                           ? TOUCH_PLAY
                           : TOUCH_MENU);
@@ -1529,7 +1529,7 @@ bool game_update(void)
                 am_update(keys_pressed, keys_down);
         } else if (keys_pressed[KEY_ESCAPE]) {
             menu_open();
-        } else if (action_pressed(ACT_MAP) && !player.dead && !exit_timer) {
+        } else if (action_pressed(ACT_MAP) && !CONPLAYER->dead && !exit_timer) {
             am_open();
         } else {
             update_play();
@@ -1607,13 +1607,13 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
         game_update();
     }
     menu_close();
-    player.stats.health = 1000000;
+    CONPLAYER->stats.health = 1000000;
 
     bench_memory(path, "in the level");
     uint32_t draw_ms = 0, present_ms = 0;
     angle_t step = (angle_t)(0x100000000ULL / (unsigned)frames);
     for (int i = 0; i < frames; i++) {
-        player.mo->angle += step;
+        CONPLAYER->mo->angle += step;
         uint32_t t0 = plat_ticks_ms();
         game_draw();
         uint32_t t1 = plat_ticks_ms();
@@ -1630,13 +1630,13 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
         memset(&idle, 0, sizeof idle);
         uint32_t t0 = plat_ticks_ms();
         for (int i = 0; i < 350; i++) {
-            player.stats.health = 1000000;
-            p_ticker(&idle);
+            CONPLAYER->stats.health = 1000000;
+            p_tick_one(&idle);
         }
         sim_ms = plat_ticks_ms() - t0;
     }
     bench_memory(path, "after the simulation");
-    /* And the worst case: every monster awake and after the player. */
+    /* And the worst case: every monster awake and after the CONPLAYER-> */
     uint32_t awake_ms = 0;
     if (scene == SCENE_PLAY) {
         ticcmd_t idle2;
@@ -1644,8 +1644,8 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
         p_wake_all();
         uint32_t t0 = plat_ticks_ms();
         for (int i = 0; i < 350; i++) {
-            player.stats.health = 1000000;
-            p_ticker(&idle2);
+            CONPLAYER->stats.health = 1000000;
+            p_tick_one(&idle2);
             if (i % 35 == 34) {
                 FILE *pf = fopen(path, "a");
                 if (pf) {
@@ -1669,22 +1669,22 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
         int peak = 0, kills0, kills1, total, items, totalitems;
         p_level_counts(&kills0, &total, &items, &totalitems);
         for (int w = 0; w < NUMWEAPONS; w++)
-            player.stats.weaponowned[w] = true;
+            CONPLAYER->stats.weaponowned[w] = true;
         for (int a = 0; a < NUMAMMO; a++)
-            player.stats.ammo[a] = maxammo[a];
+            CONPLAYER->stats.ammo[a] = maxammo[a];
         ticcmd_t cmd;
         memset(&cmd, 0, sizeof cmd);
         for (int i = 0; i < FIGHT_TICS; i++) {
             cmd.weapon = i == 0 ? WP_SMG : i == 120 ? WP_SHOTGUN : i == 240 ? WP_LAUNCHER : WP_NONE;
             cmd.attack = true;
             cmd.turn = (i / 35) % 2 ? 300 : -300;
-            player.stats.health = 1000000;
+            CONPLAYER->stats.health = 1000000;
             for (int a = 0; a < NUMAMMO; a++)
-                player.stats.ammo[a] = maxammo[a];
+                CONPLAYER->stats.ammo[a] = maxammo[a];
             if (i % 70 == 0)
                 p_wake_all();
             uint32_t t0 = plat_ticks_ms();
-            p_ticker(&cmd);
+            p_tick_one(&cmd);
             uint32_t t1 = plat_ticks_ms();
             game_draw();
             uint32_t t2 = plat_ticks_ms();
@@ -1790,13 +1790,13 @@ static void test_place(int i, angle_t angle)
         x /= ss->numlines;
         y /= ss->numlines;
     }
-    p_unset_thing_position(player.mo);
-    player.mo->x = (fixed_t)x;
-    player.mo->y = (fixed_t)y;
-    player.mo->angle = angle;
-    p_set_thing_position(player.mo);
-    player.mo->z = ss->sector->floorheight;
-    player.viewz = player.mo->z + 41 * FRACUNIT;
+    p_unset_thing_position(CONPLAYER->mo);
+    CONPLAYER->mo->x = (fixed_t)x;
+    CONPLAYER->mo->y = (fixed_t)y;
+    CONPLAYER->mo->angle = angle;
+    p_set_thing_position(CONPLAYER->mo);
+    CONPLAYER->mo->z = ss->sector->floorheight;
+    CONPLAYER->viewz = CONPLAYER->mo->z + 41 * FRACUNIT;
 }
 
 /* Could the player stand where test_place puts it for subsector i? Views from
@@ -1805,10 +1805,10 @@ static bool test_place_clear(int i)
 {
     test_place(i, 0);
     const sector_t *sec = subsectors[i].sector;
-    if (point_in_subsector(player.mo->x, player.mo->y) != &subsectors[i] ||
+    if (point_in_subsector(CONPLAYER->mo->x, CONPLAYER->mo->y) != &subsectors[i] ||
         sec->ceilingheight - sec->floorheight < 48 * FRACUNIT)
         return false;
-    const double x = player.mo->x / 65536.0, y = player.mo->y / 65536.0;
+    const double x = CONPLAYER->mo->x / 65536.0, y = CONPLAYER->mo->y / 65536.0;
     for (int k = 0; k < numlines; k++) {
         const double x1 = lines[k].v1->x / 65536.0, y1 = lines[k].v1->y / 65536.0;
         const double dx = lines[k].v2->x / 65536.0 - x1, dy = lines[k].v2->y / 65536.0 - y1;
@@ -1856,7 +1856,7 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
             failures++;
             continue;
         }
-        player.stats.health = 1000000;
+        CONPLAYER->stats.health = 1000000;
         plat_memory(&used, &spare);
         size_t zone_size, zone_spilled;
         zone_stats(&zone_size, &zone_spilled);
@@ -1886,8 +1886,8 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
                 frames++;
                 if (r_overflow_planes + r_overflow_segs + r_overflow_sprites != before && bad_views++ < 5)
                     test_log(path, "level %02d:   overflow seen from subsector %d at %d,%d facing %u (sector %d)\n", n, i,
-                             (int)(player.mo->x >> FRACBITS), (int)(player.mo->y >> FRACBITS),
-                             (unsigned)(player.mo->angle >> 24), (int)(subsectors[i].sector - sectors));
+                             (int)(CONPLAYER->mo->x >> FRACBITS), (int)(CONPLAYER->mo->y >> FRACBITS),
+                             (unsigned)(CONPLAYER->mo->angle >> 24), (int)(subsectors[i].sector - sectors));
             }
         }
         if (getenv("FJ_SHOTS")) { /* and the map with every line known (to compare its drawing) */
@@ -1915,29 +1915,30 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
         if (spare && (!min_spare || spare < min_spare))
             min_spare = spare;
 
-        /* The world running: first as it starts, then with every monster after the player. */
+        /* The world running: first as it starts, then with every monster after the CONPLAYER-> */
         ticcmd_t idle;
         memset(&idle, 0, sizeof idle);
         for (int t = 0; t < tics; t++) {
-            player.stats.health = 1000000;
-            p_ticker(&idle);
+            CONPLAYER->stats.health = 1000000;
+            p_tick_one(&idle);
         }
         p_wake_all();
         for (int t = 0; t < tics; t++) {
-            player.stats.health = 1000000;
-            p_ticker(&idle);
+            CONPLAYER->stats.health = 1000000;
+            p_tick_one(&idle);
         }
-        if (!player.mo) {
+        if (!CONPLAYER->mo) {
             test_log(path, "level %02d: FAIL the player is gone after %d tics\n", n, 2 * tics);
             failures++;
             continue;
         }
         int things = count_things();
-        fixed_t px = player.mo->x, py = player.mo->y;
-        int health = player.stats.health;
-        test_log(path, "level %02d:   ran %d tics, %d things\n", n, 2 * tics, things);
+        fixed_t px = CONPLAYER->mo->x, py = CONPLAYER->mo->y;
+        int health = CONPLAYER->stats.health;
+        test_log(path, "level %02d:   ran %d tics, %d things, state %08x\n", n, 2 * tics, things,
+                 (unsigned)p_state_hash());
 
-        /* Saved and loaded again: the same level, the same things, the same player. */
+        /* Saved and loaded again: the same level, the same things, the same CONPLAYER-> */
         int saved_level;
         player_stats_t entered;
         if (!p_save_game(save, "test", n, &carried)) {
@@ -1946,14 +1947,35 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
         } else if ((problem = p_load_game(save, &saved_level, &entered)) != NULL) {
             test_log(path, "level %02d: FAIL loading the save: %s\n", n, problem);
             failures++;
-        } else if (saved_level != n || count_things() != things || player.mo->x != px ||
-                   player.mo->y != py || player.stats.health != health) {
+        } else if (saved_level != n || count_things() != things || CONPLAYER->mo->x != px ||
+                   CONPLAYER->mo->y != py || CONPLAYER->stats.health != health) {
             test_log(path, "level %02d: FAIL the loaded game differs (level %d, %d things instead of %d)\n",
                      n, saved_level, count_things(), things);
             failures++;
         } else {
             test_log(path, "level %02d:   saved and loaded, the same\n", n);
         }
+
+        /* The player at work: walking, turning, using and firing every weapon in turn. */
+        for (int w = 1; w < NUMWEAPONS; w++)
+            CONPLAYER->stats.weaponowned[w] = true;
+        for (int a = 0; a < NUMAMMO; a++)
+            CONPLAYER->stats.ammo[a] = maxammo[a];
+        for (int t = 0; t < tics; t++) {
+            ticcmd_t work;
+            memset(&work, 0, sizeof work);
+            work.weapon = WP_NONE;
+            work.forward = 50;
+            work.side = t / 50 % 2 ? 30 : -30;
+            work.turn = t / 40 % 2 ? 300 : -200;
+            work.attack = t % 12 < 6;
+            work.use = t % 35 == 0;
+            if (t % 60 == 0)
+                work.weapon = (weapontype_t)(t / 60 % NUMWEAPONS);
+            CONPLAYER->stats.health = 1000000;
+            p_tick_one(&work);
+        }
+        test_log(path, "level %02d:   worked %d tics, state %08x\n", n, tics, (unsigned)p_state_hash());
 
         /* Everything the level held, given back. */
         p_free_level();
@@ -1969,6 +1991,150 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
     test_log(path, "testlevels: memory after freeing: %d KB after the first level, %lu KB after the last, "
                    "least free %lu KB\n", first_used, last_used, min_spare);
     test_log(path, failures ? "testlevels: FAIL (%d)\n" : "testlevels: PASS\n", failures);
+    return failures ? 1 : 0;
+}
+
+/* What the players do in the multiplayer test: each its own way, so that they meet things. */
+static void multi_cmds(ticcmd_t cmds[MAXPLAYERS], int t)
+{
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        ticcmd_t *c = &cmds[i];
+        memset(c, 0, sizeof *c);
+        c->weapon = WP_NONE;
+        if (!playeringame[i])
+            continue;
+        c->forward = i % 2 ? 50 : -30;
+        c->side = (t / (30 + 7 * i)) % 2 ? 24 : -24;
+        c->turn = (t / (25 + 5 * i)) % 2 ? 250 + 40 * i : -150 - 30 * i;
+        c->attack = (t + 3 * i) % 14 < 5;
+        c->use = (t + i) % 35 == 0;
+        if ((t + 9 * i) % 70 == 0)
+            c->weapon = (weapontype_t)((t / 70 + i) % NUMWEAPONS);
+    }
+}
+
+/* Plays `tics` tics of the loaded level with everyone in the game; the state hash after it. */
+static uint32_t multi_run(int tics)
+{
+    ticcmd_t cmds[MAXPLAYERS];
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        if (!playeringame[i])
+            continue;
+        for (int w = 1; w < NUMWEAPONS; w++)
+            players[i].stats.weaponowned[w] = true;
+        for (int a = 0; a < NUMAMMO; a++)
+            players[i].stats.ammo[a] = maxammo[a];
+    }
+    for (int t = 0; t < tics; t++) {
+        for (int i = 0; i < MAXPLAYERS; i++)
+            if (playeringame[i])
+                players[i].stats.health = 1000000;
+        multi_cmds(cmds, t);
+        p_ticker(cmds);
+    }
+    return p_state_hash();
+}
+
+int game_test_multi(int res, int detail, int skill, int count, int tics, const char *path)
+{
+    if (res >= 0 && res < NUM_RES)
+        settings.resolution = res;
+    if (detail >= 0 && detail < DETAIL_COUNT)
+        settings.detail = detail;
+    r_set_detail(settings.detail);
+    settings.show_fps = false;
+    settings.music_volume = 0;
+    settings.sound_on = false;
+    game_update();
+    p_skill = skill >= 0 && skill < NUM_SKILLS ? skill : SKILL_NORMAL;
+
+    int failures = 0;
+    unsigned long used, spare;
+    plat_memory(&used, &spare);
+    test_log(path, "testmulti: start, %d players, %d tics, memory %lu KB (%lu KB free)\n", count, tics, used, spare);
+    for (int n = 1; n <= NUM_LEVELS; n++) {
+        memset(playeringame, 0, sizeof playeringame);
+        for (int i = 0; i < count; i++)
+            playeringame[i] = true;
+        consoleplayer = displayplayer = 0;
+        scene = SCENE_PLAY;
+        leaving = false;
+        fade = FADE_TICKS;
+        next_level = n;
+        new_game = true;
+        const char *problem = start_level();
+        if (problem) {
+            test_log(path, "level %02d: FAIL loading: %s\n", n, problem);
+            failures++;
+            continue;
+        }
+        /* Everyone is there, each at a place of its own. */
+        bool bad = false;
+        for (int i = 0; i < count && !bad; i++) {
+            if (!players[i].mo || players[i].mo->player != &players[i]) {
+                test_log(path, "level %02d: FAIL player %d has no thing\n", n, i + 1);
+                bad = true;
+            }
+            for (int j = 0; j < i && !bad; j++) {
+                fixed_t d = approx_distance(players[i].mo->x - players[j].mo->x, players[i].mo->y - players[j].mo->y);
+                if (d < 24 * FRACUNIT) {
+                    test_log(path, "level %02d: FAIL players %d and %d start on top of each other\n", n, j + 1, i + 1);
+                    bad = true;
+                }
+            }
+        }
+        if (bad) {
+            failures++;
+            p_free_level();
+            r_purge_level();
+            continue;
+        }
+        /* Seen through each player's eyes, before and after some playing: the others drawn. */
+        int overflow = r_overflow_planes + r_overflow_segs + r_overflow_sprites;
+        for (int round = 0; round < 2; round++) {
+            for (int i = 0; i < count; i++) {
+                p_set_display_player(i);
+                game_draw();
+                plat_present(gfx_framebuffer, gfx_width, gfx_height);
+                if (getenv("FJ_SHOTS") && round == 1 && n <= 3) { /* a picture of each view, to look at */
+                    char shot[320];
+                    snprintf(shot, sizeof shot, "%s/multi%02d-%d.ppm", getenv("FJ_SHOTS"), n, i);
+                    FILE *f = fopen(shot, "wb");
+                    if (f) {
+                        fprintf(f, "P6 %d %d 255\n", gfx_width, gfx_height);
+                        for (int k = 0; k < gfx_width * gfx_height; k++)
+                            fwrite(&game_palette[gfx_framebuffer[k]], 1, 3, f);
+                        fclose(f);
+                    }
+                }
+            }
+            if (round == 0) {
+                ticcmd_t cmds[MAXPLAYERS];
+                for (int t = 0; t < 70; t++) {
+                    multi_cmds(cmds, t);
+                    for (int i = 0; i < count; i++)
+                        players[i].stats.health = 1000000;
+                    p_ticker(cmds);
+                }
+            }
+        }
+        p_set_display_player(0);
+        uint32_t hash = multi_run(tics);
+        int dead = 0;
+        for (int i = 0; i < count; i++)
+            dead += players[i].dead;
+        if (dead) {
+            test_log(path, "level %02d: FAIL %d players died with health held up\n", n, dead);
+            failures++;
+        } else {
+            test_log(path, "level %02d:   %d players, %d tics, %d overflows, state %08x\n", n, count, tics,
+                     r_overflow_planes + r_overflow_segs + r_overflow_sprites - overflow, (unsigned)hash);
+        }
+        p_free_level();
+        r_purge_level();
+    }
+    memset(playeringame, 0, sizeof playeringame);
+    test_log(path, failures ? "testmulti: FAIL (%d)\n" : "testmulti: PASS\n", failures);
     return failures ? 1 : 0;
 }
 
@@ -2010,7 +2176,7 @@ int game_test_languages(int res, int detail, int skill, const char *path)
             failures++;
             continue;
         }
-        player.stats.health = 1000000;
+        CONPLAYER->stats.health = 1000000;
         plat_memory(&used, &spare);
         test_log(path, "level %02d: loaded, %d sectors, %d things, memory %lu KB (%lu KB free)\n",
                  n, numsectors, count_things(), used, spare);
@@ -2031,8 +2197,8 @@ int game_test_languages(int res, int detail, int skill, const char *path)
                 plat_present(gfx_framebuffer, gfx_width, gfx_height);
                 menu_close();
                 for (int t = 0; t < 70; t++) {
-                    player.stats.health = 1000000;
-                    p_ticker(&idle);
+                    CONPLAYER->stats.health = 1000000;
+                    p_tick_one(&idle);
                 }
                 if (round == 0 && c == 3)
                     p_wake_all();
@@ -2414,17 +2580,17 @@ static void save_view_shot(void)
 
 static void draw_play(void)
 {
-    const mobj_t *mo = player.mo;
+    const mobj_t *mo = VIEWPLAYER->mo;
     /* A muzzle flash lights the room up a little: more for the big guns. */
     static const int flash_light[NUMWEAPONS] = { 0, 1, 2, 1, 2, 2 };
-    r_extralight = player.psp.flashtics > 0 ? flash_light[player.stats.readyweapon] : 0;
+    r_extralight = VIEWPLAYER->psp.flashtics > 0 ? flash_light[VIEWPLAYER->stats.readyweapon] : 0;
     light_glows(true);
     fixed_t shake_z, shake_look;
     p_fx_shake(&shake_z, &shake_look);
-    r_look = player.pitch + shake_look;
+    r_look = VIEWPLAYER->pitch + shake_look;
     r_hide_clutter = settings.marks <= MARKS_LOW;
     r_hide_blood = !settings.blood;
-    r_render_view(mo->x, mo->y, player.viewz + shake_z, mo->angle);
+    r_render_view(mo->x, mo->y, VIEWPLAYER->viewz + shake_z, mo->angle);
     if (view_shot[0])
         save_view_shot();
     draw_hurt_sides();
@@ -2436,16 +2602,16 @@ static void draw_play(void)
         fps_frames = 0;
         fps_start = now;
     }
-    hud_draw(&player, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
+    hud_draw(VIEWPLAYER, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
     light_glows(false);
-    if (player.dead && player.deadtics > DEATH_WAIT) {
+    if (VIEWPLAYER->dead && VIEWPLAYER->deadtics > DEATH_WAIT) {
         /* Time to start again: said in the middle of the view (the way
            the player died stays at the top). */
         const char *again = T(TXT_DEATH);
         font_id f = font_width(FONT_MEDIUM, again) <= R_VIEW_W - 8 ? FONT_MEDIUM : FONT_SMALL;
         font_draw_centered(f, R_VIEW_H / 2 + font_cap_height(f) / 2, again, TINT_DEFAULT);
     }
-    if (settings.crosshair != CROSSHAIR_OFF && !player.dead)
+    if (settings.crosshair != CROSSHAIR_OFF && !VIEWPLAYER->dead)
         draw_crosshair();
     const char *said = menu_active() ? NULL : frankie_subtitle();
     if (said) {
@@ -2530,7 +2696,7 @@ static void update_second(void)
 {
     if (!has_second())
         return;
-    if (scene != SCENE_PLAY || !player.mo) {
+    if (scene != SCENE_PLAY || !VIEWPLAYER->mo) {
         if (!second_blank) {
             memset(second_fb, 0, SECOND_MAX);
             plat_present_second(second_fb, second_w, second_h, game_palette);
@@ -2546,7 +2712,7 @@ static void update_second(void)
     gfx_target_begin(second_fb, second_w, second_h);
     font_set_palette(game_palette);
     am_draw_mini(game_palette);
-    hud_draw_bar(&player);
+    hud_draw_bar(VIEWPLAYER);
     gfx_target_end();
     plat_present_second(second_fb, second_w, second_h, game_palette);
 }
@@ -2597,12 +2763,12 @@ set_palette:;
                          (uint8_t)nearest_color(palette, (gfx_color){ 255, 200, 40 }));
 
     int red = 0;
-    if (scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && player.damagecount > 0)
-        red = player.damagecount * 8 > 200 ? 200 : player.damagecount * 8;
+    if (scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && VIEWPLAYER->damagecount > 0)
+        red = VIEWPLAYER->damagecount * 8 > 200 ? 200 : VIEWPLAYER->damagecount * 8;
     /* Berserk: the whole picture a little red, fading in the last seconds. */
-    if (scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && !player.dead &&
-        player.berserktics > 0) {
-        int tint = 44 * (player.berserktics < 70 ? player.berserktics : 70) / 70;
+    if (scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && !VIEWPLAYER->dead &&
+        VIEWPLAYER->berserktics > 0) {
+        int tint = 44 * (VIEWPLAYER->berserktics < 70 ? VIEWPLAYER->berserktics : 70) / 70;
         if (tint > red)
             red = tint;
     }

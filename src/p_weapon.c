@@ -266,7 +266,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         if (s->weaponowned[WP_SHOTGUN])
             return give_ammo(s, AM_SHELLS, info->amount);
         s->weaponowned[WP_SHOTGUN] = true;
-        frankie_say(VOICE_SHOTGUN);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_SHOTGUN);
         give_ammo(s, AM_SHELLS, info->amount);
         switch_to(pl, WP_SHOTGUN);
         pl->bonustics = BONUSTICS;
@@ -279,7 +280,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         if (s->weaponowned[WP_SMG])
             return give_ammo(s, AM_BULLETS, info->amount);
         s->weaponowned[WP_SMG] = true;
-        frankie_say(VOICE_SMG);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_SMG);
         give_ammo(s, AM_BULLETS, info->amount);
         switch_to(pl, WP_SMG);
         pl->bonustics = BONUSTICS;
@@ -290,7 +292,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         if (s->weaponowned[WP_PLASMA])
             return give_ammo(s, AM_PLASMA, info->amount);
         s->weaponowned[WP_PLASMA] = true;
-        frankie_say(VOICE_PLASMA);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_PLASMA);
         give_ammo(s, AM_PLASMA, info->amount);
         switch_to(pl, WP_PLASMA);
         pl->bonustics = BONUSTICS;
@@ -299,7 +302,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         if (s->weaponowned[WP_LAUNCHER])
             return give_ammo(s, AM_GRENADES, info->amount);
         s->weaponowned[WP_LAUNCHER] = true;
-        frankie_say(VOICE_LAUNCHER);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_LAUNCHER);
         give_ammo(s, AM_GRENADES, info->amount);
         switch_to(pl, WP_LAUNCHER);
         pl->bonustics = BONUSTICS;
@@ -308,7 +312,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         if (s->health >= LIFEFORCE_HEALTH)
             return false;
         s->health = LIFEFORCE_HEALTH;
-        frankie_say(VOICE_LIFEFORCE);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_LIFEFORCE);
         return true;
     case PICKUP_BOOTS:
         pl->bootstics = BOOTS_TICS; /* a second pair starts it over */
@@ -321,7 +326,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         return true;
     case PICKUP_BERSERK:
         pl->berserktics = BERSERK_TICS; /* taking another starts it over */
-        frankie_say(VOICE_BERSERK);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_BERSERK);
         if (s->readyweapon != WP_MELEE)
             switch_to(pl, WP_MELEE); /* and the knife is drawn */
         return true;

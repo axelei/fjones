@@ -195,7 +195,7 @@ static int gather(const mobj_t *shooter, angle_t angle, fixed_t range)
    player, and only when there is nothing alive behind it. */
 static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *slope)
 {
-    fixed_t look = shooter == player.mo ? player.pitch : 0;
+    fixed_t look = shooter->player ? shooter->player->pitch : 0;
     fixed_t reach = 100 * FRACUNIT / 160;
     if (abs(look) >= LOOK_KEY_STEP)
         reach = 5 * FRACUNIT / 32;
@@ -204,8 +204,8 @@ static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *sl
     *slope = look;
     /* Without auto-aim the player's shots go where they look. (The knife
        still finds what is within reach.) */
-    if (shooter == player.mo && !settings.auto_aim && range > MELEERANGE) {
-        *slope = player.pitch;
+    if (shooter->player && !settings.auto_aim && range > MELEERANGE) {
+        *slope = shooter->player->pitch;
         return false;
     }
     int n = gather(shooter, angle, range);
@@ -244,7 +244,7 @@ static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *sl
         if (b < bottom)
             b = bottom;
         if (mo->flags & MF_BREAKABLE) {
-            if (shooter == player.mo && !found_scenery) {
+            if (shooter->player && !found_scenery) {
                 scenery = (t + b) / 2;
                 found_scenery = true;
             }
@@ -384,7 +384,7 @@ static int shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
     hit_t hit = p_trace_shot(shooter, angle, slope, range, &x, &y, &z, &thing);
     if (hit == HIT_NONE || hit == HIT_SKY)
         return -1;
-    if (shooter == player.mo) {
+    if (shooter->player) {
         /* a little past where it landed, which is just short of a wall */
         unsigned fine = angle >> ANGLETOFINESHIFT;
         p_shoot_triggers(shooter->x, shooter->y, x + 8 * finecosine[fine], y + 8 * finesine[fine]);
@@ -392,10 +392,10 @@ static int shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
             p_hit_wall(x, y, 8, damage);
     }
     /* Monsters and the player bleed; a barrel just takes the hit. */
-    bool bleeds = hit == HIT_THING && (thing->info->monster || thing == player.mo);
+    bool bleeds = hit == HIT_THING && (thing->info->monster || thing->player);
     if (!no_puff)
         p_spawn_effect(x, y, z, p_find_mobjinfo(!bleeds ? effect : settings.blood ? "blood" : "puff"));
-    if (shooter == player.mo)
+    if (shooter->player)
         p_shoot_critters(shooter->x, shooter->y, shooter->z + shooter->height / 2, x, y, z);
     if (bleeds && settings.blood) {
         p_mark_blood(x, y, z, angle);
@@ -439,7 +439,7 @@ void p_fire_weapon(player_t *pl)
         [WP_PLASMA] = { 15, 30, 70 },
     };
     const short *k = kick[pl->stats.readyweapon];
-    if (k[2])
+    if (k[2] && pl == CONPLAYER)
         input_rumble(k[0], k[1], k[2]);
     switch (pl->stats.readyweapon) {
     case WP_MELEE: {
@@ -459,7 +459,7 @@ void p_fire_weapon(player_t *pl)
               MISSILERANGE, 5 * (p_random() % 3 + 1), "puff");
         sound_start(mo, pl->stats.readyweapon == WP_SMG ? SFX_SMG : SFX_PISTOL);
         p_fx_casing(mo, false, 1);
-        p_noise_alert();
+        p_noise_alert(mo);
         break;
     }
     case WP_LAUNCHER: {
@@ -468,7 +468,7 @@ void p_fire_weapon(player_t *pl)
         fixed_t slope = aim_slope(mo, mo->angle, MISSILERANGE);
         p_spawn_grenade(mo, mo->angle, slope);
         sound_start(mo, SFX_GLAUNCHER);
-        p_noise_alert();
+        p_noise_alert(mo);
         break;
     }
     case WP_PLASMA: {
@@ -477,7 +477,7 @@ void p_fire_weapon(player_t *pl)
         p_spawn_player_missile(mo, mo->angle, slope, p_find_mobjinfo("plasmabolt"),
                                5 * (p_random() % 4 + 1));
         sound_start(mo, SFX_PLASMA);
-        p_noise_alert();
+        p_noise_alert(mo);
         break;
     }
     case WP_SHOTGUN: {
@@ -491,7 +491,7 @@ void p_fire_weapon(player_t *pl)
         no_puff = pellets = false;
         sound_start(mo, SFX_SHOTGUN);
         p_fx_casing(mo, true, 2);
-        p_noise_alert();
+        p_noise_alert(mo);
         break;
     }
     default:

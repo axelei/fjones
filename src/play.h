@@ -163,6 +163,7 @@ typedef struct mobj_s {
     const mobjinfo_t *info;
     int flags;
     int sprite;
+    int translation;    /* drawn with its colours swapped (TR_*, render.h); 0: as drawn */
     int tics, frame;    /* effects and monsters: tics left in the animation frame */
     const int *rotations; /* sprites for the 8 rotations, or NULL */
     /* Monsters */
@@ -178,6 +179,7 @@ typedef struct mobj_s {
     struct mobj_s *snext, **sprev; /* sector thing list */
     struct mobj_s *bnext, **bprev; /* blockmap thing list */
     struct mobj_s *next, *prev;    /* all things */
+    struct player_s *player;       /* the player this thing is, or NULL */
 } mobj_t;
 
 /* The things near a box (those in the blockmap squares it touches, grown by
@@ -244,7 +246,11 @@ typedef struct {
     int flashtics;   /* muzzle flash shown while > 0 */
 } psprite_t;
 
-typedef struct {
+/* Most players a game has: up to 4 in co-op, 8 in deathmatch. */
+#define MAXPLAYERS 8
+#define PLAYER_NAME_LEN 16
+
+typedef struct player_s {
     mobj_t *mo;
     fixed_t viewz, viewheight, deltaviewheight;
     fixed_t bob;
@@ -263,6 +269,10 @@ typedef struct {
     bool dead;
     int deadtics;     /* how long the player has been dead */
     fixed_t pitch;    /* looking up (positive) or down: rise per unit ahead */
+    /* Network games */
+    char name[PLAYER_NAME_LEN];
+    int color;        /* which of the player colours (translations) it is drawn in */
+    int frags, deaths, kills; /* the scoreboard's */
 } player_t;
 
 /* As far as the view tilts, about 29 degrees: further and the picture,
@@ -281,7 +291,19 @@ typedef struct {
     weapontype_t weapon; /* weapon to switch to, or WP_NONE */
 } ticcmd_t;
 
-extern player_t player;
+/* The players: those with playeringame set are in the game (a single game has only
+   number 0). consoleplayer is the one at this machine's controls, displayplayer
+   the one whose eyes the screen shows (the same, but for spectating). */
+extern player_t players[MAXPLAYERS];
+extern bool playeringame[MAXPLAYERS];
+extern int consoleplayer, displayplayer;
+#define CONPLAYER (&players[consoleplayer])
+#define VIEWPLAYER (&players[displayplayer])
+/* How many are in the game; the one nearest to a thing that is alive (NULL if none is). */
+int p_num_players(void);
+player_t *p_nearest_player(const mobj_t *mo);
+/* Is any player alive? */
+bool p_any_player_alive(void);
 extern mobj_t *mobjs;     /* list of all things */
 extern unsigned leveltime;
 extern bool level_exited; /* set when the player uses the exit */
@@ -300,7 +322,11 @@ void p_treasure_counts(int *found, int *total);
 void p_secret_counts(int *found, int *total);
 /* The player stepped into a secret sector for the first time: announces it. */
 void p_check_secret(player_t *pl);
-void p_ticker(const ticcmd_t *cmd);
+/* One tic: cmds[i] is what player i does (only those in the game are read). */
+void p_ticker(const ticcmd_t *cmds);
+/* One tic with only this machine's player doing anything (single games, tests); the
+   others, if there are any, stand still. */
+void p_tick_one(const ticcmd_t *cmd);
 /* Moves a thing by its momentum, sliding along walls, then applies
    friction (unless `pushing`, the player walking). */
 void p_xy_movement(mobj_t *mo, bool pushing);
@@ -316,6 +342,8 @@ const char *p_init_effects(void);
 /* 0..255, deterministic per level. */
 int p_random(void);
 uint32_t p_get_random_seed(void);
+/* A hash of the whole simulation, for tests. */
+uint32_t p_state_hash(void);
 void p_set_random_seed(uint32_t seed);
 void p_remove_mobj(mobj_t *mo);
 void p_set_thing_position(mobj_t *mo);
@@ -372,6 +400,13 @@ void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage);
 extern monsterinfo_t zombie_info, cop_info, dog_info, gazer_info, cyborg_info, cyborgred_info,
     beast_info, beastgrey_info, demon_info, goblin_info, goblinred_info, turret_info, turretsmg_info,
     turretgren_info, charger_info;
+/* A network game shows its players: loads their sprites (a single game never does) and
+   animates them. p_set_display_player says whose eyes the screen has: that player is not drawn. */
+void p_enable_player_looks(void);
+void p_disable_player_looks(void);
+bool p_player_looks(void);
+void p_player_look(player_t *pl);
+void p_set_display_player(int n);
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);
 /* Sets up a monster just spawned from the map. */
@@ -404,8 +439,8 @@ void p_spawn_player_missile(mobj_t *source, angle_t angle, fixed_t slope, const 
                             int damage);
 /* Moves, bounces and blows up grenades. */
 void p_run_grenades(void);
-/* A gunshot: wakes up monsters within earshot that the sound can reach. */
-void p_noise_alert(void);
+/* A gunshot by `source`: wakes up monsters within earshot that the sound can reach. */
+void p_noise_alert(mobj_t *source);
 /* Wakes every monster in the level, all after the player (the benchmark's worst case). */
 void p_wake_all(void);
 /* True if nothing solid blocks the line between the eyes of a and b. */

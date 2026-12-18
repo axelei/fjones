@@ -101,7 +101,7 @@ void p_fx_casing(const mobj_t *shooter, bool shells, int count)
         return;
     /* Where the gun is: the player's ahead of the eye and a little to the
        right (far enough ahead not to look huge), a monster's at its chest. */
-    bool mine = shooter == player.mo;
+    bool mine = VIEWPLAYER->mo && shooter == VIEWPLAYER->mo;
     int reach = mine ? 34 : shooter->radius >> FRACBITS;
     fixed_t high = mine ? 31 * FRACUNIT : shooter->height / 8 * 5;
     fixed_t c = finecosine[shooter->angle >> ANGLETOFINESHIFT];
@@ -198,8 +198,8 @@ void p_fx_explosion(fixed_t x, fixed_t y, fixed_t z)
     }
     light_around(x, y, 112);
     p_blast_critters(x, y);
-    if (player.mo) {
-        int dx = abs(player.mo->x - x) >> FRACBITS, dy = abs(player.mo->y - y) >> FRACBITS;
+    if (VIEWPLAYER->mo) {
+        int dx = abs(VIEWPLAYER->mo->x - x) >> FRACBITS, dy = abs(VIEWPLAYER->mo->y - y) >> FRACBITS;
         int distance = dx > dy ? dx + dy / 2 : dy + dx / 2;
         int hard = distance < SHAKE_REACH ? 20 * (SHAKE_REACH - distance) / SHAKE_REACH : 0;
         if (hard > shake)
@@ -260,10 +260,10 @@ void p_fx_lifeforce(fixed_t x, fixed_t y, fixed_t z)
     }
 }
 
-void p_fx_hurt(const mobj_t *source)
+void p_fx_hurt(const player_t *victim, const mobj_t *source)
 {
-    const mobj_t *mo = player.mo;
-    if (p_detail_amount < MARKS_LOW || !source || source == mo)
+    const mobj_t *mo = victim->mo;
+    if (victim != VIEWPLAYER || p_detail_amount < MARKS_LOW || !source || source == mo)
         return;
     angle_t from = vector_to_angle(source->x - mo->x, source->y - mo->y) - mo->angle;
     p_hurt_tics[((from + ANG45) / ANG90) & 3] = HURT_SHOWN;
@@ -349,7 +349,7 @@ static bool fly(particle_t *p)
 /* A pool of blood walked through leaves the player's prints behind. */
 static void footprints(void)
 {
-    const mobj_t *mo = player.mo;
+    const mobj_t *mo = VIEWPLAYER->mo;
     if (p_detail_amount < MARKS_HIGH || !settings.blood || !mo || mo->z > mo->floorz)
         return;
     if (p_in_pool(mo->x, mo->y, mo->z)) {

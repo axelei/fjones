@@ -42,7 +42,7 @@ static bool check_line(const line_t *ld)
     if (!ld->backsector)
         return false;
     if ((ld->flags & (ML_BLOCKING | ML_BLOCKMONSTERS)) && !(tmthing->flags & (MF_MISSILE | MF_GRENADE)) &&
-        ((ld->flags & ML_BLOCKING) || tmthing != player.mo))
+        ((ld->flags & ML_BLOCKING) || !tmthing->player))
         return false;
 
     opening_t o = line_opening(ld);
@@ -79,7 +79,7 @@ static bool check_thing(mobj_t *thing)
     if (abs(thing->x - tmx) >= blockdist || abs(thing->y - tmy) >= blockdist)
         return true;
     if (thing->flags & MF_SPECIAL) {
-        if (tmthing == player.mo && numspecials < MAX_SPECIAL)
+        if (tmthing->player && numspecials < MAX_SPECIAL)
             tmspecials[numspecials++] = thing;
         return true;
     }
@@ -100,14 +100,15 @@ bool p_check_position(mobj_t *mo, fixed_t x, fixed_t y)
     return true;
 }
 
-static void touch_special(mobj_t *special)
+static void touch_special(mobj_t *toucher, mobj_t *special)
 {
     const mobjinfo_t *info = special->info;
-    if (!p_give_pickup(&player, info))
+    player_t *pl = toucher->player;
+    if (!p_give_pickup(pl, info))
         return; /* not needed now: leave it for later */
-    player.stats.score += info->score;
+    pl->stats.score += info->score;
     if (info->pickup == PICKUP_LIFEFORCE)
-        p_fx_lifeforce(player.mo->x, player.mo->y, player.mo->z);
+        p_fx_lifeforce(toucher->x, toucher->y, toucher->z);
     sound_start(NULL, info->pickup == PICKUP_SHOTGUN || info->pickup == PICKUP_SMG ||
                       info->pickup == PICKUP_LAUNCHER || info->pickup == PICKUP_LIFEFORCE
                       ? SFX_WEAPON_PICKUP
@@ -116,8 +117,8 @@ static void touch_special(mobj_t *special)
                             info->pickup == PICKUP_BLUECARD
                           ? SFX_KEY_PICKUP : SFX_ITEM_PICKUP);
     if (info->message != TXT_NONE) {
-        player.message = T(info->message);
-        player.message_tics = 2 * 35;
+        pl->message = T(info->message);
+        pl->message_tics = 2 * 35;
     }
     p_remove_mobj(special);
 }
@@ -132,7 +133,7 @@ static void grab_from_below(mobj_t *mo)
         touched[i] = tmspecials[i];
     for (int i = 0; i < n; i++)
         if (touched[i]->z - mo->z <= mo->height)
-            touch_special(touched[i]);
+            touch_special(mo, touched[i]);
 }
 
 void p_stand(mobj_t *mo)
@@ -147,7 +148,7 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
 {
     /* No-clip: the player goes through walls and things, standing on the
        floor of wherever they are. */
-    bool noclip = mo == player.mo && (p_cheats & CHEAT_NOCLIP);
+    bool noclip = mo->player && (p_cheats & CHEAT_NOCLIP);
     if (!p_check_position(mo, x, y) && !noclip)
         return false;
     if (noclip) {
@@ -160,7 +161,7 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
         if (tmceilingz - mo->z < mo->height)
             return false; /* would hit its head */
         if (tmfloorz - mo->z > MAXSTEP) {
-            if (mo == player.mo)
+            if (mo->player)
                 grab_from_below(mo);
             return false; /* too high to step up */
         }
@@ -178,9 +179,9 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
     mo->y = y;
     p_set_thing_position(mo);
 
-    if (mo == player.mo)
+    if (mo->player)
         p_cross_triggers(mo, oldx, oldy);
-    if ((mo == player.mo || mo->info->monster) && p_cross_teleporter(mo, oldx, oldy))
+    if ((mo->player || mo->info->monster) && p_cross_teleporter(mo, oldx, oldy))
         return true;
 
     mobj_t *touched[MAX_SPECIAL];
@@ -188,7 +189,7 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
     for (int i = 0; i < n; i++)
         touched[i] = tmspecials[i];
     for (int i = 0; i < n; i++)
-        touch_special(touched[i]);
+        touch_special(mo, touched[i]);
     return true;
 }
 

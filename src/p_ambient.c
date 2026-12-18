@@ -81,7 +81,7 @@ void p_set_weather(int kind)
 /* Starts a drop somewhere in the open around the player, ahead mostly. */
 static void start_drop(drop_t *d)
 {
-    const mobj_t *mo = player.mo;
+    const mobj_t *mo = VIEWPLAYER->mo;
     fixed_t x = mo->x + WEATHER_REACH / 2 * finecosine[mo->angle >> ANGLETOFINESHIFT] +
                 (dice(2 * WEATHER_REACH) - WEATHER_REACH) * FRACUNIT;
     fixed_t y = mo->y + WEATHER_REACH / 2 * finesine[mo->angle >> ANGLETOFINESHIFT] +
@@ -90,9 +90,9 @@ static void start_drop(drop_t *d)
     /* Only under the sky, and where the player can see: it is not drawn
        behind walls because none starts there. */
     if (sec->ceilingpic != FLAT_SKY || sec->floorheight >= sec->ceilingheight ||
-        p_wall_between(mo->x, mo->y, x, y, player.viewz))
+        p_wall_between(mo->x, mo->y, x, y, VIEWPLAYER->viewz))
         return;
-    fixed_t top = player.viewz + DROP_HEIGHT * FRACUNIT;
+    fixed_t top = VIEWPLAYER->viewz + DROP_HEIGHT * FRACUNIT;
     if (top > sec->ceilingheight)
         top = sec->ceilingheight;
     int span = (top - sec->floorheight) >> FRACBITS;
@@ -169,7 +169,7 @@ static void place_critters(void)
         fixed_t x = t->x + (dice(97) - 48) * FRACUNIT, y = t->y + (dice(97) - 48) * FRACUNIT;
         const sector_t *sec = standing_room(x, y);
         if (!sec || p_wall_between(t->x, t->y, x, y, sec->floorheight + 8 * FRACUNIT) ||
-            (abs(x - player.mo->x) < SCARE * FRACUNIT && abs(y - player.mo->y) < SCARE * FRACUNIT))
+            (abs(x - VIEWPLAYER->mo->x) < SCARE * FRACUNIT && abs(y - VIEWPLAYER->mo->y) < SCARE * FRACUNIT))
             continue;
         critter_t *c = &critters[n++];
         c->x = x;
@@ -186,7 +186,7 @@ static void run_critters(void)
 {
     if (!critters_placed)
         place_critters();
-    const mobj_t *mo = player.mo;
+    const mobj_t *mo = VIEWPLAYER->mo;
     for (int i = 0; i < MAX_CRITTERS; i++) {
         critter_t *c = &critters[i];
         if (!c->alive)
@@ -284,7 +284,7 @@ void p_blast_critters(fixed_t x, fixed_t y)
 
 void p_run_ambient(void)
 {
-    if (!player.mo)
+    if (!VIEWPLAYER->mo)
         return;
     run_weather();
     run_critters();

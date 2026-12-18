@@ -126,7 +126,7 @@ static void conveyors(void)
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
         if (!mo->subsector || mo->z > mo->floorz)
             continue;
-        if (!(mo == player.mo || (mo->info->monster && mo->mstate != MS_DEAD) ||
+        if (!(mo->player || (mo->info->monster && mo->mstate != MS_DEAD) ||
               ((mo->flags & MF_SHOOTABLE) && !(mo->flags & MF_BREAKABLE))))
             continue;
         const sector_t *sec = mo->subsector->sector;
@@ -201,7 +201,7 @@ static angle_t turned_by(const line_t *ld, const mobj_t *dest)
    flash or sound. The player kills whatever stands there. */
 static void arrive(mobj_t *mo, fixed_t x, fixed_t y, angle_t angle, angle_t turn, bool silent)
 {
-    if (mo == player.mo)
+    if (mo->player)
         telefrag(mo, x, y);
     if (!silent)
         p_effect_at(mo->x, mo->y, mo->z);
@@ -218,9 +218,9 @@ static void arrive(mobj_t *mo, fixed_t x, fixed_t y, angle_t angle, angle_t turn
     }
     p_set_thing_position(mo);
     p_stand(mo); /* the floor here, not the one left behind */
-    if (mo == player.mo) {
-        player.viewz = mo->z + player.viewheight;
-        player.deltaviewheight = 0;
+    if (mo->player) {
+        mo->player->viewz = mo->z + mo->player->viewheight;
+        mo->player->deltaviewheight = 0;
     }
     if (!silent) {
         p_effect_at(mo->x, mo->y, mo->z);
@@ -231,7 +231,7 @@ static void arrive(mobj_t *mo, fixed_t x, fixed_t y, angle_t angle, angle_t turn
 bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
 {
     /* Only monsters that are after someone use the monsters' teleporters. */
-    bool hunting = mo != player.mo && mo->mstate != MS_IDLE && mo->mstate != MS_WANDER;
+    bool hunting = !mo->player && mo->mstate != MS_IDLE && mo->mstate != MS_WANDER;
     lineiter_t it;
     lineiter_segment(&it, oldx, oldy, mo->x, mo->y);
     for (line_t *ld; (ld = lineiter_next(&it));) {
@@ -286,7 +286,7 @@ bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
                 angle = mo->angle + turn;
             }
         }
-        if (mo != player.mo && occupied(mo, x, y))
+        if (!mo->player && occupied(mo, x, y))
             return false; /* it waits its turn */
         if (ld->special == SPECIAL_MTELE_ONCE)
             ld->switchtics = -1;
@@ -313,7 +313,7 @@ static void timed_doors(void)
 /* Whether wind, current, or a push or pull moves it. */
 static bool blown(const mobj_t *mo)
 {
-    return mo == player.mo || (mo->info->monster && mo->mstate != MS_DEAD) ||
+    return mo->player || (mo->info->monster && mo->mstate != MS_DEAD) ||
            ((mo->flags & MF_SHOOTABLE) && !(mo->flags & MF_BREAKABLE));
 }
 

@@ -126,6 +126,7 @@ int main(int argc, char *argv[])
     bool checkmaps = false;
     int testlevels = 0, positions = 40, tics = 350; /* -testlevels [places [tics]] */
     bool testlang = false;
+    int testmulti = 0; /* -testmulti [players] */
 #ifdef FJ_PLAYBOT
     /* -playbot ROUTES [seed [maxtics]] (tools/playbot_routes.py): a bot plays all the levels. */
     const char *botroutes = NULL;
@@ -166,6 +167,8 @@ int main(int argc, char *argv[])
 #endif
         else if (strcmp(argv[i], "-testlang") == 0)
             testlang = true;
+        else if (strcmp(argv[i], "-testmulti") == 0)
+            testmulti = next && atoi(next) >= 1 && atoi(next) <= 8 ? atoi(next) : 4;
 #ifdef FJ_PLAYBOT
         else if (strcmp(argv[i], "-playbot") == 0 && next) {
             botroutes = next;
@@ -234,7 +237,7 @@ int main(int argc, char *argv[])
     /* The developer runs play their music with TinySoundFont, never the
        system's MIDI synth: it goes through SDL's audio, so a test that sets
        SDL_AUDIO_DRIVER=dummy is silent. Not saved to the settings. */
-    bool developer_run = bench || checkmaps || testlevels || testlang;
+    bool developer_run = bench || checkmaps || testlevels || testlang || testmulti;
 #ifdef FJ_PLAYBOT
     developer_run = developer_run || botroutes;
 #endif
@@ -298,6 +301,16 @@ int main(int argc, char *argv[])
         return bad;
     }
 #endif
+
+    if (testmulti) {
+        char path[512];
+        snprintf(path, sizeof path, "%sFJTEST.TXT", plat_save_dir());
+        int bad = game_test_multi(res, detail, skill, testmulti, tics, path);
+        plat_shutdown();
+        game_shutdown();
+        pak_close();
+        return bad;
+    }
 
     if (testlevels) {
         char path[512];
