@@ -701,8 +701,7 @@ static start_t dm_start[MAXDMSTARTS];
 static int num_dm_starts;
 
 /* The colours the players are drawn in (translations, render.h), by their `color`. */
-static const int player_translation[] = { TR_NONE, TR_RED, TR_GREY, TR_TURRETGREEN, TR_GOBRED,
-                                          TR_TURRETRED };
+
 
 /* Shows every player but the one whose eyes the screen has. */
 static void update_nodraw(void)
@@ -736,9 +735,9 @@ static mobj_t *spawn_player(int i, fixed_t x, fixed_t y, angle_t angle)
     players[i].mo = mo;
     if (!players[i].name[0]) { /* a first level for this player: a name and colour to begin with */
         snprintf(players[i].name, sizeof players[i].name, "Player %d", i + 1);
-        players[i].color = i;
+        players[i].color = i % NUM_PLAYER_COLORS;
     }
-    mo->translation = player_translation[players[i].color % (int)(sizeof player_translation / sizeof *player_translation)];
+    mo->translation = TR_PLAYER0 + players[i].color % NUM_PLAYER_COLORS;
     return mo;
 }
 

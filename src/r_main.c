@@ -234,12 +234,68 @@ int r_detail(void)
 }
 
 /* Colour swaps, built by mkpak.py from data/translations/NAME.trans. */
-uint8_t r_translations[NUMTRANSLATIONS][256];
+uint8_t r_translations[NUMTRANSLATIONS + NUM_PLAYER_COLORS][256];
 static const char *const translation_names[NUMTRANSLATIONS] = { NULL, "translations/red.lmp",
                                                                  "translations/grey.lmp",
                                                                  "translations/gobred.lmp",
                                                                  "translations/turretred.lmp",
                                                                  "translations/turretgreen.lmp" };
+
+void r_make_player_colors(const void *palette)
+{
+    const gfx_color *pal = palette;
+    for (int k = 0; k < NUM_PLAYER_COLORS; k++) {
+        double shift = 360.0 * k / NUM_PLAYER_COLORS;
+        for (int c = 0; c < 256; c++) {
+            double r = pal[c].r / 255.0, g = pal[c].g / 255.0, b = pal[c].b / 255.0;
+            double mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+            double mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            double d = mx - mn, h = 0, s = mx > 0 ? d / mx : 0;
+            if (d > 0) {
+                if (mx == r)
+                    h = 60.0 * ((g - b) / d);
+                else if (mx == g)
+                    h = 60.0 * (2 + (b - r) / d);
+                else
+                    h = 60.0 * (4 + (r - g) / d);
+                if (h < 0)
+                    h += 360;
+            }
+            if (k == 0 || s < 0.25 || h < 170 || h > 270) { /* only the uniform's blues turn */
+                r_translations[TR_PLAYER0 + k][c] = (uint8_t)c;
+                continue;
+            }
+            h += shift;
+            if (h >= 360)
+                h -= 360;
+            double hh = h / 60.0, f = hh - (int)hh, p = mx * (1 - s), q = mx * (1 - s * f), t = mx * (1 - s * (1 - f));
+            double nr, ng, nb;
+            switch ((int)hh % 6) {
+            case 0: nr = mx; ng = t; nb = p; break;
+            case 1: nr = q; ng = mx; nb = p; break;
+            case 2: nr = p; ng = mx; nb = t; break;
+            case 3: nr = p; ng = q; nb = mx; break;
+            case 4: nr = t; ng = p; nb = mx; break;
+            default: nr = mx; ng = p; nb = q; break;
+            }
+            int best = c, best_d = 1 << 30;
+            for (int i = 0; i < 256; i++) {
+                int dr = (int)(nr * 255) - pal[i].r, dg = (int)(ng * 255) - pal[i].g, db = (int)(nb * 255) - pal[i].b;
+                int dist = 3 * dr * dr + 4 * dg * dg + 2 * db * db;
+                if (dist < best_d) {
+                    best_d = dist;
+                    best = i;
+                }
+            }
+            r_translations[TR_PLAYER0 + k][c] = (uint8_t)best;
+        }
+    }
+}
+
+int r_player_color(int color, int index)
+{
+    return r_translations[TR_PLAYER0 + (color & (NUM_PLAYER_COLORS - 1))][index & 255];
+}
 
 static const char *load_translations(void)
 {

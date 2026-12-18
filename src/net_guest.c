@@ -1,4 +1,5 @@
 #include "net_guest.h"
+#include "lang.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -99,6 +100,13 @@ static mobj_t *mobj_of(unsigned id)
 
 /* --- events ----------------------------------------------------------------------------------- */
 
+static int match_over_tics;
+
+bool guest_match_over(void)
+{
+    return match_over_tics > 0;
+}
+
 static void on_event(const net_event_t *ev, void *user)
 {
     (void)user;
@@ -143,6 +151,22 @@ static void on_event(const net_event_t *ev, void *user)
         break;
     case EV_FX_LIFEFORCE:
         p_fx_lifeforce(P(0), P(1), P(2));
+        break;
+    case EV_MESSAGE:
+        if (a[0] >= 0 && a[0] < NUM_TEXTS && guest_playing()) {
+            players[consoleplayer].message = T((text_id)a[0]);
+            players[consoleplayer].message_tics = a[1];
+        }
+        break;
+    case EV_MATCH:
+        if (guest_playing()) {
+            static char won[96];
+            int w = a[0] - 1;
+            snprintf(won, sizeof won, T(TXT_MATCH_WINNER), w >= 0 && w < MAXPLAYERS && playeringame[w] ? players[w].name : "-");
+            players[consoleplayer].message = won;
+            players[consoleplayer].message_tics = 7 * 35;
+            match_over_tics = 3 * 35; /* (said again every 10 tics) */
+        }
         break;
     case EV_FX_HURT:
         if (a[0] >= 0 && a[0] < MAXPLAYERS && playeringame[a[0]]) {
@@ -471,6 +495,8 @@ const char *guest_load_pending(void)
 
 bool guest_tick(const ticcmd_t *cmd)
 {
+    if (match_over_tics > 0)
+        match_over_tics--;
     if (!g.cl)
         return false;
     cl_poll(g.cl);

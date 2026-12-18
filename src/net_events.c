@@ -34,6 +34,8 @@ static const char *const formats[EV_COUNT] = {
     [EV_MARK_BLAST] = "sssu",
     [EV_MARK_BLOOD] = "sssu",
     [EV_MARK_WALL] = "uusss",
+    [EV_MESSAGE] = "uu",
+    [EV_MATCH] = "u",
 };
 
 bool net_ev_start(void)
@@ -176,6 +178,22 @@ void net_ev_sound_at(fixed_t x, fixed_t y, int sfx)
     if (!net_ev_recording)
         return;
     NOTE(EV_SOUND, x, y, 0, sfx, 0, net_ev_pos(x), net_ev_pos(y), 0);
+}
+
+void net_ev_message(int slot, int text, int tics)
+{
+    if (!net_ev_recording)
+        return;
+    int32_t args[2] = { text, tics };
+    net_ev_add(EV_MESSAGE, 0, 0, slot + 1, 2, args);
+}
+
+void net_ev_match(int slot, int winner)
+{
+    if (!net_ev_recording)
+        return;
+    int32_t args[1] = { winner + 1 };
+    net_ev_add(EV_MATCH, 0, 0, slot + 1, 1, args);
 }
 
 void net_ev_effect(fixed_t x, fixed_t y, fixed_t z, const mobjinfo_t *info)

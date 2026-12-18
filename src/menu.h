@@ -118,6 +118,7 @@ typedef struct {
     bool auto_aim;     /* shots find their height by themselves */
     bool auto_switch;  /* to a weapon just picked up */
     bool blood;
+    int net_color;     /* of the 16 uniform colours */
     char net_name[16]; /* the name in a network game (capitals: the small font has no others) */
     char net_host[48]; /* the address last joined */
     int marks;         /* MARKS_* (marks.h): bullet holes and the like */

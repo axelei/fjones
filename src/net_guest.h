@@ -14,6 +14,8 @@
 /* (guest_start takes a loader, or NULL and the loader is given to guest_set_loader later.) */
 typedef const char *(*guest_loader_t)(const char *map);
 
+/* A deathmatch has just ended (the scoreboard stays up). */
+bool guest_match_over(void);
 bool guest_start(net_transport_t *tr, const net_addr_t *host, const char *name, int color,
                  guest_loader_t loader);
 void guest_stop(void);

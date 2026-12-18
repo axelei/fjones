@@ -59,6 +59,7 @@
     X(TXT_SCORE_DEATHS, "score.deaths", "") \
     X(TXT_SCORE_KILLS, "score.kills", "") \
     X(TXT_SCORE_SCORE, "score.score", "") \
+    X(TXT_OPT_NET_COLOR, "options.net_color", "") \
     X(TXT_MATCH_WINNER,       "match.winner",             "s")    \
     X(TXT_PICKUP_SHOTGUN,     "pickup.shotgun",           "")    \
     X(TXT_PICKUP_REDCARD,     "pickup.redcard",           "")    \
@@ -294,6 +295,9 @@ const char *lang_init(const char *requested);
 int lang_count(void);
 const char *lang_code_at(int index);
 void lang_shutdown(void);
+
+/* Which text a pointer given by T() is (TXT_NONE: it is not one). */
+text_id lang_find_text(const char *s);
 
 /* The active language's code, e.g. "en". */
 const char *lang_code(void);

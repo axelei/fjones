@@ -671,6 +671,8 @@ static void load_settings(void)
                 settings.auto_switch = v != 0;
             else if (sscanf(line, "blood = %d", &v) == 1)
                 settings.blood = v != 0;
+            else if (sscanf(line, "net_color = %d", &v) == 1 && v >= 0 && v < NUM_PLAYER_COLORS)
+                settings.net_color = v;
             else if (strncmp(line, "net_name = ", 11) == 0 && line[11] > ' ')
                 snprintf(settings.net_name, sizeof settings.net_name, "%.*s", (int)strcspn(line + 11, "\r\n"), line + 11);
             else if (strncmp(line, "net_host = ", 11) == 0)
@@ -861,7 +863,7 @@ void game_apply_settings(void)
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);
         fprintf(f, "rumble = %d\n", settings.rumble);
-        fprintf(f, "net_name = %s\nnet_host = %s\n", settings.net_name, settings.net_host);
+        fprintf(f, "net_color = %d\nnet_name = %s\nnet_host = %s\n", settings.net_color, settings.net_name, settings.net_host);
         fprintf(f, "pad_look = %d\npad_invert = %d\npad_swap = %d\npad_deadzone = %d\n",
                 settings.pad_look, settings.pad_invert, settings.pad_swap, settings.pad_deadzone);
         input_save(f);
@@ -944,6 +946,8 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     p_rules.respawn = (respawn_t)respawn;
     p_rules.respawn_tics = respawn_secs * GAME_TICK_HZ;
     net_role = NET_HOST;
+    snprintf(players[consoleplayer].name, sizeof players[consoleplayer].name, "%s", settings.net_name);
+    players[consoleplayer].color = settings.net_color;
     game_new_game(skill);
     return true;
 }
@@ -966,7 +970,7 @@ bool game_net_join(const char *host)
         net_tr = NULL;
         return false;
     }
-    if (!guest_start(net_tr, &addr, settings.net_name, 0, test_guest_load)) {
+    if (!guest_start(net_tr, &addr, settings.net_name, settings.net_color, test_guest_load)) {
         net_udp_close(net_tr);
         net_tr = NULL;
         return false;
@@ -1037,6 +1041,7 @@ const char *game_init(const char *lang)
         (err = load_palette("palette.pal", game_palette)) ||
         (memcpy(gfx_base_palette, game_palette, sizeof gfx_base_palette), false) ||
         (err = loading_screen()) ||
+        (r_make_player_colors(game_palette), false) ||
         (err = font_init(game_palette)) ||
         (plat_boot_line(T(TXT_BOOT_FONTS), "OK"), false) ||
         (err = load_ending()) ||
@@ -1419,6 +1424,8 @@ static void net_play_tick(const ticcmd_t *cmd)
         p_tick_one(cmd);
 }
 
+static int match_leader = -1;
+
 static void net_lost(const char *why)
 {
     if (getenv("FJ_NET_QUIT"))
@@ -1496,6 +1503,10 @@ static void update_play(void)
         cmd.weapon = WP_NONE;
         net_play_tick(&cmd);
         hud_tick(CONPLAYER);
+        if (exit_timer % 10 == 1) /* (said again and again: an event can be lost) */
+            for (int i = 0; i < MAXPLAYERS; i++)
+                if (playeringame[i] && i != consoleplayer)
+                    net_ev_match(i, match_leader);
         if (++exit_timer > MATCH_END_TICS) {
             for (int i = 0; i < MAXPLAYERS; i++)
                 players[i].frags = players[i].deaths = players[i].kills = 0;
@@ -1568,6 +1579,7 @@ static void update_play(void)
             CONPLAYER->message = won;
             CONPLAYER->message_tics = MATCH_END_TICS;
             exit_timer = 1;
+            match_leader = leader;
         }
         return; /* (a deathmatch is not left by the map's exit) */
     }
@@ -3687,7 +3699,8 @@ static void draw_play(void)
     }
     hud_draw(VIEWPLAYER, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
     light_glows(false);
-    if (net_role != NET_OFF && !menu_active() && action_down(ACT_SCORES))
+    if (net_role != NET_OFF && !menu_active() &&
+        (action_down(ACT_SCORES) || (net_role == NET_GUEST ? guest_match_over() : exit_timer && p_rules.deathmatch)))
         draw_scoreboard();
     if (VIEWPLAYER->dead && VIEWPLAYER->deadtics > DEATH_WAIT) {
         /* Time to start again: said in the middle of the view (the way

@@ -51,7 +51,7 @@ typedef enum {
     OPT_MARKS, OPT_RUMBLE, OPT_PAD_SETUP, OPT_PAD_LOOK, OPT_PAD_INVERT, OPT_PAD_STICKS,
     OPT_PAD_DEADZONE, OPT_FLOORS, OPT_RENDERER, OPT_GPU_API, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS,
     OPT_MOTION, OPT_3D,
-    OPT_NET_NAME, OPT_NET_ADDRESS, OPT_NET_JOIN, OPT_NET_HOST, OPT_NET_MODE, OPT_NET_PLAYERS, OPT_NET_SKILL,
+    OPT_NET_NAME, OPT_NET_COLOR, OPT_NET_ADDRESS, OPT_NET_JOIN, OPT_NET_HOST, OPT_NET_MODE, OPT_NET_PLAYERS, OPT_NET_SKILL,
     OPT_NET_RESPAWN, OPT_NET_DELAY, OPT_NET_TIME, OPT_NET_FRAGS, OPT_NET_MAP, OPT_NET_FF, OPT_NET_START,
     NUM_OPTIONS
 } option_id;
@@ -823,6 +823,7 @@ static void multi_page(void)
 {
     numoptions = 0;
     options[numoptions++] = OPT_NET_NAME;
+    options[numoptions++] = OPT_NET_COLOR;
     options[numoptions++] = OPT_NET_HOST;
     options[numoptions++] = OPT_NET_ADDRESS;
     options[numoptions++] = OPT_NET_JOIN;
@@ -915,6 +916,10 @@ static void change_net_option(int dir)
     case OPT_NET_ADDRESS:
         start_netedit(settings.net_host, sizeof settings.net_host, TXT_OPT_NET_ADDRESS);
         changed = false;
+        break;
+    case OPT_NET_COLOR:
+        settings.net_color = (settings.net_color + NUM_PLAYER_COLORS + dir) % NUM_PLAYER_COLORS;
+        game_apply_settings();
         break;
     case OPT_NET_HOST:
         host_page();
@@ -1710,6 +1715,9 @@ static const char *option_value(option_id id)
         return T(TXT_LANGUAGE_NAME);
     case OPT_NET_NAME:
         return settings.net_name;
+    case OPT_NET_COLOR:
+        snprintf(buf, sizeof buf, "%d", settings.net_color + 1);
+        return buf;
     case OPT_NET_ADDRESS:
         return settings.net_host[0] ? settings.net_host : "-";
     case OPT_NET_JOIN:
@@ -1769,7 +1777,7 @@ static void draw_options(void)
         TXT_OPT_PAD_SETUP, TXT_OPT_PAD_LOOK, TXT_OPT_PAD_INVERT, TXT_OPT_PAD_STICKS,
         TXT_OPT_PAD_DEADZONE, TXT_OPT_FLOORS, TXT_OPT_RENDERER, TXT_OPT_GPU_API, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS,
         TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION, TXT_OPT_3D,
-        TXT_OPT_NET_NAME, TXT_OPT_NET_ADDRESS, TXT_OPT_NET_JOIN, TXT_OPT_NET_HOST, TXT_OPT_NET_MODE,
+        TXT_OPT_NET_NAME, TXT_OPT_NET_COLOR, TXT_OPT_NET_ADDRESS, TXT_OPT_NET_JOIN, TXT_OPT_NET_HOST, TXT_OPT_NET_MODE,
         TXT_OPT_NET_PLAYERS, TXT_MENU_SKILL, TXT_OPT_NET_RESPAWN, TXT_OPT_NET_DELAY, TXT_OPT_NET_TIME,
         TXT_OPT_NET_FRAGS, TXT_OPT_NET_MAP, TXT_OPT_NET_FF, TXT_OPT_NET_START
     };
@@ -1801,6 +1809,11 @@ static void draw_options(void)
         const char *value = option_value(options[i]);
         font_draw(FONT_MEDIUM, x, iy, T(labels[options[i]]), i == option ? TINT_GOLD : TINT_CHROME);
         font_draw(FONT_MEDIUM, right - font_width(FONT_MEDIUM, value), iy, value, TINT_RED);
+        if (options[i] == OPT_NET_COLOR) { /* a swatch of the uniform */
+            int sw = nearest(mapped_palette, 60, 90, 200);
+            fill_box(right - font_width(FONT_MEDIUM, value) - 16, iy + cap / 2 - 4, 12, 8,
+                     (uint8_t)r_player_color(settings.net_color, sw));
+        }
         if (options[i] == OPT_PAD_STICKS) /* the one that moves */
             padicon_stick(right - font_width(FONT_MEDIUM, value) - PADICON_H - 4,
                           iy + cap / 2 - PADICON_H / 2, settings.pad_swap);

@@ -136,5 +136,12 @@ extern fixed_t r_look;
    mkpak.py, loaded by r_init), read with one more lookup per pixel by a
    drawer of their own. */
 enum { TR_NONE, TR_RED, TR_GREY, TR_GOBRED, TR_TURRETRED, TR_TURRETGREEN, NUMTRANSLATIONS };
+/* The players' uniforms, in as many colours as there can be players: the blues of the sprite turned round the
+   colour wheel (made when the game starts, from the palette: r_make_player_colors). */
+#define NUM_PLAYER_COLORS 16
+#define TR_PLAYER0        NUMTRANSLATIONS
+struct gfx_color_s;
+void r_make_player_colors(const void *palette); /* a gfx_color[256] */
+int r_player_color(int color, int index);       /* a palette index as it is drawn in that colour */
 
 #endif

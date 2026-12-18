@@ -1,4 +1,5 @@
 #include "net_server.h"
+#include "render.h"
 #include "net_events.h"
 #include "net_world.h"
 
@@ -64,6 +65,21 @@ typedef struct {
     unsigned next_id;
     worldtrack_t wt;
 } server_t;
+
+/* The colour asked for, or the next one nobody else has. */
+static int free_color(int slot, int want)
+{
+    for (int k = 0; k < NUM_PLAYER_COLORS; k++) {
+        int c = (want + k) % NUM_PLAYER_COLORS;
+        bool used = false;
+        for (int i = 0; i < MAXPLAYERS; i++)
+            if (i != slot && playeringame[i] && players[i].color == c)
+                used = true;
+        if (!used)
+            return c;
+    }
+    return want;
+}
 
 static server_t *sv;
 
@@ -380,7 +396,7 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         netchan_init(&c->chan, sv->tr, from, false, qport);
         c->instance = 0;
         snprintf(players[slot].name, sizeof players[slot].name, "%s", name[0] ? name : "Player");
-        players[slot].color = (int)(color % 16);
+        players[slot].color = free_color(slot, (int)(color % 16));
         if (!sv->map[0] || !p_join_player(slot))
             playeringame[slot] = true; /* (no level now: it is put in the next one) */
         c->last_packet = now;
@@ -486,7 +502,7 @@ static void parse_client(client_t *c, netmsg_t *m)
             unsigned color = msg_read_u8(m);
             if (!m->badread && name[0]) {
                 snprintf(players[c->slot].name, sizeof players[c->slot].name, "%s", name);
-                players[c->slot].color = (int)(color % 16);
+                players[c->slot].color = free_color(c->slot, (int)(color % 16));
                 roster_changed(c->slot);
             }
             break;
@@ -845,6 +861,22 @@ void sv_tick(const ticcmd_t *local)
         players[i].lag_tics = lag > al_max_tics() ? al_max_tics() : lag;
     }
     p_ticker(cmds);
+
+    /* What a guest's own player is told on the screen (a pickup, a door) goes to it as an event. */
+    static const char *told[MAXPLAYERS];
+    static int told_tics[MAXPLAYERS];
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        const player_t *p = &players[i];
+        if (sv->clients[i].state != CS_ACTIVE || i == consoleplayer || !playeringame[i])
+            continue;
+        if (p->message && p->message_tics > 0 && (p->message != told[i] || p->message_tics > told_tics[i])) {
+            text_id id = lang_find_text(p->message);
+            if (id != TXT_NONE)
+                net_ev_message(i, (int)id, p->message_tics);
+        }
+        told[i] = p->message_tics > 0 ? p->message : NULL;
+        told_tics[i] = p->message_tics;
+    }
 
     bool frame_tic = false;
     for (int i = 0; i < MAXPLAYERS; i++)
