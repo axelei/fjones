@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""Compiles shaders/*.vert and *.frag to SPIR-V (Vulkan) and Metal Shading
-Language (macOS), and writes them as C arrays to src/platform/gpu_shaders.h.
+"""Compiles shaders/*.vert and *.frag to SPIR-V (Vulkan), Metal Shading
+Language (macOS) and DXBC (Direct3D 12, Windows), and writes them as C arrays
+to src/platform/gpu_shaders.h.
 
     python tools/build_shaders.py
 
 Needs glslangValidator and spirv-cross (apt install glslang-tools
-spirv-cross). On Windows they are run through WSL. The generated header is
-committed, so normal builds need neither tool.
+spirv-cross), and fxc.exe from the Windows SDK for the DXBC. On Windows the
+first two are run through WSL. The generated header is committed, so normal
+builds need none of them.
+
+The DXBC is shader model 5.1, made from the HLSL spirv-cross writes. That puts
+the resources where SDL_GPU's Direct3D 12 backend looks for them: the vertex
+stage's uniform buffers in space1, the fragment stage's textures and samplers
+in space2 and its uniform buffers in space3.
 """
 import hashlib
 import os
@@ -41,6 +48,33 @@ def tool(*argv):
     return r.stdout
 
 
+def find_fxc():
+    """The Windows SDK's HLSL compiler (the newest one), or None."""
+    found = shutil.which("fxc")
+    if found:
+        return found
+    kits = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Windows Kits" / "10" / "bin"
+    for d in sorted(kits.glob("10.*"), reverse=True):
+        if (d / "x64" / "fxc.exe").exists():
+            return str(d / "x64" / "fxc.exe")
+    return None
+
+
+def dxbc(hlsl, stage, tmp, name):
+    fxc = find_fxc()
+    if not fxc:
+        sys.exit("fxc.exe (Windows SDK) is needed for the Direct3D 12 shaders")
+    src = Path(tmp) / (name + ".hlsl")
+    out = Path(tmp) / (name + ".dxbc")
+    src.write_text(hlsl, newline="\n")
+    profile = "vs_5_1" if stage == ".vert" else "ps_5_1"
+    r = subprocess.run([fxc, "/nologo", "/T", profile, "/E", "main", "/O3", "/Fo", str(out), str(src)],
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f"fxc failed on {name}:\n{r.stdout}{r.stderr}")
+    return out.read_bytes()
+
+
 def c_array(name, data):
     lines = []
     for i in range(0, len(data), 16):
@@ -68,6 +102,8 @@ def main():
             out.append(c_array(f"{name}_spv", spv.read_bytes()))
             blob = msl.encode() + b"\0"
             out.append(c_array(f"{name}_msl", blob))
+            hlsl = tool("spirv-cross", "--hlsl", "--shader-model", "51", spv)
+            out.append(c_array(f"{name}_dxbc", dxbc(hlsl, src.suffix, tmp, name)))
             out.append("\n")
     out.append("#endif\n")
     OUT.write_text("".join(out), newline="\n")

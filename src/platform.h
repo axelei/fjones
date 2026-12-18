@@ -81,6 +81,19 @@ bool plat_gpu_has_options(void);
 bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias);
 /* Hardware renderer: motion blur on quick turns. */
 void plat_gpu_motion_blur(bool on);
+/* Which graphics API the SDL_GPU renderer runs on ("vulkan", "direct3d12", "metal"; "" for the
+   best the machine has). plat_request_gpu_api is the command line's, before plat_init: it wins
+   over the setting, and plat_gpu_api_request gives it back ("" if there was none). */
+void plat_request_gpu_api(const char *name);
+const char *plat_gpu_api_request(void);
+/* The ones this machine can use, if it has a choice of more than one: fills names (static strings)
+   and returns how many; 0 where the renderer has no such choice. */
+int plat_gpu_apis(const char **names, int max);
+/* The one in use now; "" if the hardware renderer is not on. */
+const char *plat_gpu_api(void);
+/* Chooses it; if the hardware renderer is on and was made with another, it is made again on this
+   one. Returns whether the hardware renderer is on afterwards. The rest are as plat_set_gpu's. */
+bool plat_set_gpu_api(const char *name, int texmode, bool mipmaps, bool effects, bool antialias);
 /* The startup report, on DOS's text screen, before the game's own screen is up: what the
    machine has (plat_boot_hardware: finds it all, once), and a line for each thing loaded
    (a heading if value is NULL). plat_boot_end holds the screen a moment, so that it can be

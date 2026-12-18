@@ -48,7 +48,7 @@ typedef enum {
     OPT_AUTO_SWITCH, OPT_CROSSHAIR_COLOR, OPT_BLOOD, OPT_GAMMA, OPT_FOV, OPT_VSYNC, OPT_FPS_CAP,
     OPT_VOICE_VOLUME, OPT_SUBTITLES,
     OPT_MARKS, OPT_RUMBLE, OPT_PAD_SETUP, OPT_PAD_LOOK, OPT_PAD_INVERT, OPT_PAD_STICKS,
-    OPT_PAD_DEADZONE, OPT_FLOORS, OPT_RENDERER, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS,
+    OPT_PAD_DEADZONE, OPT_FLOORS, OPT_RENDERER, OPT_GPU_API, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS,
     OPT_MOTION, OPT_3D, NUM_OPTIONS
 } option_id;
 
@@ -437,6 +437,9 @@ static void video_page(void)
     options[numoptions++] = OPT_FPS_CAP;
     if (plat_gpu_available()) {
         options[numoptions++] = OPT_RENDERER;
+        const char *apis[4];
+        if (settings.hardware && plat_gpu_apis(apis, 4) > 1)
+            options[numoptions++] = OPT_GPU_API;
         if (settings.hardware && plat_gpu_has_options()) {
             options[numoptions++] = OPT_TEXTURES;
             options[numoptions++] = OPT_MIPMAPS;
@@ -637,6 +640,21 @@ static void change_option(int dir)
                                          settings.effects, settings.antialias);
         video_page_keep();
         break;
+    case OPT_GPU_API: {
+        /* Auto, then each the machine has; the one on the screen is the one in use. */
+        const char *apis[4];
+        int n = plat_gpu_apis(apis, 4), at = 0;
+        for (int i = 0; i < n; i++)
+            if (strcmp(apis[i], settings.gpu_api) == 0 && strcmp(apis[i], plat_gpu_api()) == 0)
+                at = i + 1;
+        at = (at + n + 1 + dir) % (n + 1);
+        snprintf(settings.gpu_api, sizeof settings.gpu_api, "%s", at ? apis[at - 1] : "");
+        settings.hardware = plat_set_gpu_api(settings.gpu_api, settings.textures, settings.mipmaps,
+                                             settings.effects, settings.antialias);
+        plat_gpu_motion_blur(settings.motion_blur);
+        video_page_keep();
+        break;
+    }
     case OPT_TEXTURES:
         settings.textures = (settings.textures + 3 + dir) % 3;
         plat_set_gpu(true, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
@@ -1353,6 +1371,18 @@ static const char *option_value(option_id id)
         break;
     case OPT_RENDERER:
         return T(settings.hardware ? TXT_OPT_RENDERER_HW : TXT_OPT_RENDERER_SW);
+    case OPT_GPU_API: {
+        const char *now = plat_gpu_api();
+        if (!settings.gpu_api[0] || strcmp(settings.gpu_api, now) != 0)
+            return T(TXT_OPT_GPU_API_AUTO);
+        static const struct { const char *id, *name; } names[] = {
+            { "vulkan", "VULKAN" }, { "direct3d12", "DIRECT3D 12" }, { "metal", "METAL" }
+        };
+        for (int i = 0; i < 3; i++)
+            if (strcmp(now, names[i].id) == 0)
+                return names[i].name;
+        return now;
+    }
     case OPT_TEXTURES:
         return T(settings.textures == 2   ? TXT_OPT_TEXTURES_SMOOTH
                  : settings.textures == 1 ? TXT_OPT_TEXTURES_BALANCED
@@ -1482,7 +1512,7 @@ static void draw_options(void)
         TXT_OPT_BLOOD, TXT_OPT_GAMMA, TXT_OPT_FOV, TXT_OPT_VSYNC, TXT_OPT_FPS_CAP,
         TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES, TXT_OPT_MARKS, TXT_OPT_RUMBLE,
         TXT_OPT_PAD_SETUP, TXT_OPT_PAD_LOOK, TXT_OPT_PAD_INVERT, TXT_OPT_PAD_STICKS,
-        TXT_OPT_PAD_DEADZONE, TXT_OPT_FLOORS, TXT_OPT_RENDERER, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS,
+        TXT_OPT_PAD_DEADZONE, TXT_OPT_FLOORS, TXT_OPT_RENDERER, TXT_OPT_GPU_API, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS,
         TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION, TXT_OPT_3D
     };
     int cap = font_cap_height(FONT_MEDIUM);

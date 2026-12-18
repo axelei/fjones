@@ -640,6 +640,8 @@ static void load_settings(void)
                 settings.vsync = v != 0;
             else if (sscanf(line, "hardware = %d", &v) == 1)
                 settings.hardware = v != 0;
+            else if (sscanf(line, "gpu_api = %23s", settings.gpu_api) == 1)
+                ; /* read straight into the setting */
             else if (sscanf(line, "smooth = %d", &v) == 1) /* older files */
                 settings.textures = v ? 2 : 0;
             else if (sscanf(line, "textures = %d", &v) == 1 && v >= 0 && v <= 2)
@@ -687,6 +689,9 @@ static void load_settings(void)
         settings.hardware = true;
         settings.textures = plat_gpu_mode() - 1;
     }
+    if (*plat_gpu_api_request()) /* the command line's wins here, too */
+        snprintf(settings.gpu_api, sizeof settings.gpu_api, "%s", plat_gpu_api_request());
+    plat_set_gpu_api(settings.gpu_api, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
     settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
     plat_gpu_motion_blur(settings.motion_blur);
     plat_set_stereo(settings.stereo3d);
@@ -748,6 +753,9 @@ void game_apply_settings(void)
     r_set_detail(settings.detail);
     p_set_marks(settings.marks);
     r_set_fov(settings.fov);
+    if (*plat_gpu_api_request()) /* the command line's wins here, too */
+        snprintf(settings.gpu_api, sizeof settings.gpu_api, "%s", plat_gpu_api_request());
+    plat_set_gpu_api(settings.gpu_api, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
     settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
     plat_gpu_motion_blur(settings.motion_blur);
     plat_set_stereo(settings.stereo3d);
@@ -800,6 +808,8 @@ void game_apply_settings(void)
                 settings.marks, settings.hardware, settings.textures, settings.mipmaps, settings.effects,
                 settings.antialias, settings.motion_blur);
         fprintf(f, "stereo3d = %d\n", settings.stereo3d);
+        if (settings.gpu_api[0])
+            fprintf(f, "gpu_api = %s\n", settings.gpu_api);
         fprintf(f, "voice_volume = %d\nsubtitles = %d\ngamepad = %d\npad_sensitivity = %d\n",
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);

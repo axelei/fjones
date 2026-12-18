@@ -729,10 +729,14 @@ the FPU (320x200 and the linear framebuffer modes).
 ### Hardware rendering
 
 The desktop and Android builds (not the web; for DOS see the Voodoo cards below) draw the 3D view with the
-graphics card through SDL_GPU, which is Vulkan on Windows, Linux and Android and
-Metal on macOS. It is on by default; turn it off in OPTIONS,
-VIDEO SETUP, RENDERER (it switches at once; the setting is saved). There you
-also find, for the desktop, TEXTURES (crisp, as the software renderer looks; balanced, which keeps the square
+graphics card through SDL_GPU, which is Vulkan on Linux and Android, Metal on macOS and,
+on Windows, Vulkan or Direct3D 12. It is on by default; turn it off in OPTIONS,
+VIDEO SETUP, RENDERER (it switches at once; the setting is saved). Where the machine can
+use more than one graphics API (on Windows, Vulkan and Direct3D 12), GRAPHICS API picks
+one (AUTO tries Vulkan first, then Direct3D 12, so a PC without a Vulkan driver still gets
+the card); it restarts the hardware renderer on the new one at once, and `-gpuapi vulkan`,
+`-gpuapi d3d12` or `-gpuapi metal` starts the game on that one (the command line wins over the
+saved choice). There you also find, for the desktop, TEXTURES (crisp, as the software renderer looks; balanced, which keeps the square
 pixels but softens their edges so they do not shimmer; or smooth), MIPMAPS
 (smaller sizes of the textures at a distance, made when the level loads, not
 kept in DATA.PAK, which is the same as the DOS one; with them on, surfaces seen
@@ -835,7 +839,9 @@ freezes, try Staging, or choose the software renderer. To try it in DOSBox-X, us
 
 The shaders are in `shaders/` and are compiled by `python tools/build_shaders.py`
 (needs `glslangValidator` and `spirv-cross`; on Windows it runs them through
-WSL) into `src/platform/gpu_shaders.h` as SPIR-V and Metal source. That header
+WSL, and uses the Windows SDK's `fxc.exe` for the Direct3D 12 shaders) into
+`src/platform/gpu_shaders.h` as SPIR-V, Metal source and DXBC (shader model 5.1,
+made from the HLSL that `spirv-cross` writes). That header
 is committed, so a normal build needs neither tool; CMake warns when the
 shaders are newer than it. With `FJ_GPUSHOT=<folder>` in the environment the
 first 40 frames are saved there as BMPs (`shotNN`: the 3D view, `compNN`: with
@@ -854,6 +860,7 @@ window.
 | `-skill N` | difficulty for `-bench`: 0 easy, 1 normal (default), 2 hard |
 | `-testlevels [places [tics]]` | plays every level for the tests: draws it from `places` points (default 40), runs `tics` tics asleep and awake (350), saves and loads it, and logs the memory to `FJTEST.TXT` (see [Testing](#testing)) |
 | `-gpu`, `-gpusmooth` | draws the 3D view on the graphics card instead of in software (see [Hardware rendering](#hardware-rendering)); `-gpusmooth` is the same (the hardware renderer starts with smooth textures and the enhancements on except motion blur; change them in the video menu) |
+| `-gpuapi NAME` | the graphics API of the hardware renderer: `vulkan`, `d3d12` (or `direct3d12`) or `metal`; also turns the hardware renderer on. One the machine lacks falls back to the best it has |
 | `-drawtest` | checks that the assembly and C drawing loops give the same pixels, writes the result to `FJBENCH.TXT` and quits (builds with assembly only) |
 | `-noasm` | draws with the C loops (builds with assembly only) |
 | `-nodetect` | DOS: looks for no sound card, music chip or Voodoo (for a machine where probing hangs); also `FJ_NODETECT` in the environment |

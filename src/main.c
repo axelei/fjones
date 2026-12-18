@@ -123,6 +123,11 @@ int main(int argc, char *argv[])
             plat_request_gpu(3);
         else if (strcmp(argv[i], "-gpusmooth") == 0)
             plat_request_gpu(3);
+        else if (strcmp(argv[i], "-gpuapi") == 0 && next) { /* vulkan, d3d12 (direct3d12) or metal; also asks for the hardware renderer */
+            plat_request_gpu_api(strcmp(next, "d3d12") == 0 ? "direct3d12" : next);
+            plat_request_gpu(3);
+            i++;
+        }
         else if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)
             lang = next;
         else if (strcmp(argv[i], "-checkmaps") == 0)

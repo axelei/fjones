@@ -124,6 +124,7 @@ typedef struct {
     bool floor_textures; /* off: floors and ceilings in one colour each, faster */
     bool vsync;
     bool hardware;     /* the 3D view drawn by the graphics card (gpu.h) */
+    char gpu_api[24];  /* ... through this graphics API ("vulkan", "direct3d12", "metal"); empty: the best */
     int textures;      /* ... textures sampled crisp (0), balanced (1) or smooth (2) */
     bool mipmaps;      /* ... mipmaps */
     bool effects;      /* ... ambient occlusion, glow, vignette */

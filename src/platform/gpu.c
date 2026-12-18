@@ -110,6 +110,7 @@ typedef struct {
 /* --- shaders and pipeline -------------------------------------------------- */
 
 static SDL_GPUShader *make_shader(SDL_GPUShaderStage stage, const unsigned char *spv, size_t spv_size,
+                                  const unsigned char *dxbc, size_t dxbc_size,
                                   const unsigned char *msl, size_t msl_size, Uint32 samplers, Uint32 uniforms)
 {
     SDL_GPUShaderCreateInfo info;
@@ -120,6 +121,11 @@ static SDL_GPUShader *make_shader(SDL_GPUShaderStage stage, const unsigned char 
         info.code_size = spv_size;
         info.entrypoint = "main";
         info.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    } else if (have & SDL_GPU_SHADERFORMAT_DXBC) {
+        info.code = dxbc;
+        info.code_size = dxbc_size;
+        info.entrypoint = "main";
+        info.format = SDL_GPU_SHADERFORMAT_DXBC;
     } else if (have & SDL_GPU_SHADERFORMAT_MSL) {
         info.code = msl;
         info.code_size = msl_size;
@@ -154,8 +160,10 @@ static bool make_pipeline(void)
 {
     release_pipelines();
     SDL_GPUShader *vs = make_shader(SDL_GPU_SHADERSTAGE_VERTEX, scene_vert_spv, sizeof scene_vert_spv,
+                                    scene_vert_dxbc, sizeof scene_vert_dxbc,
                                     scene_vert_msl, sizeof scene_vert_msl, 0, 1);
     SDL_GPUShader *fs = make_shader(SDL_GPU_SHADERSTAGE_FRAGMENT, scene_frag_spv, sizeof scene_frag_spv,
+                                    scene_frag_dxbc, sizeof scene_frag_dxbc,
                                     scene_frag_msl, sizeof scene_frag_msl, 1, 1);
     if (!vs || !fs) {
         SDL_Log("GPU shaders: %s", SDL_GetError());
@@ -218,10 +226,13 @@ static bool make_pipeline(void)
     }
     {
         SDL_GPUShader *svs = make_shader(SDL_GPU_SHADERSTAGE_VERTEX, sky_vert_spv, sizeof sky_vert_spv,
+                                         sky_vert_dxbc, sizeof sky_vert_dxbc,
                                          sky_vert_msl, sizeof sky_vert_msl, 0, 0);
         SDL_GPUShader *sfs = make_shader(SDL_GPU_SHADERSTAGE_FRAGMENT, sky_frag_spv, sizeof sky_frag_spv,
+                                         sky_frag_dxbc, sizeof sky_frag_dxbc,
                                          sky_frag_msl, sizeof sky_frag_msl, 1, 1);
         SDL_GPUShader *pfs = make_shader(SDL_GPU_SHADERSTAGE_FRAGMENT, post_frag_spv, sizeof post_frag_spv,
+                                         post_frag_dxbc, sizeof post_frag_dxbc,
                                          post_frag_msl, sizeof post_frag_msl, 2, 1);
         if (!svs || !sfs || !pfs) {
             SDL_Log("GPU sky shaders: %s", SDL_GetError());
@@ -265,9 +276,70 @@ static bool make_pipeline(void)
 
 /* --- device, window, renderer ------------------------------------------------- */
 
+/* The graphics APIs, best first: what "auto" tries. Each has the shaders that
+   SDL_GPU wants for it. */
+static const struct {
+    const char *name;
+    SDL_GPUShaderFormat format;
+} apis[] = {
+    { "vulkan", SDL_GPU_SHADERFORMAT_SPIRV },
+    { "direct3d12", SDL_GPU_SHADERFORMAT_DXBC },
+    { "metal", SDL_GPU_SHADERFORMAT_MSL },
+};
+#define NUM_APIS ((int)(sizeof apis / sizeof apis[0]))
+
+static char api_name[24]; /* the one asked for; empty: the best the machine has */
+
+void gpu_set_api(const char *name)
+{
+    SDL_strlcpy(api_name, name ? name : "", sizeof api_name);
+}
+
+const char *gpu_api(void)
+{
+    return device ? SDL_GetGPUDeviceDriver(device) : "";
+}
+
+int gpu_apis(const char **names, int max)
+{
+    int n = 0;
+    for (int i = 0; i < NUM_APIS && n < max; i++) {
+        for (int d = 0; d < SDL_GetNumGPUDrivers(); d++) {
+            const char *driver = SDL_GetGPUDriver(d);
+            if (driver && strcmp(driver, apis[i].name) == 0 && SDL_GPUSupportsShaderFormats(apis[i].format, driver)) {
+                names[n++] = apis[i].name;
+                break;
+            }
+        }
+    }
+    return n;
+}
+
+/* A device on the named API (any, if it is NULL). */
+static SDL_GPUDevice *open_device(const char *name)
+{
+    SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, false); /* on, if not told */
+    SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+    SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXBC_BOOLEAN, true);
+    SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
+    if (name)
+        SDL_SetStringProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, name);
+    SDL_GPUDevice *d = SDL_CreateGPUDeviceWithProperties(props);
+    SDL_DestroyProperties(props);
+    return d;
+}
+
 bool gpu_init(SDL_Window *window, SDL_Renderer **renderer)
 {
-    device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL, false, NULL);
+    device = NULL;
+    if (api_name[0]) {
+        device = open_device(api_name);
+        if (!device)
+            SDL_Log("No %s: %s; trying the others", api_name, SDL_GetError());
+    }
+    for (int i = 0; !device && i < NUM_APIS; i++)
+        device = open_device(apis[i].name);
     if (!device) {
         SDL_Log("No GPU device: %s", SDL_GetError());
         return false;

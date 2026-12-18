@@ -52,6 +52,11 @@ static SDL_Window *window;
 static SDL_Renderer *renderer;
 static int want_gpu;
 static bool using_gpu;
+#ifdef FJ_GPU
+static char api_request[24]; /* from the command line */
+static char api_wanted[24];  /* the setting, or that */
+static char api_used[24];    /* what the renderer in use was asked for */
+#endif
 static char shot_path[512]; /* a picture to save at the next plat_present (plat_shot_next) */
 static SDL_Texture *screen_tex;  /* tex_w x tex_h, nearest */
 static int tex_w, tex_h;
@@ -710,6 +715,35 @@ void plat_gpu_motion_blur(bool on)
     gpu_set_motion_blur(on);
 }
 
+void plat_request_gpu_api(const char *name)
+{
+    SDL_strlcpy(api_request, name ? name : "", sizeof api_request);
+    SDL_strlcpy(api_wanted, api_request, sizeof api_wanted);
+    gpu_set_api(api_wanted);
+}
+
+const char *plat_gpu_api_request(void)
+{
+    return api_request;
+}
+
+int plat_gpu_apis(const char **names, int max)
+{
+    static int count = -1; /* asking the drivers takes a moment: once */
+    static const char *found[4];
+    if (count < 0)
+        count = window ? gpu_apis(found, 4) : 0;
+    int n = count < max ? count : max;
+    for (int i = 0; i < n; i++)
+        names[i] = found[i];
+    return n > 1 ? n : 0;
+}
+
+const char *plat_gpu_api(void)
+{
+    return using_gpu ? gpu_api() : "";
+}
+
 bool plat_gpu_available(void)
 {
     return window != NULL;
@@ -770,6 +804,7 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
             gpu_start_hooks();
             want_gpu = 1 + texmode;
             using_gpu = true;
+            SDL_strlcpy(api_used, api_wanted, sizeof api_used);
             gpu_set_options(texmode, mipmaps, effects, antialias);
         } else {
             renderer = NULL;
@@ -783,6 +818,16 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
     }
     SDL_SetRenderVSync(renderer, 1);
     return using_gpu;
+}
+
+bool plat_set_gpu_api(const char *name, int texmode, bool mipmaps, bool effects, bool antialias)
+{
+    SDL_strlcpy(api_wanted, name ? name : "", sizeof api_wanted);
+    gpu_set_api(api_wanted);
+    if (!using_gpu || SDL_strcmp(api_wanted, api_used) == 0)
+        return using_gpu;
+    plat_set_gpu(false, texmode, mipmaps, effects, antialias);
+    return plat_set_gpu(true, texmode, mipmaps, effects, antialias);
 }
 #elif defined(FJ_HW)
 /* A console's own hardware renderer (hw.h): on or off, nothing to tune. */
@@ -858,6 +903,40 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
     (void)effects;
     (void)antialias;
     return false;
+}
+#endif
+
+#ifndef FJ_GPU
+void plat_request_gpu_api(const char *name)
+{
+    (void)name;
+}
+
+const char *plat_gpu_api_request(void)
+{
+    return "";
+}
+
+int plat_gpu_apis(const char **names, int max)
+{
+    (void)names;
+    (void)max;
+    return 0;
+}
+
+const char *plat_gpu_api(void)
+{
+    return "";
+}
+
+bool plat_set_gpu_api(const char *name, int texmode, bool mipmaps, bool effects, bool antialias)
+{
+    (void)name;
+    (void)texmode;
+    (void)mipmaps;
+    (void)effects;
+    (void)antialias;
+    return using_gpu;
 }
 #endif
 
@@ -960,6 +1039,7 @@ bool plat_init(const char *title)
             gpu_start_hooks();
             gpu_set_options(want_gpu - 1, true, true, true);
             using_gpu = true;
+            SDL_strlcpy(api_used, api_wanted, sizeof api_used);
         } else {
             if (window)
                 SDL_DestroyWindow(window);

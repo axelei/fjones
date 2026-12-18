@@ -506,6 +506,38 @@ void plat_request_gpu(int mode)
     (void)mode;
 }
 
+void plat_request_gpu_api(const char *name)
+{
+    (void)name;
+}
+
+const char *plat_gpu_api_request(void)
+{
+    return "";
+}
+
+int plat_gpu_apis(const char **names, int max)
+{
+    (void)names;
+    (void)max;
+    return 0;
+}
+
+const char *plat_gpu_api(void)
+{
+    return "";
+}
+
+bool plat_set_gpu_api(const char *name, int texmode, bool mipmaps, bool effects, bool antialias)
+{
+    (void)name;
+    (void)texmode;
+    (void)mipmaps;
+    (void)effects;
+    (void)antialias;
+    return plat_gpu_active();
+}
+
 void plat_gpu_motion_blur(bool on)
 {
     (void)on;

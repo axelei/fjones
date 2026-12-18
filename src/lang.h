@@ -102,6 +102,8 @@
     X(TXT_OPT_RENDERER,         "options.renderer",         "")  \
     X(TXT_OPT_RENDERER_SW,      "options.renderer.software","")  \
     X(TXT_OPT_RENDERER_HW,      "options.renderer.hardware","")  \
+    X(TXT_OPT_GPU_API,          "options.gpu_api",          "")  \
+    X(TXT_OPT_GPU_API_AUTO,     "options.gpu_api.auto",     "")  \
     X(TXT_OPT_TEXTURES,         "options.textures",         "")  \
     X(TXT_OPT_TEXTURES_CRISP,   "options.textures.crisp",   "")  \
     X(TXT_OPT_TEXTURES_SMOOTH,  "options.textures.smooth",  "")  \
