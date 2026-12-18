@@ -110,6 +110,13 @@ endif()
 message(STATUS "Frankie Jones 3D version ${fj_version}")
 target_compile_definitions(fjones PRIVATE FJ_VERSION="${fj_version}")
 
+# The play-test bot (src/playbot.c, tools/playbot_routes.py): a developer tool, never in a release.
+option(FJ_PLAYBOT "Build the play-test bot, started with -playbot (developer builds only)" OFF)
+if(FJ_PLAYBOT)
+    target_sources(fjones PRIVATE src/playbot.c)
+    target_compile_definitions(fjones PRIVATE FJ_PLAYBOT)
+endif()
+
 target_include_directories(fjones PRIVATE src)
 
 # sin/tan/atan for the lookup tables.

@@ -10,6 +10,9 @@
 #include "music.h"
 #include "pak.h"
 #include "platform.h"
+#ifdef FJ_PLAYBOT
+#include "playbot.h"
+#endif
 #include "render.h"
 
 #ifdef FJ_PLATFORM_SDL3
@@ -112,6 +115,12 @@ int main(int argc, char *argv[])
     bool checkmaps = false;
     int testlevels = 0, positions = 40, tics = 350; /* -testlevels [places [tics]] */
     bool testlang = false;
+#ifdef FJ_PLAYBOT
+    /* -playbot ROUTES [seed [maxtics]] (tools/playbot_routes.py): a bot plays all the levels. */
+    const char *botroutes = NULL;
+    unsigned botseed = 1;
+    int botmax = 35 * 60 * 15;
+#endif
 #ifdef FJ_ASM
     /* -noasm draws with the C loops; -drawtest compares them with the
        assembly ones and quits. */
@@ -146,6 +155,15 @@ int main(int argc, char *argv[])
 #endif
         else if (strcmp(argv[i], "-testlang") == 0)
             testlang = true;
+#ifdef FJ_PLAYBOT
+        else if (strcmp(argv[i], "-playbot") == 0 && next) {
+            botroutes = next;
+            if (i + 2 < argc && atoi(argv[i + 2]) > 0)
+                botseed = (unsigned)atoi(argv[i + 2]);
+            if (i + 3 < argc && atoi(argv[i + 3]) > 0)
+                botmax = atoi(argv[i + 3]);
+        }
+#endif
         else if (strcmp(argv[i], "-testlevels") == 0) {
             testlevels = 1;
             if (next && atoi(next) > 0)
@@ -206,6 +224,9 @@ int main(int argc, char *argv[])
        system's MIDI synth: it goes through SDL's audio, so a test that sets
        SDL_AUDIO_DRIVER=dummy is silent. Not saved to the settings. */
     bool developer_run = bench || checkmaps || testlevels || testlang;
+#ifdef FJ_PLAYBOT
+    developer_run = developer_run || botroutes;
+#endif
 #ifdef FJ_ASM
     developer_run = developer_run || drawtest;
 #endif
@@ -254,6 +275,18 @@ int main(int argc, char *argv[])
         pak_close();
         return bad;
     }
+
+#ifdef FJ_PLAYBOT
+    if (botroutes) {
+        char path[512];
+        snprintf(path, sizeof path, "%sFJBOT.TXT", plat_save_dir());
+        int bad = playbot_run(res, detail, skill, botroutes, botseed, botmax, path);
+        plat_shutdown();
+        game_shutdown();
+        pak_close();
+        return bad;
+    }
+#endif
 
     if (testlevels) {
         char path[512];

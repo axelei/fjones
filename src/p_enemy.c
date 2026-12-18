@@ -42,6 +42,10 @@
 
 #include "render.h"
 
+#ifdef FJ_PLAYBOT
+#include "playbot.h"
+#endif
+
 #define VIEWRANGE    (1024 * FRACUNIT)
 #define HEARRANGE    (768 * FRACUNIT)
 #define WANDERRADIUS (160 * FRACUNIT)
@@ -1203,6 +1207,9 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
             player.stats.armor -= saved;
             damage -= saved;
         }
+#ifdef FJ_PLAYBOT
+        playbot_hurt(source, damage);
+#endif
         bool fine = player.stats.health > BADLY_HURT;
         player.stats.health -= damage;
         player.damagecount += damage;
