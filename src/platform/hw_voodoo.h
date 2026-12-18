@@ -22,6 +22,12 @@ bool voodoo_has_size(int w, int h);
 void voodoo_want_size(int w, int h);
 bool voodoo_size_is(int w, int h);
 
+/* How textures are sampled (settings.textures: 0 crisp, 1 balanced, 2 smooth) and whether they
+   have mipmaps. Takes effect at once; the textures are made again if the mipmaps changed. */
+void voodoo_set_options(int texmode, bool mipmaps);
+/* Is the card open, with these options to set? */
+bool voodoo_has_filtering(void);
+
 /* For tests: what has been drawn and not yet shown, the top view_h of fb_h
    rows of the screen, as a PPM. */
 bool voodoo_shot(const char *path, int view_h, int fb_h);

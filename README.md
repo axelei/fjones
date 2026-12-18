@@ -272,6 +272,15 @@ seconds, or on Esc, so a mode the monitor can't show is never kept.
 VESA modes use the linear framebuffer when the card offers one, otherwise
 64 KB banks.
 
+**Page flipping.** Where the card's memory holds the screen twice (Mode X, and
+the VESA modes of a card with room: 640x480 takes 600 KB of it, 800x600 about
+940 KB), with V-SYNC on the game draws on the page that isn't shown and moves
+the display start to it at the next vertical retrace: no frame is torn, and the
+game goes on while the retrace comes (it waits only if it is ready for the next
+frame before that). Mode 13h has no room for a second page and is copied as
+before, and with V-SYNC off every mode is. A card that refuses the flip is
+given one page from then on.
+
 ### Saved games and settings
 
 Saves (`FJSAVE0.SAV`..`FJSAVE5.SAV`, `FJAUTO.SAV`), the high scores
@@ -412,11 +421,21 @@ time. Options > Sound setup only offers what the card can do:
 | Sound Blaster 16, AWE32/64 (4.xx) | 16-bit, mono or stereo up to 44 kHz |
 | ESS AudioDrive (ES688, ES1688, ES18xx) | 16-bit, mono or stereo up to 44 kHz, in its own mode |
 | Windows Sound System (AD1848, CS4231 codecs) | 16-bit, mono or stereo up to 44 kHz |
+| Pro Audio Spectrum 16 (16, 16D) | 8-bit mono or stereo up to 44 kHz; 16-bit if its DMA channel is 5 to 7 |
 
 A **Windows Sound System** card, or one with such a mode beside its Sound
 Blaster one, is looked for at 530h, 604h, E80h and F40h and preferred to the
 Sound Blaster mode, which is only 8-bit on most of them. Its IRQ and DMA
 channel are found by trying. It has not been tried on a card yet.
+
+A **Pro Audio Spectrum 16** is looked for at 388h, 384h, 38Ch and 288h, and preferred
+to the Sound Blaster mode it imitates. Its DOS driver (`MVSOUND.SYS`) has to have set the
+card up: the IRQ and DMA channel are read back from the card's registers, not found by
+trying, and a card that has not been set up is passed over. The volumes are whatever the
+driver or the PAS mixer program left. It has **not been tried** on a card or in an
+emulator, and is written from the Linux driver's register list: if it is silent or
+the game stops, choose the Sound Blaster entry (OPTIONS, SOUND) and report it.
+An ESS AudioDrive's own 16-bit mode is the one above (`snd_sb.c`).
 
 A **Gravis Ultrasound** (found through `ULTRASND`, and preferred to a Sound
 Blaster) mixes the sounds itself, on 8 voices. A card with 1 MB holds them all
@@ -736,7 +755,7 @@ use more than one graphics API (on Windows, Vulkan and Direct3D 12), GRAPHICS AP
 one (AUTO tries Vulkan first, then Direct3D 12, so a PC without a Vulkan driver still gets
 the card); it restarts the hardware renderer on the new one at once, and `-gpuapi vulkan`,
 `-gpuapi d3d12` or `-gpuapi metal` starts the game on that one (the command line wins over the
-saved choice). There you also find, for the desktop, TEXTURES (crisp, as the software renderer looks; balanced, which keeps the square
+saved choice). There you also find, for the desktop (and, for TEXTURES and MIPMAPS, a Voodoo card: see below), TEXTURES (crisp, as the software renderer looks; balanced, which keeps the square
 pixels but softens their edges so they do not shimmer; or smooth), MIPMAPS
 (smaller sizes of the textures at a distance, made when the level loads, not
 kept in DATA.PAK, which is the same as the DOS one; with them on, surfaces seen
@@ -826,6 +845,20 @@ by 0.6 pixel from its centre (the card's sub-pixel precision leaves hairline cra
 between neighbours, and the depth test hides the overlap), and each wall piece
 overlaps the next by one map unit (the BSP splits walls into pieces that otherwise
 leave a thin slit).
+
+**Texture options.** OPTIONS, VIDEO SETUP, TEXTURES and MIPMAPS work on the card too.
+Crisp, the default, samples by points as the software renderer does; balanced
+filters bilinearly what is shrunk (surfaces that are farther than a pixel a
+texel) and keeps the square pixels close up; smooth filters everything. The 3D view is
+also dithered when it is not crisp, which takes the bands out of the gradients of
+light that 16-bit colour makes. Mipmaps give the card smaller sizes of each wall and
+floor texture to choose from by the distance, which stops the shimmer of far
+brick: they take a third more of the card's texture memory, so fewer
+textures stay on it and more are sent again, and the nearest palette colour of
+each average is found as the first one is made (a 36 KB table, made then). Sprites, decals and grates have see-through
+pixels and are always sampled by points, or their edges would blur into the key
+colour. A new installation starts crisp and without mipmaps; a settings file saved
+before these options worked has the desktop's defaults in it (smooth, mipmaps on).
 
 **How far it has been tried:** only a Voodoo Graphics, emulated by DOSBox-X and
 DOSBox Staging. No real card or other model yet: the other three drivers are built

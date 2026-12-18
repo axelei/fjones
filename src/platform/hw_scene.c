@@ -943,4 +943,12 @@ bool hw_on(void)
     return on;
 }
 
+void hw_refresh(void)
+{
+    if (on) {
+        flush();
+        free_level();
+    }
+}
+
 #endif

@@ -79,6 +79,7 @@ typedef struct {
     uint32_t gran;     /* bank step, bytes */
     uint32_t win_size; /* window size, bytes */
     uint32_t win_addr; /* window A's real-mode address (0xA0000) */
+    bool two_pages;    /* the card's memory holds the screen twice, for page flipping */
 } vesa_mode_t;
 
 static vesa_mode_t vesa[NUM_RES];
@@ -88,6 +89,18 @@ static const vesa_mode_t *cur_vesa; /* the VESA mode set, or NULL */
 static int lfb_sel = -1;            /* selector over the mapped framebuffer */
 static __dpmi_meminfo lfb_map;
 static uint32_t cur_bank = 0xFFFFFFFFu;
+
+/* Page flipping: a mode whose video memory holds the screen twice is drawn on
+   the page that isn't shown, and the display start moved to it at the next
+   vertical retrace, so no frame is ever torn and the game need not wait for
+   the retrace before copying (mode 13h has no room for a second page). */
+#define MODEX_PAGE 19200 /* bytes a plane of a 320x240 screen takes */
+static int flip_pages = 1;      /* 2 when there is a second page */
+static int flip_page;           /* the one shown (or about to be) */
+static uint32_t flip_bytes;     /* the size of a VESA page */
+static int flip_h;              /* its height */
+static bool flip_pending;       /* flipped, and the retrace that shows it may not have come yet */
+static uclock_t flip_at;
 
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 static uint32_t rd32(const uint8_t *p) { return rd16(p) | (uint32_t)rd16(p + 2) << 16; }
@@ -158,6 +171,7 @@ static void probe_vesa(void)
             v->gran = (uint32_t)(rd16(mi + 4) ? rd16(mi + 4) : 64) * 1024;
             v->win_size = (uint32_t)(rd16(mi + 6) ? rd16(mi + 6) : 64) * 1024;
             v->win_addr = (uint32_t)(rd16(mi + 8) ? rd16(mi + 8) : 0xA000) * 16;
+            v->two_pages = (uint64_t)pitch * h * 2 <= memory;
             /* Banked drawing needs a writable window A. */
             v->found = v->lfb || (mi[2] & 0x05) == 0x05;
         }
@@ -180,7 +194,7 @@ static void unmap_lfb(void)
 static bool map_lfb(const vesa_mode_t *v, int h)
 {
     lfb_map.address = v->phys;
-    lfb_map.size = ((uint32_t)v->pitch * h + 4095) & ~4095u;
+    lfb_map.size = ((uint32_t)v->pitch * h * (v->two_pages ? 2 : 1) + 4095) & ~4095u;
     if (__dpmi_physical_address_mapping(&lfb_map) != 0) {
         lfb_map.address = 0;
         return false;
@@ -216,6 +230,25 @@ static void set_mode_x(void)
         dosmemput(zero, sizeof zero, VGA_MEMORY + i * sizeof zero);
 }
 
+/* Shows page `pg` of the screen: moves where the display starts. */
+static bool show_page(int pg)
+{
+    if (cur_vesa) {
+        __dpmi_regs r;
+        memset(&r, 0, sizeof r);
+        r.x.ax = 0x4F07;
+        r.x.bx = 0; /* set (the retrace is waited for here, not by the BIOS) */
+        r.x.cx = 0;
+        r.x.dx = (unsigned short)(pg * flip_h);
+        __dpmi_int(0x10, &r);
+        return r.x.ax == 0x004F;
+    }
+    const unsigned start = pg ? MODEX_PAGE : 0;
+    outportw(0x3D4, (uint16_t)(0x0C | (start & 0xFF00)));
+    outportw(0x3D4, (uint16_t)(0x0D | (start & 0xFF) << 8));
+    return true;
+}
+
 static bool set_vesa(int res)
 {
     probe_vesa();
@@ -238,6 +271,12 @@ static bool set_vesa(int res)
     }
     cur_vesa = v;
     cur_bank = 0xFFFFFFFFu;
+    if (v->two_pages) {
+        flip_h = h;
+        flip_bytes = (uint32_t)v->pitch * h;
+        if (show_page(0))
+            flip_pages = 2;
+    }
     return true;
 }
 
@@ -283,16 +322,22 @@ bool plat_set_res(int res)
 #endif
     unmap_lfb();
     cur_vesa = NULL;
+    flip_pages = 1;
+    flip_page = 0;
+    flip_pending = false;
     bool ok = true;
-    if (res == RES_320X200)
+    if (res == RES_320X200) {
         set_video_mode(0x13);
-    else if (res == RES_320X240)
+    } else if (res == RES_320X240) {
         set_mode_x();
-    else
+        flip_pages = 2;
+        show_page(0);
+    } else
         ok = set_vesa(res);
     if (!ok) {
         set_video_mode(0x13);
         res = RES_320X200;
+        flip_pages = 1;
     }
     resolution = res;
     palette_dirty = true; /* a mode change resets the DAC */
@@ -557,10 +602,9 @@ bool plat_gpu_available(void)
 
 bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
 {
-    (void)texmode;
-    (void)mipmaps;
     (void)effects;
     (void)antialias;
+    voodoo_set_options(texmode, mipmaps);
     if (on && voodoo_available())
         return hw_start();
     if (hw_on()) {
@@ -646,6 +690,15 @@ void plat_set_stereo(bool on)
 bool plat_gpu_has_options(void)
 {
     return false;
+}
+
+bool plat_gpu_has_filtering(void)
+{
+#ifdef FJ_HW
+    return hw_on() && voodoo_has_filtering();
+#else
+    return false;
+#endif
 }
 
 bool plat_init(const char *title)
@@ -1281,7 +1334,7 @@ static void bank_put(const uint8_t *src, uint32_t at, uint32_t n)
 }
 
 /* Mode X: each plane holds every fourth pixel. */
-static void present_mode_x(const uint8_t *fb, int w, int h)
+static void present_mode_x(const uint8_t *fb, int w, int h, unsigned at)
 {
     static uint8_t plane[320 * 240 / 4];
     int n = w * h / 4;
@@ -1290,7 +1343,7 @@ static void present_mode_x(const uint8_t *fb, int w, int h)
         for (int i = 0; i < n; i++, src += 4)
             plane[i] = *src;
         outportw(0x3C4, (uint16_t)(0x0100 << p | 0x02)); /* map mask: plane p */
-        dosmemput(plane, (size_t)n, VGA_MEMORY);
+        dosmemput(plane, (size_t)n, VGA_MEMORY + at);
     }
 }
 
@@ -1333,6 +1386,41 @@ static void vram_copy(const uint8_t *src, int sel, unsigned off, size_t n)
     movedata(_my_ds(), (unsigned)src, sel, off, n);
 }
 
+static void upload_palette(void)
+{
+    outportb(VGA_DAC_WRITE, 0);
+    for (int i = 0; i < 256; i++) {
+        outportb(VGA_DAC_DATA, pending_palette[i].r >> 2);
+        outportb(VGA_DAC_DATA, pending_palette[i].g >> 2);
+        outportb(VGA_DAC_DATA, pending_palette[i].b >> 2);
+    }
+    palette_dirty = false;
+}
+
+/* The frame into page `page` of the screen. */
+static void copy_frame(const uint8_t *framebuffer, int w, int h, int page)
+{
+    if (resolution == RES_320X200) {
+        vram_copy(framebuffer, _dos_ds, VGA_MEMORY, SCREEN_W * SCREEN_H);
+    } else if (resolution == RES_320X240) {
+        present_mode_x(framebuffer, w, h, page ? MODEX_PAGE : 0);
+    } else if (cur_vesa && lfb_sel >= 0) {
+        const unsigned at = page ? flip_bytes : 0;
+        if (cur_vesa->pitch == w)
+            vram_copy(framebuffer, lfb_sel, at, (size_t)w * h);
+        else
+            for (int y = 0; y < h; y++)
+                vram_copy(framebuffer + y * w, lfb_sel, at + (unsigned)(y * cur_vesa->pitch), (size_t)w);
+    } else if (cur_vesa) {
+        const uint32_t at = page ? flip_bytes : 0;
+        if (cur_vesa->pitch == w)
+            bank_put(framebuffer, at, (uint32_t)w * h);
+        else
+            for (int y = 0; y < h; y++)
+                bank_put(framebuffer + y * w, at + (uint32_t)y * cur_vesa->pitch, (uint32_t)w);
+    }
+}
+
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
 #ifdef FJ_HW
@@ -1350,41 +1438,44 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
         return;
     }
 #endif
+    int rw, rh;
+    plat_res_size(resolution, &rw, &rh);
+
+    /* With a second page (and the retrace to keep to): drawn on the page that is not
+       shown, which is then shown. The flip happens by itself at the next retrace, so the
+       game goes on; before the page is drawn on again, that retrace must have come. */
+    const bool paged = flip_pages == 2 && (vsync || flip_page != 0);
+    if (paged && w == rw && h == rh) {
+        if (flip_pending && uclock() - flip_at < UCLOCKS_PER_SEC / 50)
+            wait_vretrace();
+        flip_pending = false;
+        const int target = vsync ? flip_page ^ 1 : 0; /* vsync off: back to the first page */
+        copy_frame(framebuffer, w, h, target);
+        if (show_page(target)) {
+            flip_page = target;
+            if (palette_dirty) { /* changes with the picture, not before it */
+                wait_vretrace();
+                upload_palette();
+            } else {
+                flip_pending = true;
+                flip_at = uclock();
+            }
+        } else { /* the card can't: one page from now on, and the first shown again */
+            flip_pages = 1;
+            flip_page = 0;
+            show_page(0);
+        }
+        return;
+    }
+
     /* A new palette still waits for the retrace, or it would flicker. */
     if (vsync || palette_dirty)
         wait_vretrace();
-
-    if (palette_dirty) {
-        outportb(VGA_DAC_WRITE, 0);
-        for (int i = 0; i < 256; i++) {
-            outportb(VGA_DAC_DATA, pending_palette[i].r >> 2);
-            outportb(VGA_DAC_DATA, pending_palette[i].g >> 2);
-            outportb(VGA_DAC_DATA, pending_palette[i].b >> 2);
-        }
-        palette_dirty = false;
-    }
-
-    int rw, rh;
-    plat_res_size(resolution, &rw, &rh);
+    if (palette_dirty)
+        upload_palette();
     if (w != rw || h != rh)
         return; /* drawn for another mode: wait for the next frame */
-    if (resolution == RES_320X200) {
-        vram_copy(framebuffer, _dos_ds, VGA_MEMORY, SCREEN_W * SCREEN_H);
-    } else if (resolution == RES_320X240) {
-        present_mode_x(framebuffer, w, h);
-    } else if (cur_vesa && lfb_sel >= 0) {
-        if (cur_vesa->pitch == w)
-            vram_copy(framebuffer, lfb_sel, 0, (size_t)w * h);
-        else
-            for (int y = 0; y < h; y++)
-                vram_copy(framebuffer + y * w, lfb_sel, (unsigned)(y * cur_vesa->pitch), (size_t)w);
-    } else if (cur_vesa) {
-        if (cur_vesa->pitch == w)
-            bank_put(framebuffer, 0, (uint32_t)w * h);
-        else
-            for (int y = 0; y < h; y++)
-                bank_put(framebuffer + y * w, (uint32_t)y * cur_vesa->pitch, (uint32_t)w);
-    }
+    copy_frame(framebuffer, w, h, 0);
 }
 
 uint32_t plat_ticks_ms(void)

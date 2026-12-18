@@ -996,6 +996,11 @@ bool plat_gpu_has_options(void)
 #endif
 }
 
+bool plat_gpu_has_filtering(void)
+{
+    return plat_gpu_has_options();
+}
+
 bool plat_init(const char *title)
 {
     /* Fingers are the on-screen pad's, not a mouse. */

@@ -37,6 +37,8 @@ void profile_apply(settings_t *s)
     }
     s->hud_scale = UI_SCALE_INTEGER;
     s->hardware = true; /* where a Voodoo card is found (486 and Pentium builds) */
+    s->textures = 0;    /* its textures crisp, as in software, and without mipmaps (they take the card's memory) */
+    s->mipmaps = false;
 #elif defined(__PSP__) || defined(__3DS__)
     /* The window is the screen: its own size. */
     s->resolution = RES_ADAPTIVE;

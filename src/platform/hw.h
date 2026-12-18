@@ -93,6 +93,8 @@ bool hw_start(void);
 void hw_set_stereo(bool on);
 void hw_stop(void);
 bool hw_on(void);
+/* Makes every texture again, when the next frame needs it (the backend's options changed). */
+void hw_refresh(void);
 
 #ifdef __3DS__
 /* Ends the frame hwb_begin started (or makes one): the picture, with the

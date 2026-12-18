@@ -76,6 +76,8 @@ int plat_gpu_mode(void);
 bool plat_gpu_available(void);
 /* Has it texture, mipmap, effect and anti-aliasing options (the desktop's)? */
 bool plat_gpu_has_options(void);
+/* Has it the texture (crisp, balanced, smooth) and mipmap options (the Voodoo's too)? */
+bool plat_gpu_has_filtering(void);
 /* Switches to the hardware renderer or back, now; returns whether the hardware one is in use
    afterwards (it is not if the machine can't). The other two only matter to it. */
 bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias);

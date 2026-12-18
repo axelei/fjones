@@ -12,8 +12,9 @@
 
 /* Best first: the first one found is the one used unless another is picked.
    A card with a Windows Sound System mode beside its Sound Blaster one is
-   16-bit only in the former. */
-static const snd_dos_driver_t *const drivers[] = { &snd_gus, &snd_wss, &snd_sb, &snd_speaker };
+   16-bit only in the former; a Pro Audio Spectrum 16 has its own mode, which
+   is better than the Sound Blaster one it imitates. */
+static const snd_dos_driver_t *const drivers[] = { &snd_gus, &snd_wss, &snd_pas, &snd_sb, &snd_speaker };
 #define NUM_DRIVERS (int)(sizeof drivers / sizeof drivers[0])
 
 static const snd_dos_driver_t *opened;

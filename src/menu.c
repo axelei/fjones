@@ -440,9 +440,11 @@ static void video_page(void)
         const char *apis[4];
         if (settings.hardware && plat_gpu_apis(apis, 4) > 1)
             options[numoptions++] = OPT_GPU_API;
-        if (settings.hardware && plat_gpu_has_options()) {
+        if (settings.hardware && plat_gpu_has_filtering()) {
             options[numoptions++] = OPT_TEXTURES;
             options[numoptions++] = OPT_MIPMAPS;
+        }
+        if (settings.hardware && plat_gpu_has_options()) {
             options[numoptions++] = OPT_EFFECTS;
             options[numoptions++] = OPT_ANTIALIAS;
             options[numoptions++] = OPT_MOTION;

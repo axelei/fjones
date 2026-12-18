@@ -91,11 +91,21 @@ typedef struct {
 #define POINTER(ret, name, args) static ret(*name) args;
 GLIDE(POINTER)
 
+/* Looked for but not needed: a driver without them draws as before, without
+   dithering, filtering or mipmaps. */
+#define GLIDE_EXTRA(X)                                          \
+    X(void, grDitherMode, (int))                                \
+    X(void, grTexMipMapMode, (int, int, int))                   \
+    X(uint32_t, grTexTextureMemRequired, (uint32_t, tex_info *))
+GLIDE_EXTRA(POINTER)
+
 enum {
     PARAM_XY = 0x01, PARAM_Q = 0x04, PARAM_COLOR = 0x30, PARAM_ST = 0x40,
     BLEND_ZERO = 0, BLEND_SRC_ALPHA = 1, BLEND_ONE = 4, BLEND_ONE_MINUS_SRC_ALPHA = 5,
     CMP_LEQUAL = 3, CMP_ALWAYS = 7, DEPTH_W = 2, FORMAT_P8 = 5, TABLE_PALETTE = 2,
-    CLAMP_WRAP = 0, CLAMP_CLAMP = 1, BOTH_LODS = 3
+    CLAMP_WRAP = 0, CLAMP_CLAMP = 1, BOTH_LODS = 3,
+    FILTER_POINT = 0, FILTER_BILINEAR = 1, MIP_DISABLE = 0, MIP_NEAREST = 1, MIP_NEAREST_DITHER = 2,
+    DITHER_OFF = 0, DITHER_4X4 = 2
 };
 
 /* See-through in a texture: a colour no other palette entry is left with. */
@@ -112,6 +122,8 @@ struct hw_tex {
     float s, t; /* what 1 across is */
     bool repeat, lost;
     struct hw_tex *next;
+    int levels;    /* sizes held, the largest first: more than one for a mipmap */
+    bool masked;   /* has see-through pixels: sampled by points, or they would blur into the key colour */
 };
 
 static void *driver;
@@ -124,6 +136,9 @@ static bool no_800;
 static uint32_t tex_low, tex_high, tex_next, picture_at;
 static struct hw_tex *all_tex;
 static uint32_t world_pal[256];
+static uint8_t *mip_buffer; /* the smaller sizes of a texture, while it is made */
+static uint8_t *near_index; /* the mipmaps' palette matches: 32768 of them, then 4096 bytes of bits saying which are known */
+static bool near_valid;
 
 /* --- the card and its driver ------------------------------------------------------------ */
 
@@ -200,6 +215,8 @@ static bool load_driver(void)
     *(void **)&name = dlsym(driver, "_" #name); \
     ok = ok && name != NULL;
     GLIDE(FETCH)
+#define FETCH_EXTRA(ret, name, args) *(void **)&name = dlsym(driver, "_" #name);
+    GLIDE_EXTRA(FETCH_EXTRA)
     if (!ok) {
         dlclose(driver);
         driver = NULL;
@@ -248,6 +265,8 @@ bool hwb_init(void)
     grChromakeyValue(KEY_RGB);
     grCullMode(0);
     grDepthBufferMode(DEPTH_W);
+    if (grTexMipMapMode)
+        grTexMipMapMode(0, MIP_DISABLE, 0);
 
     tex_low = (grTexMinAddress(0) + 7) & ~7u;
     tex_high = grTexMaxAddress(0);
@@ -266,6 +285,11 @@ void hwb_shutdown(void)
         return;
     grSstWinClose(screen);
     screen = 0;
+    free(mip_buffer);
+    mip_buffer = NULL;
+    free(near_index);
+    near_index = NULL;
+    near_valid = false;
 }
 
 bool voodoo_has_size(int w, int h)
@@ -369,13 +393,106 @@ static uint32_t rgb(gfx_color c)
     return v == KEY_RGB ? v - 8 : v;
 }
 
-static void download(uint32_t at, int w, int h, const uint8_t *pixels)
+/* --- how textures are sampled ----------------------------------------------------------- */
+
+/* The options (settings.textures, settings.mipmaps): a bilinear filter on what is farther than
+   a pixel a texel (balanced) or everywhere (smooth), none (crisp); mipmaps, which the card picks
+   a size from by the distance; and, with either of the first two, dithering of the 3D view's
+   16-bit colour. The light of the walls is a gradient, and 5-6-5 colour bands it. */
+static int tex_mode;
+static bool mip_wanted;
+
+static bool can_mip(void)
+{
+    return mip_wanted && grTexMipMapMode && grTexTextureMemRequired;
+}
+
+void voodoo_set_options(int texmode, bool mipmaps)
+{
+    const bool changed = mipmaps != mip_wanted;
+    tex_mode = texmode;
+    mip_wanted = mipmaps;
+    if (changed && screen)
+        hw_refresh(); /* the textures are made again, with or without their smaller sizes */
+}
+
+bool voodoo_has_filtering(void)
+{
+    return screen != 0;
+}
+
+/* Colours in the palette nearest to a 5-5-5 one, found as they are wanted (a table made when the
+   first mipmap is: a program that has none doesn't carry it). */
+static gfx_color near_pal[256];
+#define NEAR_KNOWN (near_index + 32768)
+
+static uint8_t nearest(const gfx_color pal[256], int r, int g, int b)
+{
+    if (!near_index) {
+        near_index = malloc(32768 + 4096);
+        if (!near_index) /* no room: the nearest of the first few */
+            return 0;
+    }
+    if (!near_valid || memcmp(near_pal, pal, sizeof near_pal) != 0) {
+        memcpy(near_pal, pal, sizeof near_pal);
+        memset(NEAR_KNOWN, 0, 4096);
+        near_valid = true;
+    }
+    const int key = (r >> 3) << 10 | (g >> 3) << 5 | (b >> 3);
+    if (NEAR_KNOWN[key >> 3] & (1 << (key & 7)))
+        return near_index[key];
+    const int cr = (r & 0xF8) | 4, cg = (g & 0xF8) | 4, cb = (b & 0xF8) | 4; /* the middle of the cell */
+    long best = -1;
+    int pick = 0;
+    for (int k = 0; k < 255; k++) { /* 255 is the see-through one */
+        const long dr = pal[k].r - cr, dg = pal[k].g - cg, db = pal[k].b - cb;
+        const long d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+        if (best < 0 || d < best) {
+            best = d;
+            pick = k;
+        }
+    }
+    near_index[key] = (uint8_t)pick;
+    NEAR_KNOWN[key >> 3] |= (uint8_t)(1 << (key & 7));
+    return (uint8_t)pick;
+}
+
+/* One size down from `src` (w x h): each pixel the palette's nearest to the average of four. */
+static void shrink(const gfx_color pal[256], const uint8_t *src, int w, int h, uint8_t *dst)
+{
+    for (int y = 0; y < h / 2; y++)
+        for (int x = 0; x < w / 2; x++) {
+            const uint8_t *a = src + (size_t)(2 * y) * (size_t)w + (size_t)(2 * x), *b = a + w;
+            const gfx_color c[4] = { pal[a[0]], pal[a[1]], pal[b[0]], pal[b[1]] };
+            dst[y * (w / 2) + x] = nearest(pal, (c[0].r + c[1].r + c[2].r + c[3].r) / 4,
+                                           (c[0].g + c[1].g + c[2].g + c[3].g) / 4,
+                                           (c[0].b + c[1].b + c[2].b + c[3].b) / 4);
+        }
+}
+
+/* The sizes a w x h texture gets: itself and some halvings, none smaller than 4 either way. */
+static int mip_levels(int w, int h)
+{
+    int n = 1;
+    while (n < 5 && (w >> n) >= 4 && (h >> n) >= 4)
+        n++;
+    return n;
+}
+
+static void hw_tex_info(tex_info *info, int w, int h, int levels, void *data)
+{
+    info->large_lod = log2_of(w > h ? w : h);
+    info->small_lod = info->large_lod - (levels - 1);
+    info->aspect = log2_of(w) - log2_of(h);
+    info->format = FORMAT_P8;
+    info->data = data;
+}
+
+/* The largest size's pixels, then each smaller one's, one after the other. */
+static void download(uint32_t at, int w, int h, const uint8_t *pixels, int levels)
 {
     tex_info info;
-    info.large_lod = info.small_lod = log2_of(w > h ? w : h);
-    info.aspect = log2_of(w) - log2_of(h);
-    info.format = FORMAT_P8;
-    info.data = (void *)pixels;
+    hw_tex_info(&info, w, h, levels, (void *)pixels);
     grTexDownloadMipMap(0, at, BOTH_LODS, &info);
 }
 
@@ -402,7 +519,34 @@ hw_tex_t *hwb_tex_new(const uint8_t *pixels, int w, int h, const gfx_color pal[2
                 wide[y * tw + x] = pixels[(y * h / th) * w + x * w / tw];
     }
     hw_tex_t *t = malloc(sizeof *t);
+    bool masked = false;
+    for (size_t i = 0, n = (size_t)tw * (size_t)th; i < n && !masked; i++)
+        masked = from[i] == 0xFF;
+    /* Smaller sizes too, but of what has nothing see-through (blurring a sprite's edge into the key colour
+       would leave a fringe). They go after the first one in a buffer of their own. */
+    int levels = !masked && can_mip() ? mip_levels(tw, th) : 1;
+    if (levels > 1) {
+        if (!mip_buffer)
+            mip_buffer = malloc(HW_PIXELS * 4 / 3 + 64);
+        if (!mip_buffer) {
+            levels = 1;
+        } else {
+            memcpy(mip_buffer, from, (size_t)tw * (size_t)th);
+            uint8_t *at = mip_buffer + (size_t)tw * (size_t)th;
+            for (int k = 1; k < levels; k++) {
+                const int w = tw >> (k - 1), h = th >> (k - 1);
+                shrink(pal, at - (size_t)w * (size_t)h, w, h, at);
+                at += (size_t)(w / 2) * (size_t)(h / 2);
+            }
+            from = mip_buffer;
+        }
+    }
     uint32_t size = ((uint32_t)tw * (uint32_t)th + 7) & ~7u;
+    if (levels > 1) {
+        tex_info info;
+        hw_tex_info(&info, tw, th, levels, NULL);
+        size = (grTexTextureMemRequired(BOTH_LODS, &info) + 7) & ~7u;
+    }
     if (!t || size > tex_high - tex_low) {
         free(t);
         return NULL;
@@ -414,10 +558,10 @@ hw_tex_t *hwb_tex_new(const uint8_t *pixels, int w, int h, const gfx_color pal[2
             o->lost = true; /* what was there gives way */
     int big = tw > th ? tw : th;
     *t = (hw_tex_t){ tex_next, size, log2_of(big), log2_of(tw) - log2_of(th), 256.0f * (float)tw / (float)big,
-                     256.0f * (float)th / (float)big, repeat, false, all_tex };
+                     256.0f * (float)th / (float)big, repeat, false, all_tex, levels, masked };
     all_tex = t;
     tex_next += size;
-    download(t->addr, tw, th, from);
+    download(t->addr, tw, th, from, levels);
     return t;
 }
 
@@ -451,6 +595,8 @@ void hwb_begin(const hw_frame_t *f)
     grTexDownloadTable(TABLE_PALETTE, world_pal);
     grDepthBufferFunction(CMP_LEQUAL);
     grChromakeyMode(1);
+    if (grDitherMode)
+        grDitherMode(tex_mode ? DITHER_4X4 : DITHER_OFF);
     frame_drawn = true;
 }
 
@@ -458,8 +604,14 @@ void hwb_begin(const hw_frame_t *f)
 
 void hwb_draw(const hw_tex_t *tex, const hw_vertex_t *verts, int count, bool blend)
 {
-    tex_info info = { tex->large, tex->large, tex->aspect, FORMAT_P8, NULL };
+    tex_info info = { tex->large - (tex->levels - 1), tex->large, tex->aspect, FORMAT_P8, NULL };
     grTexSource(0, tex->addr, BOTH_LODS, &info);
+    if (grTexMipMapMode)
+        grTexMipMapMode(0, tex->levels > 1 ? (tex_mode ? MIP_NEAREST_DITHER : MIP_NEAREST) : MIP_DISABLE, 0);
+    if (!tex->masked && tex_mode)
+        grTexFilterMode(0, FILTER_BILINEAR, tex_mode == 2 ? FILTER_BILINEAR : FILTER_POINT);
+    else
+        grTexFilterMode(0, FILTER_POINT, FILTER_POINT);
     const int clamp = tex->repeat ? CLAMP_WRAP : CLAMP_CLAMP;
     grTexClampMode(0, clamp, clamp);
     if (blend)
@@ -524,7 +676,7 @@ static void draw_box(const uint8_t *pic, int w, int h, int left, int right, int 
                 tw = th / 8;
             for (int j = 0; j < ch; j++)
                 memcpy(tile + j * tw, pic + (size_t)(y + j) * (size_t)w + x, (size_t)cw);
-            download(picture_at, tw, th, tile);
+            download(picture_at, tw, th, tile, 1);
             const int big = tw > th ? tw : th;
             tex_info info = { log2_of(big), log2_of(big), log2_of(tw) - log2_of(th), FORMAT_P8, NULL };
             grTexSource(0, picture_at, BOTH_LODS, &info);
@@ -604,6 +756,11 @@ void voodoo_present(const uint8_t *framebuffer, int w, int h, const gfx_color pa
     const uint32_t opaque = colors[key];
     colors[key] = KEY_RGB;
 
+    grTexFilterMode(0, FILTER_POINT, FILTER_POINT);
+    if (grTexMipMapMode)
+        grTexMipMapMode(0, MIP_DISABLE, 0);
+    if (grDitherMode)
+        grDitherMode(DITHER_OFF);
     grDepthBufferFunction(CMP_ALWAYS);
     grDepthMask(0);
     grAlphaBlendFunction(BLEND_ONE, BLEND_ZERO, BLEND_ONE, BLEND_ZERO);
