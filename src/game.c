@@ -672,6 +672,8 @@ static void load_settings(void)
                 settings.auto_switch = v != 0;
             else if (sscanf(line, "blood = %d", &v) == 1)
                 settings.blood = v != 0;
+            else if (sscanf(line, "net_com = %d", &v) == 1 && v >= 0 && v <= 4)
+                settings.net_com = v;
             else if (sscanf(line, "net_color = %d", &v) == 1 && v >= 0 && v < NUM_PLAYER_COLORS)
                 settings.net_color = v;
             else if (strncmp(line, "net_name = ", 11) == 0 && line[11] > ' ')
@@ -864,7 +866,7 @@ void game_apply_settings(void)
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);
         fprintf(f, "rumble = %d\n", settings.rumble);
-        fprintf(f, "net_color = %d\nnet_name = %s\nnet_host = %s\n", settings.net_color, settings.net_name, settings.net_host);
+        fprintf(f, "net_com = %d\nnet_color = %d\nnet_name = %s\nnet_host = %s\n", settings.net_com, settings.net_color, settings.net_name, settings.net_host);
         fprintf(f, "pad_look = %d\npad_invert = %d\npad_swap = %d\npad_deadzone = %d\n",
                 settings.pad_look, settings.pad_invert, settings.pad_swap, settings.pad_deadzone);
         input_save(f);
@@ -941,6 +943,8 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     info.frag_limit = frag_limit;
     info.friendly_fire = friendly_fire || deathmatch;
     info.max_players = max_players > 1 && max_players <= MAXPLAYERS ? max_players : deathmatch ? 8 : 4;
+    if (info.max_players > net_tr->max_peers + 1)
+        info.max_players = net_tr->max_peers + 1; /* (a cable: two) */
     info.update_tics = 2;
     info.skill = skill;
     sv_start(net_tr, &info);

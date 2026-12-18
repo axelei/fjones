@@ -162,6 +162,8 @@ int main(int argc, char *argv[])
             plat_request_gpu(3);
             i++;
         }
+        else if (strcmp(argv[i], "-com") == 0 && next) /* DOS: play over a cable on COM1..4 (0: IPX) */
+            settings.net_com = atoi(next) >= 0 && atoi(next) <= 4 ? atoi(next) : 0;
         else if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)
             lang = next;
         else if (strcmp(argv[i], "-checkmaps") == 0)

@@ -63,6 +63,7 @@
     X(TXT_NET_FAILED, "menu.net_failed", "") \
     X(TXT_OPT_NET_FIND, "options.net_find", "") \
     X(TXT_NET_SEARCHING, "menu.net_searching", "") \
+    X(TXT_OPT_NET_LINK, "options.net_link", "") \
     X(TXT_MATCH_WINNER,       "match.winner",             "s")    \
     X(TXT_PICKUP_SHOTGUN,     "pickup.shotgun",           "")    \
     X(TXT_PICKUP_REDCARD,     "pickup.redcard",           "")    \

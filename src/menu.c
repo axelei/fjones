@@ -3,6 +3,9 @@
 #include "menu.h"
 #include "net_proto.h"
 #include "net_browse.h"
+#ifdef FJ_PLATFORM_DOS
+#include "net_serial.h"
+#endif
 #include "padicons.h"
 #include "music.h"
 #include "sound.h"
@@ -52,7 +55,7 @@ typedef enum {
     OPT_MARKS, OPT_RUMBLE, OPT_PAD_SETUP, OPT_PAD_LOOK, OPT_PAD_INVERT, OPT_PAD_STICKS,
     OPT_PAD_DEADZONE, OPT_FLOORS, OPT_RENDERER, OPT_GPU_API, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS,
     OPT_MOTION, OPT_3D,
-    OPT_NET_NAME, OPT_NET_COLOR, OPT_NET_FIND, OPT_NET_ADDRESS, OPT_NET_JOIN, OPT_NET_HOST, OPT_NET_MODE, OPT_NET_PLAYERS, OPT_NET_SKILL,
+    OPT_NET_NAME, OPT_NET_COLOR, OPT_NET_LINK, OPT_NET_FIND, OPT_NET_ADDRESS, OPT_NET_JOIN, OPT_NET_HOST, OPT_NET_MODE, OPT_NET_PLAYERS, OPT_NET_SKILL,
     OPT_NET_RESPAWN, OPT_NET_DELAY, OPT_NET_TIME, OPT_NET_FRAGS, OPT_NET_MAP, OPT_NET_FF, OPT_NET_START,
     NUM_OPTIONS
 } option_id;
@@ -829,6 +832,9 @@ static void multi_page(void)
     numoptions = 0;
     options[numoptions++] = OPT_NET_NAME;
     options[numoptions++] = OPT_NET_COLOR;
+#ifdef FJ_PLATFORM_DOS
+    options[numoptions++] = OPT_NET_LINK;
+#endif
     options[numoptions++] = OPT_NET_HOST;
     options[numoptions++] = OPT_NET_FIND;
     options[numoptions++] = OPT_NET_ADDRESS;
@@ -936,11 +942,23 @@ static void change_net_option(int dir)
         settings.net_color = (settings.net_color + NUM_PLAYER_COLORS + dir) % NUM_PLAYER_COLORS;
         game_apply_settings();
         break;
+    case OPT_NET_LINK:
+#ifdef FJ_PLATFORM_DOS
+    {
+        int c = settings.net_com;
+        do /* IPX, then the COM ports that are there */
+            c = (c + 5 + dir) % 5;
+        while (c && !net_serial_present(c));
+        settings.net_com = c;
+        game_apply_settings();
+    }
+#endif
+        break;
     case OPT_NET_HOST:
         host_page();
         break;
     case OPT_NET_JOIN:
-        if (settings.net_host[0] && game_net_join(settings.net_host))
+        if ((settings.net_host[0] || settings.net_com) && game_net_join(settings.net_host))
             return;
         net_error_until = tics + 3 * GAME_TICK_HZ;
         changed = false;
@@ -955,6 +973,8 @@ static void change_net_option(int dir)
         break;
     case OPT_NET_PLAYERS: {
         int max = host.deathmatch ? MAXPLAYERS : (MAXPLAYERS < 4 ? MAXPLAYERS : 4);
+        if (settings.net_com)
+            max = 2; /* a cable has two ends */
         host.players = 2 + (host.players - 2 + (max - 1) + dir) % (max - 1);
         break;
     }
@@ -1775,6 +1795,11 @@ static const char *option_value(option_id id)
     case OPT_NET_COLOR:
         snprintf(buf, sizeof buf, "%d", settings.net_color + 1);
         return buf;
+    case OPT_NET_LINK:
+        if (!settings.net_com)
+            return "IPX";
+        snprintf(buf, sizeof buf, "COM%d", settings.net_com);
+        return buf;
     case OPT_NET_ADDRESS:
         return settings.net_host[0] ? settings.net_host : "-";
     case OPT_NET_JOIN:
@@ -1835,7 +1860,7 @@ static void draw_options(void)
         TXT_OPT_PAD_SETUP, TXT_OPT_PAD_LOOK, TXT_OPT_PAD_INVERT, TXT_OPT_PAD_STICKS,
         TXT_OPT_PAD_DEADZONE, TXT_OPT_FLOORS, TXT_OPT_RENDERER, TXT_OPT_GPU_API, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS,
         TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION, TXT_OPT_3D,
-        TXT_OPT_NET_NAME, TXT_OPT_NET_COLOR, TXT_OPT_NET_FIND, TXT_OPT_NET_ADDRESS, TXT_OPT_NET_JOIN, TXT_OPT_NET_HOST, TXT_OPT_NET_MODE,
+        TXT_OPT_NET_NAME, TXT_OPT_NET_COLOR, TXT_OPT_NET_LINK, TXT_OPT_NET_FIND, TXT_OPT_NET_ADDRESS, TXT_OPT_NET_JOIN, TXT_OPT_NET_HOST, TXT_OPT_NET_MODE,
         TXT_OPT_NET_PLAYERS, TXT_MENU_SKILL, TXT_OPT_NET_RESPAWN, TXT_OPT_NET_DELAY, TXT_OPT_NET_TIME,
         TXT_OPT_NET_FRAGS, TXT_OPT_NET_MAP, TXT_OPT_NET_FF, TXT_OPT_NET_START
     };

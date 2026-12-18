@@ -23,12 +23,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_game as tg  # noqa: E402
 
 
-def write_conf(run, lines):
+def write_conf(run, lines, extra=""):
     """The 486 profile plus IPX, and the batch file that runs: returns (conf, bat)."""
     base = open(tg.DOSBOX_CONF).read().replace("memsize        = 8", "memsize        = 16")  # (a network game needs 16 MB)
     path = os.path.join(run, "ipx.conf")
     with open(path, "w") as f:
-        f.write(base + "\n[ipx]\nipx = true\n")
+        f.write(base + "\n[ipx]\nipx = true\n" + extra)
     bat = os.path.join(run, "RUN.BAT")
     with open(bat, "w", newline="") as f:
         f.write("\r\n".join(lines) + "\r\n")
@@ -47,6 +47,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tics", type=int, default=350)
     ap.add_argument("--level", type=int, default=1)
+    ap.add_argument("--serial", action="store_true", help="a null-modem cable on COM1 (DOSBox-X's nullmodem, TCP 25000) instead of IPX")
     ap.add_argument("--timeout", type=int, default=10, help="minutes")
     args = ap.parse_args()
     if not os.path.exists(tg.DOSBOX):
@@ -60,10 +61,17 @@ def main():
             print(err)
             return 2
     envs = ["SET FJ_TEST=1", "SET FJ_IPX_DEBUG=1"]
-    host_conf = write_conf(host_run, ["@ECHO OFF", "IPXNET STARTSERVER > IPXHOST.TXT", "IPXNET STATUS >> IPXHOST.TXT"] + envs +
-                           ["FJONES -testhost 27960 1 %d %d -res 0 -detail 2" % (args.tics, args.level), "EXIT"])
-    guest_conf = write_conf(guest_run, ["@ECHO OFF", "IPXNET CONNECT 127.0.0.1 > IPXGUEST.TXT", "IPXNET STATUS >> IPXGUEST.TXT"] + envs +
-                            ["FJONES -testguest AUTO %d -res 0 -detail 2" % args.tics, "EXIT"])
+    com = " -com 1" if args.serial else ""
+    serial_host = "\n[serial]\nserial1 = nullmodem port:25000\n"
+    serial_guest = "\n[serial]\nserial1 = nullmodem server:127.0.0.1 port:25000\n"
+    ipx_h = [] if args.serial else ["IPXNET STARTSERVER > IPXHOST.TXT", "IPXNET STATUS >> IPXHOST.TXT"]
+    ipx_g = [] if args.serial else ["IPXNET CONNECT 127.0.0.1 > IPXGUEST.TXT", "IPXNET STATUS >> IPXGUEST.TXT"]
+    host_conf = write_conf(host_run, ["@ECHO OFF"] + ipx_h + envs +
+                           ["FJONES -testhost 27960 1 %d %d -res 0 -detail 2%s" % (args.tics, args.level, com), "EXIT"],
+                           serial_host if args.serial else "")
+    guest_conf = write_conf(guest_run, ["@ECHO OFF"] + ipx_g + envs +
+                            ["FJONES -testguest AUTO %d -res 0 -detail 2%s" % (args.tics, com), "EXIT"],
+                            serial_guest if args.serial else "")
     print("host run folder: ", host_run)
     print("guest run folder:", guest_run)
     hp = start(host_run, host_conf)
