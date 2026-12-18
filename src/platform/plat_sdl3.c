@@ -1005,6 +1005,12 @@ bool plat_init(const char *title)
 {
     /* Fingers are the on-screen pad's, not a mouse. */
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+#ifdef _WIN32
+    /* DirectInput asks every HID device for its name; one that never answers (seen with a headset's
+       runtime and stale USB entries) hangs the window at startup. Pads still work through XInput and
+       raw input. */
+    SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
+#endif
 #ifdef __ANDROID__
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     touch_seen = true; /* no keyboard to expect */
