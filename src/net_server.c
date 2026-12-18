@@ -84,6 +84,8 @@ bool sv_start(net_transport_t *tr, const sv_info_t *info)
     sv = calloc(1, sizeof *sv);
     if (!sv)
         return false;
+    p_rules.net = true;
+    p_rules.deathmatch = info->mode == GAME_DEATHMATCH;
     sv->clients = calloc(MAXPLAYERS, sizeof *sv->clients);
     sv->idused = calloc(65536 / 8, 1);
     if (!sv->clients || !sv->idused) {
@@ -116,6 +118,8 @@ static void free_client(client_t *c)
 
 void sv_stop(void)
 {
+    p_rules.net = false;
+    p_rules.deathmatch = false;
     if (!sv)
         return;
     for (int i = 0; i < MAXPLAYERS; i++)

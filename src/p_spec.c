@@ -291,6 +291,7 @@ bool p_cross_teleporter(mobj_t *mo, fixed_t oldx, fixed_t oldy)
             return false; /* it waits its turn */
         if (ld->special == SPECIAL_MTELE_ONCE)
             ld->switchtics = -1;
+        p_telefrag(mo, x, y);
         arrive(mo, x, y, angle, turn, silent);
         return true;
     }

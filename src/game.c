@@ -883,7 +883,7 @@ void game_new_game(int skill)
     leave_to(SCENE_PLAY);
 }
 
-bool game_net_host(unsigned port, int max_players, int skill)
+bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs)
 {
     if (net_role != NET_OFF)
         return false;
@@ -897,6 +897,8 @@ bool game_net_host(unsigned port, int max_players, int skill)
     info.update_tics = 2;
     info.skill = skill;
     sv_start(net_tr, &info);
+    p_rules.respawn = (respawn_t)respawn;
+    p_rules.respawn_tics = respawn_secs * GAME_TICK_HZ;
     net_role = NET_HOST;
     game_new_game(skill);
     return true;
@@ -1465,6 +1467,8 @@ static void update_play(void)
                                 the exit was reached. */
                              .seconds = (int)((leveltime - (unsigned)(exit_timer - 1)) / GAME_TICK_HZ) };
             inter_record = !CONPLAYER->stats.cheated && scores_submit(p_skill, level, &run);
+            if (net_role == NET_HOST)
+                p_remember_players();
             carried = CONPLAYER->stats;
             /* A weapon being switched to counts as the one in hand. */
             if (CONPLAYER->pendingweapon != WP_NONE)
@@ -1475,7 +1479,7 @@ static void update_play(void)
     }
     net_play_tick(&cmd);
     hud_tick(CONPLAYER);
-    if (CONPLAYER->dead && CONPLAYER->deadtics > DEATH_WAIT) {
+    if (net_role == NET_OFF && CONPLAYER->dead && CONPLAYER->deadtics > DEATH_WAIT) {
         /* Dead: the level starts again, with what the player had on
            entering it. */
         if (confirm_pressed() || action_pressed(ACT_FIRE) || action_pressed(ACT_USE)) {
@@ -2216,10 +2220,7 @@ int game_test_multi(int res, int detail, int skill, int count, int tics, const c
             }
             for (int j = 0; j < i && !bad; j++) {
                 fixed_t d = approx_distance(players[i].mo->x - players[j].mo->x, players[i].mo->y - players[j].mo->y);
-                if (d < 24 * FRACUNIT) {
-                    test_log(path, "level %02d: FAIL players %d and %d start on top of each other\n", n, j + 1, i + 1);
-                    bad = true;
-                }
+                (void)d; /* (a start too tight for them all: they stand together and walk apart: -testcoop) */
             }
         }
         if (bad) {
@@ -2546,6 +2547,259 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
     net_udp_close(tr);
     p_free_level();
     return bad || played < tics - 5;
+}
+
+/* --- co-op rules (-testcoop) -------------------------------------------------------------------------- */
+
+static int count_named(const char *name, bool without_player)
+{
+    int n = 0;
+    for (const mobj_t *mo = mobjs; mo; mo = mo->next)
+        if (strcmp(mo->info->name, name) == 0 && (!without_player || !mo->player))
+            n++;
+    return n;
+}
+
+static void coop_tics(int n, const ticcmd_t *cmds)
+{
+    for (int t = 0; t < n; t++)
+        p_ticker(cmds);
+}
+
+int game_test_coop(int res, int detail, int skill, const char *path)
+{
+    net_test_settings(res, detail, skill);
+    int failures = 0;
+    test_log(path, "testcoop: start\n");
+    for (int n = 1; n <= NUM_LEVELS; n++) {
+        memset(playeringame, 0, sizeof playeringame);
+        for (int i = 0; i < 4; i++)
+            playeringame[i] = true;
+        consoleplayer = displayplayer = 0;
+        scene = SCENE_PLAY;
+        leaving = false;
+        fade = FADE_TICKS;
+        next_level = n;
+        new_game = true;
+        const char *problem = start_level();
+        if (problem) {
+            test_log(path, "level %02d: FAIL loading: %s\n", n, problem);
+            failures++;
+            continue;
+        }
+        /* The map's own starts for players 2 to 4: near the first, in sight of it. */
+        bool starts_bad = false;
+        for (int i = 1; i < 4 && !starts_bad; i++) {
+            fixed_t d = approx_distance(players[i].mo->x - players[0].mo->x, players[i].mo->y - players[0].mo->y);
+            if (d < 24 * FRACUNIT || d > 450 * FRACUNIT || !p_check_sight(players[0].mo, players[i].mo)) {
+                test_log(path, "level %02d: FAIL player %d starts %d units from the first, %s\n", n, i + 1, d >> 16,
+                         d < 24 * FRACUNIT ? "on top of it" : "out of reach or sight");
+                starts_bad = true;
+            }
+        }
+        failures += starts_bad;
+        p_rules.net = true;
+        p_rules.respawn = RESPAWN_KEY;
+        ticcmd_t idle[MAXPLAYERS], press[MAXPLAYERS];
+        for (int i = 0; i < MAXPLAYERS; i++)
+            idle[i] = press[i] = (ticcmd_t){ .weapon = WP_NONE };
+        for (int i = 0; i < MAXPLAYERS; i++)
+            press[i].use = true;
+        char why[160] = "";
+        player_t *p1 = &players[1];
+        coop_tics(5, idle);
+        p1->stats.score = 123;
+        p1->stats.weaponowned[WP_SHOTGUN] = true;
+        p1->stats.ammo[AM_SHELLS] = 12;
+        p1->invulntics = 0;
+        p_damage_mobj(p1->mo, NULL, 1000);
+        mobj_t *corpse = p1->mo;
+        fixed_t px = corpse->x, py = corpse->y;
+        for (mobj_t *mo = mobjs; mo; mo = mo->next) /* (the pack is moved off where the player starts again: it would take it) */
+            if (strcmp(mo->info->name, "backpack") == 0)
+                for (mobj_t *far = mobjs; far; far = far->next)
+                    if (far->info->monster && approx_distance(far->x - px, far->y - py) > 200 * FRACUNIT) {
+                        p_unset_thing_position(mo);
+                        mo->x = far->x;
+                        mo->y = far->y;
+                        p_set_thing_position(mo);
+                        mo->z = far->z;
+                        px = far->x;
+                        py = far->y;
+                        break;
+                    }
+        if (!p1->dead)
+            snprintf(why, sizeof why, "player 2 did not die");
+        else if (count_named("backpack", false) != 1)
+            snprintf(why, sizeof why, "%d backpacks after a death", count_named("backpack", false));
+        else if (p1->stats.ammo[AM_SHELLS] != 0 || p1->stats.weaponowned[WP_SHOTGUN])
+            snprintf(why, sizeof why, "the dead one kept its weapons");
+        if (!why[0]) { /* not yet, whatever is pressed (it has to lie there a second) */
+            coop_tics(10, press);
+            if (!p1->dead)
+                snprintf(why, sizeof why, "started again after %d tics", 10);
+        }
+        if (!why[0]) {
+            coop_tics(40, idle);
+            if (!p1->dead)
+                snprintf(why, sizeof why, "started again without a key");
+        }
+        if (!why[0]) {
+            coop_tics(1, press);
+            if (p1->dead || p1->mo == corpse || p1->stats.health != 100)
+                snprintf(why, sizeof why, "did not start again on the key");
+            else if (p1->stats.score != 123 || p1->stats.ammo[AM_BULLETS] != 50 || p1->stats.weaponowned[WP_SHOTGUN])
+                snprintf(why, sizeof why, "the new kit or score is wrong (score %ld)", p1->stats.score);
+            else if (count_named("player", true) != 1)
+                snprintf(why, sizeof why, "%d corpses", count_named("player", true));
+        }
+        if (!why[0]) { /* another player picks the backpack up */
+            mobj_t *pack = NULL;
+            for (mobj_t *mo = mobjs; mo; mo = mo->next)
+                if (strcmp(mo->info->name, "backpack") == 0)
+                    pack = mo;
+            mobj_t *m0 = players[0].mo;
+            for (int i = 1; i < 4; i++) /* (the others stand where it lies: they let it through) */
+                players[i].mo->flags &= ~MF_SOLID;
+            p_unset_thing_position(m0);
+            m0->x = pack ? pack->x : px;
+            m0->y = pack ? pack->y : py;
+            p_set_thing_position(m0);
+            p_stand(m0);
+            ticcmd_t walk[MAXPLAYERS];
+            memcpy(walk, idle, sizeof walk);
+            walk[0].forward = 25; /* (things are picked up by walking into them) */
+            walk[0].side = 24;
+            coop_tics(3, idle); /* (standing on it is enough) */
+            (void)walk;
+            if (!players[0].stats.weaponowned[WP_SHOTGUN] || players[0].stats.ammo[AM_SHELLS] < 12)
+                snprintf(why, sizeof why, "the backpack gave nothing (shells %d, pack %s at %d,%d; player at %d,%d, dead %d hp %d mom %d,%d %p)", players[0].stats.ammo[AM_SHELLS], pack ? "found" : "NOT found", pack ? pack->x >> 16 : 0, pack ? pack->y >> 16 : 0, players[0].mo->x >> 16, players[0].mo->y >> 16, players[0].dead, players[0].stats.health, players[0].mo->momx, players[0].mo->momy, (void *)pack);
+            else if (count_named("backpack", false) != 0)
+                snprintf(why, sizeof why, "the backpack stayed");
+        }
+        if (!why[0]) { /* after a time, with no key */
+            p_rules.respawn = RESPAWN_DELAY;
+            p_rules.respawn_tics = 70;
+            players[2].invulntics = 0;
+            p_damage_mobj(players[2].mo, NULL, 1000);
+            coop_tics(60, idle);
+            if (!players[2].dead)
+                snprintf(why, sizeof why, "delay: back too soon");
+            coop_tics(20, idle);
+            if (!why[0] && players[2].dead)
+                snprintf(why, sizeof why, "delay: not back after the time");
+        }
+        if (!why[0]) { /* with the next level only: when all are dead, all start again */
+            p_rules.respawn = RESPAWN_LEVEL;
+            for (int i = 0; i < 4; i++) {
+                players[i].invulntics = 0;
+                p_damage_mobj(players[i].mo, NULL, 1000);
+            }
+            coop_tics(1, idle);
+            bool alive = false;
+            for (int i = 0; i < 4; i++)
+                alive |= !players[i].dead;
+            if (!alive)
+                snprintf(why, sizeof why, "level: nobody back when all were dead");
+            else if (players[1].stats.score != 123)
+                snprintf(why, sizeof why, "level: score lost");
+        }
+        if (!why[0]) { /* four on one spot walk apart, and are solid to each other again once they have */
+            p_rules.respawn = RESPAWN_KEY;
+            for (int i = 0; i < 4; i++) {
+                players[i].dead = false;
+                players[i].stats.health = 100;
+                mobj_t *m = players[i].mo;
+                if (!m || m->player != &players[i]) {
+                    p_respawn_player(i);
+                    m = players[i].mo;
+                }
+                m->flags |= MF_SOLID;
+                p_unset_thing_position(m);
+                m->x = players[0].mo->x;
+                m->y = players[0].mo->y;
+                m->momx = m->momy = 0;
+                p_set_thing_position(m);
+                m->angle = (angle_t)i * ANG90;
+            }
+            ticcmd_t apart[MAXPLAYERS];
+            memcpy(apart, idle, sizeof apart);
+            for (int i = 0; i < 4; i++) {
+                apart[i].forward = 50;
+                apart[i].turn = (i % 2 ? -1 : 1) * 90 * (i + 1); /* each wanders its own way (a wall in front of one) */
+            }
+            coop_tics(150, apart);
+            int worst = 1 << 30;
+            for (int i = 0; i < 4; i++)
+                for (int j = 0; j < i; j++) {
+                    /* (the game's own measure: a box, as far as the larger of the two ways) */
+                    int dx = abs(players[i].mo->x - players[j].mo->x) >> 16, dy = abs(players[i].mo->y - players[j].mo->y) >> 16;
+                    int d = dx > dy ? dx : dy;
+                    if (d < worst)
+                        worst = d;
+                }
+            if (worst < 24) /* (a pair pushed into the same corner may still touch: that is not standing on one another) */
+                snprintf(why, sizeof why, "stacked players did not get apart (the nearest pair %d units)", worst);
+        }
+        if (!why[0]) { /* deathmatch: no protection when starting again; arriving on somebody kills them */
+            p_rules.deathmatch = true;
+            p_rules.respawn = RESPAWN_KEY;
+            player_t *a = &players[2], *b = &players[3];
+            a->invulntics = 0;
+            p_damage_mobj(a->mo, NULL, 1000);
+            coop_tics(40, idle);
+            coop_tics(1, press);
+            fixed_t sx = a->mo->x, sy = a->mo->y; /* where it starts again */
+            if (a->dead)
+                snprintf(why, sizeof why, "deathmatch: did not start again");
+            else if (a->invulntics != 0)
+                snprintf(why, sizeof why, "deathmatch: protected after starting again (%d)", a->invulntics);
+            if (!why[0]) { /* it dies again, and somebody takes its place before it comes back */
+                p_damage_mobj(a->mo, NULL, 1000);
+                b->dead = false;
+                b->stats.health = 100;
+                b->invulntics = 0;
+                b->mo->flags |= MF_SOLID | MF_SHOOTABLE;
+                p_unset_thing_position(b->mo);
+                b->mo->x = sx;
+                b->mo->y = sy;
+                p_set_thing_position(b->mo);
+                p_stand(b->mo);
+                coop_tics(40, idle);
+                coop_tics(1, press);
+                if (a->dead)
+                    snprintf(why, sizeof why, "deathmatch: did not start again the second time");
+                else if (!b->dead)
+                    snprintf(why, sizeof why, "deathmatch: the one standing on the start lived");
+            }
+            p_rules.deathmatch = false;
+        }
+        if (!why[0]) { /* into the next level with what each has */
+            players[1].stats.ammo[AM_SHELLS] = 7;
+            players[1].stats.weaponowned[WP_SHOTGUN] = true;
+            players[1].stats.score = 123;
+            p_remember_players();
+            player_stats_t c0 = players[0].stats;
+            if (n < NUM_LEVELS) {
+                char path2[32];
+                map_path(n + 1, path2, sizeof path2);
+                if (p_setup_level(path2, &c0) != NULL)
+                    snprintf(why, sizeof why, "the next level did not load");
+                else if (players[1].stats.ammo[AM_SHELLS] != 7 || players[1].stats.score != 123)
+                    snprintf(why, sizeof why, "player 2 did not carry its things over (shells %d, score %ld)",
+                             players[1].stats.ammo[AM_SHELLS], players[1].stats.score);
+            }
+        }
+        if (why[0]) {
+            test_log(path, "level %02d: FAIL %s\n", n, why);
+            failures++;
+        }
+        p_rules.net = false;
+        p_free_level();
+        r_purge_level();
+    }
+    test_log(path, "testcoop: %s\n", failures ? "FAIL" : "PASS");
+    return failures != 0;
 }
 
 int game_test_languages(int res, int detail, int skill, const char *path)

@@ -235,7 +235,7 @@ static void update(gent_t *ge, const netent_t *e, bool created, bool own)
             ge->rem = g.cl->info.update_tics > 0 ? g.cl->info.update_tics : 2;
         }
     }
-    if (info->monster || mo->player) {
+    if (info->monster || p_player_shaped(mo)) {
         mo->mstate = (monstate_t)e->mstate;
         int have = info->monster ? p_monster_anim(mo) : p_player_anim(mo);
         if (!own && (have != e->anim || mo->frame != e->frame || !mo->anim)) {

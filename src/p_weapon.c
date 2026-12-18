@@ -7,6 +7,7 @@
 #include "frankie.h"
 #include "menu.h"
 #include "play.h"
+#include <string.h>
 #include "sound.h"
 
 #include <stdio.h>
@@ -245,6 +246,98 @@ weapontype_t p_cycle_weapon(const player_t *pl, int dir)
             return (weapontype_t)w;
     }
     return WP_NONE;
+}
+
+#define MAX_BACKPACKS 32
+static struct {
+    mobj_t *mo;
+    int ammo[NUMAMMO];
+    bool weapons[NUMWEAPONS];
+} packs[MAX_BACKPACKS];
+static int next_pack;
+
+void p_clear_backpacks(void)
+{
+    memset(packs, 0, sizeof packs);
+    next_pack = 0;
+}
+
+void p_drop_backpack(player_t *pl)
+{
+    const mobjinfo_t *info = p_find_mobjinfo("backpack");
+    if (!info || !pl->mo)
+        return;
+    mobj_t *mo = p_spawn_mobj(pl->mo->x, pl->mo->y, info);
+    if (!mo)
+        return;
+    mo->z = pl->mo->floorz;
+    int k = next_pack;
+    next_pack = (next_pack + 1) % MAX_BACKPACKS;
+    if (packs[k].mo) /* the oldest one goes (what it had is lost) */
+        p_remove_mobj(packs[k].mo);
+    packs[k].mo = mo;
+    memcpy(packs[k].ammo, pl->stats.ammo, sizeof packs[k].ammo);
+    memcpy(packs[k].weapons, pl->stats.weaponowned, sizeof packs[k].weapons);
+    mo->health = k;
+    memset(pl->stats.ammo, 0, sizeof pl->stats.ammo);
+    for (int w = 0; w < NUMWEAPONS; w++)
+        if (w != WP_MELEE)
+            pl->stats.weaponowned[w] = false;
+}
+
+/* Picked up: its contents, the sound, the message, and it is gone. */
+void p_pick_up_backpack(player_t *pl, mobj_t *pack)
+{
+    if (pl->dead || !p_take_backpack(pl, pack))
+        return;
+    sound_start(NULL, SFX_WEAPON_PICKUP);
+    pl->message = T(TXT_PICKUP_BACKPACK);
+    pl->message_tics = 2 * 35;
+    p_remove_mobj(pack);
+}
+
+/* One lying under a player who stands still is picked up too (walking into one does it as well). */
+void p_check_backpacks(void)
+{
+    for (int k = 0; k < MAX_BACKPACKS; k++) {
+        mobj_t *pack = packs[k].mo;
+        if (!pack)
+            continue;
+        for (int i = 0; i < MAXPLAYERS; i++) {
+            player_t *pl = &players[i];
+            if (!playeringame[i] || !pl->mo || pl->dead)
+                continue;
+            fixed_t reach = pl->mo->radius + pack->radius;
+            if (abs(pl->mo->x - pack->x) < reach && abs(pl->mo->y - pack->y) < reach &&
+                pack->z < pl->mo->z + pl->mo->height && pl->mo->z < pack->z + pack->height) {
+                p_pick_up_backpack(pl, pack);
+                break;
+            }
+        }
+    }
+}
+
+bool p_take_backpack(player_t *pl, mobj_t *pack)
+{
+    int k = pack->health;
+    if (k < 0 || k >= MAX_BACKPACKS || packs[k].mo != pack)
+        return true; /* (its contents were lost: it just goes) */
+    player_stats_t *s = &pl->stats;
+    bool got_weapon = false;
+    for (int w = 0; w < NUMWEAPONS; w++)
+        if (packs[k].weapons[w] && !s->weaponowned[w]) {
+            s->weaponowned[w] = true;
+            got_weapon = true;
+        }
+    for (int a = 0; a < NUMAMMO; a++) {
+        s->ammo[a] += packs[k].ammo[a];
+        if (s->ammo[a] > maxammo[a])
+            s->ammo[a] = maxammo[a];
+    }
+    packs[k].mo = NULL;
+    if (got_weapon)
+        pl->bonustics = BONUSTICS;
+    return true;
 }
 
 bool p_give_pickup(player_t *pl, const mobjinfo_t *info)

@@ -79,6 +79,11 @@ static bool check_thing(mobj_t *thing)
     fixed_t blockdist = thing->radius + tmthing->radius;
     if (abs(thing->x - tmx) >= blockdist || abs(thing->y - tmy) >= blockdist)
         return true;
+    /* Players who stand on one another (a start too small for them all) pass through each other until they
+       are apart: a move is only stopped by those it would run into, not those it is already in. */
+    if (tmthing->player && thing->player && abs(thing->x - tmthing->x) < blockdist &&
+        abs(thing->y - tmthing->y) < blockdist)
+        return true;
     if (thing->flags & MF_SPECIAL) {
         if (tmthing->player && numspecials < MAX_SPECIAL)
             tmspecials[numspecials++] = thing;
@@ -109,6 +114,10 @@ static void touch_special(mobj_t *toucher, mobj_t *special)
         return; /* a guest running ahead: the host decides what is picked up */
     const mobjinfo_t *info = special->info;
     player_t *pl = toucher->player;
+    if (info->pickup == PICKUP_BACKPACK) {
+        p_pick_up_backpack(pl, special);
+        return;
+    }
     if (!p_give_pickup(pl, info))
         return; /* not needed now: leave it for later */
     pl->stats.score += info->score;

@@ -89,7 +89,7 @@ void net_ent_from_mobj(netent_t *e, const mobj_t *mo)
     e->translation = (uint8_t)mo->translation;
     if (mo->player)
         e->player = (int8_t)(mo->player - players);
-    if (mo->info->monster || mo->player) {
+    if (mo->info->monster || p_player_shaped(mo)) {
         e->mstate = (uint8_t)mo->mstate;
         e->anim = (uint8_t)(mo->info->monster ? p_monster_anim(mo) : p_player_anim(mo));
         e->frame = (uint8_t)mo->frame;

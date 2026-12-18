@@ -48,7 +48,8 @@ typedef enum {
     PICKUP_BERSERK, /* a timed power-up: see BERSERK_TICS */
     PICKUP_LIFEFORCE, /* health to 200 (above the usual 100 cap) */
     PICKUP_BOOTS, /* asbestos boots: a timed power-up, see BOOTS_TICS */
-    PICKUP_ARMOR  /* body armour, `amount` points of it: see ARMOR_LIGHT */
+    PICKUP_ARMOR, /* body armour, `amount` points of it: see ARMOR_LIGHT */
+    PICKUP_BACKPACK /* what a dead player dropped (a network game): see p_drop_backpack */
 } pickup_t;
 
 /* A monster animation: sprites/<prefix><frame>_<rotation>.spr, frames from
@@ -430,6 +431,10 @@ void p_enable_player_looks(void);
 void p_disable_player_looks(void);
 bool p_player_looks(void);
 void p_player_look(player_t *pl);
+/* A player, or what one left (the corpse of a player who started again): drawn with the cop's frames. */
+bool p_player_shaped(const mobj_t *mo);
+/* A player, or what one left (the corpse of a player who started again): drawn with the cop's frames. */
+bool p_player_shaped(const mobj_t *mo);
 int p_player_anim(const mobj_t *mo);
 bool p_set_player_anim(mobj_t *mo, int which, int frame, int tics);
 void p_set_display_player(int n);
@@ -557,5 +562,29 @@ int p_weapon_sprite(const player_t *pl);
 int p_flash_sprite(const player_t *pl);
 /* Gives a pickup's contents; false if the player can't use it (yet). */
 bool p_give_pickup(player_t *pl, const mobjinfo_t *info);
+
+/* Playing together. `p_rules.net` is set while this program hosts (the sim then follows these rules; alone
+   it does not). */
+typedef enum { RESPAWN_KEY, RESPAWN_DELAY, RESPAWN_LEVEL } respawn_t;
+typedef struct {
+    bool net;
+    bool deathmatch;    /* no spawn protection; arriving (a spawn or a teleporter) on another player kills it */
+    respawn_t respawn;  /* a dead player starts again: on a key (fire or use), after respawn_tics, or with the next level */
+    int respawn_tics;
+} p_rules_t;
+extern p_rules_t p_rules;
+/* A dead player leaves a backpack with all the weapons and ammunition; a living one picks it up. */
+void p_drop_backpack(player_t *pl);
+bool p_take_backpack(player_t *pl, mobj_t *pack);
+void p_pick_up_backpack(player_t *pl, mobj_t *pack);
+void p_check_backpacks(void); /* those under a player who stands still */
+void p_clear_backpacks(void);
+/* A dead player starts again at the level's start with the new-game kit, keeping the score. */
+bool p_respawn_player(int i);
+/* What each player has, to carry into the next level (called as the level ends). */
+void p_remember_players(void);
+void p_run_corpses(void);
+/* In deathmatch, whoever arrives at (x, y) kills the players standing there. */
+void p_telefrag(mobj_t *mover, fixed_t x, fixed_t y);
 
 #endif

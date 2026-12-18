@@ -284,6 +284,8 @@ void p_predict_move(player_t *pl, const ticcmd_t *cmd)
     p_predicting = was;
 }
 
+#define DEAD_WAIT 35 /* dead this long before starting again */
+
 void p_ticker(const ticcmd_t *cmds)
 {
     static const ticcmd_t nothing = { .weapon = WP_NONE };
@@ -296,10 +298,21 @@ void p_ticker(const ticcmd_t *cmds)
         if (pl->dead) { /* no control; the view sinks to the floor */
             death_think(pl);
             p_tick_weapon(pl, &nothing);
+            if (p_rules.net && pl->deadtics > DEAD_WAIT &&
+                ((p_rules.respawn == RESPAWN_KEY && (cmds[i].use || cmds[i].attack)) ||
+                 (p_rules.respawn == RESPAWN_DELAY && pl->deadtics > p_rules.respawn_tics)))
+                p_respawn_player(i);
         } else {
             player_think(pl, &cmds[i]);
         }
     }
+    if (p_rules.net && p_rules.respawn == RESPAWN_LEVEL && !p_any_player_alive())
+        for (int i = 0; i < MAXPLAYERS; i++) /* all are dead: the level goes on for all, from the start */
+            if (playeringame[i])
+                p_respawn_player(i);
+    if (p_rules.net)
+        p_check_backpacks();
+    p_run_corpses();
     p_run_monsters();
     p_run_missiles();
     p_run_grenades();

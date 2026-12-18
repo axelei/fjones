@@ -245,6 +245,9 @@ static const mobjinfo_t mobjinfo[] = {
       .anim = zap_anim, .numanim = 4, .anim_tics = 3, .glow = 2, .alpha = 200 },
     { .name = "acidsplash", .sprite = "asplash1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = asplash_anim, .numanim = 4, .anim_tics = 4, .rise = -FRACUNIT / 4, .alpha = 190 },
+    /* What a dead player leaves in a network game (the sprite is a stand-in). */
+    { .name = "backpack", .sprite = "p_clip", .radius = 14, .height = 14, .flags = MF_SPECIAL,
+      .pickup = PICKUP_BACKPACK, .message = TXT_NONE, .translation = TR_GREY },
 };
 
 #define NUMINFO (int)(sizeof mobjinfo / sizeof mobjinfo[0])
@@ -746,9 +749,10 @@ static void place_near(mobj_t *mo, const start_t *st)
             first = players[k].mo;
     p_stand(mo);
     bool placed = false;
-    /* (the second time round, any free spot will do: a start in a tiny room) */
-    for (int pass = 0; pass < 2 && !placed; pass++)
-        for (int ring = 1; ring <= (pass ? 20 : 8) && !placed; ring++)
+    /* (no free spot in sight within two steps: a start too tight for them all: they stand on it together and walk
+       apart, which p_map.c lets them do) */
+    for (int pass = 0; pass < 1 && !placed; pass++)
+        for (int ring = 1; ring <= 2 && !placed; ring++)
             for (int k = 0; k < 16 && !placed; k++) {
                 angle_t a = (angle_t)k * (ANG45 / 2);
                 unsigned fine = a >> ANGLETOFINESHIFT;
@@ -765,7 +769,7 @@ static void place_near(mobj_t *mo, const start_t *st)
                 mo->floorz = tmfloorz;
                 mo->ceilingz = tmceilingz;
                 mo->z = tmfloorz;
-                placed = pass == 1 || !first || p_check_sight(first, mo);
+                placed = !first || p_check_sight(first, mo);
                 if (!placed) { /* through a wall: back to the start, for the next try */
                     p_unset_thing_position(mo);
                     mo->x = st->x;
@@ -775,6 +779,11 @@ static void place_near(mobj_t *mo, const start_t *st)
                 }
             }
 }
+
+p_rules_t p_rules = { .respawn_tics = 5 * 35 };
+static int corpses;
+static player_stats_t net_carry[MAXPLAYERS];
+static bool net_carry_set[MAXPLAYERS];
 
 bool p_guest_level;
 
@@ -791,6 +800,8 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
 
     p_free_level();
     r_purge_level();
+    p_clear_backpacks();
+    corpses = 0;
     rndseed = 0; /* the monsters' first waits are rolled as they are spawned: the same every time */
     const char *err = level_load(map);
     if (err)
@@ -960,14 +971,85 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         player_t *pl = &players[i];
         if (p_guest_level)
             players[i].mo = NULL; /* its thing comes in a frame */
-        pl->stats = i == 0 && carry ? *carry : p_new_game_stats();
+        pl->stats = i == 0 && carry ? *carry : p_rules.net && net_carry_set[i] ? net_carry[i] : p_new_game_stats();
+        net_carry_set[i] = false;
         memset(pl->cards, 0, sizeof pl->cards); /* keycards don't carry over */
-        pl->invulntics = INVULN_TICS;
+        pl->invulntics = p_rules.deathmatch ? 0 : INVULN_TICS;
         p_bring_up_weapon(pl);
         pl->viewheight = VIEWHEIGHT;
         pl->viewz = pl->mo ? pl->mo->z + VIEWHEIGHT : 0;
     }
     return NULL;
+}
+
+
+void p_remember_players(void)
+{
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        net_carry_set[i] = false;
+        if (!playeringame[i] || !players[i].mo)
+            continue;
+        player_stats_t s = players[i].stats;
+        if (players[i].pendingweapon != WP_NONE)
+            s.readyweapon = players[i].pendingweapon;
+        if (players[i].dead) { /* starts the next level as a new one, with the score */
+            long score = s.score;
+            s = p_new_game_stats();
+            s.score = score;
+        }
+        net_carry[i] = s;
+        net_carry_set[i] = true;
+    }
+}
+
+/* Dead corpses lie where they fell: they still move through their last frames. */
+void p_run_corpses(void)
+{
+    if (corpses <= 0)
+        return;
+    for (mobj_t *mo = mobjs; mo; mo = mo->next)
+        if (!mo->player && p_player_shaped(mo))
+            p_animate_remote(mo);
+}
+
+void p_telefrag(mobj_t *mover, fixed_t x, fixed_t y)
+{
+    if (!p_rules.deathmatch)
+        return;
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        mobj_t *t = players[i].mo;
+        if (!playeringame[i] || !t || t == mover || players[i].dead || !(t->flags & MF_SHOOTABLE))
+            continue;
+        fixed_t reach = t->radius + mover->radius;
+        if (abs(t->x - x) < reach && abs(t->y - y) < reach && mover->z < t->z + t->height && t->z < mover->z + mover->height) {
+            players[i].invulntics = 0;
+            p_damage_mobj(t, mover, 10000);
+        }
+    }
+}
+
+static bool put_player(int i, bool keep_score);
+
+bool p_respawn_player(int i)
+{
+    if (i < 0 || i >= MAXPLAYERS || !playeringame[i] || !mobjs || !coop_start[0].set)
+        return false;
+    player_t *pl = &players[i];
+    mobj_t *corpse = pl->mo;
+    if (corpse) {
+        corpse->player = NULL; /* stays where it fell */
+        corpse->flags &= ~(MF_SOLID | MF_SHOOTABLE);
+        pl->mo = NULL;
+        corpses++;
+    }
+    if (put_player(i, true))
+        return true;
+    if (corpse) { /* no room: it stays dead */
+        corpse->player = pl;
+        pl->mo = corpse;
+        corpses--;
+    }
+    return false;
 }
 
 bool p_join_player(int i)
@@ -976,6 +1058,11 @@ bool p_join_player(int i)
         return false;
     if (playeringame[i] && players[i].mo)
         return true;
+    return put_player(i, false);
+}
+
+static bool put_player(int i, bool keep_score)
+{
     const start_t *st = i < 4 && coop_start[i].set ? &coop_start[i] : &coop_start[0];
     playeringame[i] = true;
     mobj_t *mo = spawn_player(i, st->x, st->y, st->angle);
@@ -983,14 +1070,25 @@ bool p_join_player(int i)
         playeringame[i] = false;
         return false;
     }
-    if (st == &coop_start[0])
+    if (st == &coop_start[0] && !p_rules.deathmatch)
         place_near(mo, st);
+    else
+        p_stand(mo);
     mo->floorz = tmfloorz;
     mo->z = mo->floorz;
+    p_telefrag(mo, mo->x, mo->y); /* (deathmatch: it kills whoever stands there) */
     player_t *pl = &players[i];
+    long score = pl->stats.score;
     pl->stats = p_new_game_stats();
+    if (keep_score)
+        pl->stats.score = score;
     memset(pl->cards, 0, sizeof pl->cards);
-    pl->invulntics = INVULN_TICS;
+    pl->dead = false;
+    pl->deadtics = 0;
+    pl->damagecount = pl->bonustics = pl->bootstics = pl->berserktics = pl->attacktics = 0;
+    pl->pendingweapon = WP_NONE;
+    pl->pitch = 0;
+    pl->invulntics = p_rules.deathmatch ? 0 : INVULN_TICS; /* (deathmatch: no protection) */
     p_bring_up_weapon(pl);
     pl->viewheight = VIEWHEIGHT;
     pl->viewz = mo->z + VIEWHEIGHT;

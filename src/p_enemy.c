@@ -964,6 +964,14 @@ void p_player_look(player_t *pl)
 
 /* Which of a player's animations it shows (0 idle, 1 walk, 2 attack, 3 death), or -1; and
    showing one (a guest, from what the host says). */
+bool p_player_shaped(const mobj_t *mo)
+{
+    static const mobjinfo_t *player_info;
+    if (!player_info)
+        player_info = p_find_mobjinfo("player");
+    return mo->player || mo->info == player_info;
+}
+
 int p_player_anim(const mobj_t *mo)
 {
     const monsterinfo_t *m = &cop_info;
@@ -1400,6 +1408,8 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
             pl->stats.health = 0;
             pl->dead = true;
             pl->deadtics = 0;
+            if (p_rules.net)
+                p_drop_backpack(pl);
             death_message(pl, source);
             if (pl == CONPLAYER)
                 input_rumble(100, 100, 700);

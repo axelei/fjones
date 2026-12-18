@@ -34,6 +34,7 @@
     X(TXT_PICKUP_MEGAARMOR,   "pickup.megaarmor",         "")    \
     X(TXT_PICKUP_CLIP,        "pickup.clip",              "")    \
     X(TXT_PICKUP_SHELLS,      "pickup.shells",            "")    \
+    X(TXT_PICKUP_BACKPACK,    "pickup.backpack",          "")    \
     X(TXT_PICKUP_SHOTGUN,     "pickup.shotgun",           "")    \
     X(TXT_PICKUP_REDCARD,     "pickup.redcard",           "")    \
     X(TXT_PICKUP_YELLOWCARD,  "pickup.yellowcard",        "")    \

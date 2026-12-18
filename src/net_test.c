@@ -331,6 +331,11 @@ int net_test_level(const char *path, int level, const char *map, int guests, int
                 changed = true;
             }
         }
+        if (t == tics / 3 && guests >= 1 && cl[1]->state == CL_ACTIVE && players[cl[1]->slot].mo &&
+            !players[cl[1]->slot].dead) { /* a guest's player dies: a backpack, a corpse, and later (on its use key) a new start */
+            players[cl[1]->slot].invulntics = 0;
+            p_damage_mobj(players[cl[1]->slot].mo, NULL, 1000);
+        }
         ticcmd_t host;
         script_cmd(&host, 0, t);
         sv_tick(&host);
