@@ -152,8 +152,8 @@ otherwise shots go where you point.
 
 ### Network games
 
-*Multiplayer* in the main menu hosts a game (co-op, up to 4 players, or deathmatch on one of six
-arenas, up to 16 on desktop, Android and the web, 8 on DOS and the handhelds) or joins one by address
+*Multiplayer* in the main menu hosts a game (co-op, up to 4 players, or deathmatch on one of eight
+maps from Doomkid's deathmatch packs, up to 16 on desktop, Android and the web, 8 on DOS and the handhelds) or joins one by address
 (UDP, port 27960; on DOS, IPX: the host's node, e.g. `00000000.7F000001FD1E`, or just find it), or lists the games answering on the local network (*Find games*). The name and uniform colour are set there too. In a network game, hold **Caps Lock**
 (the *Scoreboard* control, a gamepad's left-stick click) for the scoreboard: frags or kills, deaths, score
 and each player's ping. **T** opens a chat line: type, **Enter** says it, **Esc** drops it.
@@ -933,14 +933,14 @@ window.
 | `-host [port]` | hosts (the menu does too) a co-op game on that UDP port (default 27960) and starts it; the host plays too. With `-respawn key\|delay [seconds]\|level`: a dead player starts again on a key, after a delay, or only with the next level |
 | `-connect host[:port]` | joins a game hosted with `-host` |
 | `-deathmatch [minutes [frags]]`, `-friendlyfire` | with `-host`: a deathmatch (no spawn protection, arriving on a player kills them, taken pickups come back, shots judged against what the shooter saw) that ends at the time or frag limit (0 or left out: none) and starts again; `-friendlyfire` lets co-op players hurt each other |
-| `-dmmap N`, `-players N` | with `-host -deathmatch`: start on deathmatch map N (1-6, then they rotate after each match), and the most players allowed |
+| `-dmmap N`, `-players N` | with `-host -deathmatch`: start on deathmatch map N (1-8, then they rotate after each match), and the most players allowed |
 | `FJ_NET_LOSS=percent`, `FJ_NET_DELAY=ms` | (environment, development) make the UDP sockets a bad line: that share of arriving packets is dropped, the rest held back that long (plus some jitter). `python tools/test_net.py --guests 3 --loss 10 --delay 60` runs a host and guests as separate programs on the loopback and compares what each side saw |
 | `-testnet`, `-testhost`, `-testguest`, `-testlink`, `-testdm`, ... (DOS) | the network tests are **not in the ordinary DOS program**: it has 8 MB and the multiplayer code already cost it some 100 KB. `python tools/test_net_dos.py [--serial] --build` makes its own DOS build (`build/dos-nettest`, `-DFJ_DOS_NET_TESTS=ON`) and runs a host and a guest in two DOSBox-X instances (IPX, or the cable with `--serial`) |
 | `-com N` | (DOS) play over a null-modem cable on COM1..4 instead of IPX (two players; the menu's *Connection* row does the same). 115200 baud, 8N1, interrupt-driven 16550, SLIP framing with a CRC-16 on each packet. `tools/test_net_dos.py --serial` runs a host and a guest in two DOSBox-X windows joined by its `nullmodem` (TCP 25000) |
 | `-testlink listen\|send` | two programs on the machine's link (UDP, or IPX on DOS) for finding out why they do not hear each other: one answers what reaches its socket, the other broadcasts and counts the answers, to `FJLINK.TXT` |
 | `FJ_IPX_DEBUG=1` | (DOS, environment) writes what the IPX driver did to `FJIPX.LOG`: the address, packets sent and received, errors |
 | `-testbrowse` | asks the local network for games (broadcast; with `FJ_NET_LOCAL=1` it asks this machine) and lists what answered, to `FJBROWSE.TXT`; `tools/test_net.py --browse` runs it against a host |
-| `-testdm [players [tics]]` | the six deathmatch maps (`tools/levelgen/arena.py`): no monsters, every weapon, armour, health and ammunition to pick up, players start apart, and two runs of the same tics give the same state. Logs to `FJDM.TXT`; use `FJ_SAVE_DIR` |
+| `-testdm [players [tics]]` | the eight deathmatch maps (`tools/levelgen/build_dm.py`): no monsters, every weapon, armour, health and ammunition to pick up, players start apart, and two runs of the same tics give the same state. Logs to `FJDM.TXT`; use `FJ_SAVE_DIR` |
 | `-testcoop` | the co-op rules on every level: starts of players 2 to 4, backpacks, the three respawn modes, carrying each player's things to the next level, players standing on one another walking apart, and the deathmatch rules (no protection, arriving on a player kills them). Logs to `FJCOOP.TXT`; use `FJ_SAVE_DIR` |
 | `-testhost port [guests [tics [level]]]`, `-testguest host:port [tics]` | two programs playing together over UDP on this machine (loopback only): the host logs what it sent, the guest what it took in and how far its prediction was off. Logs to `FJHOST.TXT` / `FJGUEST.TXT`; use `FJ_SAVE_DIR` |
 | `-gpu`, `-gpusmooth` | draws the 3D view on the graphics card instead of in software (see [Hardware rendering](#hardware-rendering)); `-gpusmooth` is the same (the hardware renderer starts with smooth textures and the enhancements on except motion blur; change them in the video menu) |

@@ -114,8 +114,23 @@ static int pending_load = NO_LOAD;  /* slot loaded on entering SCENE_PLAY */
 static int autosave_level;          /* level the hidden save holds, or 0 */
 /* Playing with others: this program hosts (it runs the game, and plays too), or is a guest in somebody's. */
 /* Deathmatch is played on maps of its own (maps/dm01.map ...): the number of the one being played (0: the campaign).
-   `level` is then the campaign level whose music and weather it borrows. */
-static const int dm_theme[NUM_DM_MAPS] = { 6, 21, 10, 5, 22, 26 };
+   `level` is then the campaign level whose music and weather it borrows: one of levels 1-31 picked at random each time
+   (on every machine for itself: music and weather are not part of the game's state, so nobody has to agree). */
+static int dm_theme_level(void)
+{
+    static uint32_t rng;
+    static int last;
+    if (!rng)
+        rng = plat_ticks_ms() * 2654435761u + 12345u;
+    int pick;
+    do {
+        rng ^= rng << 13; /* xorshift32: not p_random, which the game's state depends on */
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        pick = 1 + (int)(rng % 31u);
+    } while (pick == last);
+    return last = pick;
+}
 static int dm_map;
 static enum { NET_OFF, NET_HOST, NET_GUEST } net_role;
 static net_transport_t *net_tr;
@@ -282,7 +297,7 @@ static const char *start_level(void)
     static char msg[80];
     char path[32];
     if (dm_map) {
-        level = dm_theme[dm_map - 1];
+        level = dm_theme_level();
         snprintf(path, sizeof path, "maps/dm%02d.map", dm_map);
     } else {
         level = next_level;
@@ -2737,7 +2752,7 @@ static const char *test_guest_load(const char *map)
     int n;
     if (!err && sscanf(map, "maps/dm%d.map", &n) == 1 && n >= 1 && n <= NUM_DM_MAPS) {
         dm_map = n;
-        level = dm_theme[n - 1];
+        level = dm_theme_level();
         p_set_weather(level_weather(level));
         play_scene_music();
     } else if (!err && sscanf(map, "maps/level%d.map", &n) == 1) {

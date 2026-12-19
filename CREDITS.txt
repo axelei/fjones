@@ -278,3 +278,29 @@ level 31  Hellbound, MAP04
           by: Zoltán Sófalvi (Z86)
           license: idgames readme: authors may use the contents as a base, with credit
           source: https://www.doomworld.com/idgames/levels/doom2/Ports/megawads/hellbnd
+
+Deathmatch maps (dm01-dm08)
+---------------------------
+
+The eight deathmatch maps are built from maps of two community WADs by Doomkid (Adam P.) published on the
+idgames archive: "Doomkid's Deathmatch!" (dk_dm_13) and "Doomkid's Deathmatch 2!" (dk_dm_2). Their readmes
+allow the maps to be used as a base, with credit. The maps were converted by tools/levelgen/dm_from_wad.py
+(built by tools/levelgen/build_dm.py) and CHANGED: their layout, doors, lifts, teleporters, deathmatch starts
+and the places of weapons, ammunition, health and armour are kept; textures, flats and decoration are this
+game's own, items are swapped for this game's, and monsters, keys and exits are left out. No music, textures
+or graphics of the WADs are used.
+
+dm01  Doomkid's Deathmatch 2!, MAP15
+dm02  Doomkid's Deathmatch!, MAP01
+dm03  Doomkid's Deathmatch 2!, MAP10
+dm04  Doomkid's Deathmatch!, MAP13
+dm05  Doomkid's Deathmatch 2!, MAP04
+dm06  Doomkid's Deathmatch!, MAP03
+dm07  Doomkid's Deathmatch 2!, MAP12
+dm08  Doomkid's Deathmatch 2!, MAP14
+          by: Doomkid (Adam P.), who credits thanks to the playtesters and, for some of the first pack's maps,
+              the Deathmatch Revival team
+          license: idgames readme: "You MAY use these levels as a base for modification provided you credit
+              Doomkid."
+          sources: https://www.doomworld.com/idgames/levels/doom2/deathmatch/d-f/dk_dm_13
+                   https://www.doomworld.com/idgames/levels/doom2/deathmatch/d-f/dk_dm_2
