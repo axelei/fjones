@@ -62,12 +62,65 @@ bool world_equal(const worldstate_t *a, const worldstate_t *b)
            !memcmp(a->line, b->line, (size_t)a->nline * sizeof *a->line);
 }
 
+/* The heights a guest is walking to, and the tics left. */
+static struct { fixed_t *floor, *ceil; unsigned char *rem; int n; } glide;
+#define GLIDE_TICS 2          /* (a picture every this many tics) */
+#define GLIDE_MAX (64 * FRACUNIT) /* a bigger change is not a door: it is there at once */
+
+void world_smooth_reset(void)
+{
+    free(glide.floor);
+    free(glide.ceil);
+    free(glide.rem);
+    memset(&glide, 0, sizeof glide);
+}
+
+void world_smooth_step(void)
+{
+    for (int i = 0; i < glide.n && i < numsectors; i++) {
+        if (!glide.rem[i])
+            continue;
+        sector_t *s = &sectors[i];
+        s->floorheight += (glide.floor[i] - s->floorheight) / glide.rem[i];
+        s->ceilingheight += (glide.ceil[i] - s->ceilingheight) / glide.rem[i];
+        glide.rem[i]--;
+    }
+}
+
 void world_apply(const worldstate_t *w)
 {
+    if (glide.n != numsectors) {
+        world_smooth_reset();
+        glide.floor = calloc((size_t)(numsectors ? numsectors : 1), sizeof *glide.floor);
+        glide.ceil = calloc((size_t)(numsectors ? numsectors : 1), sizeof *glide.ceil);
+        glide.rem = calloc((size_t)(numsectors ? numsectors : 1), sizeof *glide.rem);
+        if (glide.floor && glide.ceil && glide.rem) {
+            glide.n = numsectors;
+            for (int i = 0; i < numsectors; i++) {
+                glide.floor[i] = sectors[i].floorheight;
+                glide.ceil[i] = sectors[i].ceilingheight;
+            }
+        } else {
+            world_smooth_reset();
+        }
+    }
     for (int i = 0; i < w->nsec && i < numsectors; i++) {
         sector_t *s = &sectors[i];
-        s->floorheight = w->sec[i].floor;
-        s->ceilingheight = w->sec[i].ceil;
+        fixed_t f = w->sec[i].floor, c = w->sec[i].ceil;
+        if (!glide.n) {
+            s->floorheight = f;
+            s->ceilingheight = c;
+        } else if (f != glide.floor[i] || c != glide.ceil[i]) { /* told somewhere new */
+            glide.floor[i] = f;
+            glide.ceil[i] = c;
+            if (abs(f - s->floorheight) > GLIDE_MAX || abs(c - s->ceilingheight) > GLIDE_MAX) {
+                s->floorheight = f;
+                s->ceilingheight = c;
+                glide.rem[i] = 0;
+            } else {
+                glide.rem[i] = GLIDE_TICS;
+            }
+        }
         s->water = w->sec[i].water;
         s->lightlevel = w->sec[i].light;
         s->floorpic = w->sec[i].floorpic;

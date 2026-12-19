@@ -183,10 +183,10 @@ static const entry_t *flat_entry(int num)
 /* A sprite (without SPR_FLIP) in a colour swap. */
 static const entry_t *sprite_entry(int num, int tr, int kind)
 {
-    if (num < 0 || tr < 0 || tr >= NUMTRANSLATIONS || num >= SPRITES)
+    if (num < 0 || tr < 0 || tr >= NUM_ALL_TRANSLATIONS || num >= SPRITES)
         return NULL;
     if (kind != TEX_GRATE && !sprite_tex[num] &&
-        !(sprite_tex[num] = calloc(NUMTRANSLATIONS, sizeof **sprite_tex)))
+        !(sprite_tex[num] = calloc(NUM_ALL_TRANSLATIONS, sizeof **sprite_tex)))
         return NULL;
     entry_t *e = kind == TEX_GRATE ? &grate_tex[num] : &sprite_tex[num][tr];
     check(e);
@@ -240,7 +240,7 @@ static void free_level(void)
     free_entries(wall_tex, num_wall_tex);
     free_entries(flat_tex, num_flat_tex);
     for (int i = 0; i < SPRITES; i++) {
-        free_entries(sprite_tex[i], NUMTRANSLATIONS);
+        free_entries(sprite_tex[i], NUM_ALL_TRANSLATIONS);
         free(sprite_tex[i]);
         sprite_tex[i] = NULL;
     }

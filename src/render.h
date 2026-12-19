@@ -140,6 +140,7 @@ enum { TR_NONE, TR_RED, TR_GREY, TR_GOBRED, TR_TURRETRED, TR_TURRETGREEN, NUMTRA
    colour wheel (made when the game starts, from the palette: r_make_player_colors). */
 #define NUM_PLAYER_COLORS 16
 #define TR_PLAYER0        NUMTRANSLATIONS
+#define NUM_ALL_TRANSLATIONS (NUMTRANSLATIONS + NUM_PLAYER_COLORS) /* the monsters' and the players' */
 struct gfx_color_s;
 void r_make_player_colors(const void *palette); /* a gfx_color[256] */
 int r_player_color(int color, int index);       /* a palette index as it is drawn in that colour */

@@ -30,6 +30,10 @@ bool world_capture(worldstate_t *w);
 bool world_equal(const worldstate_t *a, const worldstate_t *b);
 /* Puts a guest's picture of the level into the game (phase 3). */
 void world_apply(const worldstate_t *w);
+/* A guest sees the doors and lifts glide between the pictures (they come every few tics): the heights told
+   are walked to over the tics, a step each guest tic. A new level starts afresh. */
+void world_smooth_reset(void);
+void world_smooth_step(void);
 
 /* The host's record of what changed when. */
 typedef struct {

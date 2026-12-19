@@ -15,6 +15,9 @@ typedef struct {
     mobj_t *mo;
     fixed_t tx, ty, tz;   /* where the host last said it was */
     int rem;              /* tics left to get there */
+    fixed_t vx, vy, vz;   /* how far it went a tic, between the last two pictures: it goes on so while the next is awaited */
+    uint32_t last_tic;    /* the host tic of the last picture of it */
+    int extra;            /* tics gone on so without a new picture */
 } gent_t;
 
 static struct {
@@ -249,7 +252,7 @@ static mobj_t *make(const netent_t *e, const mobjinfo_t *info)
     return mo;
 }
 
-static void update(gent_t *ge, const netent_t *e, bool created, bool own)
+static void update(gent_t *ge, const netent_t *e, bool created, bool own, uint32_t tic)
 {
     mobj_t *mo = ge->mo;
     const mobjinfo_t *info = mo->info;
@@ -258,13 +261,27 @@ static void update(gent_t *ge, const netent_t *e, bool created, bool own)
     mo->translation = e->translation;
     if (!own) {
         mo->angle = (angle_t)e->angle << 24;
-        ge->tx = e->x8 * 0x8000;
-        ge->ty = e->y8 * 0x8000;
-        ge->tz = e->z8 * 0x8000;
+        fixed_t ntx = e->x8 * 0x8000, nty = e->y8 * 0x8000, ntz = e->z8 * 0x8000;
+        uint32_t dt = tic - ge->last_tic;
+        ge->vx = ge->vy = ge->vz = 0;
+        if (!created && dt >= 1 && dt <= 8) { /* its speed, from where it was last said to be */
+            fixed_t vx = (ntx - ge->tx) / (fixed_t)dt, vy = (nty - ge->ty) / (fixed_t)dt, vz = (ntz - ge->tz) / (fixed_t)dt;
+            if (abs(vx) < 40 * FRACUNIT && abs(vy) < 40 * FRACUNIT && abs(vz) < 40 * FRACUNIT) {
+                ge->vx = vx;
+                ge->vy = vy;
+                ge->vz = vz;
+            }
+        }
+        ge->last_tic = tic;
+        ge->extra = 0;
+        ge->tx = ntx;
+        ge->ty = nty;
+        ge->tz = ntz;
         fixed_t dx = ge->tx - mo->x, dy = ge->ty - mo->y;
         if (created || abs(dx) > 400 * FRACUNIT || abs(dy) > 400 * FRACUNIT) {
             put_mobj(mo, ge->tx, ge->ty, ge->tz);
             ge->rem = 0;
+            ge->vx = ge->vy = ge->vz = 0;
         } else {
             ge->rem = g.cl->info.update_tics > 0 ? g.cl->info.update_tics : 2;
         }
@@ -326,7 +343,7 @@ static void apply_entities(const frame_t *f)
             created = true;
             new_player |= fe->e.player >= 0;
         }
-        update(&cur, &fe->e, created, cur.mo->player && cur.mo->player == &players[consoleplayer]);
+        update(&cur, &fe->e, created, cur.mo->player && cur.mo->player == &players[consoleplayer], f->tic);
         g.spare[nn++] = cur;
     }
     while (ki < g.n)
@@ -351,6 +368,9 @@ static void move_things(void)
             put_mobj(mo, mo->x + (e->tx - mo->x) / e->rem, mo->y + (e->ty - mo->y) / e->rem,
                      mo->z + (e->tz - mo->z) / e->rem);
             e->rem--;
+        } else if (e->extra < 3 && (e->vx || e->vy || e->vz)) { /* the next picture is late: it goes on as it was going */
+            put_mobj(mo, mo->x + e->vx, mo->y + e->vy, mo->z + e->vz);
+            e->extra++;
         }
         p_animate_remote(mo);
     }
@@ -453,6 +473,7 @@ static void load_level(void)
     g.n = 0;
     g.have_np = false;
     g.applied_frame = 0;
+    world_smooth_reset();
     roster_to_game();
     playeringame[consoleplayer] = true;
     p_guest_level = true;
@@ -563,6 +584,7 @@ bool guest_tick(const ticcmd_t *cmd)
             pl->deadtics++;
     }
     move_things();
+    world_smooth_step();
     p_run_effects();
     sound_update();
     return true;

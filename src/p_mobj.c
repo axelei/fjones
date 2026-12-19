@@ -783,6 +783,27 @@ static void place_near(mobj_t *mo, const start_t *st)
 
 p_rules_t p_rules = { .respawn_tics = 5 * 35 };
 static int corpses;
+/* The bodies left behind by players who started again, oldest first: no more than MAX_CORPSES lie about (the
+   oldest goes when another falls). */
+#define MAX_CORPSES (MAXPLAYERS)
+static mobj_t *corpse_list[MAX_CORPSES];
+static int num_corpse_list;
+
+static void forget_corpse_list(void)
+{
+    num_corpse_list = 0;
+}
+
+static void remove_oldest_corpse(void)
+{
+    mobj_t *old = corpse_list[0];
+    memmove(corpse_list, corpse_list + 1, (size_t)(--num_corpse_list) * sizeof corpse_list[0]);
+    for (mobj_t *mo = mobjs; mo; mo = mo->next) /* nothing may be left aiming at it (a missile's owner, a target) */
+        if (mo->target == old)
+            mo->target = NULL;
+    corpses--;
+    p_remove_mobj(old);
+}
 static void clear_pickups(void);
 static player_stats_t net_carry[MAXPLAYERS];
 static bool net_carry_set[MAXPLAYERS];
@@ -809,6 +830,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     al_reset();
     clear_pickups();
     corpses = 0;
+    forget_corpse_list();
     rndseed = 0; /* the monsters' first waits are rolled as they are spawned: the same every time */
     const char *err = level_load(map);
     if (err)
@@ -1171,6 +1193,9 @@ bool p_respawn_player(int i)
         corpse->flags &= ~(MF_SOLID | MF_SHOOTABLE);
         pl->mo = NULL;
         corpses++;
+        if (num_corpse_list == MAX_CORPSES)
+            remove_oldest_corpse();
+        corpse_list[num_corpse_list++] = corpse;
     }
     if (put_player(i, true))
         return true;
@@ -1178,6 +1203,8 @@ bool p_respawn_player(int i)
         corpse->player = pl;
         pl->mo = corpse;
         corpses--;
+        if (num_corpse_list > 0 && corpse_list[num_corpse_list - 1] == corpse)
+            num_corpse_list--;
     }
     return false;
 }

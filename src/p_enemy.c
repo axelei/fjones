@@ -1440,6 +1440,7 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
             pl->dead = true;
             pl->deadtics = 0;
             if (p_rules.net) {
+                pl->mo->flags &= ~(MF_SOLID | MF_SHOOTABLE); /* the body can be walked over and shot through */
                 p_drop_backpack(pl);
                 pl->deaths++;
                 if (source && source->player && source->player != pl) /* a frag */

@@ -8,7 +8,7 @@
 #include <string.h>
 
 #define CMDQ 16               /* a guest's moves waiting to be played */
-#define CMDQ_COMFY 8          /* more than this waiting: play two a tic (it is then off from what the guest thinks) */
+#define CMDQ_COMFY 2          /* more than this waiting: play two a tic, to catch up (each one waiting is 28 ms between the guest pressing fire and the host playing it) */
 #define MAX_CHALLENGES 32
 #define TIMEOUT_MS 15000
 #define KEEPALIVE_MS 150

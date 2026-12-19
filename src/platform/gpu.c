@@ -70,10 +70,10 @@ typedef struct {
 static vlist world, sprites, trans; /* walls and floors (the level's atlas); sprites, decals and marks (theirs) */
 
 #define SPR_ATLAS 2048
-#define SPR_SLOTS (1024 * NUMTRANSLATIONS) /* MAX_SPRITES of r_data.c */
+#define SPR_SLOTS (1024 * NUM_ALL_TRANSLATIONS) /* MAX_SPRITES of r_data.c */
 static unsigned spr_reset_count;
 static SDL_GPUTexture *spr_tex;
-static rect_f spr_rect[SPR_SLOTS];   /* by sprite number * NUMTRANSLATIONS + translation: w == 0: not in yet */
+static rect_f spr_rect[SPR_SLOTS];   /* by sprite number * NUM_ALL_TRANSLATIONS + translation: w == 0: not in yet */
 static int spr_x, spr_y, spr_row;    /* where the next sprite goes in the atlas */
 typedef struct {
     int x, y, w, h;
@@ -784,9 +784,9 @@ static void sprites_reset(void)
    if it is new. NULL if there is no room or no such sprite. */
 static const rect_f *sprite_slot(int num, int tr)
 {
-    if (num < 0 || tr < 0 || tr >= NUMTRANSLATIONS || num >= SPR_SLOTS / NUMTRANSLATIONS)
+    if (num < 0 || tr < 0 || tr >= NUM_ALL_TRANSLATIONS || num >= SPR_SLOTS / NUM_ALL_TRANSLATIONS)
         return NULL;
-    rect_f *r = &spr_rect[num * NUMTRANSLATIONS + tr];
+    rect_f *r = &spr_rect[num * NUM_ALL_TRANSLATIONS + tr];
     if (r->w > 0)
         return r;
     const sprite_t *spr = r_sprite(num);
