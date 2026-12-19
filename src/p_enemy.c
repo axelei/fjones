@@ -303,7 +303,7 @@ monsterinfo_t turretgren_info = {
     .attack_sound = SFX_GLAUNCHER, .pain_sound = SFX_KNIFE_WALL, .death_sound = SFX_BARREL_EXPLODE,
 };
 
-/* How a player looks to the others (art in tools/gen_player_art.py): only the animations are used. */
+/* How a player looks to the others (art in tools/build_player_art.py): only the animations are used. */
 static monsterinfo_t player_look_info = {
     .idle   = { "pl_idle",   4, 10, true },
     .walk   = { "pl_walk",   4, 5,  true },
@@ -924,7 +924,7 @@ static void load_anim(const anim_t *a)
             r_sprite(a->sprites[f][r] & ~SPR_FLIP);
 }
 
-/* How players look in a network game (stand-in frames made from the cop's), their sprites
+/* How players look in a network game (Frankie, tools/build_player_art.py), their sprites
    loaded only when there is more than one player, as a single game never shows them. */
 static bool player_looks;
 

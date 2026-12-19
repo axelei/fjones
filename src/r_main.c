@@ -241,17 +241,18 @@ static const char *const translation_names[NUMTRANSLATIONS] = { NULL, "translati
                                                                  "translations/turretred.lmp",
                                                                  "translations/turretgreen.lmp" };
 
-/* The uniform's colours, each as far from the others as this palette allows (picked by a search for the largest
-   least distance in Lab, over turning the hue and scaling the saturation and the brightness; the even steps of hue
-   this replaces gave some the same colour). The first is the sprite's own. */
+/* The shirt's colours, each as far from the others as this palette allows, and well away from the trousers and the
+   skin (tools/pick_player_colors.py --min-val 0.7: a search for the largest least distance in Lab, over turning the
+   hue and scaling the saturation and the brightness, on the shirt of the player sprites; none is darker than 0.7, so
+   none reads as black in a dim level). The first is the sprite's own. */
 static const struct {
     int shift;       /* degrees the hue turns */
     double sat, val; /* what saturation and brightness are multiplied by */
 } player_colors[NUM_PLAYER_COLORS] = {
-    { 0, 1.0, 1.0 },   { 180, 1.0, 1.0 }, { 310, 1.0, 0.45 }, { 130, 1.0, 1.0 },
-    { 40, 0.2, 1.0 },  { 230, 1.0, 0.7 }, { 110, 1.0, 0.45 }, { 170, 0.55, 1.0 },
-    { 30, 1.0, 0.45 }, { 160, 1.0, 1.0 }, { 190, 1.0, 0.45 }, { 290, 0.55, 1.0 },
-    { 130, 0.55, 1.0 }, { 320, 0.55, 0.7 }, { 60, 1.0, 1.0 },  { 230, 1.0, 0.45 },
+    { 0, 1, 1 },     { 270, 1, 1 },   { 150, 1, 0.7 }, { 320, 1, 1 },
+    { 90, 1, 1 },    { 180, 0.3, 0.7 }, { 250, 1, 0.7 }, { 40, 1, 0.7 },
+    { 100, 0.6, 1 }, { 30, 0.6, 0.7 }, { 340, 1, 1 },  { 290, 1, 0.7 },
+    { 310, 0.3, 1 }, { 120, 1, 0.7 }, { 330, 1, 0.7 }, { 30, 1, 1 },
 };
 
 void r_make_player_colors(const void *palette)
@@ -274,7 +275,7 @@ void r_make_player_colors(const void *palette)
                 if (h < 0)
                     h += 360;
             }
-            if (k == 0 || s < 0.25 || h < 170 || h > 270) { /* only the uniform's blues turn */
+            if (k == 0 || s < 0.25 || h < 170 || h > 270) { /* only the shirt's blues turn */
                 r_translations[TR_PLAYER0 + k][c] = (uint8_t)c;
                 continue;
             }
