@@ -722,6 +722,13 @@ bool plat_init(const char *title)
     return true;
 }
 
+bool plat_user_name(char *buf, size_t size)
+{
+    (void)buf;
+    (void)size;
+    return false; /* DOS has no users */
+}
+
 bool plat_has_keyboard(void)
 {
     return true;

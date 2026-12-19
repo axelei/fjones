@@ -626,7 +626,7 @@ static void load_language_setting(void)
     fclose(f);
 }
 
-static bool name_in_file; /* the settings file had a name (else the profile's was made up: it is saved, to stay) */
+static bool name_in_file; /* the settings file has a name (else the profile's was made up: saved when first used) */
 
 static void load_settings(void)
 {
@@ -946,11 +946,21 @@ static void chat_add(int slot, const char *text);
 static bool test_show_scores; /* FJ_SHOT_UI: the test guest's pictures of the scoreboard and the chat line */
 static bool chat_typing;
 
+/* The name made up for this player (profile.c) goes in the settings file when it is first used, so that it stays. */
+static void keep_net_name(void)
+{
+    if (!name_in_file) {
+        name_in_file = true;
+        game_apply_settings(); /* (saves them) */
+    }
+}
+
 bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs, int deathmatch,
                    int time_limit_minutes, int frag_limit, bool friendly_fire, int dm_start_map)
 {
     if (net_role != NET_OFF)
         return false;
+    keep_net_name();
     dm_map = deathmatch ? (dm_start_map >= 1 && dm_start_map <= NUM_DM_MAPS ? dm_start_map : 1) : 0;
     net_tr = net_link_open(port, getenv("FJ_NET_LOCAL") != NULL);
     if (!net_tr)
@@ -998,6 +1008,7 @@ bool game_net_join(const char *host)
     net_addr_t addr;
     if (net_role != NET_OFF)
         return false;
+    keep_net_name();
     net_tr = net_link_open(0, getenv("FJ_NET_LOCAL") != NULL); /* (first: sockets start up here) */
     if (!net_tr)
         return false;
@@ -1104,8 +1115,6 @@ const char *game_init(const char *lang)
         return err;
     plat_boot_end();
     load_settings();
-    if (!name_in_file && strcmp(settings.net_name, "PLAYER") != 0)
-        game_apply_settings(); /* (saves them) so that the name made up for this player stays the same */
     enter_scene(SCENE_TITLE);
     return NULL;
 }

@@ -1,6 +1,7 @@
 #include "profile.h"
 
 #include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -11,7 +12,7 @@
 #include "render.h"
 #include "sound.h"
 
-/* The name a player starts with in a network game, where there is a computer with a user: the user's, as the
+/* The name a player starts with in a network game: where there is a computer with a user, the user's, as the
    name editor would take it (capitals, digits, space, - and _; it has to fit the scoreboard); otherwise one of
    these. */
 static const char *const player_names[] = {
@@ -80,6 +81,7 @@ void profile_apply(settings_t *s)
     }
     s->hud_scale = UI_SCALE_INTEGER;
     s->hardware = true; /* where a Voodoo card is found (486 and Pentium builds) */
+    default_player_name(s);
     s->textures = 0;    /* its textures crisp, as in software, and without mipmaps (they take the card's memory) */
     s->mipmaps = false;
 #elif defined(__PSP__) || defined(__3DS__)
@@ -92,6 +94,7 @@ void profile_apply(settings_t *s)
     s->sound_channels = 8;
     s->rumble = false; /* nothing in them shakes */
     s->hardware = true; /* their own graphics chips draw the 3D view */
+    default_player_name(s);
 #else
     /* Windows, Linux, the BSDs, macOS, the web, Android, the Vita. */
     s->resolution = RES_ADAPTIVE;
