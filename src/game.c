@@ -926,6 +926,7 @@ void game_new_game(int skill)
 }
 
 static void chat_add(int slot, const char *text);
+static bool test_show_scores; /* FJ_SHOT_UI: the test guest's pictures of the scoreboard and the chat line */
 static bool chat_typing;
 
 bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs, int deathmatch,
@@ -1573,7 +1574,7 @@ static void draw_chat(void)
             snprintf(buf, sizeof buf, "> %s%s", chat_buf, (leveltime / 12) % 2 ? "_" : "");
         else
             snprintf(buf, sizeof buf, "> %s[%c]", chat_buf, textpad_char(&chat_pad));
-        font_draw(FONT_SMALL, 4, r_view_h - line - 2, buf, TINT_GOLD);
+        font_draw(FONT_SMALL, 4, R_VIEW_H - line - 2, buf, TINT_GOLD);
     }
 }
 
@@ -2784,6 +2785,29 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
     test_log(path, "guest: slot %d, %d tics played, %u frames in (%u bad), prediction off by up to %d.%02d units, %u of %u frames corrected%s\n",
              cl->slot, played, cl->frames_in, cl->frames_bad, worst >> 16, (worst & 0xFFFF) * 100 >> 16, corrections, frames,
              played < tics - 5 ? " (FAIL: never got going)" : "");
+    if (getenv("FJ_SHOTS") && getenv("FJ_SHOT_UI")) { /* the chat line and the scoreboard, drawn on their own */
+        net_role = NET_GUEST; /* (the test guest runs without it; the game draws these only in a network game) */
+        for (int pass = 0; pass < 2; pass++) {
+            chat_typing = pass == 0;
+            test_show_scores = pass == 1;
+            snprintf(chat_buf, sizeof chat_buf, "%s", "hello from the test guest");
+            chat_add(0, "welcome to the arena");
+            p_set_display_player(consoleplayer);
+            game_draw();
+            char shot[320];
+            snprintf(shot, sizeof shot, "%s/guest%d-%s.ppm", getenv("FJ_SHOTS"), cl->slot, pass ? "scores" : "chat");
+            FILE *fp = fopen(shot, "wb");
+            if (fp) {
+                fprintf(fp, "P6 %d %d 255\n", gfx_width, gfx_height);
+                for (int k = 0; k < gfx_width * gfx_height; k++)
+                    fwrite(&game_palette[gfx_framebuffer[k]], 1, 3, fp);
+                fclose(fp);
+            }
+        }
+        chat_typing = false;
+        test_show_scores = false;
+        net_role = NET_OFF;
+    }
     if (getenv("FJ_SHOTS")) {
         char shot[320];
         snprintf(shot, sizeof shot, "%s/guest%d.ppm", getenv("FJ_SHOTS"), cl->slot);
@@ -3881,8 +3905,8 @@ static void draw_scoreboard(void)
     qsort(order, (size_t)n, sizeof order[0], score_order);
     const font_id f = FONT_SMALL;
     int line = font_line_height(f) + 1;
-    int w = r_view_w < 300 ? r_view_w - 8 : 300, h = (n + 2) * line + 8;
-    int x = (r_view_w - w) / 2, y = (r_view_h - h) / 2;
+    int w = R_VIEW_W < 300 ? R_VIEW_W - 8 : 300, h = (n + 2) * line + 8;
+    int x = (R_VIEW_W - w) / 2, y = (R_VIEW_H - h) / 2;
     if (y < 2)
         y = 2;
     gfx_remap_rect(x, y, w, h, score_dim);
@@ -3895,7 +3919,10 @@ static void draw_scoreboard(void)
     if (!net_is_dm())
         heads[cols++] = T(TXT_SCORE_SCORE);
     heads[cols++] = "MS";
-    int right = x + w - 6, colw = 46;
+    int right = x + w - 6, colw = 34; /* (wide enough for the longest heading in the language) */
+    for (int c = 0; c < cols; c++)
+        if (font_width(f, heads[c]) + 6 > colw)
+            colw = font_width(f, heads[c]) + 6;
     for (int c = 0; c < cols; c++)
         font_draw(f, right - (cols - 1 - c) * colw - font_width(f, heads[c]), y + 4 + line, heads[c], TINT_GRAY);
     for (int r = 0; r < n; r++) {
@@ -3947,10 +3974,10 @@ static void draw_play(void)
         char t[16];
         int secs = net_time_left() / GAME_TICK_HZ;
         snprintf(t, sizeof t, "%d:%02d", secs / 60, secs % 60);
-        font_draw(FONT_SMALL, r_view_w - font_width(FONT_SMALL, t) - 4, 2, t, secs < 30 ? TINT_RED : TINT_CHROME);
+        font_draw(FONT_SMALL, R_VIEW_W - font_width(FONT_SMALL, t) - 4, 2, t, secs < 30 ? TINT_RED : TINT_CHROME);
     }
     if (net_role != NET_OFF && !menu_active() &&
-        (action_down(ACT_SCORES) || (net_role == NET_GUEST ? guest_match_over() : exit_timer && p_rules.deathmatch)))
+        (action_down(ACT_SCORES) || test_show_scores || (net_role == NET_GUEST ? guest_match_over() : exit_timer && p_rules.deathmatch)))
         draw_scoreboard();
     if (VIEWPLAYER->dead && VIEWPLAYER->deadtics > DEATH_WAIT) {
         /* Time to start again: said in the middle of the view (the way
