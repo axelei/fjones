@@ -271,6 +271,9 @@ bool plat_second_screen(int *w, int *h);
 /* A keyboard to type with (not on the handhelds and phones): else a save gets
    its name without asking. */
 bool plat_has_keyboard(void);
+/* The name of whoever is logged in to the computer (as the system gives it: not cleaned up), or false if
+   there is none to be had (the web, phones, handhelds). */
+bool plat_user_name(char *buf, size_t size);
 /* Shows a w x h indexed picture on it, through a palette. */
 void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_color palette[256]);
 /* Gives the time away for about this long. */

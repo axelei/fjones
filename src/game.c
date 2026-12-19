@@ -626,6 +626,8 @@ static void load_language_setting(void)
     fclose(f);
 }
 
+static bool name_in_file; /* the settings file had a name (else the profile's was made up: it is saved, to stay) */
+
 static void load_settings(void)
 {
     char path[512], line[64];
@@ -692,7 +694,7 @@ static void load_settings(void)
                 settings.net_com = v;
             else if (sscanf(line, "net_color = %d", &v) == 1 && v >= 0 && v < NUM_PLAYER_COLORS)
                 settings.net_color = v;
-            else if (strncmp(line, "net_name = ", 11) == 0 && line[11] > ' ')
+            else if (strncmp(line, "net_name = ", 11) == 0 && line[11] > ' ' && (name_in_file = true))
                 snprintf(settings.net_name, sizeof settings.net_name, "%.*s", (int)strcspn(line + 11, "\r\n"), line + 11);
             else if (strncmp(line, "net_host = ", 11) == 0)
                 snprintf(settings.net_host, sizeof settings.net_host, "%.*s", (int)strcspn(line + 11, "\r\n"), line + 11);
@@ -1102,6 +1104,8 @@ const char *game_init(const char *lang)
         return err;
     plat_boot_end();
     load_settings();
+    if (!name_in_file && strcmp(settings.net_name, "PLAYER") != 0)
+        game_apply_settings(); /* (saves them) so that the name made up for this player stays the same */
     enter_scene(SCENE_TITLE);
     return NULL;
 }

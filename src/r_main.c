@@ -241,11 +241,24 @@ static const char *const translation_names[NUMTRANSLATIONS] = { NULL, "translati
                                                                  "translations/turretred.lmp",
                                                                  "translations/turretgreen.lmp" };
 
+/* The uniform's colours, each as far from the others as this palette allows (picked by a search for the largest
+   least distance in Lab, over turning the hue and scaling the saturation and the brightness; the even steps of hue
+   this replaces gave some the same colour). The first is the sprite's own. */
+static const struct {
+    int shift;       /* degrees the hue turns */
+    double sat, val; /* what saturation and brightness are multiplied by */
+} player_colors[NUM_PLAYER_COLORS] = {
+    { 0, 1.0, 1.0 },   { 180, 1.0, 1.0 }, { 310, 1.0, 0.45 }, { 130, 1.0, 1.0 },
+    { 40, 0.2, 1.0 },  { 230, 1.0, 0.7 }, { 110, 1.0, 0.45 }, { 170, 0.55, 1.0 },
+    { 30, 1.0, 0.45 }, { 160, 1.0, 1.0 }, { 190, 1.0, 0.45 }, { 290, 0.55, 1.0 },
+    { 130, 0.55, 1.0 }, { 320, 0.55, 0.7 }, { 60, 1.0, 1.0 },  { 230, 1.0, 0.45 },
+};
+
 void r_make_player_colors(const void *palette)
 {
     const gfx_color *pal = palette;
     for (int k = 0; k < NUM_PLAYER_COLORS; k++) {
-        double shift = 360.0 * k / NUM_PLAYER_COLORS;
+        double shift = player_colors[k].shift;
         for (int c = 0; c < 256; c++) {
             double r = pal[c].r / 255.0, g = pal[c].g / 255.0, b = pal[c].b / 255.0;
             double mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
@@ -268,6 +281,10 @@ void r_make_player_colors(const void *palette)
             h += shift;
             if (h >= 360)
                 h -= 360;
+            s *= player_colors[k].sat;
+            if (s > 1)
+                s = 1;
+            mx *= player_colors[k].val;
             double hh = h / 60.0, f = hh - (int)hh, p = mx * (1 - s), q = mx * (1 - s * f), t = mx * (1 - s * (1 - f));
             double nr, ng, nb;
             switch ((int)hh % 6) {

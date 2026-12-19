@@ -1395,6 +1395,26 @@ void plat_error(const char *message)
 unsigned long mem_win_private_kb(void); /* mem_win.c: windows.h stays out of this file */
 #endif
 
+bool plat_user_name(char *buf, size_t size)
+{
+#if defined(__PSP__) || defined(__vita__) || defined(__3DS__) || defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+    (void)buf;
+    (void)size;
+    return false;
+#else
+    /* The environment says it on every desktop system: USERNAME on Windows, USER or LOGNAME elsewhere. */
+    const char *name = getenv("USERNAME");
+    if (!name || !*name)
+        name = getenv("USER");
+    if (!name || !*name)
+        name = getenv("LOGNAME");
+    if (!name || !*name)
+        return false;
+    snprintf(buf, size, "%s", name);
+    return true;
+#endif
+}
+
 bool plat_has_keyboard(void)
 {
 #if defined(__PSP__) || defined(__vita__) || defined(__3DS__) || defined(__ANDROID__)
