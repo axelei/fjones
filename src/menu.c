@@ -65,7 +65,7 @@ typedef enum {
 #define KEY_ROWS    12
 
 static menu_state state;
-static item_id items[9];
+static item_id items[ITEM_QUIT + 1]; /* (every item at once: a game in progress has all ten) */
 static int numitems, item;
 static option_id options[NUM_OPTIONS];
 static int numoptions, option;

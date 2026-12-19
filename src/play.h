@@ -580,6 +580,10 @@ typedef struct {
     int respawn_tics;
 } p_rules_t;
 extern p_rules_t p_rules;
+/* Co-op: the keycards the team has found on this level (whoever picks one up gives it to all, and a player who
+   starts again or joins has them all). Not used in a deathmatch or alone. */
+extern bool p_team_cards[NUMCARDS];
+bool p_team_has_cards(void); /* are the cards shared (co-op)? */
 /* True while a player arriving by teleporter kills what stands there (a telefrag), for the message of the kill. */
 extern bool p_telefragging;
 /* A dead player leaves a backpack with all the weapons and ammunition; a living one picks it up. */

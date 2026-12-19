@@ -133,6 +133,13 @@ static void touch_special(mobj_t *toucher, mobj_t *special)
     if (info->message != TXT_NONE) {
         pl->message = T(info->message);
         pl->message_tics = 2 * 35;
+        if (p_team_has_cards() && (info->pickup == PICKUP_REDCARD || info->pickup == PICKUP_YELLOWCARD ||
+                                   info->pickup == PICKUP_BLUECARD))
+            for (int i = 0; i < MAXPLAYERS; i++) /* every player is told */
+                if (playeringame[i] && players + i != pl) {
+                    players[i].message = pl->message;
+                    players[i].message_tics = pl->message_tics;
+                }
     }
     if (p_rules.deathmatch)
         p_queue_pickup(special);

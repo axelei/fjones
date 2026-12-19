@@ -2983,6 +2983,10 @@ int game_test_coop(int res, int detail, int skill, const char *path)
         p1->stats.weaponowned[WP_SHOTGUN] = true;
         p1->stats.ammo[AM_SHELLS] = 12;
         p1->invulntics = 0;
+        if (!p_give_pickup(&players[0], p_find_mobjinfo("redcard")) || !p1->cards[CARD_RED]) { /* the first one finds a card: all have it */
+            test_log(path, "level %02d: FAIL a card found by one is not given to the other\n", n);
+            failures++;
+        }
         p_damage_mobj(p1->mo, NULL, 1000);
         mobj_t *corpse = p1->mo;
         fixed_t px = corpse->x, py = corpse->y;
@@ -3019,6 +3023,8 @@ int game_test_coop(int res, int detail, int skill, const char *path)
             coop_tics(1, press);
             if (p1->dead || p1->mo == corpse || p1->stats.health != 100)
                 snprintf(why, sizeof why, "did not start again on the key");
+            else if (!p1->cards[CARD_RED])
+                snprintf(why, sizeof why, "the team's card was lost with a life");
             else if (p1->stats.score != 123 || p1->stats.ammo[AM_BULLETS] != 50 || p1->stats.weaponowned[WP_SHOTGUN])
                 snprintf(why, sizeof why, "the new kit or score is wrong (score %ld)", p1->stats.score);
             else if (count_named("player", true) != 1)

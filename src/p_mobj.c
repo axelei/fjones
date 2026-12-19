@@ -783,6 +783,12 @@ static void place_near(mobj_t *mo, const start_t *st)
 
 p_rules_t p_rules = { .respawn_tics = 5 * 35 };
 static int corpses;
+bool p_team_cards[NUMCARDS];
+
+bool p_team_has_cards(void)
+{
+    return p_rules.net && !p_rules.deathmatch;
+}
 /* The bodies left behind by players who started again, oldest first: no more than MAX_CORPSES lie about (the
    oldest goes when another falls). */
 #define MAX_CORPSES (MAXPLAYERS)
@@ -1009,6 +1015,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         pl->stats = i == 0 && carry ? *carry : p_rules.net && net_carry_set[i] ? net_carry[i] : p_new_game_stats();
         net_carry_set[i] = false;
         memset(pl->cards, 0, sizeof pl->cards); /* keycards don't carry over */
+        memset(p_team_cards, 0, sizeof p_team_cards);
         pl->invulntics = p_rules.deathmatch ? 0 : INVULN_TICS;
         p_bring_up_weapon(pl);
         pl->viewheight = VIEWHEIGHT;
@@ -1240,7 +1247,10 @@ static bool put_player(int i, bool keep_score)
     pl->stats = p_new_game_stats();
     if (keep_score)
         pl->stats.score = score;
-    memset(pl->cards, 0, sizeof pl->cards);
+    if (p_team_has_cards()) /* (the team's cards are not lost with a life, and a new player has them all) */
+        memcpy(pl->cards, p_team_cards, sizeof pl->cards);
+    else
+        memset(pl->cards, 0, sizeof pl->cards);
     pl->dead = false;
     pl->deadtics = 0;
     pl->damagecount = pl->bonustics = pl->bootstics = pl->berserktics = pl->attacktics = 0;
