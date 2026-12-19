@@ -19,18 +19,18 @@ run = tempfile.mkdtemp(prefix="fjws-", dir=os.path.join(root, "build", "test-run
 env = dict(os.environ, FJ_TEST="1", FJ_NET_WS="1", FJ_NET_LOCAL="1", SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy",
            FJ_SAVE_DIR=os.path.join(run, "save"))
 os.makedirs(env["FJ_SAVE_DIR"])
-host = subprocess.Popen([exe, "-testhost", "27960", "1", "700", "1"], cwd=run, env=env,
+host = subprocess.Popen([exe, "-testhost", "24700", "1", "700", "1"], cwd=run, env=env,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 ok = False
 try:
     s = None
     for _ in range(60):
         try:
-            s = socket.create_connection(("127.0.0.1", 27961), timeout=2)
+            s = socket.create_connection(("127.0.0.1", 24701), timeout=2)
             break
         except OSError:
             time.sleep(0.5)
-    assert s, "the host does not listen on 27961"
+    assert s, "the host does not listen on 24701"
     s.sendall(("GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % key).encode())
     head = b""

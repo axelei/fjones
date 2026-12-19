@@ -124,7 +124,7 @@ void net_wsc_close(net_transport_t *t)
 }
 
 /* "host", "host:port", "ws://host:port/path" or "wss://host/path". A bare host on an https page is wss on
-   port 443 (a reverse proxy in front of the game: see README), on a plain page ws on 27961. The address
+   port 443 (a reverse proxy in front of the game: see README), on a plain page ws on 24701. The address
    given to the guest is "the other end", and the connection is started here. */
 bool net_wsc_resolve(const char *text, unsigned default_port, net_addr_t *out)
 {

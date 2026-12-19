@@ -13,7 +13,7 @@
 #include "play.h"
 
 #define NET_PROTOCOL 1
-#define NET_DEFAULT_PORT 27960
+#define NET_DEFAULT_PORT 24700
 
 /* --- outside any channel (connecting; net_chan.h) ------------------------------------------ */
 

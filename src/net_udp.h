@@ -10,7 +10,7 @@
    (the tests: the firewall does not ask about those). NULL if it cannot. */
 net_transport_t *net_udp_open(unsigned port, bool local_only);
 void net_udp_close(net_transport_t *t);
-/* "host", "host:port", "1.2.3.4:27960": false if it does not resolve. */
+/* "host", "host:port", "1.2.3.4:24700": false if it does not resolve. */
 bool net_udp_resolve(const char *text, unsigned default_port, net_addr_t *out);
 /* "1.2.3.4:5" */
 void net_udp_format(const net_addr_t *a, char *buf, int size);

@@ -80,7 +80,7 @@ def main():
     ipx_h = [] if args.serial else ["IPXNET STARTSERVER > IPXHOST.TXT", "IPXNET STATUS >> IPXHOST.TXT"]
     ipx_g = [] if args.serial else ["IPXNET CONNECT 127.0.0.1 > IPXGUEST.TXT", "IPXNET STATUS >> IPXGUEST.TXT"]
     host_conf = write_conf(host_run, ["@ECHO OFF"] + ipx_h + envs +
-                           ["FJONES -testhost 27960 %d %d %d -res 0 -detail 2%s" % (args.guests, args.tics, args.level, com), "EXIT"],
+                           ["FJONES -testhost 24700 %d %d %d -res 0 -detail 2%s" % (args.guests, args.tics, args.level, com), "EXIT"],
                            serial_host if args.serial else "", args.memory)
     # With several guests they come at different times: each stays until the host ends the game, so that
     # all of them are in it together (the host plays --tics from when the last one is in).

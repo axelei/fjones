@@ -52,7 +52,7 @@ static bool udp_broadcast(net_transport_t *t, const void *data, int len)
     memset(&sa, 0, sizeof sa);
     sa.sin_family = AF_INET;
     sa.sin_addr.s_addr = htonl(u->local_only ? INADDR_LOOPBACK : INADDR_BROADCAST); /* (a test asks the machine itself) */
-    sa.sin_port = htons(27960);
+    sa.sin_port = htons(24700);
     return sendto(u->s, (const char *)data, len, 0, (struct sockaddr *)&sa, sizeof sa) == len;
 }
 

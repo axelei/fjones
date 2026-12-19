@@ -11,7 +11,7 @@
 
 #include "net_transport.h"
 
-#define NET_WS_PORT 27961
+#define NET_WS_PORT 24701
 
 /* Wraps `udp` (which it then owns) with a listener on `tcp_port`. NULL if the port cannot be had: the
    caller goes on with `udp` alone. `local_only`: loopback only (the tests). */

@@ -154,7 +154,7 @@ otherwise shots go where you point.
 
 *Multiplayer* in the main menu hosts a game (co-op, up to 4 players, or deathmatch on one of eight
 maps from Doomkid's deathmatch packs, up to 16 on desktop, Android and the web, 8 on DOS and the handhelds) or joins one by address
-(UDP, port 27960; on DOS, IPX: the host's node, e.g. `00000000.7F000001FD1E`, or just find it), or lists the games answering on the local network (*Find games*). The name and uniform colour are set there too. In a network game, hold **Caps Lock**
+(UDP, port 24700; on DOS, IPX: the host's node, e.g. `00000000.7F000001FD1E`, or just find it), or lists the games answering on the local network (*Find games*). The name and uniform colour are set there too. In a network game, hold **Caps Lock**
 (the *Scoreboard* control, a gamepad's left-stick click) for the scoreboard: frags or kills, deaths, score
 and each player's ping. **T** opens a chat line: type, **Enter** says it, **Esc** drops it.
 
@@ -172,21 +172,21 @@ takes the last one away, A is done, B gives up. In a network game the scoreboard
 #### Playing from a browser
 
 The web build can join games, not host them (a browser cannot open UDP sockets). A desktop host
-also listens for browsers on TCP port **27961**, speaking WebSocket; nothing else has to run. A bare
+also listens for browsers on TCP port **24701**, speaking WebSocket; nothing else has to run. A bare
 address on the Multiplayer page, or `?connect=` on the game's URL, joins:
 `https://your.page/fjones.html?connect=203.0.113.5` (or `host:port`, `ws://...`, `wss://...`).
 `tools/test_ws.py` checks the host's WebSocket side (handshake, packets, ping) without a browser.
 
 **From an `https://` page** the browser only allows `wss://` (TLS), and the game does not do TLS itself.
-Put a reverse proxy that does in front of the host's port 27961. With [Caddy](https://caddyserver.com)
+Put a reverse proxy that does in front of the host's port 24701. With [Caddy](https://caddyserver.com)
 (it gets its certificate by itself; the name must point at the host's machine, ports 80 and 443 open):
 
-    caddy reverse-proxy --from game.example.com --to 127.0.0.1:27961
+    caddy reverse-proxy --from game.example.com --to 127.0.0.1:24701
 
 Then `https://your.page/fjones.html?connect=game.example.com` joins it (on an https page a bare host
-means `wss://host`, port 443). nginx works too: a `location /` with `proxy_pass http://127.0.0.1:27961;`,
+means `wss://host`, port 443). nginx works too: a `location /` with `proxy_pass http://127.0.0.1:24701;`,
 `proxy_http_version 1.1;` and the `Upgrade`/`Connection` headers passed on. UDP players join the same
-game on port 27960 as ever. (Only the Caddy route is described here; I have not run either.)
+game on port 24700 as ever. (Only the Caddy route is described here; I have not run either.)
 
 ## The map
 
@@ -932,7 +932,7 @@ window.
 | `-testlevels [places [tics]]` | plays every level for the tests: draws it from `places` points (default 40), runs `tics` tics asleep and awake (350), saves and loads it, and logs the memory to `FJTEST.TXT` (see [Testing](#testing)) |
 | `-testmulti [players]` | every level with that many players in the game (default 4, from 1 to the most the platform has: 16, or 8 on DOS and the handhelds): checks that each has a place of its own, draws the view of each, plays `-testlevels`-style tics, and logs to `FJTEST.TXT` |
 | `-testnet [guests [loss% [ms]]]` | the network code on a simulated network (default 3 guests, no loss): messages and the reliable channel under bad lines, then every level with guests joining the host, playing, and (on every 4th level) following it to another one; checks that what each guest is told matches what the host holds (things, the guest's own player, doors and lights, sounds and effects). Logs to `FJTEST.TXT`; use `FJ_SAVE_DIR` like the other tests |
-| `-host [port]` | hosts (the menu does too) a co-op game on that UDP port (default 27960) and starts it; the host plays too. With `-respawn key\|delay [seconds]\|level`: a dead player starts again on a key, after a delay, or only with the next level |
+| `-host [port]` | hosts (the menu does too) a co-op game on that UDP port (default 24700) and starts it; the host plays too. With `-respawn key\|delay [seconds]\|level`: a dead player starts again on a key, after a delay, or only with the next level |
 | `-connect host[:port]` | joins a game hosted with `-host` |
 | `-deathmatch [minutes [frags]]`, `-friendlyfire` | with `-host`: a deathmatch (no spawn protection, arriving on a player kills them, taken pickups come back, shots judged against what the shooter saw) that ends at the time or frag limit (0 or left out: none) and starts again; `-friendlyfire` lets co-op players hurt each other |
 | `-dmmap N`, `-players N` | with `-host -deathmatch`: start on deathmatch map N (1-8, then they rotate after each match), and the most players allowed |

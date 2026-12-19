@@ -202,7 +202,7 @@ int main(int argc, char *argv[])
                 dm_tics = atoi(argv[i + 2]);
         }
         else if (strcmp(argv[i], "-host") == 0)
-            host_port = next && next[0] >= '0' && next[0] <= '9' ? next : "27960";
+            host_port = next && next[0] >= '0' && next[0] <= '9' ? next : "24700";
         else if (strcmp(argv[i], "-deathmatch") == 0) {
             host_dm = 1;
             if (next && next[0] >= '0' && next[0] <= '9')

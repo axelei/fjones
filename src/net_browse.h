@@ -24,7 +24,7 @@ void browse_stop(void);
 void browse_poll(void);
 int browse_count(void);
 const net_game_t *browse_game(int i);
-/* "1.2.3.4:27960" */
+/* "1.2.3.4:24700" */
 void browse_address(const net_game_t *g, char *buf, int size);
 
 #endif

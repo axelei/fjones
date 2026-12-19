@@ -47,7 +47,7 @@ def main():
     ap.add_argument("--out", default=tempfile.gettempdir())
     args = ap.parse_args()
 
-    port = args.port or (27960 if args.browse else 20000 + os.getpid() % 20000)
+    port = args.port or (24700 if args.browse else 20000 + os.getpid() % 20000)
     run = os.path.join(args.out, "fjnet-%d-%d" % (int(time.time()), os.getpid()))
     os.makedirs(run)
     env = dict(os.environ, FJ_TEST="1", FJ_NET_LOCAL="1", SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy",
