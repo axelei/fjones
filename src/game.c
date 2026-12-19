@@ -1330,6 +1330,12 @@ static void build_ticcmd(ticcmd_t *cmd)
 static bool confirm_pressed(void);
 
 /* Marks the game as cheated: the score is 0 for the rest of it. */
+/* No cheats in a deathmatch. */
+static bool cheats_allowed(void)
+{
+    return !(p_rules.net && p_rules.deathmatch);
+}
+
 static void mark_cheated(void)
 {
     game_cheated = true;
@@ -1339,7 +1345,7 @@ static void mark_cheated(void)
 
 void game_cheat_jump(int to)
 {
-    if (to < 1 || to > NUM_LEVELS || CONPLAYER->dead || exit_timer)
+    if (to < 1 || to > NUM_LEVELS || CONPLAYER->dead || exit_timer || !cheats_allowed())
         return;
     mark_cheated();
     carried = CONPLAYER->stats;
@@ -1350,6 +1356,8 @@ void game_cheat_jump(int to)
 /* The cheats that toggle or give something; shows its message. */
 static void apply_cheat(int which)
 {
+    if (!cheats_allowed())
+        return;
     text_id msg;
     switch (which) {
     case 1:
@@ -1393,7 +1401,7 @@ static void check_pad_cheats(void)
         { "DUUDDLRLR", 1 }, { "DXXYYABAB", 2 }, { "DLLRRUDUD", 3 }, { "DABXYUDLR", 4 },
     };
     static char typed[16];
-    if (plat_has_keyboard())
+    if (plat_has_keyboard() || !cheats_allowed())
         return; /* the typed cheats are for these; the sequences only where there is no keyboard */
     for (size_t b = 0; b < sizeof buttons / sizeof buttons[0]; b++) {
         if (!input_pressed(IN_PAD + buttons[b].button))
@@ -1427,6 +1435,8 @@ static void check_cheats(void)
     static const struct { const char *code; int which; } cheats[] = {
         { "KRSGOD", 1 }, { "KRSARMS", 2 }, { "KRSGHOST", 3 },
     };
+    if (!cheats_allowed())
+        return;
     check_pad_cheats();
     if (menu_active())
         return;
@@ -1489,6 +1499,14 @@ static void net_lost(const char *why)
     leave_to(SCENE_TITLE);
 }
 
+void game_net_leave(void)
+{
+    if (net_role == NET_OFF)
+        return;
+    menu_close();
+    net_lost(NULL);
+}
+
 /* The guest's tic: what the player does goes to the host and is played here at once. */
 static void update_guest(bool idle)
 {
@@ -1520,8 +1538,11 @@ static textpad_t chat_pad; /* without a keyboard */
 static void chat_add(int slot, const char *text)
 {
     memmove(chat, chat + 1, (CHAT_LINES - 1) * sizeof chat[0]);
-    snprintf(chat[CHAT_LINES - 1].text, sizeof chat[0].text, "%s: %s",
-             slot >= 0 && slot < MAXPLAYERS && players[slot].name[0] ? players[slot].name : "?", text);
+    if (slot == NET_SAY_SYSTEM) /* the game's own: who killed whom */
+        snprintf(chat[CHAT_LINES - 1].text, sizeof chat[0].text, "%s", text);
+    else
+        snprintf(chat[CHAT_LINES - 1].text, sizeof chat[0].text, "%s: %s",
+                 slot >= 0 && slot < MAXPLAYERS && players[slot].name[0] ? players[slot].name : "?", text);
     chat[CHAT_LINES - 1].tics = CHAT_SHOWN;
 }
 

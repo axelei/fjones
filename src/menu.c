@@ -1056,7 +1056,9 @@ static void choose_item(void)
         menu_close();
         break;
     case ITEM_NEW:
-        if (game_in_level())
+        if (game_networked())
+            state = M_CONFIRM_NEW; /* (it asks whether to leave) */
+        else if (game_in_level())
             state = M_CONFIRM_NEW;
         else
             state = M_SKILL;
@@ -1284,7 +1286,9 @@ static void update_state(const bool *pressed, const bool *down)
         if (pressed[KEY_ESCAPE]) {
             state = M_MAIN;
         } else if (pressed[KEY_ENTER]) {
-            if (state == M_CONFIRM_NEW)
+            if (state == M_CONFIRM_NEW && game_networked())
+                game_net_leave();
+            else if (state == M_CONFIRM_NEW)
                 state = M_SKILL;
             else
                 game_quit();
@@ -1457,6 +1461,8 @@ static text_id item_text(item_id id)
         TXT_MENU_RESUME, TXT_MENU_NEW, TXT_MENU_MULTI, TXT_MENU_LOAD, TXT_MENU_SAVE,
         TXT_MENU_OPTIONS, TXT_MENU_HELP, TXT_MENU_STORY, TXT_MENU_SCORES, TXT_MENU_QUIT
     };
+    if (id == ITEM_NEW && game_networked())
+        return TXT_MENU_EXIT;
     return texts[id];
 }
 
@@ -1974,7 +1980,7 @@ static const char *quit_text(void)
 
 static void draw_confirm(void)
 {
-    const char *question = state == M_CONFIRM_NEW ? T(TXT_MENU_CONFIRM_NEW)
+    const char *question = state == M_CONFIRM_NEW ? T(game_networked() ? TXT_MENU_CONFIRM_EXIT : TXT_MENU_CONFIRM_NEW)
                          : state == M_CONFIRM_QSAVE ? T(TXT_MENU_CONFIRM_QSAVE)
                          : state == M_CONFIRM_QLOAD ? T(TXT_MENU_CONFIRM_QLOAD)
                          : quit_text();

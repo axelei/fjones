@@ -53,6 +53,7 @@ enum {
 
 /* The game as the host runs it, sent when a guest joins and when it changes. */
 #define NET_SAY_LEN 60 /* the longest chat line */
+#define NET_SAY_SYSTEM 255 /* the "who" of a line the game says (who killed whom): shown as it is */
 enum { GAME_COOP, GAME_DEATHMATCH };
 enum { RESPAWN_ON_KEY, RESPAWN_AFTER_DELAY, RESPAWN_NEXT_LEVEL };
 typedef struct {

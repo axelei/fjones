@@ -15,6 +15,7 @@
 
 #include "lang.h"
 #include "music.h"
+#include "net_ipx.h"
 
 #include "clock_dos.h"
 #include "dos_banner.h"
@@ -35,6 +36,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/farptr.h>
 #include <sys/movedata.h>
 #include <time.h>
 #include <unistd.h>
@@ -1044,6 +1046,28 @@ void plat_boot_line(const char *label, const char *value)
     out_nl();
 }
 
+/* The network, for the detect screen: an IPX driver loaded (the card shows only through its driver), the serial ports
+   the BIOS found (the ones the null-modem link can use), and a note when the memory is too short for network games
+   (they need 16 MB; a PC with 8 MB has some 6.5 MB of it for the program). */
+static void report_network(unsigned long total_kb)
+{
+    plat_boot_line(T(TXT_BOOT_NETWORK), net_ipx_available() ? T(TXT_BOOT_FOUND) : T(TXT_BOOT_NONE));
+    static const unsigned short standard[4] = { 0x3F8, 0x2F8, 0x3E8, 0x2E8 };
+    char ports[32] = "";
+    for (int i = 0; i < 4; i++)
+        if (_farpeekw(_dos_ds, 0x400 + 2 * i) == standard[i])
+            snprintf(ports + strlen(ports), sizeof ports - strlen(ports), "%sCOM%d", ports[0] ? " " : "", i + 1);
+    plat_boot_line(T(TXT_BOOT_SERIAL), ports[0] ? ports : T(TXT_BOOT_NONE));
+    plat_detect_log("network: IPX driver %s, serial ports %s, %lu KB of memory", net_ipx_available() ? "found" : "not found",
+                    ports[0] ? ports : "none", total_kb);
+    if (total_kb < 12288) {
+        char note[96];
+        to_codepage(T(TXT_BOOT_NET_MEMORY), note, sizeof note);
+        out(C_YELLOW, note);
+        out_nl();
+    }
+}
+
 static bool flag_changes(unsigned mask)
 {
     unsigned before, after;
@@ -1212,6 +1236,7 @@ void plat_boot_hardware(void)
     plat_boot_line(T(TXT_BOOT_3D), voodoo ? "3dfx Voodoo" : T(TXT_BOOT_NONE));
     report_sound();
     report_music();
+    report_network(used + free_kb);
 }
 
 

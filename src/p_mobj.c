@@ -1025,6 +1025,8 @@ void p_run_corpses(void)
             p_animate_remote(mo);
 }
 
+bool p_telefragging;
+
 void p_telefrag(mobj_t *mover, fixed_t x, fixed_t y)
 {
     if (!p_rules.deathmatch)
@@ -1038,7 +1040,9 @@ void p_telefrag(mobj_t *mover, fixed_t x, fixed_t y)
             bool ff = p_rules.friendly_fire;
             p_rules.friendly_fire = true; /* (arriving on a player kills them, friends or not) */
             players[i].invulntics = 0;
+            p_telefragging = true;
             p_damage_mobj(t, mover, 10000);
+            p_telefragging = false;
             p_rules.friendly_fire = ff;
         }
     }

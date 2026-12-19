@@ -64,6 +64,15 @@
     X(TXT_OPT_NET_FIND, "options.net_find", "") \
     X(TXT_NET_SEARCHING, "menu.net_searching", "") \
     X(TXT_OPT_NET_LINK, "options.net_link", "") \
+    X(TXT_KILL_MELEE, "kill.melee", "ss")    \
+    X(TXT_KILL_PISTOL, "kill.pistol", "ss")    \
+    X(TXT_KILL_SHOTGUN, "kill.shotgun", "ss")    \
+    X(TXT_KILL_SMG, "kill.smg", "ss")    \
+    X(TXT_KILL_LAUNCHER, "kill.launcher", "ss")    \
+    X(TXT_KILL_PLASMA, "kill.plasma", "ss")    \
+    X(TXT_KILL_TELEFRAG, "kill.telefrag", "ss")    \
+    X(TXT_KILL_SELF, "kill.self", "s")    \
+    X(TXT_KILL_WORLD, "kill.world", "s")    \
     X(TXT_MATCH_WINNER,       "match.winner",             "s")    \
     X(TXT_PICKUP_SHOTGUN,     "pickup.shotgun",           "")    \
     X(TXT_PICKUP_REDCARD,     "pickup.redcard",           "")    \
@@ -86,6 +95,8 @@
     X(TXT_DEATH,              "death.restart",            "")  \
     X(TXT_MENU_RESUME,        "menu.resume",              "")  \
     X(TXT_MENU_NEW,           "menu.new_game",            "")  \
+    X(TXT_MENU_EXIT,          "menu.exit_game",           "")  \
+    X(TXT_MENU_CONFIRM_EXIT,  "menu.confirm_exit",        "")  \
     X(TXT_MENU_SKILL,         "menu.skill",               "")  \
     X(TXT_SKILL_EASY,         "skill.easy",               "")  \
     X(TXT_SKILL_NORMAL,       "skill.normal",             "")  \
@@ -257,6 +268,9 @@
     X(TXT_BOOT_3D, "boot.3d", "") \
     X(TXT_BOOT_SOUND, "boot.sound", "") \
     X(TXT_BOOT_MUSIC, "boot.music", "") \
+    X(TXT_BOOT_NETWORK, "boot.network", "") \
+    X(TXT_BOOT_SERIAL, "boot.serial", "") \
+    X(TXT_BOOT_NET_MEMORY, "boot.net_memory", "") \
     X(TXT_BOOT_SKIPPED, "boot.skipped", "") \
     X(TXT_BOOT_SAFE, "boot.safe", "") \
     X(TXT_BOOT_NO_IRQ, "boot.no_irq", "") \

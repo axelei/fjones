@@ -180,8 +180,10 @@ static void telefrag(mobj_t *who, fixed_t x, fixed_t y)
         if (t != who && (t->flags & MF_SHOOTABLE) && abs(t->x - x) < apart && abs(t->y - y) < apart)
             hit[n++] = t;
     }
+    p_telefragging = true;
     for (int i = 0; i < n; i++)
         p_damage_mobj(hit[i], who, 10000);
+    p_telefragging = false;
 }
 
 static const mobj_t *pad_of(int tag)

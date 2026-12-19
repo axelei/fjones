@@ -33,6 +33,8 @@
 #include "lang.h"
 #include "marks.h"
 #include "menu.h"
+#include "net_proto.h"
+#include "net_server.h"
 #include "play.h"
 #include "sound.h"
 
@@ -1350,6 +1352,33 @@ static void death_message(player_t *pl, const mobj_t *source)
     }
 }
 
+/* Who killed whom, with what, said to everyone in a network game (a line of chat from the game itself): in a
+   deathmatch every death, in a co-op game those by another player. Monsters' kills keep Frankie's own remark
+   (death_message). Returns whether it was said. */
+static bool kill_feed(const player_t *victim, const mobj_t *source)
+{
+    if (!p_rules.net || p_guest_level)
+        return false;
+    bool by_player = source && source->player;
+    if (!by_player && (!p_rules.deathmatch || source))
+        return false; /* a monster, or (in co-op) the world */
+    const char *who = victim->name[0] ? victim->name : "?";
+    char text[NET_SAY_LEN + 1 + 64];
+    if (!by_player) {
+        snprintf(text, sizeof text, T(TXT_KILL_WORLD), who);
+    } else if (source->player == victim) {
+        snprintf(text, sizeof text, T(TXT_KILL_SELF), who);
+    } else {
+        static const text_id weapon[NUMWEAPONS] = { TXT_KILL_MELEE, TXT_KILL_PISTOL, TXT_KILL_SHOTGUN,
+                                                    TXT_KILL_SMG, TXT_KILL_LAUNCHER, TXT_KILL_PLASMA };
+        int w = source->player->stats.readyweapon;
+        text_id id = p_telefragging ? TXT_KILL_TELEFRAG : w >= 0 && w < NUMWEAPONS ? weapon[w] : TXT_KILL_PISTOL;
+        snprintf(text, sizeof text, T(id), source->player->name[0] ? source->player->name : "?", who);
+    }
+    sv_say(NET_SAY_SYSTEM, text);
+    return true;
+}
+
 /* Scenery shot to bits: the thing turns into its wreck, which can be walked
    over. */
 static void smash(mobj_t *mo, const mobj_t *source)
@@ -1418,7 +1447,8 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
                 else if (p_rules.deathmatch) /* the world, or itself: one fewer */
                     pl->frags--;
             }
-            death_message(pl, source);
+            if (!kill_feed(pl, source))
+                death_message(pl, source);
             if (pl == CONPLAYER)
                 input_rumble(100, 100, 700);
             sound_start(pl->mo, SFX_PLAYER_DEATH);

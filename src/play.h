@@ -580,6 +580,8 @@ typedef struct {
     int respawn_tics;
 } p_rules_t;
 extern p_rules_t p_rules;
+/* True while a player arriving by teleporter kills what stands there (a telefrag), for the message of the kill. */
+extern bool p_telefragging;
 /* A dead player leaves a backpack with all the weapons and ammunition; a living one picks it up. */
 void p_drop_backpack(player_t *pl);
 bool p_take_backpack(player_t *pl, mobj_t *pack);
