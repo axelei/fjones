@@ -727,6 +727,25 @@ bool plat_has_keyboard(void)
     return true;
 }
 
+/* How deep the stack goes (-testlevels and the network tests report it). */
+extern unsigned __djgpp_stack_limit, __djgpp_stack_top;
+void plat_stack_paint(void)
+{
+    char here;
+    unsigned char *lo = (unsigned char *)__djgpp_stack_limit, *hi = (unsigned char *)&here - 1024;
+    if (lo < hi)
+        memset(lo, 0xA5, (size_t)(hi - lo));
+}
+
+unsigned long plat_stack_used(unsigned long *total)
+{
+    unsigned char *lo = (unsigned char *)__djgpp_stack_limit, *top = (unsigned char *)__djgpp_stack_top, *p = lo;
+    while (p < top && *p == 0xA5)
+        p++;
+    *total = (unsigned long)(top - lo);
+    return (unsigned long)(top - p);
+}
+
 void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
 {
     *used_kb = (unsigned long)sbrk(0) / 1024; /* the heap's top: it only grows */

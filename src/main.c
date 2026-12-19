@@ -110,8 +110,14 @@ static void web_frame(void)
 void dinput_win_probe(void); /* platform/dinput_win.c */
 #endif
 
+#ifdef __DJGPP__
+void plat_stack_paint(void);
+#endif
 int main(int argc, char *argv[])
 {
+#ifdef __DJGPP__
+    plat_stack_paint();
+#endif
 #ifdef _WIN32
     /* The child that asks DirectInput if it hangs (see platform/dinput_win.c): nothing else. */
     if (argc > 1 && strcmp(argv[1], "-dinputprobe") == 0) {

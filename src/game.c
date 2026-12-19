@@ -1032,10 +1032,12 @@ void game_quit(void)
 }
 
 /* What must be free as the game starts. Played through to the end it takes
-   up to about 4.75 MB more, which is nearly all of an 8 MB PC: with a disk
+   up to about 4.4 MB more (measured on the 8 MB profile: tools/test_game.py
+   dosbox, the biggest level), which is nearly all of an 8 MB PC: with a disk
    cache or the like taking its share it would crash halfway through, so it
-   says so now instead. */
-#define NEEDED_KB 4850
+   says so now instead. The margin left over is about a quarter of a MB (the
+   multiplayer code took some 100 KB of what the single-player game had). */
+#define NEEDED_KB 4700
 
 static const char *check_memory(void)
 {
@@ -2128,6 +2130,21 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
 }
 
 /* One line of the tests' log, written at once so a crash leaves what came before. */
+#ifdef __DJGPP__
+unsigned long plat_stack_used(unsigned long *total);
+#endif
+static void test_log(const char *path, const char *format, ...);
+static void test_log_stack(const char *path, const char *who)
+{
+#ifdef __DJGPP__
+    unsigned long total, used = plat_stack_used(&total);
+    test_log(path, "%s: stack used %lu bytes of %lu\n", who, used, total);
+#else
+    (void)path;
+    (void)who;
+#endif
+}
+
 static void test_log(const char *path, const char *format, ...)
 {
     FILE *f = fopen(path, "a");
@@ -2214,6 +2231,15 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
         fade = FADE_TICKS;
         next_level = n;
         new_game = true;
+#ifdef __DJGPP__
+        {
+            extern unsigned long plat_stack_used(unsigned long *total);
+            unsigned long stack_total, stack_used = plat_stack_used(&stack_total);
+            test_log(path, "level %02d:   stack used so far %lu bytes of %lu\n", n, stack_used, stack_total);
+        }
+#endif
+        zone_detail_reset();
+        uint32_t load_began = plat_ticks_ms();
         if ((problem = start_level()) != NULL) {
             test_log(path, "level %02d: FAIL loading: %s\n", n, problem);
             failures++;
@@ -2223,6 +2249,15 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
         plat_memory(&used, &spare);
         size_t zone_size, zone_spilled;
         zone_stats(&zone_size, &zone_spilled);
+        {
+            size_t in_use, biggest;
+            unsigned over128, over256;
+            zone_detail(&in_use, &biggest, &over128, &over256);
+            test_log(path, "level %02d:   loaded in %u ms\n", n, (unsigned)(plat_ticks_ms() - load_began));
+            test_log(path, "level %02d:   zone in use %lu KB of %lu KB; biggest request %lu KB; %u over 128 KB, %u over 256 KB\n", n,
+                     (unsigned long)(in_use / 1024), (unsigned long)(zone_size / 1024), (unsigned long)(biggest / 1024),
+                     over128, over256);
+        }
         test_log(path, "level %02d: %d sectors, %d lines, %d subsectors, %d things; loaded, memory %lu KB (%lu KB free), "
                        "zone %lu KB, %lu KB outside it\n",
                  n, numsectors, numlines, numsubsectors, count_things(), used, spare,
@@ -2398,6 +2433,7 @@ static uint32_t multi_run(int tics)
     return p_state_hash();
 }
 
+#ifndef FJ_NO_NET_TESTS
 int game_test_multi(int res, int detail, int skill, int count, int tics, const char *path)
 {
     if (res >= 0 && res < NUM_RES)
@@ -2524,6 +2560,7 @@ int game_test_multi(int res, int detail, int skill, int count, int tics, const c
     test_log(path, failures ? "testmulti: FAIL (%d)\n" : "testmulti: PASS\n", failures);
     return failures ? 1 : 0;
 }
+#endif
 
 /* For the network test: loads the level after (or before) the one loaded; its map. */
 static int test_change_level(char *map, int size)
@@ -2537,6 +2574,7 @@ static int test_change_level(char *map, int size)
 }
 
 /* The levels with guests joining over a simulated network (net_test.c). */
+#ifndef FJ_NO_NET_TESTS
 int game_test_net(int res, int detail, int skill, int guests, int tics, int loss, int latency,
                   const char *path)
 {
@@ -2577,6 +2615,7 @@ int game_test_net(int res, int detail, int skill, int guests, int tics, int loss
     test_log(path, failures ? "testnet: FAIL (%d)\n" : "testnet: PASS\n", failures);
     return failures ? 1 : 0;
 }
+#endif
 
 /* --- two programs playing together (-testhost, -testguest) ------------------------------------------------ */
 
@@ -2607,6 +2646,7 @@ static void net_test_settings(int res, int detail, int skill)
     p_skill = skill >= 0 && skill < NUM_SKILLS ? skill : SKILL_NORMAL;
 }
 
+#ifndef FJ_NO_NET_TESTS
 int game_test_host(int res, int detail, int skill, unsigned port, int guests, int tics, int lvl, const char *path)
 {
     net_test_settings(res, detail, skill);
@@ -2678,12 +2718,14 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
         if (sv_guest_active(i))
             test_log(path, "host: guest %d: round trip %d ms, its shots are judged %d tics back\n", i, sv_guest_ping(i), players[i].lag_tics);
     const sv_stats_t *st = sv_stats();
+    test_log_stack(path, "host");
     test_log(path, "host: %u frames, %u bytes, %d tics played%s\n", st->frames_sent, st->bytes_frames, played,
              played < tics ? " (FAIL: the guests did not come)" : "");
     sv_stop();
     net_link_close(tr);
     return played < tics;
 }
+#endif
 
 static const char *test_guest_load(const char *map)
 {
@@ -2707,6 +2749,7 @@ static const char *test_guest_load(const char *map)
     return err;
 }
 
+#ifndef FJ_NO_NET_TESTS
 int game_test_guest(int res, int detail, int skill, const char *host, int tics, const char *path)
 {
     net_test_settings(res, detail, skill);
@@ -2782,6 +2825,7 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
     unsigned corrections, frames;
     guest_prediction_stats(&worst, &corrections, &frames);
     const net_client_t *cl = guest_client();
+    test_log_stack(path, "guest");
     test_log(path, "guest: slot %d, %d tics played, %u frames in (%u bad), prediction off by up to %d.%02d units, %u of %u frames corrected%s\n",
              cl->slot, played, cl->frames_in, cl->frames_bad, worst >> 16, (worst & 0xFFFF) * 100 >> 16, corrections, frames,
              played < tics - 5 ? " (FAIL: never got going)" : "");
@@ -2824,6 +2868,7 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
     p_free_level();
     return bad || played < tics - 5;
 }
+#endif
 
 /* --- co-op rules (-testcoop) -------------------------------------------------------------------------- */
 
@@ -2842,6 +2887,7 @@ static void coop_tics(int n, const ticcmd_t *cmds)
         p_ticker(cmds);
 }
 
+#ifndef FJ_NO_NET_TESTS
 int game_test_coop(int res, int detail, int skill, const char *path)
 {
     net_test_settings(res, detail, skill);
@@ -3224,6 +3270,7 @@ int game_test_coop(int res, int detail, int skill, const char *path)
     test_log(path, "testcoop: %s (lag compensation tried on %d levels)\n", failures ? "FAIL" : "PASS", lag_tested);
     return failures != 0;
 }
+#endif
 
 /* --- the deathmatch maps (-testdm) --------------------------------------------------------------------- */
 
@@ -3252,6 +3299,7 @@ static uint32_t dm_run(int tics, int *deaths)
     return p_state_hash();
 }
 
+#ifndef FJ_NO_NET_TESTS
 int game_test_dm(int res, int detail, int skill, int count, int tics, const char *path)
 {
     net_test_settings(res, detail, skill);
@@ -3347,9 +3395,11 @@ int game_test_dm(int res, int detail, int skill, int count, int tics, const char
     test_log(path, "testdm: %s\n", failures ? "FAIL" : "PASS");
     return failures != 0;
 }
+#endif
 
 /* -testbrowse: asks for games for a few seconds and says what answered (the game under test is
    started by hand, with FJ_NET_LOCAL=1 on both). */
+#ifndef FJ_NO_NET_TESTS
 int game_test_browse(const char *path)
 {
     test_log(path, "testbrowse: start\n");
@@ -3373,9 +3423,11 @@ int game_test_browse(const char *path)
     test_log(path, n ? "testbrowse: PASS\n" : "testbrowse: FAIL (nobody answered)\n");
     return n == 0;
 }
+#endif
 
 /* -testlink listen|send: two programs on a link, for finding out why they do not hear each other: "listen" answers
    whatever reaches its socket; "send" broadcasts a line a few times a second and counts the answers (FJLINK.TXT). */
+#ifndef FJ_NO_NET_TESTS
 int game_test_link(const char *mode, const char *path)
 {
     bool send = strcmp(mode, "send") == 0;
@@ -3413,6 +3465,7 @@ int game_test_link(const char *mode, const char *path)
     net_link_close(tr);
     return heard == 0;
 }
+#endif
 
 int game_test_languages(int res, int detail, int skill, const char *path)
 {
@@ -4165,3 +4218,53 @@ set_palette:;
     plat_set_palette(gfx_palette);
     update_second();
 }
+
+#ifdef FJ_NO_NET_TESTS
+/* The DOS release is short of memory (8 MB), so the network tests are left out of it: they are in the
+   other builds, and in a DOS one made with -DFJ_DOS_NET_TESTS=ON (tools/test_net_dos.py). */
+int net_test(const char *path)
+{
+    (void)path;
+    return 1;
+}
+int game_test_net(int res, int detail, int skill, int guests, int tics, int loss, int latency, const char *path)
+{
+    (void)res, (void)detail, (void)skill, (void)guests, (void)tics, (void)loss, (void)latency, (void)path;
+    return 1;
+}
+int game_test_host(int res, int detail, int skill, unsigned port, int guests, int tics, int lvl, const char *path)
+{
+    (void)res, (void)detail, (void)skill, (void)port, (void)guests, (void)tics, (void)lvl, (void)path;
+    return 1;
+}
+int game_test_guest(int res, int detail, int skill, const char *host, int tics, const char *path)
+{
+    (void)res, (void)detail, (void)skill, (void)host, (void)tics, (void)path;
+    return 1;
+}
+int game_test_link(const char *mode, const char *path)
+{
+    (void)mode, (void)path;
+    return 1;
+}
+int game_test_browse(const char *path)
+{
+    (void)path;
+    return 1;
+}
+int game_test_dm(int res, int detail, int skill, int count, int tics, const char *path)
+{
+    (void)res, (void)detail, (void)skill, (void)count, (void)tics, (void)path;
+    return 1;
+}
+int game_test_coop(int res, int detail, int skill, const char *path)
+{
+    (void)res, (void)detail, (void)skill, (void)path;
+    return 1;
+}
+int game_test_multi(int res, int detail, int skill, int count, int tics, const char *path)
+{
+    (void)res, (void)detail, (void)skill, (void)count, (void)tics, (void)path;
+    return 1;
+}
+#endif

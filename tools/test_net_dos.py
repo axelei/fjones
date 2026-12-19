@@ -49,7 +49,18 @@ def main():
     ap.add_argument("--level", type=int, default=1)
     ap.add_argument("--serial", action="store_true", help="a null-modem cable on COM1 (DOSBox-X's nullmodem, TCP 25000) instead of IPX")
     ap.add_argument("--timeout", type=int, default=10, help="minutes")
+    ap.add_argument("--build", action="store_true", help="build the DOS program with the network tests first")
     args = ap.parse_args()
+    # The ordinary DOS build leaves the network tests out (it is short of memory): this one has them.
+    nettest = os.path.join(tg.ROOT, "build", "dos-nettest")
+    if args.build or not os.path.exists(os.path.join(nettest, "Release", "FJONES.exe")):
+        env = dict(os.environ, PATH=r"C:\djgpp\bin" + os.pathsep + os.environ["PATH"])
+        for cmd in (["cmake", "--preset", "dos-486dx", "-B", nettest, "-DFJ_DOS_NET_TESTS=ON"],
+                    ["cmake", "--build", nettest, "--config", "Release"]):
+            if subprocess.run(cmd, cwd=tg.ROOT, env=env).returncode:
+                print("test_net_dos: the build failed")
+                return 1
+    tg.DOS_DIR = os.path.join(nettest, "Release")
     if not os.path.exists(tg.DOSBOX):
         print("DOSBox-X is not at", tg.DOSBOX)
         return 2

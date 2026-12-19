@@ -25,5 +25,9 @@ void *z_pak_load(const char *name, uint32_t *size);
 /* For -bench: how big the zone has grown, and the bytes asked for that it
    couldn't give. */
 void zone_stats(size_t *size, size_t *spilled);
+/* For -testlevels: the bytes in use in the chunks, and since zone_detail_reset the biggest request and how
+   many were over 128 KB and over 256 KB (those would not fit a smaller chunk). */
+void zone_detail_reset(void);
+void zone_detail(size_t *in_use, size_t *largest_ask, unsigned *over_128k, unsigned *over_256k);
 
 #endif
