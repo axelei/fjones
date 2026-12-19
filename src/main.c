@@ -243,8 +243,11 @@ int main(int argc, char *argv[])
                     net_latency = atoi(argv[i + 3]);
             }
         }
-        else if (strcmp(argv[i], "-testmulti") == 0)
+        else if (strcmp(argv[i], "-testmulti") == 0) { /* -testmulti [players [tics]] */
             testmulti = next && atoi(next) >= 1 && atoi(next) <= MAXPLAYERS ? atoi(next) : 4;
+            if (next && i + 2 < argc && atoi(argv[i + 2]) > 0)
+                tics = atoi(argv[i + 2]);
+        }
 #ifdef FJ_PLAYBOT
         else if (strcmp(argv[i], "-playbot") == 0 && next) {
             botroutes = next;

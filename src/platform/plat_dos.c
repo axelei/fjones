@@ -1047,8 +1047,9 @@ void plat_boot_line(const char *label, const char *value)
 }
 
 /* The network, for the detect screen: an IPX driver loaded (the card shows only through its driver), the serial ports
-   the BIOS found (the ones the null-modem link can use), and a note when the memory is too short for network games
-   (they need 16 MB; a PC with 8 MB has some 6.5 MB of it for the program). */
+   the BIOS found (the ones the null-modem link can use), and a note when there is less than 16 MB: network games run
+   on the 8 MB every game needs (a PC with 8 MB has some 6.5 MB of it for the program), but a host with many players on
+   the biggest levels is at the edge of it, so 16 MB is recommended for hosting. */
 static void report_network(unsigned long total_kb)
 {
     plat_boot_line(T(TXT_BOOT_NETWORK), net_ipx_available() ? T(TXT_BOOT_FOUND) : T(TXT_BOOT_NONE));

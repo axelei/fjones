@@ -2191,11 +2191,21 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
 unsigned long plat_stack_used(unsigned long *total);
 #endif
 static void test_log(const char *path, const char *format, ...);
+/* Waits until a tic has passed since `start`, by the clock: plat_sleep_ms does nothing on DOS (the game paces itself),
+   and a test loop that did not wait went on as fast as the machine could, sending as it went. */
+static void test_pace(uint32_t start)
+{
+    while (plat_ticks_ms() - start < 1000 / GAME_TICK_HZ)
+        plat_sleep_ms(1);
+}
 static void test_log_stack(const char *path, const char *who)
 {
 #ifdef __DJGPP__
     unsigned long total, used = plat_stack_used(&total);
     test_log(path, "%s: stack used %lu bytes of %lu\n", who, used, total);
+    unsigned long heap, spare;
+    plat_memory(&heap, &spare);
+    test_log(path, "%s: memory heap top %lu KB, %lu KB free\n", who, heap, spare);
 #else
     (void)path;
     (void)who;
@@ -2610,6 +2620,8 @@ int game_test_multi(int res, int detail, int skill, int count, int tics, const c
             test_log(path, "level %02d:   %d players, %d tics, %d overflows, state %08x\n", n, count, tics,
                      r_overflow_planes + r_overflow_segs + r_overflow_sprites - overflow, (unsigned)hash);
         }
+        plat_memory(&used, &spare);
+        test_log(path, "level %02d:   memory heap top %lu KB, %lu KB free\n", n, used, spare);
         p_free_level();
         r_purge_level();
     }
@@ -2767,9 +2779,7 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
                 test_log(path, "S %d %u %u %08x\n", i, n, f->tic, (unsigned)frame_hash(f));
             }
         }
-        uint32_t used = plat_ticks_ms() - start;
-        if (used < 1000 / GAME_TICK_HZ)
-            plat_sleep_ms(1000 / GAME_TICK_HZ - used);
+        test_pace(start);
     }
     for (int i = 1; i < MAXPLAYERS; i++)
         if (sv_guest_active(i))
@@ -2853,7 +2863,7 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
             cmd.weapon = WP_NONE;
         }
         if (!guest_tick(&cmd)) {
-            if (played < tics - 5) {
+            if (played < tics - 5 && !getenv("FJ_GUEST_UNTIL_END")) { /* (set when the host decides how long the game lasts) */
                 test_log(path, "guest: FAIL the host went (%s)\n", cl->reject);
                 bad = 1;
             }
@@ -2887,9 +2897,7 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
         } else {
             waited++;
         }
-        uint32_t used = plat_ticks_ms() - start;
-        if (used < 1000 / GAME_TICK_HZ)
-            plat_sleep_ms(1000 / GAME_TICK_HZ - used);
+        test_pace(start);
     }
     fixed_t worst;
     unsigned corrections, frames;
@@ -2898,7 +2906,7 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
     test_log_stack(path, "guest");
     test_log(path, "guest: slot %d, %d tics played, %u frames in (%u bad), prediction off by up to %d.%02d units, %u of %u frames corrected%s\n",
              cl->slot, played, cl->frames_in, cl->frames_bad, worst >> 16, (worst & 0xFFFF) * 100 >> 16, corrections, frames,
-             played < tics - 5 ? " (FAIL: never got going)" : "");
+             (getenv("FJ_GUEST_UNTIL_END") ? played < 100 : played < tics - 5) ? " (FAIL: never got going)" : "");
     if (getenv("FJ_SHOTS") && getenv("FJ_SHOT_UI")) { /* the chat line and the scoreboard, drawn on their own */
         net_role = NET_GUEST; /* (the test guest runs without it; the game draws these only in a network game) */
         for (int pass = 0; pass < 2; pass++) {
@@ -3463,6 +3471,9 @@ int game_test_dm(int res, int detail, int skill, int count, int tics, const char
                      level_name, count, tics, deaths, (unsigned)first, weapons[WP_SHOTGUN] + weapons[WP_SMG] + weapons[WP_PLASMA] + weapons[WP_LAUNCHER],
                      ammo, health, armor);
         }
+        unsigned long used, spare;
+        plat_memory(&used, &spare);
+        test_log(path, "dm%02d:   memory heap top %lu KB, %lu KB free\n", n, used, spare);
         p_free_level();
         r_purge_level();
     }

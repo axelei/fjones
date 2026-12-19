@@ -23,9 +23,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_game as tg  # noqa: E402
 
 
-def write_conf(run, lines, extra=""):
+def write_conf(run, lines, extra="", memory=16):
     """The 486 profile plus IPX, and the batch file that runs: returns (conf, bat)."""
-    base = open(tg.DOSBOX_CONF).read().replace("memsize        = 8", "memsize        = 16")  # (a network game needs 16 MB)
+    base = open(tg.DOSBOX_CONF).read().replace("memsize        = 8", "memsize        = %d" % memory)  # (8 MB is the least; 16 MB is recommended for a host)
     path = os.path.join(run, "ipx.conf")
     with open(path, "w") as f:
         f.write(base + "\n[ipx]\nipx = true\n" + extra)
@@ -49,6 +49,8 @@ def main():
     ap.add_argument("--level", type=int, default=1)
     ap.add_argument("--serial", action="store_true", help="a null-modem cable on COM1 (DOSBox-X's nullmodem, TCP 25000) instead of IPX")
     ap.add_argument("--timeout", type=int, default=10, help="minutes")
+    ap.add_argument("--guests", type=int, default=1, help="guests, each in a DOSBox-X of its own (IPX only; 7 is a full game)")
+    ap.add_argument("--memory", type=int, default=16, help="MB of the emulated machines (a network game runs on 8; 16 is recommended for a host)")
     ap.add_argument("--build", action="store_true", help="build the DOS program with the network tests first")
     args = ap.parse_args()
     # The ordinary DOS build leaves the network tests out (it is short of memory): this one has them.
@@ -65,8 +67,8 @@ def main():
         print("DOSBox-X is not at", tg.DOSBOX)
         return 2
     host_run = tg.new_run_folder("ipx-host")
-    guest_run = tg.new_run_folder("ipx-guest")
-    for r in (host_run, guest_run):
+    guest_runs = [tg.new_run_folder("ipx-guest%d" % (i + 1)) for i in range(args.guests)]
+    for r in [host_run] + guest_runs:
         err = tg.dos_files(r)
         if err:
             print(err)
@@ -78,24 +80,34 @@ def main():
     ipx_h = [] if args.serial else ["IPXNET STARTSERVER > IPXHOST.TXT", "IPXNET STATUS >> IPXHOST.TXT"]
     ipx_g = [] if args.serial else ["IPXNET CONNECT 127.0.0.1 > IPXGUEST.TXT", "IPXNET STATUS >> IPXGUEST.TXT"]
     host_conf = write_conf(host_run, ["@ECHO OFF"] + ipx_h + envs +
-                           ["FJONES -testhost 27960 1 %d %d -res 0 -detail 2%s" % (args.tics, args.level, com), "EXIT"],
-                           serial_host if args.serial else "")
-    guest_conf = write_conf(guest_run, ["@ECHO OFF"] + ipx_g + envs +
-                            ["FJONES -testguest AUTO %d -res 0 -detail 2%s" % (args.tics, com), "EXIT"],
-                            serial_guest if args.serial else "")
+                           ["FJONES -testhost 27960 %d %d %d -res 0 -detail 2%s" % (args.guests, args.tics, args.level, com), "EXIT"],
+                           serial_host if args.serial else "", args.memory)
+    # With several guests they come at different times: each stays until the host ends the game, so that
+    # all of them are in it together (the host plays --tics from when the last one is in).
+    many = args.guests > 1
+    guest_tics = args.tics + 6000 if many else args.tics
+    guest_envs = envs + (["SET FJ_GUEST_UNTIL_END=1"] if many else [])
+    guest_confs = [write_conf(r, ["@ECHO OFF"] + ipx_g + guest_envs +
+                              ["FJONES -testguest AUTO %d -res 0 -detail 2%s" % (guest_tics, com), "EXIT"],
+                              serial_guest if args.serial else "", args.memory) for r in guest_runs]
     print("host run folder: ", host_run)
-    print("guest run folder:", guest_run)
+    for r in guest_runs:
+        print("guest run folder:", r)
     hp = start(host_run, host_conf)
     time.sleep(10)  # (the tunnel's server must be up before the second connects)
-    gp = start(guest_run, guest_conf)
+    gps = []
+    for r, c in zip(guest_runs, guest_confs):
+        gps.append(start(r, c))
+        time.sleep(4 if args.guests > 1 else 0)
+    procs = [hp] + gps
     end = time.time() + args.timeout * 60
-    logs = (os.path.join(host_run, "FJHOST.TXT"), os.path.join(guest_run, "FJGUEST.TXT"))
+    logs = [os.path.join(host_run, "FJHOST.TXT")] + [os.path.join(r, "FJGUEST.TXT") for r in guest_runs]
     done = False
     while time.time() < end and not done:
         time.sleep(5)
         done = all(os.path.exists(p) and ("PASS" in open(p, errors="replace").read() or "FAIL" in open(p, errors="replace").read())
-                   for p in logs) or (hp.poll() is not None and gp.poll() is not None)
-    for p in (hp, gp):  # (our own, started above)
+                   for p in logs) or all(p.poll() is not None for p in procs)
+    for p in procs:  # (our own, started above)
         if p.poll() is None:
             p.terminate()
     sent = {}
@@ -109,26 +121,34 @@ def main():
                 problems.append(line.strip())
     except OSError:
         problems.append("no host log")
-    frames = bad = 0
-    try:
-        for line in open(logs[1], errors="replace"):
-            p = line.split()
-            if not p:
-                continue
-            if p[0] == "R":
-                frames += 1
-                k = (int(p[1]), int(p[2]))
-                if k in sent and sent[k] != (int(p[3]), p[4]):
-                    bad += 1
-            elif "FAIL" in line:
-                problems.append(line.strip())
-    except OSError:
-        problems.append("no guest log")
-    print("guest: %d frames, %d differ from the host's" % (frames, bad))
-    if frames == 0:
-        problems.append("the guest took no frames")
-    if bad:
-        problems.append("%d frames differ" % bad)
+    for n, log in enumerate(logs[1:], 1):
+        frames = bad = 0
+        try:
+            for line in open(log, errors="replace"):
+                p = line.split()
+                if not p:
+                    continue
+                if p[0] == "R":
+                    frames += 1
+                    k = (int(p[1]), int(p[2]))
+                    if k in sent and sent[k] != (int(p[3]), p[4]):
+                        bad += 1
+                elif "FAIL" in line:
+                    problems.append("guest %d: %s" % (n, line.strip()))
+        except OSError:
+            problems.append("no log of guest %d" % n)
+        print("guest %d: %d frames, %d differ from the host's" % (n, frames, bad))
+        if frames == 0:
+            problems.append("guest %d took no frames" % n)
+        if bad:
+            problems.append("guest %d: %d frames differ" % (n, bad))
+    for name, log in zip(["host"] + ["guest %d" % n for n in range(1, args.guests + 1)], logs):  # (the memory each used)
+        try:
+            for line in open(log, errors="replace"):
+                if "memory heap top" in line:
+                    print("%s: %s" % (name, line.split(": ", 1)[1].strip()))
+        except OSError:
+            pass
     for p in problems:
         print("FAIL", p)
     print("test_net_dos: PASS" if not problems else "test_net_dos: FAIL")

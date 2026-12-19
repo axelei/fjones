@@ -158,6 +158,8 @@ maps from Doomkid's deathmatch packs, up to 16 on desktop, Android and the web, 
 (the *Scoreboard* control, a gamepad's left-stick click) for the scoreboard: frags or kills, deaths, score
 and each player's ping. **T** opens a chat line: type, **Enter** says it, **Esc** drops it.
 
+On DOS a network game runs on the 8 MB the game needs anyway, as host or guest. **16 MB is recommended for the host**: measured with a host and seven guests, each in an 8 MB 486, on the tightest level (24), the host's heap peaked at 7.26 MB, about 40 KB under the test's limit for an 8 MB machine, and it grows by some 150 KB for each guest. A guest peaks near 5.2 MB. The detect screen says so when the PC has less than 16 MB.
+
 #### Handhelds and phones
 
 PSP, Vita and 3DS have UDP sockets in the build (the console's network is brought up when a game is
