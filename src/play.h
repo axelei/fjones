@@ -437,9 +437,9 @@ void p_enable_player_looks(void);
 void p_disable_player_looks(void);
 bool p_player_looks(void);
 void p_player_look(player_t *pl);
-/* A player, or what one left (the corpse of a player who started again): drawn with the cop's frames. */
+/* A player, or what one left (the corpse of a player who started again): drawn with the player frames (pl_*). */
 bool p_player_shaped(const mobj_t *mo);
-/* A player, or what one left (the corpse of a player who started again): drawn with the cop's frames. */
+/* A player, or what one left (the corpse of a player who started again): drawn with the player frames (pl_*). */
 bool p_player_shaped(const mobj_t *mo);
 int p_player_anim(const mobj_t *mo);
 bool p_set_player_anim(mobj_t *mo, int which, int frame, int tics);

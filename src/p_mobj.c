@@ -245,9 +245,9 @@ static const mobjinfo_t mobjinfo[] = {
       .anim = zap_anim, .numanim = 4, .anim_tics = 3, .glow = 2, .alpha = 200 },
     { .name = "acidsplash", .sprite = "asplash1", .flags = MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = asplash_anim, .numanim = 4, .anim_tics = 4, .rise = -FRACUNIT / 4, .alpha = 190 },
-    /* What a dead player leaves in a network game (the sprite is a stand-in). */
-    { .name = "backpack", .sprite = "p_clip", .radius = 14, .height = 14, .flags = MF_SPECIAL,
-      .pickup = PICKUP_BACKPACK, .message = TXT_NONE, .translation = TR_GREY },
+    /* What a dead player leaves in a network game (the sprite is a stand-in, see tools/gen_player_art.py). */
+    { .name = "backpack", .sprite = "p_backpack", .radius = 14, .height = 14, .flags = MF_SPECIAL,
+      .pickup = PICKUP_BACKPACK, .message = TXT_NONE },
 };
 
 #define NUMINFO (int)(sizeof mobjinfo / sizeof mobjinfo[0])

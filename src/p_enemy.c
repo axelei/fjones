@@ -303,7 +303,15 @@ monsterinfo_t turretgren_info = {
     .attack_sound = SFX_GLAUNCHER, .pain_sound = SFX_KNIFE_WALL, .death_sound = SFX_BARREL_EXPLODE,
 };
 
-static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &dog_info, &gazer_info,
+/* How a player looks to the others (art in tools/gen_player_art.py): only the animations are used. */
+static monsterinfo_t player_look_info = {
+    .idle   = { "pl_idle",   4, 10, true },
+    .walk   = { "pl_walk",   4, 5,  true },
+    .attack = { "pl_attack", 4, 6,  true },
+    .death  = { "pl_die",    7, 5,  false },
+};
+
+static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &player_look_info, &dog_info, &gazer_info,
                                            &cyborg_info, &cyborgred_info, &beast_info,
                                            &beastgrey_info, &demon_info, &goblin_info,
                                            &goblinred_info, &turret_info, &turretsmg_info,
@@ -916,17 +924,17 @@ static void load_anim(const anim_t *a)
             r_sprite(a->sprites[f][r] & ~SPR_FLIP);
 }
 
-/* How players look in a network game: for now the cop's frames (a placeholder), their sprites
+/* How players look in a network game (stand-in frames made from the cop's), their sprites
    loaded only when there is more than one player, as a single game never shows them. */
 static bool player_looks;
 
 void p_enable_player_looks(void)
 {
     player_looks = true;
-    load_anim(&cop_info.idle);
-    load_anim(&cop_info.walk);
-    load_anim(&cop_info.attack);
-    load_anim(&cop_info.death);
+    load_anim(&player_look_info.idle);
+    load_anim(&player_look_info.walk);
+    load_anim(&player_look_info.attack);
+    load_anim(&player_look_info.death);
 }
 
 void p_disable_player_looks(void)
@@ -944,7 +952,7 @@ void p_player_look(player_t *pl)
     mobj_t *mo = pl->mo;
     if (!player_looks || !mo)
         return;
-    const monsterinfo_t *m = &cop_info;
+    const monsterinfo_t *m = &player_look_info;
     const anim_t *want = pl->dead ? &m->death
                          : pl->psp.phase == PSP_FIRE ? &m->attack
                          : abs(mo->momx) + abs(mo->momy) > FRACUNIT ? &m->walk
@@ -976,14 +984,14 @@ bool p_player_shaped(const mobj_t *mo)
 
 int p_player_anim(const mobj_t *mo)
 {
-    const monsterinfo_t *m = &cop_info;
+    const monsterinfo_t *m = &player_look_info;
     const anim_t *a = mo->anim;
     return a == &m->idle ? 0 : a == &m->walk ? 1 : a == &m->attack ? 2 : a == &m->death ? 3 : -1;
 }
 
 bool p_set_player_anim(mobj_t *mo, int which, int frame, int tics)
 {
-    const monsterinfo_t *m = &cop_info;
+    const monsterinfo_t *m = &player_look_info;
     const anim_t *anims[4] = { &m->idle, &m->walk, &m->attack, &m->death };
     if (which < 0 || which > 3 || frame < 0 || frame >= anims[which]->frames)
         return false;
@@ -1012,10 +1020,10 @@ void p_animate_remote(mobj_t *mo)
         next_frame(mo);
         return;
     }
-    /* a player: the cop's frames */
+    /* a player */
     if (mo->frame + 1 < mo->anim->frames)
         mo->frame++;
-    else if (mo->anim == &cop_info.death)
+    else if (mo->anim == &player_look_info.death)
         mo->tics = -1;
     else
         mo->frame = 0;
