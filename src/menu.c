@@ -1,6 +1,12 @@
 #include "game.h"
 #include "scores.h"
 #include "menu.h"
+#include "net_proto.h"
+#include "net_browse.h"
+#include "textpad.h"
+#ifdef FJ_PLATFORM_DOS
+#include "net_serial.h"
+#endif
 #include "padicons.h"
 #include "music.h"
 #include "sound.h"
@@ -32,11 +38,11 @@ enum { COL_PANEL = 13 * 16 + 2 };
 typedef enum {
     M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONTROLS, M_CONFIRM_NEW,
     M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD, M_SCORES,
-    M_GAME, M_KEYS, M_PAD, M_LEVELS
+    M_GAME, M_KEYS, M_PAD, M_LEVELS, M_MULTI, M_HOST, M_NETEDIT, M_BROWSE
 } menu_state;
 
 typedef enum {
-    ITEM_RESUME, ITEM_NEW, ITEM_LOAD, ITEM_SAVE, ITEM_OPTIONS, ITEM_HELP, ITEM_STORY, ITEM_SCORES, ITEM_QUIT
+    ITEM_RESUME, ITEM_NEW, ITEM_MULTI, ITEM_LOAD, ITEM_SAVE, ITEM_OPTIONS, ITEM_HELP, ITEM_STORY, ITEM_SCORES, ITEM_QUIT
 } item_id;
 
 typedef enum {
@@ -49,14 +55,17 @@ typedef enum {
     OPT_VOICE_VOLUME, OPT_SUBTITLES,
     OPT_MARKS, OPT_RUMBLE, OPT_PAD_SETUP, OPT_PAD_LOOK, OPT_PAD_INVERT, OPT_PAD_STICKS,
     OPT_PAD_DEADZONE, OPT_FLOORS, OPT_RENDERER, OPT_GPU_API, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS,
-    OPT_MOTION, OPT_3D, NUM_OPTIONS
+    OPT_MOTION, OPT_3D,
+    OPT_NET_NAME, OPT_NET_COLOR, OPT_NET_LINK, OPT_NET_FIND, OPT_NET_ADDRESS, OPT_NET_JOIN, OPT_NET_HOST, OPT_NET_MODE, OPT_NET_PLAYERS, OPT_NET_SKILL,
+    OPT_NET_RESPAWN, OPT_NET_DELAY, OPT_NET_TIME, OPT_NET_FRAGS, OPT_NET_MAP, OPT_NET_FF, OPT_NET_START,
+    NUM_OPTIONS
 } option_id;
 
 #define OPTION_ROWS 8 /* of a long page, shown at once */
 #define KEY_ROWS    12
 
 static menu_state state;
-static item_id items[9];
+static item_id items[ITEM_QUIT + 1]; /* (every item at once: a game in progress has all ten) */
 static int numitems, item;
 static option_id options[NUM_OPTIONS];
 static int numoptions, option;
@@ -184,6 +193,8 @@ void menu_open(void)
     if (game_in_level())
         items[numitems++] = ITEM_RESUME;
     items[numitems++] = ITEM_NEW;
+    if (!game_in_level() || !game_networked())
+        items[numitems++] = ITEM_MULTI;
     items[numitems++] = ITEM_LOAD;
     items[numitems++] = ITEM_SAVE;
     items[numitems++] = ITEM_OPTIONS;
@@ -233,6 +244,8 @@ void menu_close(void)
 {
     if (state == M_SCORES)
         close_scores();
+    if (state == M_BROWSE)
+        browse_stop();
     key_waiting = false;
     state = M_CLOSED;
 }
@@ -797,6 +810,232 @@ static void change_option(int dir)
     sound_start(NULL, SFX_MENU_CHANGE);
 }
 
+/* --- network games ------------------------------------------------------------------ */
+
+static struct {
+    bool deathmatch, friendly_fire;
+    int players, skill, respawn, delay, time, frags, map;
+} host = { false, false, 4, SKILL_NORMAL, RESPAWN_KEY, 1, 2, 2, 1 };
+static const int host_delays[] = { 3, 5, 10, 15, 30 };
+static const int host_times[] = { 0, 5, 10, 15, 20, 30 };
+static const int host_frags[] = { 0, 10, 20, 30, 50, 100 };
+#define COUNT(a) ((int)(sizeof (a) / sizeof (a)[0]))
+
+static char netedit[48];
+static textpad_t netpad; /* without a keyboard */
+static int browse_sel;
+static unsigned net_error_until; /* a failure to say on the page, until this tic */
+static char *net_target; /* what the text entry changes */
+static size_t net_target_size;
+static text_id net_target_label;
+
+static void multi_page(void)
+{
+    numoptions = 0;
+    options[numoptions++] = OPT_NET_NAME;
+    options[numoptions++] = OPT_NET_COLOR;
+#ifdef FJ_PLATFORM_DOS
+    options[numoptions++] = OPT_NET_LINK;
+#endif
+#ifndef __EMSCRIPTEN__ /* (a browser can only join: no UDP to host or search with) */
+    options[numoptions++] = OPT_NET_HOST;
+    options[numoptions++] = OPT_NET_FIND;
+#endif
+    options[numoptions++] = OPT_NET_ADDRESS;
+    options[numoptions++] = OPT_NET_JOIN;
+    option = 0;
+    state = M_MULTI;
+}
+
+/* The rows the hosting page has for what is picked so far. */
+static void host_page(void)
+{
+    int was = state == M_HOST ? (int)options[option] : (int)OPT_NET_MODE;
+    numoptions = 0;
+    options[numoptions++] = OPT_NET_MODE;
+    options[numoptions++] = OPT_NET_PLAYERS;
+    if (!host.deathmatch)
+        options[numoptions++] = OPT_NET_SKILL;
+    options[numoptions++] = OPT_NET_RESPAWN;
+    if (host.respawn == RESPAWN_DELAY)
+        options[numoptions++] = OPT_NET_DELAY;
+    if (host.deathmatch) {
+        options[numoptions++] = OPT_NET_TIME;
+        options[numoptions++] = OPT_NET_FRAGS;
+        options[numoptions++] = OPT_NET_MAP;
+    } else {
+        options[numoptions++] = OPT_NET_FF;
+    }
+    options[numoptions++] = OPT_NET_START;
+    option = 0;
+    for (int i = 0; i < numoptions; i++)
+        if ((int)options[i] == was)
+            option = i;
+    state = M_HOST;
+}
+
+static void start_netedit(char *target, size_t size, text_id label)
+{
+    net_target = target;
+    net_target_size = size;
+    net_target_label = label;
+    snprintf(netedit, sizeof netedit, "%s", target);
+    textpad_start(&netpad);
+    state = M_NETEDIT;
+}
+
+static void update_netedit(void)
+{
+    size_t len = strlen(netedit);
+    if (!plat_has_keyboard()) {
+        size_t cap = net_target_size < sizeof netedit ? net_target_size : sizeof netedit;
+        textpad_result_t r = textpad_update(&netpad, netedit, cap, pressed_keys);
+        if (r == TEXTPAD_CANCELLED) {
+            state = M_MULTI;
+        } else if (r == TEXTPAD_DONE) {
+            if (strlen(netedit) > 0 || net_target != settings.net_name) {
+                snprintf(net_target, net_target_size, "%s", netedit);
+                game_apply_settings();
+            }
+            state = M_MULTI;
+        }
+        return;
+    }
+    if (pressed_keys[KEY_ESCAPE]) {
+        state = M_MULTI;
+        return;
+    }
+    if (pressed_keys[KEY_ENTER]) {
+        if (len > 0 || net_target != settings.net_name) {
+            snprintf(net_target, net_target_size, "%s", netedit);
+            game_apply_settings(); /* (saves them) */
+        }
+        state = M_MULTI;
+        return;
+    }
+    if (hit(KEY_BACKSPACE) && len > 0) {
+        netedit[--len] = '\0';
+        return;
+    }
+    bool shift = down_keys[KEY_LSHIFT] || down_keys[KEY_RSHIFT];
+    for (int k = 0; k < KEY_COUNT; k++) {
+        if (!pressed_keys[k])
+            continue;
+        char c = key_char(k, shift);
+        if (k == 0x27 && shift)
+            c = ':';
+        if (c && net_target == settings.net_name && !(c >= 'A' && c <= 'Z') && !(c >= '0' && c <= '9') &&
+            c != ' ' && c != '-' && c != '_')
+            c = 0; /* names: letters, digits and a few more, so they are safe everywhere */
+        if (c && len + 1 < net_target_size && font_width(FONT_MEDIUM, netedit) < 270) {
+            netedit[len++] = c;
+            netedit[len] = '\0';
+        }
+    }
+}
+
+static void change_net_option(int dir)
+{
+    bool changed = true;
+    switch (options[option]) {
+    case OPT_NET_NAME:
+        start_netedit(settings.net_name, sizeof settings.net_name, TXT_OPT_NET_NAME);
+        changed = false;
+        break;
+    case OPT_NET_FIND:
+        if (browse_start()) {
+            browse_sel = 0;
+            state = M_BROWSE;
+        } else {
+            net_error_until = tics + 3 * GAME_TICK_HZ;
+        }
+        changed = false;
+        break;
+    case OPT_NET_ADDRESS:
+        start_netedit(settings.net_host, sizeof settings.net_host, TXT_OPT_NET_ADDRESS);
+        changed = false;
+        break;
+    case OPT_NET_COLOR:
+        settings.net_color = (settings.net_color + NUM_PLAYER_COLORS + dir) % NUM_PLAYER_COLORS;
+        game_apply_settings();
+        break;
+    case OPT_NET_LINK:
+#ifdef FJ_PLATFORM_DOS
+    {
+        int c = settings.net_com;
+        do /* IPX, then the COM ports that are there */
+            c = (c + 5 + dir) % 5;
+        while (c && !net_serial_present(c));
+        settings.net_com = c;
+        game_apply_settings();
+    }
+#endif
+        break;
+    case OPT_NET_HOST:
+        host_page();
+        break;
+    case OPT_NET_JOIN:
+        if ((settings.net_host[0] || settings.net_com) && game_net_join(settings.net_host))
+            return;
+        net_error_until = tics + 3 * GAME_TICK_HZ;
+        changed = false;
+        break;
+    case OPT_NET_MODE:
+        host.deathmatch = !host.deathmatch;
+        if (host.deathmatch && host.respawn == RESPAWN_LEVEL)
+            host.respawn = RESPAWN_KEY;
+        if (!host.deathmatch && host.players > 4)
+            host.players = 4;
+        host_page();
+        break;
+    case OPT_NET_PLAYERS: {
+        int max = host.deathmatch ? MAXPLAYERS : (MAXPLAYERS < 4 ? MAXPLAYERS : 4);
+        if (settings.net_com)
+            max = 2; /* a cable has two ends */
+        host.players = 2 + (host.players - 2 + (max - 1) + dir) % (max - 1);
+        break;
+    }
+    case OPT_NET_SKILL:
+        host.skill = (host.skill + NUM_SKILLS + dir) % NUM_SKILLS;
+        break;
+    case OPT_NET_RESPAWN: {
+        int n = host.deathmatch ? 2 : 3;
+        host.respawn = (host.respawn + n + dir) % n;
+        host_page();
+        break;
+    }
+    case OPT_NET_DELAY:
+        host.delay = (host.delay + COUNT(host_delays) + dir) % COUNT(host_delays);
+        break;
+    case OPT_NET_TIME:
+        host.time = (host.time + COUNT(host_times) + dir) % COUNT(host_times);
+        break;
+    case OPT_NET_FRAGS:
+        host.frags = (host.frags + COUNT(host_frags) + dir) % COUNT(host_frags);
+        break;
+    case OPT_NET_MAP:
+        host.map = 1 + (host.map - 1 + NUM_DM_MAPS + dir) % NUM_DM_MAPS;
+        break;
+    case OPT_NET_FF:
+        host.friendly_fire = !host.friendly_fire;
+        break;
+    case OPT_NET_START:
+        if (game_net_host(NET_DEFAULT_PORT, host.players, host.skill, host.respawn, host_delays[host.delay], host.deathmatch,
+                          host_times[host.time], host_frags[host.frags], host.friendly_fire, host.map)) {
+            menu_close();
+            return;
+        }
+        net_error_until = tics + 3 * GAME_TICK_HZ;
+        changed = false;
+        break;
+    default:
+        changed = false;
+        break;
+    }
+    if (changed)
+        sound_start(NULL, SFX_MENU_CHANGE);
+}
+
 static void choose_options(void)
 {
     numoptions = 0;
@@ -817,10 +1056,15 @@ static void choose_item(void)
         menu_close();
         break;
     case ITEM_NEW:
-        if (game_in_level())
+        if (game_networked())
+            state = M_CONFIRM_NEW; /* (it asks whether to leave) */
+        else if (game_in_level())
             state = M_CONFIRM_NEW;
         else
             state = M_SKILL;
+        break;
+    case ITEM_MULTI:
+        multi_page();
         break;
     case ITEM_LOAD:
         read_slots();
@@ -875,7 +1119,7 @@ void menu_update(const bool *pressed, const bool *down)
         sound_start(NULL, pressed[KEY_ESCAPE] ? SFX_MENU_BACK : SFX_MENU_SELECT);
     else if (item != was_item || slot != was_slot || skill_sel != was_skill || key_sel != was_key ||
              ((state == M_OPTIONS || state == M_SOUND || state == M_VIDEO || state == M_CONTROLS ||
-               state == M_GAME || state == M_PAD) &&
+               state == M_GAME || state == M_PAD || state == M_MULTI || state == M_HOST) &&
               option != was_option)) {
         sound_start(NULL, SFX_MENU_MOVE);
     }
@@ -919,6 +1163,46 @@ static void update_state(const bool *pressed, const bool *down)
         break;
     case M_EDIT:
         update_edit();
+        break;
+    case M_NETEDIT:
+        update_netedit();
+        break;
+    case M_BROWSE:
+        browse_poll();
+        if (pressed[KEY_ESCAPE]) {
+            browse_stop();
+            multi_page();
+            option = 3;
+            break;
+        }
+        if (browse_count() > 0) {
+            move_cursor(&browse_sel, browse_count());
+            if (accept() && browse_game(browse_sel)) {
+                browse_address(browse_game(browse_sel), settings.net_host, sizeof settings.net_host);
+                browse_stop();
+                if (game_net_join(settings.net_host))
+                    break;
+                multi_page();
+                net_error_until = tics + 3 * GAME_TICK_HZ;
+            }
+        }
+        break;
+    case M_MULTI:
+    case M_HOST:
+        if (pressed[KEY_ESCAPE]) {
+            if (state == M_HOST) {
+                multi_page();
+                option = 1;
+            } else {
+                state = M_MAIN;
+            }
+            break;
+        }
+        move_cursor(&option, numoptions);
+        if (hit(KEY_LEFT))
+            change_net_option(-1);
+        else if (hit(KEY_RIGHT) || accept())
+            change_net_option(1);
         break;
     case M_OPTIONS:
         if (pressed[KEY_ESCAPE]) {
@@ -1002,7 +1286,9 @@ static void update_state(const bool *pressed, const bool *down)
         if (pressed[KEY_ESCAPE]) {
             state = M_MAIN;
         } else if (pressed[KEY_ENTER]) {
-            if (state == M_CONFIRM_NEW)
+            if (state == M_CONFIRM_NEW && game_networked())
+                game_net_leave();
+            else if (state == M_CONFIRM_NEW)
                 state = M_SKILL;
             else
                 game_quit();
@@ -1172,9 +1458,11 @@ static void draw_skull(int x, int y)
 static text_id item_text(item_id id)
 {
     static const text_id texts[] = {
-        TXT_MENU_RESUME, TXT_MENU_NEW, TXT_MENU_LOAD, TXT_MENU_SAVE,
+        TXT_MENU_RESUME, TXT_MENU_NEW, TXT_MENU_MULTI, TXT_MENU_LOAD, TXT_MENU_SAVE,
         TXT_MENU_OPTIONS, TXT_MENU_HELP, TXT_MENU_STORY, TXT_MENU_SCORES, TXT_MENU_QUIT
     };
+    if (id == ITEM_NEW && game_networked())
+        return TXT_MENU_EXIT;
     return texts[id];
 }
 
@@ -1235,6 +1523,39 @@ static void draw_skill(void)
     dim_box(16, 118, SCREEN_W - 32, 62);
     font_draw_wrapped(FONT_SMALL, 24, 124, SCREEN_W - 48, T(infos[skill_sel]), TINT_CHROME);
     padhint_draw_centered(FONT_SMALL, 189, T(TXT_SKILL_HINT), TINT_GRAY);
+}
+
+static void draw_netedit(void)
+{
+    draw_heading(24, TXT_MENU_MULTI);
+    dim_box(16, 70, SCREEN_W - 32, 50);
+    font_draw_centered(FONT_SMALL, 76, T(net_target_label), TINT_GRAY);
+    char line[64];
+    if (plat_has_keyboard())
+        snprintf(line, sizeof line, "%s%s", netedit, (tics / BLINK) % 2 ? "_" : " ");
+    else /* the character that the d-pad has picked, in brackets */
+        snprintf(line, sizeof line, "%s[%c]", netedit, textpad_char(&netpad));
+    font_draw_centered(FONT_MEDIUM, 94, line, TINT_GOLD);
+}
+
+static void draw_browse(void)
+{
+    draw_heading(24, TXT_OPT_NET_FIND);
+    dim_box(16, 52, SCREEN_W - 32, 130);
+    int n = browse_count();
+    if (n == 0)
+        font_draw_centered(FONT_MEDIUM, 100, T(TXT_NET_SEARCHING), TINT_GRAY);
+    int cap = font_cap_height(FONT_MEDIUM);
+    for (int i = 0; i < n; i++) {
+        const net_game_t *g = browse_game(i);
+        int y = 60 + i * 15;
+        char info[32];
+        snprintf(info, sizeof info, "%d/%d %s", g->players, g->max, T(g->mode ? TXT_OPT_NET_DEATHMATCH : TXT_OPT_NET_COOP));
+        font_draw(FONT_MEDIUM, 40, y, g->name[0] ? g->name : "?", i == browse_sel ? TINT_GOLD : TINT_CHROME);
+        font_draw(FONT_MEDIUM, SCREEN_W - 24 - font_width(FONT_MEDIUM, info), y, info, TINT_RED);
+        if (i == browse_sel)
+            draw_skull(12, y + cap / 2);
+    }
 }
 
 static void draw_slots(void)
@@ -1495,6 +1816,55 @@ static const char *option_value(option_id id)
         break;
     case OPT_LANGUAGE:
         return T(TXT_LANGUAGE_NAME);
+    case OPT_NET_NAME:
+        return settings.net_name;
+    case OPT_NET_COLOR:
+        snprintf(buf, sizeof buf, "%d", settings.net_color + 1);
+        return buf;
+    case OPT_NET_LINK:
+        if (!settings.net_com)
+            return "IPX";
+        snprintf(buf, sizeof buf, "COM%d", settings.net_com);
+        return buf;
+    case OPT_NET_ADDRESS:
+        return settings.net_host[0] ? settings.net_host : "-";
+    case OPT_NET_JOIN:
+    case OPT_NET_HOST:
+    case OPT_NET_START:
+    case OPT_NET_FIND:
+        return "";
+    case OPT_NET_MODE:
+        return T(host.deathmatch ? TXT_OPT_NET_DEATHMATCH : TXT_OPT_NET_COOP);
+    case OPT_NET_PLAYERS:
+        snprintf(buf, sizeof buf, "%d", host.players);
+        return buf;
+    case OPT_NET_SKILL: {
+        static const text_id names[NUM_SKILLS] = { TXT_SKILL_EASY, TXT_SKILL_NORMAL, TXT_SKILL_HARD };
+        return T(names[host.skill]);
+    }
+    case OPT_NET_RESPAWN: {
+        static const text_id names[] = { TXT_OPT_NET_RESPAWN_KEY, TXT_OPT_NET_RESPAWN_DELAY, TXT_OPT_NET_RESPAWN_LEVEL };
+        return T(names[host.respawn]);
+    }
+    case OPT_NET_DELAY:
+        snprintf(buf, sizeof buf, "%d S", host_delays[host.delay]);
+        return buf;
+    case OPT_NET_TIME:
+        if (!host_times[host.time])
+            return T(TXT_OPT_OFF);
+        snprintf(buf, sizeof buf, "%d MIN", host_times[host.time]);
+        return buf;
+    case OPT_NET_FRAGS:
+        if (!host_frags[host.frags])
+            return T(TXT_OPT_OFF);
+        snprintf(buf, sizeof buf, "%d", host_frags[host.frags]);
+        return buf;
+    case OPT_NET_MAP:
+        snprintf(buf, sizeof buf, "%d", host.map);
+        return buf;
+    case OPT_NET_FF:
+        on = host.friendly_fire;
+        break;
     default:
         break;
     }
@@ -1515,7 +1885,10 @@ static void draw_options(void)
         TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES, TXT_OPT_MARKS, TXT_OPT_RUMBLE,
         TXT_OPT_PAD_SETUP, TXT_OPT_PAD_LOOK, TXT_OPT_PAD_INVERT, TXT_OPT_PAD_STICKS,
         TXT_OPT_PAD_DEADZONE, TXT_OPT_FLOORS, TXT_OPT_RENDERER, TXT_OPT_GPU_API, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS,
-        TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION, TXT_OPT_3D
+        TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION, TXT_OPT_3D,
+        TXT_OPT_NET_NAME, TXT_OPT_NET_COLOR, TXT_OPT_NET_LINK, TXT_OPT_NET_FIND, TXT_OPT_NET_ADDRESS, TXT_OPT_NET_JOIN, TXT_OPT_NET_HOST, TXT_OPT_NET_MODE,
+        TXT_OPT_NET_PLAYERS, TXT_MENU_SKILL, TXT_OPT_NET_RESPAWN, TXT_OPT_NET_DELAY, TXT_OPT_NET_TIME,
+        TXT_OPT_NET_FRAGS, TXT_OPT_NET_MAP, TXT_OPT_NET_FF, TXT_OPT_NET_START
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;
@@ -1529,7 +1902,9 @@ static void draw_options(void)
                      : state == M_VIDEO ? TXT_MENU_VIDEO
                      : state == M_CONTROLS ? TXT_MENU_CONTROLS
                      : state == M_PAD ? TXT_MENU_GAMEPAD
-                     : state == M_GAME ? TXT_MENU_GAME : TXT_MENU_OPTIONS);
+                     : state == M_GAME ? TXT_MENU_GAME
+                     : state == M_MULTI ? TXT_MENU_MULTI
+                     : state == M_HOST ? TXT_OPT_NET_HOST : TXT_MENU_OPTIONS);
     dim_box(x - 36, y - 8, right - x + 44, rows * step + 12);
     if (numoptions > rows) {
         int track = rows * step;
@@ -1537,12 +1912,22 @@ static void draw_options(void)
         fill_box(right + 3, y - 2 + track * top / numoptions, 3, track * rows / numoptions,
                  col_light);
     }
+    if ((state == M_MULTI || state == M_HOST) && (int)(net_error_until - tics) > 0)
+        font_draw_centered(FONT_SMALL, SCREEN_H - 26, T(TXT_NET_FAILED), TINT_RED);
     for (int row = 0; row < rows; row++) {
         int i = top + row;
         int iy = y + row * step;
         const char *value = option_value(options[i]);
         font_draw(FONT_MEDIUM, x, iy, T(labels[options[i]]), i == option ? TINT_GOLD : TINT_CHROME);
         font_draw(FONT_MEDIUM, right - font_width(FONT_MEDIUM, value), iy, value, TINT_RED);
+        if (options[i] == OPT_NET_COLOR) { /* a swatch of the uniform */
+            /* The colour tables are the game palette's (the uniform's blues turn): find the blue there, turn it,
+               and show what comes out in whatever palette the menu is drawn in (the title's is another). */
+            int sw = nearest(gfx_base_palette, 60, 90, 200);
+            const gfx_color *c = &gfx_base_palette[r_player_color(settings.net_color, sw) & 255];
+            fill_box(right - font_width(FONT_MEDIUM, value) - 16, iy + cap / 2 - 4, 12, 8,
+                     (uint8_t)nearest(mapped_palette, c->r, c->g, c->b));
+        }
         if (options[i] == OPT_PAD_STICKS) /* the one that moves */
             padicon_stick(right - font_width(FONT_MEDIUM, value) - PADICON_H - 4,
                           iy + cap / 2 - PADICON_H / 2, settings.pad_swap);
@@ -1595,7 +1980,7 @@ static const char *quit_text(void)
 
 static void draw_confirm(void)
 {
-    const char *question = state == M_CONFIRM_NEW ? T(TXT_MENU_CONFIRM_NEW)
+    const char *question = state == M_CONFIRM_NEW ? T(game_networked() ? TXT_MENU_CONFIRM_EXIT : TXT_MENU_CONFIRM_NEW)
                          : state == M_CONFIRM_QSAVE ? T(TXT_MENU_CONFIRM_QSAVE)
                          : state == M_CONFIRM_QLOAD ? T(TXT_MENU_CONFIRM_QLOAD)
                          : quit_text();
@@ -1744,7 +2129,7 @@ static void draw_keys(void)
         TXT_ACT_TURN_LEFT, TXT_ACT_TURN_RIGHT, TXT_ACT_STRAFE, TXT_ACT_RUN, TXT_ACT_FIRE,
         TXT_ACT_USE, TXT_ACT_NEXT_WEAPON, TXT_ACT_PREV_WEAPON, TXT_ACT_WEAPON1, TXT_ACT_WEAPON2,
         TXT_ACT_WEAPON3, TXT_ACT_WEAPON4, TXT_ACT_WEAPON5, TXT_ACT_WEAPON6, TXT_ACT_LOOK_UP,
-        TXT_ACT_LOOK_DOWN, TXT_ACT_LOOK_AHEAD, TXT_ACT_MAP
+        TXT_ACT_LOOK_DOWN, TXT_ACT_LOOK_AHEAD, TXT_ACT_MAP, TXT_ACT_SCORES
     };
     const int y0 = 30, step = 12;
     gfx_clear(COL_PANEL);
@@ -1839,7 +2224,15 @@ void menu_draw(const gfx_color *palette)
     case M_CONTROLS:
     case M_GAME:
     case M_PAD:
+    case M_MULTI:
+    case M_HOST:
         draw_options();
+        break;
+    case M_NETEDIT:
+        draw_netedit();
+        break;
+    case M_BROWSE:
+        draw_browse();
         break;
     case M_KEYS:
         draw_keys();

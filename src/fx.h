@@ -75,7 +75,7 @@ void p_fx_lifeforce(fixed_t x, fixed_t y, fixed_t z);
 /* A critter bursts: feathers, or blood. */
 void p_fx_critter(fixed_t x, fixed_t y, fixed_t z, bool feathers);
 /* The player was hurt by `source`: remembers which side it is on. */
-void p_fx_hurt(const mobj_t *source);
+void p_fx_hurt(const player_t *victim, const mobj_t *source);
 /* Tics left to show it, for each side: ahead, left, behind, right. */
 extern int p_hurt_tics[4];
 /* How far the view is shaken now: add to its height and its pitch. */

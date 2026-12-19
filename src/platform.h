@@ -39,6 +39,7 @@ enum {
     KEY_RSHIFT = 0x36,
     KEY_ALT    = 0x38,
     KEY_SPACE  = 0x39,
+    KEY_CAPSLOCK = 0x3A,
     KEY_F1     = 0x3B, /* F1..F10 are consecutive */
     KEY_HOME   = 0x47,
     KEY_UP     = 0x48,
@@ -205,7 +206,7 @@ int plat_pad_style(void);
    look, and buttons that press the pad's own (so the bindings apply). The
    game says which buttons are wanted: those for playing, or the ones that
    steer a menu. Nothing on DOS. */
-enum { TOUCH_NONE, TOUCH_PLAY, TOUCH_MENU };
+enum { TOUCH_NONE, TOUCH_PLAY, TOUCH_MENU, TOUCH_PLAY_NET /* play, plus scoreboard and chat buttons */ };
 void plat_touch_layout(int layout);
 
 /* Screen resolutions, in the order the options show them. 320x200 is the
@@ -270,6 +271,9 @@ bool plat_second_screen(int *w, int *h);
 /* A keyboard to type with (not on the handhelds and phones): else a save gets
    its name without asking. */
 bool plat_has_keyboard(void);
+/* The name of whoever is logged in to the computer (as the system gives it: not cleaned up), or false if
+   there is none to be had (the web, phones, handhelds). */
+bool plat_user_name(char *buf, size_t size);
 /* Shows a w x h indexed picture on it, through a palette. */
 void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_color palette[256]);
 /* Gives the time away for about this long. */

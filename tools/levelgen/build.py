@@ -828,6 +828,17 @@ class Builder:
         if self.n == themes.NUM_LEVELS:
             self.put_boss_armor(d_start)
             self.put_start_arsenal()
+        self.place_coop_starts()
+
+    def place_coop_starts(self):
+        """The starts of players 2 to 4 (co-op), on the free floor nearest the first player's: done last,
+        and without the random stream, so nothing else about a level changes."""
+        cx = self.start.centroid_tile()
+        free = sorted(self.free_tiles(self.start), key=lambda t: ((t[0] - cx[0]) ** 2 + (t[1] - cx[1]) ** 2, t))
+        for kind, t in zip(("player2", "player3", "player4"), free):
+            self.used.add(t)
+            x, y = self.tile_pos(t)
+            self.things.append(dict(type=kind, x=x, y=y, angle=90, _area=self.start))
 
     def put_start_arsenal(self):
         """The last level opens with every weapon, and ammo for each, around the start:

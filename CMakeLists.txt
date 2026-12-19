@@ -79,13 +79,28 @@ set(fj_sources
     src/p_user.c
     src/p_weapon.c
     src/p_shoot.c
+    src/p_antilag.c
     src/p_enemy.c
+    src/net_msg.c
+    src/net_chan.c
+    src/net_proto.c
+    src/net_frame.c
+    src/net_world.c
+    src/net_events.c
+    src/net_server.c
+    src/net_client.c
+    src/net_guest.c
+    src/net_udp.c
+    src/textpad.c
+    src/platform/net_hh.c
+    src/net_ws.c
+    src/net_browse.c
     src/platform/plat_${FJ_PLATFORM}.c
 )
 if(FJ_PLATFORM STREQUAL "dos")
     list(APPEND fj_sources src/platform/snd_sb.c src/platform/snd_isa.c src/platform/snd_wss.c src/platform/snd_pas.c src/platform/snd_gus.c
          src/platform/gus.c src/platform/mus_gus.c src/platform/mus_mt32.c src/platform/awe_sbk.c
-         src/platform/snd_speaker.c src/platform/clock_dos.c src/platform/dos_banner.c) # the cards' drivers
+         src/platform/snd_speaker.c src/platform/clock_dos.c src/platform/net_ipx.c src/platform/net_serial.c src/platform/net_link_dos.c src/platform/dos_banner.c) # the cards' drivers
 endif()
 if(ANDROID)
     # The app's activity loads this as libmain.so (and SDL as libSDL3.so).
@@ -151,6 +166,23 @@ else()
     target_compile_options(fjones PRIVATE -Wall -Wextra)
 endif()
 
+# The network tests (-testnet, -testhost, ...) are some 40 KB of a program that has 8 MB on a DOS PC: left out of
+# DOS builds unless asked for (tools/test_net_dos.py builds its own with this on).
+# Nothing in the network code is fast, and a DOS PC has 8 MB: it is compiled for size.
+if(FJ_PLATFORM STREQUAL "dos")
+    set_source_files_properties(
+        src/net_msg.c src/net_chan.c src/net_proto.c src/net_frame.c src/net_world.c src/net_events.c
+        src/net_server.c src/net_client.c src/net_guest.c src/net_browse.c src/textpad.c src/p_antilag.c
+        src/platform/net_ipx.c src/platform/net_serial.c src/platform/net_link_dos.c
+        PROPERTIES COMPILE_OPTIONS "-Os")
+endif()
+option(FJ_DOS_NET_TESTS "DOS: build the network tests in" OFF)
+if(FJ_PLATFORM STREQUAL "dos" AND NOT FJ_DOS_NET_TESTS)
+    target_compile_definitions(fjones PRIVATE FJ_NO_NET_TESTS)
+else()
+    target_sources(fjones PRIVATE src/net_sim.c src/net_test.c)
+endif()
+
 if(FJ_PLATFORM STREQUAL "dos")
     include(CWSDPMI)
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_DOS)
@@ -188,6 +220,18 @@ if(FJ_PLATFORM STREQUAL "dos")
         SUFFIX .exe
     )
     fj_copy_cwsdpmi(fjones)
+    # The stack: DJGPP's default is 512 KB, and the deepest the game goes (boot, all 32 levels, saving and
+    # loading, a network game) is about 29 KB. 256 KB keeps a wide margin and gives 256 KB back to the
+    # program. The size lives in the program's stub, which stubedit sets.
+    get_filename_component(fj_gcc_dir "${CMAKE_C_COMPILER}" DIRECTORY)
+    find_program(FJ_STUBEDIT stubedit HINTS "${fj_gcc_dir}/../i586-pc-msdosdjgpp/bin" "${fj_gcc_dir}")
+    if(FJ_STUBEDIT)
+        add_custom_command(TARGET fjones POST_BUILD
+            COMMAND "${FJ_STUBEDIT}" "$<TARGET_FILE:fjones>" minstack=256k
+            VERBATIM)
+    else()
+        message(WARNING "stubedit not found: the DOS program keeps DJGPP's 512 KB stack")
+    endif()
     # 3dfx Voodoo cards (not the 386 build): the driver, GLIDE\*.DXE next to
     # the game, is loaded at run time and is not part of this repository.
     if(NOT FJ_DOS_CPU STREQUAL "i386")
@@ -231,7 +275,7 @@ else()
         endif()
     endif()
     if(WIN32)
-        target_link_libraries(fjones PRIVATE winmm psapi)
+        target_link_libraries(fjones PRIVATE winmm psapi ws2_32)
         # A message box and a log file if the game crashes.
         target_sources(fjones PRIVATE src/platform/crash_win.c src/platform/mem_win.c src/platform/dinput_win.c)
         target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
@@ -290,6 +334,7 @@ else()
         VERBATIM
     )
     if(EMSCRIPTEN)
+        target_sources(fjones PRIVATE src/platform/net_wsc.c)
         include(Web)
         fj_web(fjones)
     endif()

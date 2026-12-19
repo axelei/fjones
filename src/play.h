@@ -48,7 +48,8 @@ typedef enum {
     PICKUP_BERSERK, /* a timed power-up: see BERSERK_TICS */
     PICKUP_LIFEFORCE, /* health to 200 (above the usual 100 cap) */
     PICKUP_BOOTS, /* asbestos boots: a timed power-up, see BOOTS_TICS */
-    PICKUP_ARMOR  /* body armour, `amount` points of it: see ARMOR_LIGHT */
+    PICKUP_ARMOR, /* body armour, `amount` points of it: see ARMOR_LIGHT */
+    PICKUP_BACKPACK /* what a dead player dropped (a network game): see p_drop_backpack */
 } pickup_t;
 
 /* A monster animation: sprites/<prefix><frame>_<rotation>.spr, frames from
@@ -163,6 +164,7 @@ typedef struct mobj_s {
     const mobjinfo_t *info;
     int flags;
     int sprite;
+    int translation;    /* drawn with its colours swapped (TR_*, render.h); 0: as drawn */
     int tics, frame;    /* effects and monsters: tics left in the animation frame */
     const int *rotations; /* sprites for the 8 rotations, or NULL */
     /* Monsters */
@@ -178,6 +180,10 @@ typedef struct mobj_s {
     struct mobj_s *snext, **sprev; /* sector thing list */
     struct mobj_s *bnext, **bprev; /* blockmap thing list */
     struct mobj_s *next, *prev;    /* all things */
+    struct player_s *player;       /* the player this thing is, or NULL */
+    bool mapstatic;                /* placed by the map and never changes: guests have it from their own map */
+    uint16_t netid;                /* network games: the number guests know it by (0: none yet) */
+    uint16_t hist;                 /* the host's lag compensation: its place in the record of positions + 1 (0: none) */
 } mobj_t;
 
 /* The things near a box (those in the blockmap squares it touches, grown by
@@ -244,7 +250,17 @@ typedef struct {
     int flashtics;   /* muzzle flash shown while > 0 */
 } psprite_t;
 
-typedef struct {
+/* Most players a game can have on this platform: 16 where there is room and speed to spare, 8 on
+   DOS and the handhelds. (Co-op is always up to 4; a host can set a lower number for its game.
+   The network protocol numbers players with 5 bits, so 32 would still fit.) */
+#if defined(FJ_PLATFORM_DOS) || defined(__vita__) || defined(__PSP__) || defined(__3DS__)
+#define MAXPLAYERS 8
+#else
+#define MAXPLAYERS 16
+#endif
+#define PLAYER_NAME_LEN 16
+
+typedef struct player_s {
     mobj_t *mo;
     fixed_t viewz, viewheight, deltaviewheight;
     fixed_t bob;
@@ -263,6 +279,12 @@ typedef struct {
     bool dead;
     int deadtics;     /* how long the player has been dead */
     fixed_t pitch;    /* looking up (positive) or down: rise per unit ahead */
+    /* Network games */
+    char name[PLAYER_NAME_LEN];
+    int color;        /* which of the player colours (translations) it is drawn in */
+    int frags, deaths, kills; /* the scoreboard's */
+    int ping;         /* the round trip to the host, ms (what the scoreboard says; 0 for the host itself) */
+    int lag_tics;     /* (the host) how far back its shots are judged: what it was seeing (see p_antilag.c) */
 } player_t;
 
 /* As far as the view tilts, about 29 degrees: further and the picture,
@@ -279,9 +301,23 @@ typedef struct {
     bool use;
     bool attack;
     weapontype_t weapon; /* weapon to switch to, or WP_NONE */
+    bool skip;    /* (a network host) the player's move has not come yet: it waits this tic, and does it
+                     when it does, so that it ends where the guest, playing ahead, thinks */
 } ticcmd_t;
 
-extern player_t player;
+/* The players: those with playeringame set are in the game (a single game has only
+   number 0). consoleplayer is the one at this machine's controls, displayplayer
+   the one whose eyes the screen shows (the same, but for spectating). */
+extern player_t players[MAXPLAYERS];
+extern bool playeringame[MAXPLAYERS];
+extern int consoleplayer, displayplayer;
+#define CONPLAYER (&players[consoleplayer])
+#define VIEWPLAYER (&players[displayplayer])
+/* How many are in the game; the one nearest to a thing that is alive (NULL if none is). */
+int p_num_players(void);
+player_t *p_nearest_player(const mobj_t *mo);
+/* Is any player alive? */
+bool p_any_player_alive(void);
 extern mobj_t *mobjs;     /* list of all things */
 extern unsigned leveltime;
 extern bool level_exited; /* set when the player uses the exit */
@@ -300,7 +336,23 @@ void p_treasure_counts(int *found, int *total);
 void p_secret_counts(int *found, int *total);
 /* The player stepped into a secret sector for the first time: announces it. */
 void p_check_secret(player_t *pl);
-void p_ticker(const ticcmd_t *cmd);
+/* One tic: cmds[i] is what player i does (only those in the game are read). */
+void p_ticker(const ticcmd_t *cmds);
+/* One tic with only this machine's player doing anything (single games, tests); the
+   others, if there are any, stand still. */
+void p_tick_one(const ticcmd_t *cmd);
+/* A guest runs its own player's movement alone, ahead of the host (nothing is picked up, set
+   off or heard: that is the host's). */
+void p_predict_move(player_t *pl, const ticcmd_t *cmd);
+extern bool p_predicting;
+extern bool p_replaying; /* (with p_predicting) going over moves already played once: no sounds */
+/* A sound the guest played ahead of the host (its own weapon): told, so the host's copy is not played again. */
+extern void (*p_predicted_sound_hook)(int sfx);
+/* A guest: the level is set up without what the host tells of (monsters, pickups, players: they
+   come in frames), and what is told makes things here. */
+extern bool p_guest_level;
+/* Steps the animation of a thing the host moves (the guest only shows it). */
+void p_animate_remote(mobj_t *mo);
 /* Moves a thing by its momentum, sliding along walls, then applies
    friction (unless `pushing`, the player walking). */
 void p_xy_movement(mobj_t *mo, bool pushing);
@@ -316,11 +368,18 @@ const char *p_init_effects(void);
 /* 0..255, deterministic per level. */
 int p_random(void);
 uint32_t p_get_random_seed(void);
+/* A hash of the whole simulation, for tests. */
+uint32_t p_state_hash(void);
 void p_set_random_seed(uint32_t seed);
 void p_remove_mobj(mobj_t *mo);
 void p_set_thing_position(mobj_t *mo);
 void p_unset_thing_position(mobj_t *mo);
 const mobjinfo_t *p_find_mobjinfo(const char *name);
+/* The kinds of thing are numbered 0, 1, ... in a fixed order, the same in every build: what a
+   network game sends. -1 / NULL if there is no such one. */
+int p_mobjinfo_index(const mobjinfo_t *info);
+const mobjinfo_t *p_mobjinfo_at(int index);
+int p_num_mobjinfo(void);
 
 /* p_map.c */
 bool p_check_position(mobj_t *mo, fixed_t x, fixed_t y);
@@ -372,6 +431,23 @@ void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage);
 extern monsterinfo_t zombie_info, cop_info, dog_info, gazer_info, cyborg_info, cyborgred_info,
     beast_info, beastgrey_info, demon_info, goblin_info, goblinred_info, turret_info, turretsmg_info,
     turretgren_info, charger_info;
+/* A network game shows its players: loads their sprites (a single game never does) and
+   animates them. p_set_display_player says whose eyes the screen has: that player is not drawn. */
+void p_enable_player_looks(void);
+void p_disable_player_looks(void);
+bool p_player_looks(void);
+void p_player_look(player_t *pl);
+/* A player, or what one left (the corpse of a player who started again): drawn with the player frames (pl_*). */
+bool p_player_shaped(const mobj_t *mo);
+/* A player, or what one left (the corpse of a player who started again): drawn with the player frames (pl_*). */
+bool p_player_shaped(const mobj_t *mo);
+int p_player_anim(const mobj_t *mo);
+bool p_set_player_anim(mobj_t *mo, int which, int frame, int tics);
+void p_set_display_player(int n);
+/* A player joins a level that is running (at its start, or beside the first, with the new-game
+   kit), or leaves it. */
+bool p_join_player(int i);
+void p_leave_player(int i);
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);
 /* Sets up a monster just spawned from the map. */
@@ -404,8 +480,8 @@ void p_spawn_player_missile(mobj_t *source, angle_t angle, fixed_t slope, const 
                             int damage);
 /* Moves, bounces and blows up grenades. */
 void p_run_grenades(void);
-/* A gunshot: wakes up monsters within earshot that the sound can reach. */
-void p_noise_alert(void);
+/* A gunshot by `source`: wakes up monsters within earshot that the sound can reach. */
+void p_noise_alert(mobj_t *source);
 /* Wakes every monster in the level, all after the player (the benchmark's worst case). */
 void p_wake_all(void);
 /* True if nothing solid blocks the line between the eyes of a and b. */
@@ -492,5 +568,53 @@ int p_weapon_sprite(const player_t *pl);
 int p_flash_sprite(const player_t *pl);
 /* Gives a pickup's contents; false if the player can't use it (yet). */
 bool p_give_pickup(player_t *pl, const mobjinfo_t *info);
+
+/* Playing together. `p_rules.net` is set while this program hosts (the sim then follows these rules; alone
+   it does not). */
+typedef enum { RESPAWN_KEY, RESPAWN_DELAY, RESPAWN_LEVEL } respawn_t;
+typedef struct {
+    bool net;
+    bool deathmatch;    /* no spawn protection; arriving (a spawn or a teleporter) on another player kills it */
+    bool friendly_fire; /* players hurt each other (always in deathmatch; co-op: if the host says so) */
+    int frag_limit;     /* deathmatch: the match ends when a player has this many frags (0: none) */
+    int time_limit;     /* ... or this many tics have passed (0: none) */
+    bool antilag;       /* a guest's shots are judged against where it saw things (the host records positions) */
+    respawn_t respawn;  /* a dead player starts again: on a key (fire or use), after respawn_tics, or with the next level */
+    int respawn_tics;
+} p_rules_t;
+extern p_rules_t p_rules;
+/* Co-op: the keycards the team has found on this level (whoever picks one up gives it to all, and a player who
+   starts again or joins has them all). Not used in a deathmatch or alone. */
+extern bool p_team_cards[NUMCARDS];
+bool p_team_has_cards(void); /* are the cards shared (co-op)? */
+/* True while a player arriving by teleporter kills what stands there (a telefrag), for the message of the kill. */
+extern bool p_telefragging;
+/* A dead player leaves a backpack with all the weapons and ammunition; a living one picks it up. */
+void p_drop_backpack(player_t *pl);
+bool p_take_backpack(player_t *pl, mobj_t *pack);
+void p_pick_up_backpack(player_t *pl, mobj_t *pack);
+void p_check_backpacks(void); /* those under a player who stands still */
+void p_clear_backpacks(void);
+/* A dead player starts again at the level's start with the new-game kit, keeping the score. */
+bool p_respawn_player(int i);
+/* What each player has, to carry into the next level (called as the level ends). */
+void p_remember_players(void);
+void p_run_corpses(void);
+/* Lag compensation (p_antilag.c): the host records where the things that can be shot at are, and fires a guest's
+   weapon with them put back to where the guest saw them. */
+void al_record(void);
+void al_rewind(const mobj_t *shooter, int tics);
+void al_restore(void);
+void al_forget(mobj_t *mo);
+void al_reset(void);
+int al_max_tics(void);
+/* A pickup taken in deathmatch comes back after a while; those the map placed only. */
+void p_queue_pickup(const mobj_t *pickup);
+void p_run_pickups(void);
+/* How the deathmatch stands: 0 going on, 1 somebody reached the frag limit, 2 time is up. `*leader` is the player
+   in front (the most frags, the fewest deaths), -1 if nobody is. */
+int p_match_status(int *leader);
+/* In deathmatch, whoever arrives at (x, y) kills the players standing there. */
+void p_telefrag(mobj_t *mover, fixed_t x, fixed_t y);
 
 #endif

@@ -1,0 +1,308 @@
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__)
+#define _POSIX_C_SOURCE 200112L /* (-std=c99 hides the sockets API) */
+#define _DEFAULT_SOURCE 1
+#endif
+#include "net_udp.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#if defined(_WIN32)
+#define FJ_HAVE_UDP 1
+#include <winsock2.h>
+#include <ws2tcpip.h>
+typedef SOCKET sock_t;
+#define SOCK_BAD INVALID_SOCKET
+#define sock_close closesocket
+#elif (defined(__unix__) || defined(__APPLE__) || defined(__ANDROID__) || defined(__vita__) || defined(__PSP__) || \
+       defined(__3DS__)) && !defined(FJ_PLATFORM_DOS) && !defined(__EMSCRIPTEN__)
+#define FJ_HAVE_UDP 1
+#if defined(__vita__) || defined(__PSP__) || defined(__3DS__)
+#define FJ_HANDHELD 1
+bool net_hh_start(void); /* platform/net_hh.c */
+#endif
+#include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+typedef int sock_t;
+#define SOCK_BAD (-1)
+#define sock_close close
+#endif
+
+#ifdef FJ_HAVE_UDP
+
+typedef struct {
+    net_transport_t tr;
+    sock_t s;
+    unsigned port;
+    bool local_only;
+} udp_t;
+
+static bool udp_broadcast(net_transport_t *t, const void *data, int len)
+{
+    udp_t *u = (udp_t *)t;
+    int on = 1;
+    setsockopt(u->s, SOL_SOCKET, SO_BROADCAST, (const char *)&on, sizeof on);
+    struct sockaddr_in sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sin_family = AF_INET;
+    sa.sin_addr.s_addr = htonl(u->local_only ? INADDR_LOOPBACK : INADDR_BROADCAST); /* (a test asks the machine itself) */
+    sa.sin_port = htons(27960);
+    return sendto(u->s, (const char *)data, len, 0, (struct sockaddr *)&sa, sizeof sa) == len;
+}
+
+static bool udp_send(net_transport_t *t, const net_addr_t *to, const void *data, int len)
+{
+    udp_t *u = (udp_t *)t;
+    if (to->len != 6)
+        return false;
+    struct sockaddr_in sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sin_family = AF_INET;
+    memcpy(&sa.sin_addr, to->b, 4);
+    memcpy(&sa.sin_port, to->b + 4, 2);
+    return sendto(u->s, (const char *)data, len, 0, (struct sockaddr *)&sa, sizeof sa) == len;
+}
+
+/* For tests on real sockets: FJ_NET_LOSS=percent drops that share of what arrives, FJ_NET_DELAY=ms (plus up to a
+   quarter of it, at random) holds it back, so a pair of programs on one machine see a bad line. */
+#define HELD_MAX 128
+typedef struct {
+    uint32_t due;
+    net_addr_t from;
+    int len;
+    uint8_t data[1400];
+} held_t;
+static held_t *held;
+static int num_held, impair_loss = -1, impair_delay;
+static uint32_t impair_rng = 12345;
+
+static unsigned impair_rand(void)
+{
+    impair_rng = impair_rng * 1664525u + 1013904223u;
+    return impair_rng >> 8;
+}
+
+static int udp_recv_raw(net_transport_t *t, net_addr_t *from, void *buf, int size);
+
+static int udp_recv(net_transport_t *t, net_addr_t *from, void *buf, int size)
+{
+    if (impair_loss < 0) {
+        const char *l = getenv("FJ_NET_LOSS"), *d = getenv("FJ_NET_DELAY");
+        impair_loss = l ? atoi(l) : 0;
+        impair_delay = d ? atoi(d) : 0;
+        impair_rng += (uint32_t)(size_t)t;
+    }
+    if (!impair_loss && !impair_delay)
+        return udp_recv_raw(t, from, buf, size);
+    uint32_t now = net_now();
+    for (;;) { /* take in what has come */
+        uint8_t tmp[1400];
+        net_addr_t f;
+        int n = udp_recv_raw(t, &f, tmp, sizeof tmp);
+        if (n <= 0)
+            break;
+        if ((int)(impair_rand() % 100) < impair_loss)
+            continue;
+        if (!held)
+            held = calloc(HELD_MAX, sizeof *held);
+        if (!held || num_held == HELD_MAX)
+            continue;
+        held_t *h = &held[num_held++];
+        h->due = now + (uint32_t)(impair_delay ? impair_delay + (int)(impair_rand() % (unsigned)(impair_delay / 4 + 1)) : 0);
+        h->from = f;
+        h->len = n;
+        memcpy(h->data, tmp, (size_t)n);
+    }
+    for (int i = 0; i < num_held; i++) /* the oldest that is due (they may pass each other: a jittery line) */
+        if ((int32_t)(now - held[i].due) >= 0) {
+            int n = held[i].len < size ? held[i].len : size;
+            *from = held[i].from;
+            memcpy(buf, held[i].data, (size_t)n);
+            held[i] = held[--num_held];
+            return n;
+        }
+    return 0;
+}
+
+static int udp_recv_raw(net_transport_t *t, net_addr_t *from, void *buf, int size)
+{
+    udp_t *u = (udp_t *)t;
+    struct sockaddr_in sa;
+#ifdef _WIN32
+    int sl = sizeof sa;
+#else
+    socklen_t sl = sizeof sa;
+#endif
+    int n = (int)recvfrom(u->s, (char *)buf, size, 0, (struct sockaddr *)&sa, &sl);
+    if (n <= 0)
+        return 0; /* nothing waiting (or an ICMP "port unreachable" on Windows: ignored) */
+    from->len = 6;
+    memcpy(from->b, &sa.sin_addr, 4);
+    memcpy(from->b + 4, &sa.sin_port, 2);
+    return n;
+}
+
+net_transport_t *net_udp_open(unsigned port, bool local_only)
+{
+#ifdef _WIN32
+    static bool started;
+    if (!started) {
+        WSADATA wd;
+        if (WSAStartup(MAKEWORD(2, 2), &wd) != 0)
+            return NULL;
+        started = true;
+    }
+#endif
+#ifdef FJ_HANDHELD
+    if (!net_hh_start())
+        return NULL;
+#endif
+    sock_t s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (s == SOCK_BAD)
+        return NULL;
+#ifdef _WIN32
+    u_long nb = 1;
+    ioctlsocket(s, FIONBIO, &nb);
+    /* (a reset from a host that has gone must not be taken as an error of the socket) */
+    DWORD bytes;
+    BOOL off = FALSE;
+    WSAIoctl(s, _WSAIOW(IOC_VENDOR, 12), &off, sizeof off, NULL, 0, &bytes, NULL, NULL);
+#elif defined(__vita__) || defined(__PSP__)
+    int nb = 1; /* (their libraries have no fcntl) */
+    setsockopt(s, SOL_SOCKET, SO_NONBLOCK, &nb, sizeof nb);
+#else
+    fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
+#endif
+    struct sockaddr_in sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sin_family = AF_INET;
+    sa.sin_addr.s_addr = htonl(local_only ? INADDR_LOOPBACK : INADDR_ANY);
+    sa.sin_port = htons((unsigned short)port);
+    if (bind(s, (struct sockaddr *)&sa, sizeof sa) != 0) {
+        sock_close(s);
+        return NULL;
+    }
+    udp_t *u = calloc(1, sizeof *u);
+    if (!u) {
+        sock_close(s);
+        return NULL;
+    }
+    u->s = s;
+    u->local_only = local_only;
+    if (port == 0) {
+#ifdef _WIN32
+        int sl = sizeof sa;
+#else
+        socklen_t sl = sizeof sa;
+#endif
+        if (getsockname(s, (struct sockaddr *)&sa, &sl) == 0)
+            port = ntohs(sa.sin_port);
+    }
+    u->port = port;
+    u->tr.name = "UDP";
+    u->tr.mtu = 1200; /* below what any path carries unbroken */
+    u->tr.default_rate = 20000;
+    u->tr.max_peers = 32;
+    u->tr.send = udp_send;
+    u->tr.recv = udp_recv;
+    u->tr.broadcast = udp_broadcast;
+    u->tr.priv = u;
+    return &u->tr;
+}
+
+void net_udp_close(net_transport_t *t)
+{
+    if (!t)
+        return;
+    udp_t *u = (udp_t *)t;
+    sock_close(u->s);
+    free(u);
+}
+
+unsigned net_udp_port(const net_transport_t *t)
+{
+    return t ? ((const udp_t *)t)->port : 0;
+}
+
+bool net_udp_resolve(const char *text, unsigned default_port, net_addr_t *out)
+{
+    char host[128];
+    unsigned port = default_port;
+    snprintf(host, sizeof host, "%s", text);
+    char *colon = strrchr(host, ':');
+    if (colon) {
+        *colon = 0;
+        port = (unsigned)atoi(colon + 1);
+    }
+    memset(out, 0, sizeof *out);
+    out->len = 6;
+    unsigned short np = htons((unsigned short)port);
+    memcpy(out->b + 4, &np, 2);
+    unsigned q[4];
+    char tail;
+    if (sscanf(host, "%u.%u.%u.%u%c", &q[0], &q[1], &q[2], &q[3], &tail) == 4 && q[0] < 256 && q[1] < 256 &&
+        q[2] < 256 && q[3] < 256) { /* a dotted address needs no lookup (the handhelds have only that) */
+        for (int i = 0; i < 4; i++)
+            out->b[i] = (uint8_t)q[i];
+        return true;
+    }
+#if defined(__vita__) || defined(__PSP__)
+    return false;
+#else
+    struct addrinfo hints, *res = NULL;
+    memset(&hints, 0, sizeof hints);
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_DGRAM;
+    if (getaddrinfo(host, NULL, &hints, &res) != 0 || !res)
+        return false;
+    const struct sockaddr_in *sa = (const struct sockaddr_in *)res->ai_addr;
+    memcpy(out->b, &sa->sin_addr, 4);
+    freeaddrinfo(res);
+    return true;
+#endif
+}
+
+#else /* no UDP here */
+
+net_transport_t *net_udp_open(unsigned port, bool local_only)
+{
+    (void)port;
+    (void)local_only;
+    return NULL;
+}
+
+void net_udp_close(net_transport_t *t)
+{
+    (void)t;
+}
+
+unsigned net_udp_port(const net_transport_t *t)
+{
+    (void)t;
+    return 0;
+}
+
+bool net_udp_resolve(const char *text, unsigned default_port, net_addr_t *out)
+{
+    (void)text;
+    (void)default_port;
+    (void)out;
+    return false;
+}
+
+#endif
+
+void net_udp_format(const net_addr_t *a, char *buf, int size)
+{
+    if (a->len != 6) {
+        snprintf(buf, (size_t)size, "?");
+        return;
+    }
+    snprintf(buf, (size_t)size, "%d.%d.%d.%d:%d", a->b[0], a->b[1], a->b[2], a->b[3], a->b[4] << 8 | a->b[5]);
+}

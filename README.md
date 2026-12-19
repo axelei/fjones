@@ -150,6 +150,44 @@ and it costs nothing noticeable on a 486. Looking level, auto-aim works as
 in Doom; looking up or down, it only helps near where you look, and
 otherwise shots go where you point.
 
+### Network games
+
+*Multiplayer* in the main menu hosts a game (co-op, up to 4 players, or deathmatch on one of eight
+maps from Doomkid's deathmatch packs, up to 16 on desktop, Android and the web, 8 on DOS and the handhelds) or joins one by address
+(UDP, port 27960; on DOS, IPX: the host's node, e.g. `00000000.7F000001FD1E`, or just find it), or lists the games answering on the local network (*Find games*). The name and uniform colour are set there too. In a network game, hold **Caps Lock**
+(the *Scoreboard* control, a gamepad's left-stick click) for the scoreboard: frags or kills, deaths, score
+and each player's ping. **T** opens a chat line: type, **Enter** says it, **Esc** drops it.
+
+On DOS a network game runs on the 8 MB the game needs anyway, as host or guest. **16 MB is recommended for the host**: measured with a host and seven guests, each in an 8 MB 486, on the tightest level (24), the host's heap peaked at 7.26 MB, about 40 KB under the test's limit for an 8 MB machine, and it grows by some 150 KB for each guest. A guest peaks near 5.2 MB. The detect screen says so when the PC has less than 16 MB.
+
+#### Handhelds and phones
+
+PSP, Vita and 3DS have UDP sockets in the build (the console's network is brought up when a game is
+hosted or joined; the PSP uses its first saved Wi-Fi connection, and only dotted addresses are looked
+up). **They have never run on a device**: they are compile-checked only. With no keyboard, names,
+addresses and chat are typed with the d-pad: up and down pick a character (shown in brackets), right adds it, left
+takes the last one away, A is done, B gives up. In a network game the scoreboard is the d-pad's up
+(held) on handhelds, and chat opens with its down; on a touch screen the buttons are on the top row.
+
+#### Playing from a browser
+
+The web build can join games, not host them (a browser cannot open UDP sockets). A desktop host
+also listens for browsers on TCP port **27961**, speaking WebSocket; nothing else has to run. A bare
+address on the Multiplayer page, or `?connect=` on the game's URL, joins:
+`https://your.page/fjones.html?connect=203.0.113.5` (or `host:port`, `ws://...`, `wss://...`).
+`tools/test_ws.py` checks the host's WebSocket side (handshake, packets, ping) without a browser.
+
+**From an `https://` page** the browser only allows `wss://` (TLS), and the game does not do TLS itself.
+Put a reverse proxy that does in front of the host's port 27961. With [Caddy](https://caddyserver.com)
+(it gets its certificate by itself; the name must point at the host's machine, ports 80 and 443 open):
+
+    caddy reverse-proxy --from game.example.com --to 127.0.0.1:27961
+
+Then `https://your.page/fjones.html?connect=game.example.com` joins it (on an https page a bare host
+means `wss://host`, port 443). nginx works too: a `location /` with `proxy_pass http://127.0.0.1:27961;`,
+`proxy_http_version 1.1;` and the `Upgrade`/`Connection` headers passed on. UDP players join the same
+game on port 27960 as ever. (Only the Caddy route is described here; I have not run either.)
+
 ## The map
 
 Tab shows the level from above, north up, with the player as an arrow.
@@ -892,6 +930,21 @@ window.
 | `-lang CODE` | language (`en`, `es`) |
 | `-skill N` | difficulty for `-bench`: 0 easy, 1 normal (default), 2 hard |
 | `-testlevels [places [tics]]` | plays every level for the tests: draws it from `places` points (default 40), runs `tics` tics asleep and awake (350), saves and loads it, and logs the memory to `FJTEST.TXT` (see [Testing](#testing)) |
+| `-testmulti [players]` | every level with that many players in the game (default 4, from 1 to the most the platform has: 16, or 8 on DOS and the handhelds): checks that each has a place of its own, draws the view of each, plays `-testlevels`-style tics, and logs to `FJTEST.TXT` |
+| `-testnet [guests [loss% [ms]]]` | the network code on a simulated network (default 3 guests, no loss): messages and the reliable channel under bad lines, then every level with guests joining the host, playing, and (on every 4th level) following it to another one; checks that what each guest is told matches what the host holds (things, the guest's own player, doors and lights, sounds and effects). Logs to `FJTEST.TXT`; use `FJ_SAVE_DIR` like the other tests |
+| `-host [port]` | hosts (the menu does too) a co-op game on that UDP port (default 27960) and starts it; the host plays too. With `-respawn key\|delay [seconds]\|level`: a dead player starts again on a key, after a delay, or only with the next level |
+| `-connect host[:port]` | joins a game hosted with `-host` |
+| `-deathmatch [minutes [frags]]`, `-friendlyfire` | with `-host`: a deathmatch (no spawn protection, arriving on a player kills them, taken pickups come back, shots judged against what the shooter saw) that ends at the time or frag limit (0 or left out: none) and starts again; `-friendlyfire` lets co-op players hurt each other |
+| `-dmmap N`, `-players N` | with `-host -deathmatch`: start on deathmatch map N (1-8, then they rotate after each match), and the most players allowed |
+| `FJ_NET_LOSS=percent`, `FJ_NET_DELAY=ms` | (environment, development) make the UDP sockets a bad line: that share of arriving packets is dropped, the rest held back that long (plus some jitter). `python tools/test_net.py --guests 3 --loss 10 --delay 60` runs a host and guests as separate programs on the loopback and compares what each side saw |
+| `-testnet`, `-testhost`, `-testguest`, `-testlink`, `-testdm`, ... (DOS) | the network tests are **not in the ordinary DOS program**: it has 8 MB and the multiplayer code already cost it some 100 KB. `python tools/test_net_dos.py [--serial] --build` makes its own DOS build (`build/dos-nettest`, `-DFJ_DOS_NET_TESTS=ON`) and runs a host and a guest in two DOSBox-X instances (IPX, or the cable with `--serial`) |
+| `-com N` | (DOS) play over a null-modem cable on COM1..4 instead of IPX (two players; the menu's *Connection* row does the same). 115200 baud, 8N1, interrupt-driven 16550, SLIP framing with a CRC-16 on each packet. `tools/test_net_dos.py --serial` runs a host and a guest in two DOSBox-X windows joined by its `nullmodem` (TCP 25000) |
+| `-testlink listen\|send` | two programs on the machine's link (UDP, or IPX on DOS) for finding out why they do not hear each other: one answers what reaches its socket, the other broadcasts and counts the answers, to `FJLINK.TXT` |
+| `FJ_IPX_DEBUG=1` | (DOS, environment) writes what the IPX driver did to `FJIPX.LOG`: the address, packets sent and received, errors |
+| `-testbrowse` | asks the local network for games (broadcast; with `FJ_NET_LOCAL=1` it asks this machine) and lists what answered, to `FJBROWSE.TXT`; `tools/test_net.py --browse` runs it against a host |
+| `-testdm [players [tics]]` | the eight deathmatch maps (`tools/levelgen/build_dm.py`): no monsters, every weapon, armour, health and ammunition to pick up, players start apart, and two runs of the same tics give the same state. Logs to `FJDM.TXT`; use `FJ_SAVE_DIR` |
+| `-testcoop` | the co-op rules on every level: starts of players 2 to 4, backpacks, the three respawn modes, carrying each player's things to the next level, players standing on one another walking apart, and the deathmatch rules (no protection, arriving on a player kills them). Logs to `FJCOOP.TXT`; use `FJ_SAVE_DIR` |
+| `-testhost port [guests [tics [level]]]`, `-testguest host:port [tics]` | two programs playing together over UDP on this machine (loopback only): the host logs what it sent, the guest what it took in and how far its prediction was off. Logs to `FJHOST.TXT` / `FJGUEST.TXT`; use `FJ_SAVE_DIR` |
 | `-gpu`, `-gpusmooth` | draws the 3D view on the graphics card instead of in software (see [Hardware rendering](#hardware-rendering)); `-gpusmooth` is the same (the hardware renderer starts with smooth textures and the enhancements on except motion blur; change them in the video menu) |
 | `-gpuapi NAME` | the graphics API of the hardware renderer: `vulkan`, `d3d12` (or `direct3d12`) or `metal`; also turns the hardware renderer on. One the machine lacks falls back to the best it has |
 | `-drawtest` | checks that the assembly and C drawing loops give the same pixels, writes the result to `FJBENCH.TXT` and quits (builds with assembly only) |

@@ -61,13 +61,13 @@ static void clamp_view(void)
 
 static void centre_on_player(void)
 {
-    cx = player.mo->x;
-    cy = player.mo->y;
+    cx = VIEWPLAYER->mo->x;
+    cy = VIEWPLAYER->mo->y;
 }
 
 void am_open(void)
 {
-    if (numvertices <= 0 || !player.mo)
+    if (numvertices <= 0 || !VIEWPLAYER->mo)
         return;
     minx = maxx = vertices[0].x;
     miny = maxy = vertices[0].y;
@@ -284,11 +284,11 @@ static void draw_text(int level, const char *level_name)
     font_draw(FONT_SMALL, x + 12, y, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_MAP_TIME), (int)(secs / 60), (int)(secs % 60));
     x = font_draw(FONT_SMALL, 4, y + lh + 2, buf, TINT_CHROME);
-    snprintf(buf, sizeof buf, T(TXT_MAP_SCORE), player.stats.score);
+    snprintf(buf, sizeof buf, T(TXT_MAP_SCORE), VIEWPLAYER->stats.score);
     font_draw(FONT_SMALL, x + 12, y + lh + 2, buf, TINT_GOLD);
 
     gfx_ui_anchor(2, 2);
-    hud_draw_inventory(&player, SCREEN_W - 4 - HUD_INVENTORY_W, SCREEN_H - 4 - HUD_INVENTORY_H);
+    hud_draw_inventory(VIEWPLAYER, SCREEN_W - 4 - HUD_INVENTORY_W, SCREEN_H - 4 - HUD_INVENTORY_H);
     gfx_ui_anchor(1, 1);
 }
 
@@ -366,9 +366,9 @@ static void draw_map(const gfx_color *pal)
     static const int arrow[][4] = {
         { -7, 0, 7, 0 }, { 7, 0, 2, 4 }, { 7, 0, 2, -4 }, { -7, 0, -10, 3 }, { -7, 0, -10, -3 },
     };
-    unsigned fine = player.mo->angle >> ANGLETOFINESHIFT;
+    unsigned fine = VIEWPLAYER->mo->angle >> ANGLETOFINESHIFT;
     int64_t ca = fixed_mul(finecosine[fine], unit), sa = fixed_mul(finesine[fine], unit);
-    int64_t px = to_sx(player.mo->x), py = to_sy(player.mo->y);
+    int64_t px = to_sx(VIEWPLAYER->mo->x), py = to_sy(VIEWPLAYER->mo->y);
     for (unsigned i = 0; i < sizeof arrow / sizeof *arrow; i++) {
         const int *l = arrow[i];
         screen_line(px + l[0] * ca - l[1] * sa, py - (l[0] * sa + l[1] * ca),

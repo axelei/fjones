@@ -224,7 +224,9 @@
     fjPixels: res ? res[1] * res[2] : 960 * 540,
     canvas: canvas,
     // ?lang=es picks the language, as -lang does.
-    arguments: params.get('lang') ? ['-lang', params.get('lang')] : [],
+    // ?connect=host (or ws://..., wss://...) joins that game at once: a link to hand to a friend.
+    arguments: [].concat(params.get('lang') ? ['-lang', params.get('lang')] : [],
+                         params.get('connect') ? ['-connect', params.get('connect')] : []),
     noInitialRun: true,
     // Emscripten's own words are English: keep its "(done/total)" as a percentage.
     setStatus: function (text) {
@@ -285,6 +287,8 @@
           e.error && e.error.stack ? e.error.stack : '');
   });
   window.addEventListener('unhandledrejection', function (e) {
+    // The browser may refuse the mouse capture (no click just before, the page not in front): not a crash.
+    if (/pointer ?lock/i.test(String(e.reason))) { e.preventDefault(); return; }
     crash('unhandled promise: ' + e.reason, e.reason && e.reason.stack ? e.reason.stack : '');
   });
   Module.onAbort = function (what) { crash('abort: ' + what, new Error().stack); };

@@ -33,6 +33,8 @@
 #include "lang.h"
 #include "marks.h"
 #include "menu.h"
+#include "net_proto.h"
+#include "net_server.h"
 #include "play.h"
 #include "sound.h"
 
@@ -44,6 +46,7 @@
 
 #ifdef FJ_PLAYBOT
 #include "playbot.h"
+#include "net_hooks.h"
 #endif
 
 #define VIEWRANGE    (1024 * FRACUNIT)
@@ -300,7 +303,15 @@ monsterinfo_t turretgren_info = {
     .attack_sound = SFX_GLAUNCHER, .pain_sound = SFX_KNIFE_WALL, .death_sound = SFX_BARREL_EXPLODE,
 };
 
-static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &dog_info, &gazer_info,
+/* How a player looks to the others (art in tools/gen_player_art.py): only the animations are used. */
+static monsterinfo_t player_look_info = {
+    .idle   = { "pl_idle",   4, 10, true },
+    .walk   = { "pl_walk",   4, 5,  true },
+    .attack = { "pl_attack", 4, 6,  true },
+    .death  = { "pl_die",    7, 5,  false },
+};
+
+static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &player_look_info, &dog_info, &gazer_info,
                                            &cyborg_info, &cyborgred_info, &beast_info,
                                            &beastgrey_info, &demon_info, &goblin_info,
                                            &goblinred_info, &turret_info, &turretsmg_info,
@@ -429,7 +440,7 @@ static const char *const kinds[] = { "zombie", "cop", "dog", "cyborg", "gazer", 
 
 static int kind_of(const mobj_t *mo)
 {
-    if (mo && mo != player.mo && mo->info->monster)
+    if (mo && !mo->player && mo->info->monster)
         for (unsigned i = 0; i < sizeof kinds / sizeof *kinds; i++)
             if (strncmp(mo->info->name, kinds[i], strlen(kinds[i])) == 0)
                 return (int)i;
@@ -570,10 +581,29 @@ static void go_for(mobj_t *mo, mobj_t *enemy)
     sound_start(mo, (sfx_id)mo->info->monster->sight_sound);
 }
 
-static void wake(mobj_t *mo)
+/* Whom a monster that wakes goes for: the nearest player who is alive, or else
+   the first one in the game. */
+static mobj_t *prey(const mobj_t *mo)
+{
+    const player_t *pl = p_nearest_player(mo);
+    if (pl)
+        return pl->mo;
+    for (int i = 0; i < MAXPLAYERS; i++)
+        if (playeringame[i] && players[i].mo)
+            return players[i].mo;
+    return NULL;
+}
+
+/* An idle or wandering monster goes for `who`. */
+static void wake_for(mobj_t *mo, mobj_t *who)
 {
     if (mo->mstate == MS_IDLE || mo->mstate == MS_WANDER)
-        go_for(mo, player.mo);
+        go_for(mo, who);
+}
+
+static void wake(mobj_t *mo)
+{
+    wake_for(mo, prey(mo));
 }
 
 void p_wake_all(void)
@@ -588,8 +618,8 @@ static bool alive(const mobj_t *t)
 {
     if (!t)
         return false;
-    if (t == player.mo)
-        return !player.dead;
+    if (t->player)
+        return !t->player->dead;
     return t->mstate != MS_DEAD && (t->flags & MF_SHOOTABLE);
 }
 
@@ -602,17 +632,17 @@ static mobj_t *rival(const mobj_t *mo)
                   mo->y + RIVALRANGE);
     for (mobj_t *t; (t = thingiter_next(&ti));)
         if (t != mo && t->info->monster && (t->mstate == MS_CHASE || t->mstate == MS_ATTACK) &&
-            t->target == player.mo && approx_distance(t->x - mo->x, t->y - mo->y) < RIVALRANGE &&
+            t->target && t->target->player && approx_distance(t->x - mo->x, t->y - mo->y) < RIVALRANGE &&
             p_check_sight(mo, t))
             return t;
     return NULL;
 }
 
-/* Sees the player: in front (or very close), in range, nothing between. */
-static bool sees_player(const mobj_t *mo)
+/* Does the monster see this player: in front (or very close), in range, nothing between? */
+static bool sees(const mobj_t *mo, const player_t *pl)
 {
-    const mobj_t *pmo = player.mo;
-    if (player.dead)
+    const mobj_t *pmo = pl->mo;
+    if (pl->dead)
         return false;
     fixed_t dist = approx_distance(pmo->x - mo->x, pmo->y - mo->y);
     if (dist > VIEWRANGE)
@@ -625,20 +655,53 @@ static bool sees_player(const mobj_t *mo)
     return p_check_sight(mo, pmo);
 }
 
-/* A deaf monster that has heard a shot: seeing the player is enough, whichever way it faces. */
-static bool heard_and_sees(const mobj_t *mo)
+/* The nearest player it sees, or NULL. */
+static mobj_t *sees_player(const mobj_t *mo)
 {
-    return (mo->flags & MF_HEARD) && !player.dead &&
-           approx_distance(player.mo->x - mo->x, player.mo->y - mo->y) <= VIEWRANGE &&
-           p_check_sight(mo, player.mo);
+    const player_t *best = NULL;
+    fixed_t best_dist = 0;
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        const player_t *pl = &players[i];
+        if (!playeringame[i] || !pl->mo || !sees(mo, pl))
+            continue;
+        fixed_t d = approx_distance(pl->mo->x - mo->x, pl->mo->y - mo->y);
+        if (!best || d < best_dist) {
+            best = pl;
+            best_dist = d;
+        }
+    }
+    return best ? best->mo : NULL;
 }
 
-/* Is it on the player's screen: ahead of them, with nothing in between? */
+/* A deaf monster that has heard a shot: seeing a player is enough, whichever way it faces. */
+static mobj_t *heard_and_sees(const mobj_t *mo)
+{
+    if (!(mo->flags & MF_HEARD))
+        return NULL;
+    const player_t *best = NULL;
+    fixed_t best_dist = 0;
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        const player_t *pl = &players[i];
+        if (!playeringame[i] || !pl->mo || pl->dead)
+            continue;
+        fixed_t d = approx_distance(pl->mo->x - mo->x, pl->mo->y - mo->y);
+        if (d <= VIEWRANGE && (!best || d < best_dist) && p_check_sight(mo, pl->mo)) {
+            best = pl;
+            best_dist = d;
+        }
+    }
+    return best ? best->mo : NULL;
+}
+
+/* Is it on the screen of the player being watched: ahead of them, with nothing in between? */
 static bool on_view(const mobj_t *mo)
 {
-    const mobj_t *pmo = player.mo;
+    const player_t *pl = VIEWPLAYER;
+    const mobj_t *pmo = pl->mo;
+    if (!pmo)
+        return false;
     angle_t an = vector_to_angle(mo->x - pmo->x, mo->y - pmo->y) - pmo->angle;
-    if (player.dead || (an > ANG90 / 2 && an < (angle_t)(0 - ANG90 / 2)))
+    if (pl->dead || (an > ANG90 / 2 && an < (angle_t)(0 - ANG90 / 2)))
         return false;
     return p_check_sight(pmo, mo);
 }
@@ -781,10 +844,15 @@ static void charge_tick(mobj_t *mo)
     fixed_t x = mo->x + fixed_mul(speed, finecosine[fine]);
     fixed_t y = mo->y + fixed_mul(speed, finesine[fine]);
 
-    mobj_t *pmo = player.mo;
-    if (!player.dead && abs(pmo->x - x) < mo->radius + pmo->radius &&
-        abs(pmo->y - y) < mo->radius + pmo->radius &&
-        pmo->z < mo->z + mo->height && mo->z < pmo->z + pmo->height) {
+    mobj_t *pmo = NULL;
+    for (int i = 0; i < MAXPLAYERS && !pmo; i++) { /* the first player in its way */
+        mobj_t *c = playeringame[i] ? players[i].mo : NULL;
+        if (c && !players[i].dead && abs(c->x - x) < mo->radius + c->radius &&
+            abs(c->y - y) < mo->radius + c->radius &&
+            c->z < mo->z + mo->height && mo->z < c->z + c->height)
+            pmo = c;
+    }
+    if (pmo) {
         int range = m->damage_max - m->damage_min + 1;
         p_damage_mobj(pmo, mo, 2 * (m->damage_min + p_random() % range));
         pmo->momx += fixed_mul(12 * FRACUNIT, finecosine[fine]); /* thrown clear */
@@ -854,6 +922,114 @@ static void load_anim(const anim_t *a)
     for (int f = 0; f < a->frames && f < MAXANIMFRAMES; f++)
         for (int r = 0; r < (a->rotates ? 8 : 1); r++)
             r_sprite(a->sprites[f][r] & ~SPR_FLIP);
+}
+
+/* How players look in a network game (stand-in frames made from the cop's), their sprites
+   loaded only when there is more than one player, as a single game never shows them. */
+static bool player_looks;
+
+void p_enable_player_looks(void)
+{
+    player_looks = true;
+    load_anim(&player_look_info.idle);
+    load_anim(&player_look_info.walk);
+    load_anim(&player_look_info.attack);
+    load_anim(&player_look_info.death);
+}
+
+void p_disable_player_looks(void)
+{
+    player_looks = false;
+}
+
+bool p_player_looks(void)
+{
+    return player_looks;
+}
+
+void p_player_look(player_t *pl)
+{
+    mobj_t *mo = pl->mo;
+    if (!player_looks || !mo)
+        return;
+    const monsterinfo_t *m = &player_look_info;
+    const anim_t *want = pl->dead ? &m->death
+                         : pl->psp.phase == PSP_FIRE ? &m->attack
+                         : abs(mo->momx) + abs(mo->momy) > FRACUNIT ? &m->walk
+                                                                   : &m->idle;
+    if (mo->anim != want) {
+        set_anim(mo, want);
+    } else if (mo->tics > 0 && --mo->tics == 0) {
+        if (mo->frame + 1 < want->frames)
+            mo->frame++;
+        else if (want == &m->death)
+            mo->tics = -1; /* lies there */
+        else
+            mo->frame = 0;
+        if (mo->tics == 0)
+            mo->tics = want->tics > 0 ? want->tics : 1;
+        show_frame(mo);
+    }
+}
+
+/* Which of a player's animations it shows (0 idle, 1 walk, 2 attack, 3 death), or -1; and
+   showing one (a guest, from what the host says). */
+bool p_player_shaped(const mobj_t *mo)
+{
+    static const mobjinfo_t *player_info;
+    if (!player_info)
+        player_info = p_find_mobjinfo("player");
+    return mo->player || mo->info == player_info;
+}
+
+int p_player_anim(const mobj_t *mo)
+{
+    const monsterinfo_t *m = &player_look_info;
+    const anim_t *a = mo->anim;
+    return a == &m->idle ? 0 : a == &m->walk ? 1 : a == &m->attack ? 2 : a == &m->death ? 3 : -1;
+}
+
+bool p_set_player_anim(mobj_t *mo, int which, int frame, int tics)
+{
+    const monsterinfo_t *m = &player_look_info;
+    const anim_t *anims[4] = { &m->idle, &m->walk, &m->attack, &m->death };
+    if (which < 0 || which > 3 || frame < 0 || frame >= anims[which]->frames)
+        return false;
+    mo->anim = anims[which];
+    mo->frame = frame;
+    mo->tics = tics;
+    show_frame(mo);
+    return true;
+}
+
+static bool next_frame(mobj_t *mo);
+
+void p_animate_remote(mobj_t *mo)
+{
+    if (mo->info->anim && (mo->flags & (MF_MISSILE | MF_GRENADE))) { /* a bolt or a grenade tumbles */
+        if (--mo->tics <= 0) {
+            mo->frame = (mo->frame + 1) % mo->info->numanim;
+            mo->sprite = r_sprite_num(mo->info->anim[mo->frame]);
+            mo->tics = mo->info->anim_tics;
+        }
+        return;
+    }
+    if (!mo->anim || mo->tics <= 0 || --mo->tics != 0)
+        return;
+    if (mo->info->monster) {
+        next_frame(mo);
+        return;
+    }
+    /* a player */
+    if (mo->frame + 1 < mo->anim->frames)
+        mo->frame++;
+    else if (mo->anim == &player_look_info.death)
+        mo->tics = -1;
+    else
+        mo->frame = 0;
+    if (mo->tics == 0)
+        mo->tics = mo->anim->tics > 0 ? mo->anim->tics : 1;
+    show_frame(mo);
 }
 
 void p_spawn_monster(mobj_t *mo)
@@ -946,15 +1122,16 @@ static void frame_action(mobj_t *mo)
         }
         if (!alive(mo->target)) {
             /* Its enemy is dead: back to the player, or nobody left. */
-            if (mo->target != player.mo && !player.dead) {
-                go_for(mo, player.mo);
+            mobj_t *next = mo->target && mo->target->player ? NULL : prey(mo);
+            if (next && next->player && !next->player->dead) {
+                go_for(mo, next);
             } else {
                 mo->target = NULL;
                 go_wander(mo);
                 break;
             }
         }
-        if (mo->target == player.mo && p_random() == 0 && p_random() < RIVALCHANCE) {
+        if (mo->target && mo->target->player && p_random() == 0 && p_random() < RIVALCHANCE) {
             mobj_t *other = rival(mo);
             if (other)
                 go_for(mo, other);
@@ -970,7 +1147,7 @@ static void frame_action(mobj_t *mo)
                 mo->waittics = p_random() % NUM_VOLLEYS; /* which pattern (idle's counter) */
             break;
         }
-        if (m->charger && mo->target == player.mo && wants_to_charge(mo)) {
+        if (m->charger && mo->target && mo->target->player && wants_to_charge(mo)) {
             start_windup(mo);
             break;
         }
@@ -1086,9 +1263,14 @@ void p_run_monsters(void)
             frankie_boss_in_view();
         if (mo->mstate == MS_IDLE || mo->mstate == MS_WANDER) {
             /* Looking is the costly part: each monster every LOOKPERIOD tics. */
-            if ((leveltime + (unsigned)(mo->spawnx >> FRACBITS)) % LOOKPERIOD == 0 && (sees_player(mo) || heard_and_sees(mo))) {
-                wake(mo);
-                continue;
+            if ((leveltime + (unsigned)(mo->spawnx >> FRACBITS)) % LOOKPERIOD == 0) {
+                mobj_t *seen = sees_player(mo);
+                if (!seen)
+                    seen = heard_and_sees(mo);
+                if (seen) {
+                    go_for(mo, seen);
+                    continue;
+                }
             }
             if (--mo->waittics <= 0) {
                 /* One waiting to be teleported in doesn't wander off early. */
@@ -1113,7 +1295,7 @@ void p_run_monsters(void)
         /* The boss dead: the level is over a few seconds later (unless
            the player died meanwhile). */
         if (mo->mstate == MS_DEAD && mo->info->monster->boss && mo->waittics > 0 &&
-            --mo->waittics == 0 && !player.dead)
+            --mo->waittics == 0 && p_any_player_alive())
             level_exited = true;
         if (mo->tics > 0 && --mo->tics == 0 && next_frame(mo))
             frame_action(mo);
@@ -1126,7 +1308,7 @@ static void kill(mobj_t *mo, mobj_t *source)
 {
     if (mo->info->monster->boss)
         frankie_say(VOICE_BOSSDEAD);
-    else if (source == player.mo)
+    else if (source && source->player == CONPLAYER)
         frankie_kill();
     mo->flags &= ~(MF_SOLID | MF_SHOOTABLE);
     mo->mstate = MS_DEAD;
@@ -1140,7 +1322,17 @@ static void kill(mobj_t *mo, mobj_t *source)
     if (settings.blood && !mo->info->monster->turret)
         p_mark_floor(mo->x, mo->y, MARK_POOL);
     p_monster_died(mo);
-    player.stats.score += mo->info->score;
+    /* The kill is the shooter's; what no player did (monsters fighting, the floor) goes to the
+       player there is, if only one. */
+    player_t *credit = source && source->player ? source->player : NULL;
+    if (!credit && p_num_players() == 1)
+        for (int i = 0; i < MAXPLAYERS; i++)
+            if (playeringame[i])
+                credit = &players[i];
+    if (credit) {
+        credit->stats.score += mo->info->score;
+        credit->kills++;
+    }
     if (mo->info->monster->drop) {
         const mobjinfo_t *info = p_find_mobjinfo(mo->info->monster->drop);
         if (info)
@@ -1152,9 +1344,9 @@ static void kill(mobj_t *mo, mobj_t *source)
 
 /* Says what did for the player: death.<monster> in the language file, with
    the colour variants of a monster sharing its line. */
-static void death_message(const mobj_t *source)
+static void death_message(player_t *pl, const mobj_t *source)
 {
-    const char *key = source == player.mo ? "death.self" : "death.world";
+    const char *key = source == pl->mo ? "death.self" : "death.world";
     char monster[24];
     int kind = kind_of(source);
     if (kind >= 0) {
@@ -1163,9 +1355,36 @@ static void death_message(const mobj_t *source)
     }
     const char *text = lang_get(key);
     if (text) {
-        player.message = text;
-        player.message_tics = 10 * GAME_TICK_HZ;
+        pl->message = text;
+        pl->message_tics = 10 * GAME_TICK_HZ;
     }
+}
+
+/* Who killed whom, with what, said to everyone in a network game (a line of chat from the game itself): in a
+   deathmatch every death, in a co-op game those by another player. Monsters' kills keep Frankie's own remark
+   (death_message). Returns whether it was said. */
+static bool kill_feed(const player_t *victim, const mobj_t *source)
+{
+    if (!p_rules.net || p_guest_level)
+        return false;
+    bool by_player = source && source->player;
+    if (!by_player && (!p_rules.deathmatch || source))
+        return false; /* a monster, or (in co-op) the world */
+    const char *who = victim->name[0] ? victim->name : "?";
+    char text[NET_SAY_LEN + 1 + 64];
+    if (!by_player) {
+        snprintf(text, sizeof text, T(TXT_KILL_WORLD), who);
+    } else if (source->player == victim) {
+        snprintf(text, sizeof text, T(TXT_KILL_SELF), who);
+    } else {
+        static const text_id weapon[NUMWEAPONS] = { TXT_KILL_MELEE, TXT_KILL_PISTOL, TXT_KILL_SHOTGUN,
+                                                    TXT_KILL_SMG, TXT_KILL_LAUNCHER, TXT_KILL_PLASMA };
+        int w = source->player->stats.readyweapon;
+        text_id id = p_telefragging ? TXT_KILL_TELEFRAG : w >= 0 && w < NUMWEAPONS ? weapon[w] : TXT_KILL_PISTOL;
+        snprintf(text, sizeof text, T(id), source->player->name[0] ? source->player->name : "?", who);
+    }
+    sv_say(NET_SAY_SYSTEM, text);
+    return true;
 }
 
 /* Scenery shot to bits: the thing turns into its wreck, which can be walked
@@ -1185,7 +1404,7 @@ static void smash(mobj_t *mo, const mobj_t *source)
         mo->height = wreck->height * FRACUNIT;
         mo->sprite = r_sprite_num(wreck->sprite);
     }
-    if (source == player.mo)
+    if (source && source->player == CONPLAYER)
         frankie_say(VOICE_SMASH);
 }
 
@@ -1193,42 +1412,57 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
 {
     if (!(target->flags & MF_SHOOTABLE))
         return;
-    if (target == player.mo) {
-        if (player.dead || player.invulntics > 0 || (p_cheats & CHEAT_GOD))
+    if (target->player) {
+        player_t *pl = target->player;
+        if (pl->dead || pl->invulntics > 0 || (p_cheats & CHEAT_GOD))
             return;
-        if (source && source != player.mo) /* what monsters do (their blasts and shots too) */
+        if (p_rules.net && !p_rules.friendly_fire && source && source->player && source->player != pl)
+            return; /* (their own blast hurts them, a friend's does not) */
+        if (source && !source->player) /* what monsters do (their blasts and shots too) */
             damage = p_skill_damage(damage);
-        if (player.berserktics > 0) /* the berserker feels half of it */
+        if (pl->berserktics > 0) /* the berserker feels half of it */
             damage = damage > 1 ? damage / 2 : damage;
-        if (player.stats.armor > 0) { /* it takes its share, and wears out */
-            int saved = damage / (player.stats.armorheavy ? 2 : 3);
-            if (saved > player.stats.armor)
-                saved = player.stats.armor;
-            player.stats.armor -= saved;
+        if (pl->stats.armor > 0) { /* it takes its share, and wears out */
+            int saved = damage / (pl->stats.armorheavy ? 2 : 3);
+            if (saved > pl->stats.armor)
+                saved = pl->stats.armor;
+            pl->stats.armor -= saved;
             damage -= saved;
         }
 #ifdef FJ_PLAYBOT
         playbot_hurt(source, damage);
 #endif
-        bool fine = player.stats.health > BADLY_HURT;
-        player.stats.health -= damage;
-        player.damagecount += damage;
-        if (fine && player.stats.health <= BADLY_HURT && player.stats.health > 0)
+        bool fine = pl->stats.health > BADLY_HURT;
+        pl->stats.health -= damage;
+        pl->damagecount += damage;
+        if (fine && pl->stats.health <= BADLY_HURT && pl->stats.health > 0 && pl == CONPLAYER)
             frankie_say(VOICE_HURT);
-        if (player.damagecount > 100)
-            player.damagecount = 100;
-        p_fx_hurt(source);
+        if (pl->damagecount > 100)
+            pl->damagecount = 100;
+        p_fx_hurt(pl, source);
         int jolt = damage > 25 ? 100 : 25 + 3 * damage; /* percent: harder the worse the hit */
-        input_rumble(jolt, jolt / 2, 120 + 4 * (damage > 50 ? 50 : damage));
-        if (player.stats.health <= 0) {
-            player.stats.health = 0;
-            player.dead = true;
-            player.deadtics = 0;
-            death_message(source);
-            input_rumble(100, 100, 700);
-            sound_start(player.mo, SFX_PLAYER_DEATH);
+        if (pl == CONPLAYER)
+            input_rumble(jolt, jolt / 2, 120 + 4 * (damage > 50 ? 50 : damage));
+        if (pl->stats.health <= 0) {
+            pl->stats.health = 0;
+            pl->dead = true;
+            pl->deadtics = 0;
+            if (p_rules.net) {
+                pl->mo->flags &= ~(MF_SOLID | MF_SHOOTABLE); /* the body can be walked over and shot through */
+                p_drop_backpack(pl);
+                pl->deaths++;
+                if (source && source->player && source->player != pl) /* a frag */
+                    source->player->frags++;
+                else if (p_rules.deathmatch) /* the world, or itself: one fewer */
+                    pl->frags--;
+            }
+            if (!kill_feed(pl, source))
+                death_message(pl, source);
+            if (pl == CONPLAYER)
+                input_rumble(100, 100, 700);
+            sound_start(pl->mo, SFX_PLAYER_DEATH);
         } else {
-            sound_start(player.mo, SFX_PLAYER_PAIN);
+            sound_start(pl->mo, SFX_PLAYER_PAIN);
         }
         return;
     }
@@ -1259,12 +1493,12 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
         sound_start(target, (sfx_id)target->info->monster->pain_sound);
     /* One that hasn't noticed the player doesn't get into fights: what another
        monster (or the floor) does to it hurts, and that is all. */
-    if (source != player.mo && (target->mstate == MS_IDLE || target->mstate == MS_WANDER))
+    if (!(source && source->player) && (target->mstate == MS_IDLE || target->mstate == MS_WANDER))
         return;
     /* It turns on whoever hurt it: the player, or another monster (not
        itself, as with its own acid's splash). */
-    if (source && source != target && (source == player.mo || alive(source)) &&
-        (source == player.mo || source->info->monster))
+    if (source && source != target && (source->player || alive(source)) &&
+        (source->player || source->info->monster))
         go_for(target, source);
     /* The flinch: not a boss, a turret or a charger in the middle of its rush. */
     const monsterinfo_t *mi = target->info->monster;
@@ -1290,9 +1524,9 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
 static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
 {
     p_blast_walls(bomb->x, bomb->y, damage);
-    if (player.mo) { /* felt through the ground, less the farther off */
-        int px = abs(player.mo->x - bomb->x) >> FRACBITS;
-        int py = abs(player.mo->y - bomb->y) >> FRACBITS;
+    if (CONPLAYER->mo) { /* felt through the ground, less the farther off */
+        int px = abs(CONPLAYER->mo->x - bomb->x) >> FRACBITS;
+        int py = abs(CONPLAYER->mo->y - bomb->y) >> FRACBITS;
         int far = px > py ? px + py / 2 : py + px / 2;
         if (far < 640)
             input_rumble(80 * (640 - far) / 640, 30 * (640 - far) / 640, 300);
@@ -1331,7 +1565,7 @@ void p_run_explosives(void)
        friction; monsters and barrels left in the air, by that or by walking
        off a ledge, fall. */
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
-        if (mo == player.mo || mo->info->anim)
+        if (mo->player || mo->info->anim)
             continue;
         bool falls = mo->info->monster || (mo->flags & MF_EXPLODES);
         if (mo->momx || mo->momy) {
@@ -1452,7 +1686,7 @@ void p_spawn_player_missile(mobj_t *source, angle_t angle, fixed_t slope, const 
 
 static void burst(mobj_t *mo, mobj_t *hit)
 {
-    if (!hit && mo->target == player.mo)
+    if (!hit && mo->target && mo->target->player)
         p_hit_wall(mo->x, mo->y, 32, mo->health); /* the player's missile ended on a wall */
     if (hit && (hit->flags & MF_SHOOTABLE) && !same_kind(mo->target, hit))
         p_damage_mobj(hit, mo->target, mo->health);
@@ -1683,11 +1917,11 @@ static void reach(int n, int through, int *top)
 /* Marks the sectors the player's noise reaches: through openings, round
    corners, not through closed doors. With `links`, also between sectors the
    map links for sound (how Doom maps let monsters shut away hear). */
-static void flood_noise(bool links)
+static void flood_noise(const mobj_t *source, bool links)
 {
     noise++;
     int top = 0;
-    int start = (int)(player.mo->subsector->sector - sectors);
+    int start = (int)(source->subsector->sector - sectors);
     heard[start] = noise;
     blocks[start] = 0;
     stack[top++] = start;
@@ -1709,7 +1943,7 @@ static void flood_noise(bool links)
     }
 }
 
-void p_noise_alert(void)
+void p_noise_alert(mobj_t *source)
 {
     if (heard_size < numsectors) {
         unsigned *p = realloc(heard, numsectors * sizeof *p);
@@ -1732,7 +1966,7 @@ void p_noise_alert(void)
         stack_size = numsectors;
     }
 
-    flood_noise(false);
+    flood_noise(source, false);
     bool closets = false;
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
         if (!mo->info->monster || (mo->mstate != MS_IDLE && mo->mstate != MS_WANDER))
@@ -1740,9 +1974,9 @@ void p_noise_alert(void)
         if (mo->subsector->sector->flags & SF_CLOSET) {
             closets = true;
         } else if (heard[mo->subsector->sector - sectors] == noise &&
-                   approx_distance(player.mo->x - mo->x, player.mo->y - mo->y) < HEARRANGE) {
-            if (!(mo->flags & MF_AMBUSH) || p_check_sight(mo, player.mo))
-                wake(mo);
+                   approx_distance(source->x - mo->x, source->y - mo->y) < HEARRANGE) {
+            if (!(mo->flags & MF_AMBUSH) || p_check_sight(mo, source))
+                go_for(mo, source);
             else
                 mo->flags |= MF_HEARD;
         }
@@ -1750,9 +1984,9 @@ void p_noise_alert(void)
     if (!closets)
         return;
     /* Those waiting in closets to be teleported in hear from any distance, sound links and all. */
-    flood_noise(true);
+    flood_noise(source, true);
     for (mobj_t *mo = mobjs; mo; mo = mo->next)
         if (mo->info->monster && (mo->subsector->sector->flags & SF_CLOSET) &&
             heard[mo->subsector->sector - sectors] == noise)
-            wake(mo);
+            wake_for(mo, source);
 }
