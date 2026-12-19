@@ -79,7 +79,7 @@ typedef struct {
     uint8_t data[1400];
 } held_t;
 static held_t *held;
-static int num_held, impair_loss = -1, impair_delay;
+static int num_held, impair_loss = -1, impair_delay, impair_fuzz;
 static uint32_t impair_rng = 12345;
 
 static unsigned impair_rand(void)
@@ -96,9 +96,10 @@ static int udp_recv(net_transport_t *t, net_addr_t *from, void *buf, int size)
         const char *l = getenv("FJ_NET_LOSS"), *d = getenv("FJ_NET_DELAY");
         impair_loss = l ? atoi(l) : 0;
         impair_delay = d ? atoi(d) : 0;
+        impair_fuzz = getenv("FJ_NET_FUZZ") ? atoi(getenv("FJ_NET_FUZZ")) : 0; /* % of packets damaged (tests) */
         impair_rng += (uint32_t)(size_t)t;
     }
-    if (!impair_loss && !impair_delay)
+    if (!impair_loss && !impair_delay && !impair_fuzz)
         return udp_recv_raw(t, from, buf, size);
     uint32_t now = net_now();
     for (;;) { /* take in what has come */
@@ -109,6 +110,20 @@ static int udp_recv(net_transport_t *t, net_addr_t *from, void *buf, int size)
             break;
         if ((int)(impair_rand() % 100) < impair_loss)
             continue;
+        if ((int)(impair_rand() % 100) < impair_fuzz) { /* a damaged packet: bytes changed, cut short, or noise */
+            unsigned how = impair_rand() % 4;
+            if (how == 0)
+                n = 1 + (int)(impair_rand() % (unsigned)n);
+            else if (how == 1)
+                for (unsigned k = impair_rand() % 64; k < (unsigned)n; k += 1 + impair_rand() % 64)
+                    tmp[k] = (uint8_t)impair_rand();
+            else if (how == 2)
+                for (int k = 0; k < n; k++)
+                    tmp[k] = (uint8_t)impair_rand();
+            else
+                for (unsigned k = 0; k <= impair_rand() % 4; k++)
+                    tmp[impair_rand() % (unsigned)n] ^= (uint8_t)(1u << (impair_rand() % 8));
+        }
         if (!held)
             held = calloc(HELD_MAX, sizeof *held);
         if (!held || num_held == HELD_MAX)

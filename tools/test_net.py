@@ -39,6 +39,7 @@ def main():
     ap.add_argument("--level", type=int, default=1)
     ap.add_argument("--arena", type=int, default=0, help="a deathmatch on this arena (1-8) instead of a level")
     ap.add_argument("--loss", type=int, default=0, help="percent of packets dropped on arrival")
+    ap.add_argument("--fuzz", type=int, default=0, help="percent of packets damaged on arrival (bytes changed, cut, noise): only crashes and hangs fail")
     ap.add_argument("--delay", type=int, default=0, help="milliseconds each packet is held (one way)")
     ap.add_argument("--browse", action="store_true", help="also check that a game on the network can be found (broadcast, on the loopback)")
     ap.add_argument("--port", type=int, default=0, help="UDP port (default: one from the process id)")
@@ -50,7 +51,7 @@ def main():
     run = os.path.join(args.out, "fjnet-%d-%d" % (int(time.time()), os.getpid()))
     os.makedirs(run)
     env = dict(os.environ, FJ_TEST="1", FJ_NET_LOCAL="1", SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy",
-               FJ_NET_LOSS=str(args.loss), FJ_NET_DELAY=str(args.delay))
+               FJ_NET_LOSS=str(args.loss), FJ_NET_DELAY=str(args.delay), FJ_NET_FUZZ=str(args.fuzz))
     names = ["host"] + [str(i) for i in range(1, args.guests + 1)]
     exe = None
     for n in names:
@@ -83,7 +84,7 @@ def main():
         for f in FILES:
             if os.path.exists(os.path.join(args.exe, f)):
                 shutil.copy(os.path.join(args.exe, f), bd)
-        e = dict(env, FJ_SAVE_DIR=os.path.join(bd, "save"), FJ_NET_LOCAL="1", FJ_NET_LOSS="0", FJ_NET_DELAY="0")
+        e = dict(env, FJ_SAVE_DIR=os.path.join(bd, "save"), FJ_NET_LOCAL="1", FJ_NET_LOSS="0", FJ_NET_DELAY="0", FJ_NET_FUZZ="0")
         browse_code = subprocess.run([os.path.join(bd, exe), "-testbrowse"], cwd=bd, env=e,
                                      stdout=open(os.path.join(bd, "out.txt"), "w"), stderr=subprocess.STDOUT).returncode
     deadline = time.time() + 60 + args.tics / 35.0 * 4
@@ -99,12 +100,17 @@ def main():
     if browse_code not in (None, 0):
         problems.append("the game was not found by -testbrowse")
     for n, c in codes.items():
+        if args.fuzz and (c in (0, 1) or c == "timeout"):
+            continue  # a game that cannot get through damaged packets gives up (1) or waits: only a crash counts
         if c != 0:
             problems.append("%s exited with %s" % (n, c))
+    for n in names:
+        if os.path.exists(os.path.join(run, n, "save", "fjones-crash.log")):
+            problems.append("%s left a crash log" % n)
     host = {}
     sent = {}
     try:
-        for line in open(os.path.join(run, "host", "save", "FJHOST.TXT")):
+        for line in open(os.path.join(run, "host", "save", "FJHOST.TXT"), errors="replace"):
             p = line.split()
             if p and p[0] == "S":
                 sent[(int(p[1]), int(p[2]))] = (int(p[3]), p[4])
@@ -115,7 +121,7 @@ def main():
     for g in range(1, args.guests + 1):
         frames = bad_hash = unmatched = bad_count = own = own_far = 0
         try:
-            for line in open(os.path.join(run, str(g), "save", "FJGUEST.TXT")):
+            for line in open(os.path.join(run, str(g), "save", "FJGUEST.TXT"), errors="replace"):
                 p = line.split()
                 if not p:
                     continue
@@ -129,10 +135,13 @@ def main():
                 elif p[0] == "K" and int(p[2]) != int(p[3]):
                     bad_count += 1
         except OSError:
-            problems.append("no log for guest %d" % g)
+            if not args.fuzz:
+                problems.append("no log for guest %d" % g)
             continue
         print("guest %d: %d frames, %d differ from the host's, %d the host has no record of, %d with the wrong thing count"
               % (g, frames, bad_hash, unmatched, bad_count))
+        if args.fuzz:
+            continue  # damaged packets may be taken for good ones (there is no checksum): only a crash or a hang counts
         if frames == 0:
             problems.append("guest %d took no frames" % g)
         if bad_hash:

@@ -73,7 +73,10 @@ static void parse_oob(net_client_t *c, const uint8_t *data, int len)
         c->state = CL_CONNECTING;
         c->last_try = net_now() - RETRY_MS;
     } else if (what == OOB_ACCEPT && c->state == CL_CONNECTING) {
-        c->slot = (int)msg_read_u8(&r);
+        int slot = (int)msg_read_u8(&r);
+        if (r.badread || slot >= MAXPLAYERS)
+            return; /* (a damaged packet: the host says it again) */
+        c->slot = slot;
         netchan_init(&c->chan, c->tr, &c->server, true, c->qport);
         c->state = CL_CONNECTED;
     } else if (what == OOB_REJECT && c->state != CL_ACTIVE) {
@@ -169,9 +172,17 @@ static void parse_server(net_client_t *c, netmsg_t *m)
             c->state = CL_DISCONNECTED;
             return;
         case SVC_SERVERINFO:
-            net_read_info(m, &c->info);
-            c->slot = c->info.slot;
+        {
+            sv_info_t info;
+            net_read_info(m, &info);
+            /* (what no game has, from a damaged packet, is not taken: the slot is an index of the players) */
+            if (m->badread || info.slot < 0 || info.slot >= MAXPLAYERS || info.max_players < 1 ||
+                info.max_players > MAXPLAYERS || info.skill >= NUM_SKILLS || info.mode > GAME_DEATHMATCH)
+                return;
+            c->info = info;
+            c->slot = info.slot;
             break;
+        }
         case SVC_LEVEL: {
             char map[24];
             msg_read_string(m, map, sizeof map);

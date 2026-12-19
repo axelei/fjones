@@ -62,8 +62,13 @@ void net_read_cmd(netmsg_t *m, ticcmd_t *c)
     c->side = msg_read_s8(m);
     if (flags & CMD_TURN)
         c->turn = msg_read_s16(m);
-    if (flags & CMD_LOOK)
+    if (flags & CMD_LOOK) {
         c->look = msg_read_svar(m);
+        if (c->look > 2 * MAXPITCH) /* (a move can look no farther than the whole way: a hostile one must not overflow the pitch) */
+            c->look = 2 * MAXPITCH;
+        else if (c->look < -2 * MAXPITCH)
+            c->look = -2 * MAXPITCH;
+    }
     if (flags & CMD_WEAPON) {
         unsigned w = msg_read_u8(m);
         c->weapon = w < NUMWEAPONS ? (weapontype_t)w : WP_NONE;

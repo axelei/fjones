@@ -166,7 +166,7 @@ static void on_event(const net_event_t *ev, void *user)
         break;
     }
     case EV_FX_WALL_HIT:
-        if (a[0] >= 0 && a[0] < numlines)
+        if (a[0] >= 0 && a[0] < numlines && (a[1] == 0 || a[1] == 1))
             p_fx_wall_hit(&lines[a[0]], a[1], P(2), P(3), P(4));
         break;
     case EV_FX_DEBRIS:
@@ -210,7 +210,8 @@ static void on_event(const net_event_t *ev, void *user)
         }
         break;
     case EV_MARK_FLOOR:
-        p_mark_floor(P(0), P(1), a[2]);
+        if (a[2] >= 0 && a[2] < NUM_MARK_PICS)
+            p_mark_floor(P(0), P(1), a[2]);
         break;
     case EV_MARK_BLAST:
         p_mark_blast(P(0), P(1), P(2), a[3] != 0);
@@ -219,7 +220,7 @@ static void on_event(const net_event_t *ev, void *user)
         p_mark_blood(P(0), P(1), P(2), (angle_t)a[3] << 16);
         break;
     case EV_MARK_WALL:
-        if (a[0] >= 0 && a[0] < numlines)
+        if (a[0] >= 0 && a[0] < numlines && (a[1] == 0 || a[1] == 1))
             p_mark_wall_hit(&lines[a[0]], a[1], P(2), P(3), P(4));
         break;
     default:
@@ -277,7 +278,7 @@ static void update(gent_t *ge, const netent_t *e, bool created, bool own, uint32
     const mobjinfo_t *info = mo->info;
     mo->flags = (e->flags & ~MF_NODRAW) | (mo->flags & MF_NODRAW);
     mo->health = e->health;
-    mo->translation = e->translation;
+    mo->translation = e->translation < NUM_ALL_TRANSLATIONS ? e->translation : 0; /* (a damaged packet) */
     if (!own) {
         mo->angle = (angle_t)e->angle << 24;
         fixed_t ntx = e->x8 * 0x8000, nty = e->y8 * 0x8000, ntz = e->z8 * 0x8000;
@@ -306,7 +307,7 @@ static void update(gent_t *ge, const netent_t *e, bool created, bool own, uint32
         }
     }
     if (info->monster || p_player_shaped(mo)) {
-        mo->mstate = (monstate_t)e->mstate;
+        mo->mstate = e->mstate <= MS_STUN ? (monstate_t)e->mstate : MS_IDLE;
         int have = info->monster ? p_monster_anim(mo) : p_player_anim(mo);
         /* The guest steps the animation itself between pictures (the tics of each frame are the same here and on the
            host), and a picture shows where the host was a few tics ago: so the frame is only taken from it when the
@@ -404,11 +405,23 @@ static void move_things(void)
     if (np->f != g.last_np.f || !g.have_np) \
         pl->f = np->f
 
+/* Whether what the host says of our player could be true: a damaged packet must not put us where no level is,
+   or in a weapon state that does not exist. */
+static bool own_plausible(const netplayer_t *np)
+{
+    const fixed_t far = 16000 * FRACUNIT, fast = 256 * FRACUNIT;
+    return np->ready < NUMWEAPONS && np->phase <= PSP_FIRE && np->psp_step < weaponinfo[np->ready].numframes &&
+           abs(np->x) <= far && abs(np->y) <= far && abs(np->z) <= far && abs(np->floorz) <= far &&
+           abs(np->ceilingz) <= far && abs(np->momx) <= fast && abs(np->momy) <= fast && abs(np->momz) <= fast &&
+           abs(np->pitch) <= 64 * FRACUNIT && abs(np->viewheight) <= fast && abs(np->deltaviewheight) <= fast &&
+           abs(np->psp_sy) <= 1000 * FRACUNIT;
+}
+
 static void apply_own(const frame_t *f)
 {
     player_t *pl = &players[consoleplayer];
     mobj_t *mo = pl->mo;
-    if (!f->has_player || !mo)
+    if (!f->has_player || !mo || !own_plausible(&f->player))
         return;
     const netplayer_t *np = &f->player;
     pl->stats.health = np->health;
