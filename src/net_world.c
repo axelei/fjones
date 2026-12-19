@@ -62,64 +62,87 @@ bool world_equal(const worldstate_t *a, const worldstate_t *b)
            !memcmp(a->line, b->line, (size_t)a->nline * sizeof *a->line);
 }
 
-/* The heights a guest is walking to, and the tics left. */
-static struct { fixed_t *floor, *ceil; unsigned char *rem; int n; } glide;
-#define GLIDE_TICS 2          /* (a picture every this many tics) */
+/* Doors and lifts for a guest: the pictures come every few tics and not evenly. Each tic the heights shown are
+   those of a clock (in host tics) that runs on at one tic a tic, between the last two pictures: so the motion is
+   steady however the pictures come, a little behind the newest. A picture that is late makes it wait at the
+   newer of the two. */
+static struct {
+    fixed_t *fa, *ca, *fb, *cb; /* floors and ceilings in the older (a) and newer (b) picture */
+    uint32_t ta, tb;            /* the host tics they show */
+    bool have_a, have_b;
+    int64_t rt;                 /* the clock: host tics in 16.16 */
+    int n;
+} sm;
 #define GLIDE_MAX (64 * FRACUNIT) /* a bigger change is not a door: it is there at once */
 
 void world_smooth_reset(void)
 {
-    free(glide.floor);
-    free(glide.ceil);
-    free(glide.rem);
-    memset(&glide, 0, sizeof glide);
+    free(sm.fa);
+    free(sm.ca);
+    free(sm.fb);
+    free(sm.cb);
+    memset(&sm, 0, sizeof sm);
 }
 
 void world_smooth_step(void)
 {
-    for (int i = 0; i < glide.n && i < numsectors; i++) {
-        if (!glide.rem[i])
-            continue;
+    if (!sm.have_a || sm.n != numsectors)
+        return;
+    int64_t lo = (int64_t)sm.ta << 16, hi = (int64_t)sm.tb << 16;
+    sm.rt += 1 << 16;
+    if (sm.rt > hi)
+        sm.rt = hi; /* the next picture is late: wait where it is */
+    if (sm.rt < lo)
+        sm.rt = lo;
+    int64_t span = hi - lo, k = span > 0 ? ((sm.rt - lo) << 16) / span : 65536; /* 0..65536 */
+    for (int i = 0; i < numsectors; i++) {
         sector_t *s = &sectors[i];
-        s->floorheight += (glide.floor[i] - s->floorheight) / glide.rem[i];
-        s->ceilingheight += (glide.ceil[i] - s->ceilingheight) / glide.rem[i];
-        glide.rem[i]--;
+        fixed_t df = sm.fb[i] - sm.fa[i], dc = sm.cb[i] - sm.ca[i];
+        s->floorheight = abs(df) > GLIDE_MAX ? sm.fb[i] : sm.fa[i] + (fixed_t)(((int64_t)df * k) >> 16);
+        s->ceilingheight = abs(dc) > GLIDE_MAX ? sm.cb[i] : sm.ca[i] + (fixed_t)(((int64_t)dc * k) >> 16);
     }
 }
 
-void world_apply(const worldstate_t *w)
+void world_apply(const worldstate_t *w, uint32_t tic)
 {
-    if (glide.n != numsectors) {
+    if (sm.n != numsectors) {
         world_smooth_reset();
-        glide.floor = calloc((size_t)(numsectors ? numsectors : 1), sizeof *glide.floor);
-        glide.ceil = calloc((size_t)(numsectors ? numsectors : 1), sizeof *glide.ceil);
-        glide.rem = calloc((size_t)(numsectors ? numsectors : 1), sizeof *glide.rem);
-        if (glide.floor && glide.ceil && glide.rem) {
-            glide.n = numsectors;
-            for (int i = 0; i < numsectors; i++) {
-                glide.floor[i] = sectors[i].floorheight;
-                glide.ceil[i] = sectors[i].ceilingheight;
-            }
-        } else {
+        size_t n = (size_t)(numsectors ? numsectors : 1);
+        sm.fa = calloc(n, sizeof *sm.fa);
+        sm.ca = calloc(n, sizeof *sm.ca);
+        sm.fb = calloc(n, sizeof *sm.fb);
+        sm.cb = calloc(n, sizeof *sm.cb);
+        if (sm.fa && sm.ca && sm.fb && sm.cb)
+            sm.n = numsectors;
+        else
             world_smooth_reset();
+    }
+    if (sm.n && (!sm.have_b || tic > sm.tb)) {
+        if (sm.have_b) { /* the newer becomes the older */
+            memcpy(sm.fa, sm.fb, (size_t)sm.n * sizeof *sm.fa);
+            memcpy(sm.ca, sm.cb, (size_t)sm.n * sizeof *sm.ca);
+            sm.ta = sm.tb;
+            sm.have_a = true;
+        }
+        for (int i = 0; i < w->nsec && i < sm.n; i++) {
+            sm.fb[i] = w->sec[i].floor;
+            sm.cb[i] = w->sec[i].ceil;
+        }
+        sm.tb = tic;
+        if (!sm.have_b) { /* the first: shown as it is */
+            sm.have_b = true;
+            sm.rt = (int64_t)tic << 16;
+            for (int i = 0; i < sm.n && i < numsectors; i++) {
+                sectors[i].floorheight = sm.fb[i];
+                sectors[i].ceilingheight = sm.cb[i];
+            }
         }
     }
     for (int i = 0; i < w->nsec && i < numsectors; i++) {
         sector_t *s = &sectors[i];
-        fixed_t f = w->sec[i].floor, c = w->sec[i].ceil;
-        if (!glide.n) {
-            s->floorheight = f;
-            s->ceilingheight = c;
-        } else if (f != glide.floor[i] || c != glide.ceil[i]) { /* told somewhere new */
-            glide.floor[i] = f;
-            glide.ceil[i] = c;
-            if (abs(f - s->floorheight) > GLIDE_MAX || abs(c - s->ceilingheight) > GLIDE_MAX) {
-                s->floorheight = f;
-                s->ceilingheight = c;
-                glide.rem[i] = 0;
-            } else {
-                glide.rem[i] = GLIDE_TICS;
-            }
+        if (!sm.n) {
+            s->floorheight = w->sec[i].floor;
+            s->ceilingheight = w->sec[i].ceil;
         }
         s->water = w->sec[i].water;
         s->lightlevel = w->sec[i].light;

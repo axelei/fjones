@@ -281,6 +281,7 @@ void p_predict_move(player_t *pl, const ticcmd_t *cmd)
         z_movement(pl);
         calc_height(pl);
     }
+    p_tick_weapon(pl, cmd); /* (its animation: what it does is the host's) */
     p_predicting = was;
 }
 

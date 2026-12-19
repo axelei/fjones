@@ -345,6 +345,9 @@ void p_tick_one(const ticcmd_t *cmd);
    off or heard: that is the host's). */
 void p_predict_move(player_t *pl, const ticcmd_t *cmd);
 extern bool p_predicting;
+extern bool p_replaying; /* (with p_predicting) going over moves already played once: no sounds */
+/* A sound the guest played ahead of the host (its own weapon): told, so the host's copy is not played again. */
+extern void (*p_predicted_sound_hook)(int sfx);
 /* A guest: the level is set up without what the host tells of (monsters, pickups, players: they
    come in frames), and what is told makes things here. */
 extern bool p_guest_level;

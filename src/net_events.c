@@ -38,6 +38,16 @@ static const char *const formats[EV_COUNT] = {
     [EV_MATCH] = "u",
 };
 
+unsigned net_ev_written[EV_COUNT], net_ev_bytes[EV_COUNT];
+
+const char *net_ev_name(int type)
+{
+    static const char *const names[EV_COUNT] = { "none", "sound", "effect", "casing", "wall_hit", "debris", "explosion",
+                                                 "glow", "blood", "lifeforce", "hurt", "mark_floor", "mark_blast",
+                                                 "mark_blood", "mark_wall", "message", "match" };
+    return type >= 0 && type < EV_COUNT ? names[type] : "?";
+}
+
 bool net_ev_start(void)
 {
     net_ev_stop();
@@ -122,6 +132,8 @@ int net_ev_write(netmsg_t *m, uint32_t *seq, fixed_t x, fixed_t y, fixed_t near,
             break;
         }
         msg_write_bytes(&b, e, em.cursize);
+        net_ev_written[r->type]++;
+        net_ev_bytes[r->type] += (unsigned)em.cursize;
         n++;
     }
     *seq = last;

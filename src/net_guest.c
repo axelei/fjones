@@ -105,6 +105,19 @@ static mobj_t *mobj_of(unsigned id)
 
 static int match_over_tics;
 
+/* Sounds played ahead (our own weapon), waiting for the host's event of the same, to be left out. */
+static struct { int sfx, tics; } pred_sfx[4];
+
+static void predicted_sound(int sfx)
+{
+    int slot = 0;
+    for (int i = 0; i < 4; i++)
+        if (pred_sfx[i].tics <= 0 || pred_sfx[i].tics < pred_sfx[slot].tics)
+            slot = i;
+    pred_sfx[slot].sfx = sfx;
+    pred_sfx[slot].tics = 3 * 35; /* (tics a second) */
+}
+
 bool guest_say(const char *text)
 {
     return g.cl && cl_say(g.cl, text);
@@ -127,6 +140,12 @@ static void on_event(const net_event_t *ev, void *user)
 #define P(i) net_ev_unpos(a[i])
     switch (ev->type) {
     case EV_SOUND: {
+        if (a[4] == consoleplayer + 1) /* our own weapon was played here when it was fired */
+            for (int i = 0; i < 4; i++)
+                if (pred_sfx[i].tics > 0 && pred_sfx[i].sfx == a[0]) {
+                    pred_sfx[i].tics = 0;
+                    return;
+                }
         mobj_t *mo = mobj_of((unsigned)a[1]);
         if (mo)
             sound_start(mo, (sfx_id)a[0]);
@@ -289,7 +308,10 @@ static void update(gent_t *ge, const netent_t *e, bool created, bool own, uint32
     if (info->monster || p_player_shaped(mo)) {
         mo->mstate = (monstate_t)e->mstate;
         int have = info->monster ? p_monster_anim(mo) : p_player_anim(mo);
-        if (!own && (have != e->anim || mo->frame != e->frame || !mo->anim)) {
+        /* The guest steps the animation itself between pictures (the tics of each frame are the same here and on the
+           host), and a picture shows where the host was a few tics ago: so the frame is only taken from it when the
+           animation is another one. Setting it at every picture made it jump back and forth. */
+        if (!own && (have != e->anim || !mo->anim)) {
             int tics = mo->anim && have == e->anim && mo->tics > 0 ? mo->tics : 1;
             bool ok = info->monster ? p_set_monster_anim(mo, e->anim, e->frame, tics)
                                     : p_set_player_anim(mo, e->anim, e->frame, tics);
@@ -398,7 +420,7 @@ static void apply_own(const frame_t *f)
     for (int w = 0; w < NUMWEAPONS; w++)
         pl->stats.weaponowned[w] = (np->weapons >> w) & 1;
     pl->stats.readyweapon = (weapontype_t)np->ready;
-    pl->pendingweapon = (weapontype_t)np->pending;
+    pl->pendingweapon = np->pending < NUMWEAPONS ? (weapontype_t)np->pending : WP_NONE; /* (none went as 255) */
     pl->stats.score = np->score;
     for (int k = 0; k < NUMCARDS; k++)
         pl->cards[k] = (np->cards >> k) & 1;
@@ -423,7 +445,7 @@ static void apply_own(const frame_t *f)
     g.have_np = true;
 
     /* Where the host says it was, then the moves it has not played yet on top. */
-    fixed_t ex = mo->x, ey = mo->y;
+    fixed_t ex = mo->x, ey = mo->y, ez = mo->z;
     p_unset_thing_position(mo);
     mo->x = np->x;
     mo->y = np->y;
@@ -435,12 +457,21 @@ static void apply_own(const frame_t *f)
     mo->floorz = np->floorz;
     mo->ceilingz = np->ceilingz;
     p_set_thing_position(mo);
+    /* Standing on the ground (here and on the host): the height is the floor as it is drawn here (a lift goes
+       smoothly), not where the host has it, a few tics ahead: the camera would jump with each picture. */
+    if (np->z <= np->floorz && np->momz == 0 && abs(np->z - ez) <= 40 * FRACUNIT) {
+        mo->floorz = mo->subsector->sector->floorheight;
+        mo->ceilingz = mo->subsector->sector->ceilingheight;
+        mo->z = mo->floorz;
+    }
     pl->pitch = np->pitch;
     pl->viewheight = np->viewheight;
     pl->deltaviewheight = np->deltaviewheight;
     uint32_t applied = g.cl->cmd_applied;
+    p_replaying = true;
     for (uint32_t s = applied + 1; s <= g.cl->cmd_seq && s - applied < 64; s++)
         p_predict_move(pl, &g.cl->cmds[s & 63]);
+    p_replaying = false;
     fixed_t err = approx_distance(mo->x - ex, mo->y - ey);
     g.frames++;
     if (err > 2 * FRACUNIT) {
@@ -494,6 +525,8 @@ bool guest_start(net_transport_t *tr, const net_addr_t *host, const char *name, 
 {
     guest_stop();
     memset(&g, 0, sizeof g);
+    memset(pred_sfx, 0, sizeof pred_sfx);
+    p_predicted_sound_hook = predicted_sound;
     g.cl = cl_create(tr, host, name, color, 1 + (net_now() & 0x7FFF));
     g.loader = loader;
     return g.cl != NULL;
@@ -501,6 +534,7 @@ bool guest_start(net_transport_t *tr, const net_addr_t *host, const char *name, 
 
 void guest_stop(void)
 {
+    p_predicted_sound_hook = NULL;
     if (!g.cl)
         return;
     cl_disconnect(g.cl);
@@ -558,13 +592,23 @@ bool guest_tick(const ticcmd_t *cmd)
         const frame_t *f = g.cl->current;
         apply_entities(f);
         if (g.cl->world.sec)
-            world_apply(&g.cl->world);
+            world_apply(&g.cl->world, f->tic);
         apply_own(f);
         g.frame_leveltime = f->tic;
-        leveltime = f->tic;
+        /* The clock here goes on a tic a tic, and is only set to the host's when it has strayed far: the picture is
+           a few tics old and they do not come evenly, so setting it each time moved it back and forth, and with it
+           the bob of the weapon and of the view (they follow it). */
+        int off = (int)(leveltime + 1 - f->tic);
+        if (off > 12 || off < -12)
+            leveltime = f->tic;
+        else
+            leveltime++;
     } else {
         leveltime++;
     }
+    for (int i = 0; i < 4; i++)
+        if (pred_sfx[i].tics > 0)
+            pred_sfx[i].tics--;
     /* What the player does: sent, and played here at once. */
     cl_send_move(g.cl, cmd);
     player_t *pl = &players[consoleplayer];

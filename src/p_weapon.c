@@ -127,13 +127,20 @@ static void enter_frame(player_t *pl, int step)
     pl->psp.tics = wi->frames[step].tics;
     if (pl->berserktics > 0 && pl->stats.readyweapon == WP_MELEE)
         pl->psp.tics = (pl->psp.tics + 1) / 3; /* berserk: a swing in 4 tics, not 13 */
-    if (wi->frames[step].sound)
+    /* (A guest plays its own weapon ahead of the host: the animation, the flash and the sound at once; the shot,
+       the ammunition and what the shot does are the host's, and come back in its pictures.) */
+    if (wi->frames[step].sound && (!p_predicting || !p_replaying)) {
         sound_start(pl->mo, (sfx_id)wi->frames[step].sound);
+        if (p_predicting && p_predicted_sound_hook)
+            p_predicted_sound_hook(wi->frames[step].sound);
+    }
     if (wi->frames[step].fire) {
-        if (wi->ammo != AM_NONE)
-            pl->stats.ammo[wi->ammo] -= wi->per_shot;
         pl->psp.flashtics = wi->flashtics;
-        p_fire_weapon(pl);
+        if (!p_predicting) {
+            if (wi->ammo != AM_NONE)
+                pl->stats.ammo[wi->ammo] -= wi->per_shot;
+            p_fire_weapon(pl);
+        }
     }
 }
 

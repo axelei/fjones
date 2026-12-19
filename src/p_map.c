@@ -107,6 +107,8 @@ bool p_check_position(mobj_t *mo, fixed_t x, fixed_t y)
 }
 
 bool p_predicting;
+bool p_replaying;
+void (*p_predicted_sound_hook)(int sfx);
 
 static void touch_special(mobj_t *toucher, mobj_t *special)
 {

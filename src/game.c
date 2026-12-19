@@ -59,6 +59,14 @@ enum { COL_BLACK = 0 };
 /* Game palette only (see tools/gen_placeholder_art.py). */
 enum { COL_PANEL = 13 * 16 + 2 };
 
+/* How often the host sends a picture to each guest: every tic where there is bandwidth and speed to spare (desktop,
+   Android, the web), every second one on DOS and the handhelds. */
+#if MAXPLAYERS > 8
+#define NET_UPDATE_TICS 1
+#else
+#define NET_UPDATE_TICS 2
+#endif
+
 typedef enum { SCENE_TITLE, SCENE_PLAY, SCENE_INTERMISSION, SCENE_COMIC, SCENE_WIN } scene_id;
 
 /* After every so many levels, a page of comic tells how it is going. */
@@ -981,7 +989,7 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     info.max_players = max_players > 1 && max_players <= MAXPLAYERS ? max_players : deathmatch ? 8 : 4;
     if (info.max_players > net_tr->max_peers + 1)
         info.max_players = net_tr->max_peers + 1; /* (a cable: two) */
-    info.update_tics = 2;
+    info.update_tics = NET_UPDATE_TICS;
     info.skill = skill;
     sv_start(net_tr, &info);
     sv_say_hook = chat_add;
@@ -2728,7 +2736,7 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
     memset(&info, 0, sizeof info);
     info.mode = GAME_COOP;
     info.max_players = guests + 1;
-    info.update_tics = 2;
+    info.update_tics = NET_UPDATE_TICS;
     info.skill = p_skill;
     sv_start(tr, &info);
     char map[32];
@@ -2770,6 +2778,11 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
     test_log_stack(path, "host");
     test_log(path, "host: %u frames, %u bytes, %d tics played%s\n", st->frames_sent, st->bytes_frames, played,
              played < tics ? " (FAIL: the guests did not come)" : "");
+    test_log(path, "host: of the bytes: header %u, player %u, world %u, events %u, things %u\n", st->bytes_header,
+             st->bytes_player, st->bytes_world, st->bytes_events, st->bytes_ents);
+    for (int k = 1; k < EV_COUNT; k++)
+        if (net_ev_written[k])
+            test_log(path, "host: events %-11s %5u sent, %6u bytes\n", net_ev_name(k), net_ev_written[k], net_ev_bytes[k]);
     sv_stop();
     net_link_close(tr);
     return played < tics;
@@ -2835,6 +2848,10 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
         const net_client_t *cl = guest_client();
         ticcmd_t cmd;
         net_script(&cmd, cl->slot, t);
+        if (getenv("FJ_IDLE")) { /* standing still: to look at what moves on its own */
+            memset(&cmd, 0, sizeof cmd);
+            cmd.weapon = WP_NONE;
+        }
         if (!guest_tick(&cmd)) {
             if (played < tics - 5) {
                 test_log(path, "guest: FAIL the host went (%s)\n", cl->reject);
@@ -2847,6 +2864,10 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
             const player_t *me = CONPLAYER;
             if (me->mo)
                 test_log(path, "G %u %d %d %d %d\n", leveltime, consoleplayer, me->mo->x, me->mo->y, me->mo->z);
+            if (getenv("FJ_PSPDBG"))
+                test_log(path, "P %u phase %d sy %d step %d pending %d ready %d flash %d bob %d vh %d dvh %d viewz %d z %d fz %d\n", leveltime,
+                         me->psp.phase, me->psp.sy >> 16, me->psp.step, me->pendingweapon, me->stats.readyweapon, me->psp.flashtics,
+                         me->bob, me->viewheight, me->deltaviewheight, me->viewz, me->mo ? me->mo->z : 0, me->mo ? me->mo->floorz : 0);
             if (cl->frame_no != seen) {
                 seen = cl->frame_no;
                 const frame_t *f = cl->current;
