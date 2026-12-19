@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--guests", type=int, default=1)
     ap.add_argument("--tics", type=int, default=350)
     ap.add_argument("--level", type=int, default=1)
+    ap.add_argument("--arena", type=int, default=0, help="a deathmatch on this arena (1-8) instead of a level")
     ap.add_argument("--loss", type=int, default=0, help="percent of packets dropped on arrival")
     ap.add_argument("--delay", type=int, default=0, help="milliseconds each packet is held (one way)")
     ap.add_argument("--browse", action="store_true", help="also check that a game on the network can be found (broadcast, on the loopback)")
@@ -71,7 +72,7 @@ def main():
         return subprocess.Popen([os.path.join(d, exe)] + argv, cwd=d, env=e,
                                 stdout=open(os.path.join(d, "out.txt"), "w"), stderr=subprocess.STDOUT)
 
-    procs = {"host": start("host", ["-testhost", str(port), str(args.guests), str(args.tics), str(args.level)])}
+    procs = {"host": start("host", ["-testhost", str(port), str(args.guests), str(args.tics), str(100 + args.arena if args.arena else args.level)])}
     time.sleep(3)
     for g in range(1, args.guests + 1):
         procs[str(g)] = start(str(g), ["-testguest", "127.0.0.1:%d" % port, str(args.tics)])
@@ -110,7 +111,7 @@ def main():
     except OSError:
         problems.append("no host log")
     print("run folder:", run)
-    print("%d guests, %d tics, level %d, loss %d%%, delay %d ms" % (args.guests, args.tics, args.level, args.loss, args.delay))
+    print("%d guests, %d tics, %s, loss %d%%, delay %d ms" % (args.guests, args.tics, "arena %d" % args.arena if args.arena else "level %d" % args.level, args.loss, args.delay))
     for g in range(1, args.guests + 1):
         frames = bad_hash = unmatched = bad_count = own = own_far = 0
         try:

@@ -2725,6 +2725,19 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
     scene = SCENE_PLAY;
     leaving = false;
     fade = FADE_TICKS;
+    const bool arena = lvl > 100; /* (101 to 108: a deathmatch on that arena, by tools/test_net.py --arena) */
+    if (arena) {
+        if (lvl - 100 > NUM_DM_MAPS) {
+            test_log(path, "host: FAIL there is no arena %d\n", lvl - 100);
+            return 1;
+        }
+        dm_map = lvl - 100;
+        p_rules.net = p_rules.deathmatch = p_rules.friendly_fire = true;
+        p_rules.antilag = false;
+        p_rules.respawn = RESPAWN_DELAY; /* (nobody presses a key here) */
+        p_rules.respawn_tics = 2 * GAME_TICK_HZ;
+        lvl = 1;
+    }
     next_level = lvl;
     new_game = true;
     const char *problem = start_level();
@@ -2746,15 +2759,22 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
 #endif
     sv_info_t info;
     memset(&info, 0, sizeof info);
-    info.mode = GAME_COOP;
+    info.mode = arena ? GAME_DEATHMATCH : GAME_COOP;
+    info.friendly_fire = arena;
     info.max_players = guests + 1;
     info.update_tics = NET_UPDATE_TICS;
     info.skill = p_skill;
     sv_start(tr, &info);
     char map[32];
-    map_path(level, map, sizeof map);
+    if (arena)
+        snprintf(map, sizeof map, "maps/dm%02d.map", dm_map);
+    else
+        map_path(level, map, sizeof map);
     sv_level_changed(map);
-    test_log(path, "host: level %d on port %u, waiting for %d guests\n", level, port, guests);
+    if (arena)
+        test_log(path, "host: arena %d (%s) on port %u, waiting for %d guests\n", dm_map, level_name, port, guests);
+    else
+        test_log(path, "host: level %d on port %u, waiting for %d guests\n", level, port, guests);
     uint32_t seen[MAXPLAYERS] = { 0 };
     int played = -1;
     uint32_t began = plat_ticks_ms(); /* (the guests may take a while to start: waiting is by the clock) */
