@@ -1,3 +1,7 @@
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__)
+#define _POSIX_C_SOURCE 200112L /* (-std=c99 hides the sockets API) */
+#define _DEFAULT_SOURCE 1
+#endif
 #include "net_ws.h"
 
 #include <stdio.h>
@@ -21,6 +25,7 @@ typedef SOCKET sock_t;
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <unistd.h>
 typedef int sock_t;

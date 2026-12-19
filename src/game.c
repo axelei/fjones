@@ -4,6 +4,7 @@
 #include "net_test.h"
 #include "net_guest.h"
 #include "net_browse.h"
+#include "textpad.h"
 #include "net_server.h"
 #include "net_link.h"
 #include "padicons.h"
@@ -1165,7 +1166,7 @@ static void pad_keys(bool *held)
         held[KEY_ESCAPE] = true;
     /* While playing, and while a binding waits, the buttons are the pad's. */
     if (menu_capturing() ||
-        (scene == SCENE_PLAY && !menu_active() && !am_active() && !CONPLAYER->dead))
+        (scene == SCENE_PLAY && !menu_active() && !am_active() && !CONPLAYER->dead && !chat_typing))
         return;
     const plat_pad_t *p = input_pad();
     const int far = PAD_AXIS_MAX / 2;
@@ -1483,6 +1484,7 @@ static void update_guest(bool idle)
 #define KEY_CHAT   0x14
 static struct { char text[NET_SAY_LEN + PLAYER_NAME_LEN + 4]; int tics; } chat[CHAT_LINES];
 static char chat_buf[NET_SAY_LEN + 1];
+static textpad_t chat_pad; /* without a keyboard */
 
 static void chat_add(int slot, const char *text)
 {
@@ -1503,12 +1505,28 @@ static bool update_chat(void)
     while (net_role == NET_GUEST && guest_take_say(&slot, said, sizeof said))
         chat_add(slot, said);
     if (!chat_typing) {
-        if (keys_pressed[KEY_CHAT] && plat_has_keyboard()) {
+        /* T; with no keyboard, the d-pad's down (a button on a touch screen) */
+        if ((keys_pressed[KEY_CHAT] && plat_has_keyboard()) ||
+            (!plat_has_keyboard() && input_pressed(IN_PAD + PAD_DOWN))) {
             chat_typing = true;
             chat_buf[0] = '\0';
+            textpad_start(&chat_pad);
             return true;
         }
         return false;
+    }
+    if (!plat_has_keyboard()) {
+        textpad_result_t r = textpad_update(&chat_pad, chat_buf, sizeof chat_buf, keys_pressed);
+        if (r != TEXTPAD_EDITING) {
+            chat_typing = false;
+            if (r == TEXTPAD_DONE && chat_buf[0]) {
+                if (net_role == NET_HOST)
+                    sv_say(consoleplayer, chat_buf);
+                else
+                    guest_say(chat_buf);
+            }
+        }
+        return true;
     }
     size_t len = strlen(chat_buf);
     if (keys_pressed[KEY_ESCAPE]) {
@@ -1551,7 +1569,10 @@ static void draw_chat(void)
         }
     if (chat_typing) {
         char buf[NET_SAY_LEN + 8];
-        snprintf(buf, sizeof buf, "> %s%s", chat_buf, (leveltime / 12) % 2 ? "_" : "");
+        if (plat_has_keyboard())
+            snprintf(buf, sizeof buf, "> %s%s", chat_buf, (leveltime / 12) % 2 ? "_" : "");
+        else
+            snprintf(buf, sizeof buf, "> %s[%c]", chat_buf, textpad_char(&chat_pad));
         font_draw(FONT_SMALL, 4, r_view_h - line - 2, buf, TINT_GOLD);
     }
 }
@@ -1822,8 +1843,8 @@ bool game_update(void)
     plat_mouse_capture(menu_capturing() || /* a mouse button may be bound */
                        (settings.mouse && scene == SCENE_PLAY && !menu_active() && !am_active()));
     plat_touch_layout(scene == SCENE_PLAY && !menu_active() && !am_active() && !CONPLAYER->dead &&
-                              !menu_capturing()
-                          ? TOUCH_PLAY
+                              !menu_capturing() && !chat_typing
+                          ? (net_role != NET_OFF ? TOUCH_PLAY_NET : TOUCH_PLAY)
                           : TOUCH_MENU);
     read_keys();
     if (keys_pressed[KEY_PRTSC])

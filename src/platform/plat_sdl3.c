@@ -217,7 +217,7 @@ void plat_mouse(plat_mouse_t *m)
 
 enum { T_NONE, T_STICK, T_LOOK, T_BUTTON };
 enum { IC_FIRE, IC_USE, IC_NEXT, IC_PREV, IC_MENU, IC_MAP, IC_UP, IC_DOWN, IC_LEFT, IC_RIGHT,
-       IC_OK, IC_BACK };
+       IC_OK, IC_BACK, IC_SCORES, IC_CHAT };
 typedef struct { float x, y, r; int pad, icon; } touch_button;
 
 /* Positions are fractions of the screen's width and height; the size is a
@@ -226,6 +226,12 @@ static const touch_button play_buttons[] = {
     { 0.87f, 0.66f, 0.15f, PAD_RT, IC_FIRE },  { 0.69f, 0.84f, 0.10f, PAD_A, IC_USE },
     { 0.93f, 0.28f, 0.08f, PAD_RB, IC_NEXT },  { 0.79f, 0.28f, 0.08f, PAD_LB, IC_PREV },
     { 0.50f, 0.08f, 0.07f, PAD_START, IC_MENU }, { 0.62f, 0.08f, 0.07f, PAD_BACK, IC_MAP },
+};
+static const touch_button play_net_buttons[] = {
+    { 0.87f, 0.66f, 0.15f, PAD_RT, IC_FIRE },  { 0.69f, 0.84f, 0.10f, PAD_A, IC_USE },
+    { 0.93f, 0.28f, 0.08f, PAD_RB, IC_NEXT },  { 0.79f, 0.28f, 0.08f, PAD_LB, IC_PREV },
+    { 0.50f, 0.08f, 0.07f, PAD_START, IC_MENU }, { 0.62f, 0.08f, 0.07f, PAD_BACK, IC_MAP },
+    { 0.38f, 0.08f, 0.07f, PAD_LSTICK, IC_SCORES }, { 0.26f, 0.08f, 0.07f, PAD_DOWN, IC_CHAT },
 };
 static const touch_button menu_buttons[] = {
     { 0.16f, 0.50f, 0.10f, PAD_UP, IC_UP },    { 0.16f, 0.86f, 0.10f, PAD_DOWN, IC_DOWN },
@@ -255,6 +261,10 @@ static const touch_button *touch_buttons(int *n)
     if (touch_layout == TOUCH_PLAY) {
         *n = (int)SDL_arraysize(play_buttons);
         return play_buttons;
+    }
+    if (touch_layout == TOUCH_PLAY_NET) {
+        *n = (int)SDL_arraysize(play_net_buttons);
+        return play_net_buttons;
     }
     *n = touch_layout == TOUCH_MENU ? (int)SDL_arraysize(menu_buttons) : 0;
     return menu_buttons;
@@ -300,7 +310,7 @@ static void finger_down(const SDL_TouchFingerEvent *f)
             break;
         }
     }
-    if (role == T_NONE && touch_layout == TOUCH_PLAY)
+    if (role == T_NONE && (touch_layout == TOUCH_PLAY || touch_layout == TOUCH_PLAY_NET))
         role = f->x < 0.42f ? T_STICK : T_LOOK;
     if (role == T_NONE)
         return;
@@ -434,6 +444,15 @@ static void draw_icon(int icon, float x, float y, float r, SDL_FColor c)
         quad(x - s, y + s * 0.1f, x - s * 0.1f, y + s, c);
         quad(x + s * 0.1f, y + s * 0.1f, x + s, y + s, c);
         break;
+    case IC_SCORES: /* a list */
+        quad(x - s, y - s * 0.8f, x + s, y - s * 0.5f, c);
+        quad(x - s, y - s * 0.2f, x + s, y + s * 0.1f, c);
+        quad(x - s, y + s * 0.4f, x + s * 0.4f, y + s * 0.7f, c);
+        break;
+    case IC_CHAT: /* a speech bubble */
+        quad(x - s, y - s * 0.8f, x + s, y + s * 0.3f, c);
+        tri(x - s * 0.5f, y + s * 0.3f, x, y + s * 0.3f, x - s * 0.6f, y + s, c);
+        break;
     case IC_OK: /* a tick */
         stroke(x - s, y, x - s * 0.25f, y + s * 0.75f, r * 0.16f, c);
         stroke(x - s * 0.25f, y + s * 0.75f, x + s, y - s * 0.7f, r * 0.16f, c);
@@ -470,7 +489,7 @@ static void draw_touch_controls(void)
         disc(cx, cy, r, base);
         draw_icon(b[i].icon, cx, cy, r, (SDL_FColor){ 1, 1, 1, held ? 0.95f : 0.65f });
     }
-    if (touch_layout == TOUCH_PLAY) {
+    if (touch_layout == TOUCH_PLAY || touch_layout == TOUCH_PLAY_NET) {
         bool active = false;
         for (int k = 0; k < MAX_FINGERS; k++) {
             if (!fingers[k].used || fingers[k].role != T_STICK)

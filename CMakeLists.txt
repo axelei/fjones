@@ -91,6 +91,8 @@ set(fj_sources
     src/net_client.c
     src/net_guest.c
     src/net_udp.c
+    src/textpad.c
+    src/platform/net_hh.c
     src/net_ws.c
     src/net_browse.c
     src/net_sim.c

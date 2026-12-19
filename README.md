@@ -158,6 +158,15 @@ arenas, up to 16 on desktop, Android and the web, 8 on DOS and the handhelds) or
 (the *Scoreboard* control, a gamepad's left-stick click) for the scoreboard: frags or kills, deaths, score
 and each player's ping. **T** opens a chat line: type, **Enter** says it, **Esc** drops it.
 
+#### Handhelds and phones
+
+PSP, Vita and 3DS have UDP sockets in the build (the console's network is brought up when a game is
+hosted or joined; the PSP uses its first saved Wi-Fi connection, and only dotted addresses are looked
+up). **They have never run on a device**: they are compile-checked only. With no keyboard, names,
+addresses and chat are typed with the d-pad: up and down pick a character (shown in brackets), right adds it, left
+takes the last one away, A is done, B gives up. In a network game the scoreboard is the d-pad's up
+(held) on handhelds, and chat opens with its down; on a touch screen the buttons are on the top row.
+
 #### Playing from a browser
 
 The web build can join games, not host them (a browser cannot open UDP sockets). A desktop host

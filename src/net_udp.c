@@ -1,3 +1,7 @@
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__)
+#define _POSIX_C_SOURCE 200112L /* (-std=c99 hides the sockets API) */
+#define _DEFAULT_SOURCE 1
+#endif
 #include "net_udp.h"
 
 #include <stdio.h>
@@ -11,9 +15,13 @@
 typedef SOCKET sock_t;
 #define SOCK_BAD INVALID_SOCKET
 #define sock_close closesocket
-#elif (defined(__unix__) || defined(__APPLE__) || defined(__ANDROID__)) && !defined(FJ_PLATFORM_DOS) && \
-    !defined(__EMSCRIPTEN__) && !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__)
+#elif (defined(__unix__) || defined(__APPLE__) || defined(__ANDROID__) || defined(__vita__) || defined(__PSP__) || \
+       defined(__3DS__)) && !defined(FJ_PLATFORM_DOS) && !defined(__EMSCRIPTEN__)
 #define FJ_HAVE_UDP 1
+#if defined(__vita__) || defined(__PSP__) || defined(__3DS__)
+#define FJ_HANDHELD 1
+bool net_hh_start(void); /* platform/net_hh.c */
+#endif
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -151,6 +159,10 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
         started = true;
     }
 #endif
+#ifdef FJ_HANDHELD
+    if (!net_hh_start())
+        return NULL;
+#endif
     sock_t s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (s == SOCK_BAD)
         return NULL;
@@ -161,6 +173,9 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
     DWORD bytes;
     BOOL off = FALSE;
     WSAIoctl(s, _WSAIOW(IOC_VENDOR, 12), &off, sizeof off, NULL, 0, &bytes, NULL, NULL);
+#elif defined(__vita__) || defined(__PSP__)
+    int nb = 1; /* (their libraries have no fcntl) */
+    setsockopt(s, SOL_SOCKET, SO_NONBLOCK, &nb, sizeof nb);
 #else
     fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
 #endif
@@ -225,6 +240,21 @@ bool net_udp_resolve(const char *text, unsigned default_port, net_addr_t *out)
         *colon = 0;
         port = (unsigned)atoi(colon + 1);
     }
+    memset(out, 0, sizeof *out);
+    out->len = 6;
+    unsigned short np = htons((unsigned short)port);
+    memcpy(out->b + 4, &np, 2);
+    unsigned q[4];
+    char tail;
+    if (sscanf(host, "%u.%u.%u.%u%c", &q[0], &q[1], &q[2], &q[3], &tail) == 4 && q[0] < 256 && q[1] < 256 &&
+        q[2] < 256 && q[3] < 256) { /* a dotted address needs no lookup (the handhelds have only that) */
+        for (int i = 0; i < 4; i++)
+            out->b[i] = (uint8_t)q[i];
+        return true;
+    }
+#if defined(__vita__) || defined(__PSP__)
+    return false;
+#else
     struct addrinfo hints, *res = NULL;
     memset(&hints, 0, sizeof hints);
     hints.ai_family = AF_INET;
@@ -232,13 +262,10 @@ bool net_udp_resolve(const char *text, unsigned default_port, net_addr_t *out)
     if (getaddrinfo(host, NULL, &hints, &res) != 0 || !res)
         return false;
     const struct sockaddr_in *sa = (const struct sockaddr_in *)res->ai_addr;
-    memset(out, 0, sizeof *out);
-    out->len = 6;
     memcpy(out->b, &sa->sin_addr, 4);
-    unsigned short np = htons((unsigned short)port);
-    memcpy(out->b + 4, &np, 2);
     freeaddrinfo(res);
     return true;
+#endif
 }
 
 #else /* no UDP here */

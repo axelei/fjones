@@ -212,6 +212,7 @@ void input_default_bindings(void)
     binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_BACK;
     binds[ACT_STRAFE_LEFT][BIND_PAD] = IN_PAD + PAD_LEFT;
     binds[ACT_STRAFE_RIGHT][BIND_PAD] = IN_PAD + PAD_RIGHT;
+    binds[ACT_SCORES][BIND_PAD] = IN_PAD + PAD_UP; /* (held, in a network game; chat is on the d-pad's down) */
 #else
     binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_RT;
     binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_A;

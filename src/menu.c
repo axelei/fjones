@@ -3,6 +3,7 @@
 #include "menu.h"
 #include "net_proto.h"
 #include "net_browse.h"
+#include "textpad.h"
 #ifdef FJ_PLATFORM_DOS
 #include "net_serial.h"
 #endif
@@ -821,6 +822,7 @@ static const int host_frags[] = { 0, 10, 20, 30, 50, 100 };
 #define COUNT(a) ((int)(sizeof (a) / sizeof (a)[0]))
 
 static char netedit[48];
+static textpad_t netpad; /* without a keyboard */
 static int browse_sel;
 static unsigned net_error_until; /* a failure to say on the page, until this tic */
 static char *net_target; /* what the text entry changes */
@@ -877,15 +879,28 @@ static void start_netedit(char *target, size_t size, text_id label)
     net_target = target;
     net_target_size = size;
     net_target_label = label;
-    if (!plat_has_keyboard())
-        return; /* nothing to type with */
     snprintf(netedit, sizeof netedit, "%s", target);
+    textpad_start(&netpad);
     state = M_NETEDIT;
 }
 
 static void update_netedit(void)
 {
     size_t len = strlen(netedit);
+    if (!plat_has_keyboard()) {
+        size_t cap = net_target_size < sizeof netedit ? net_target_size : sizeof netedit;
+        textpad_result_t r = textpad_update(&netpad, netedit, cap, pressed_keys);
+        if (r == TEXTPAD_CANCELLED) {
+            state = M_MULTI;
+        } else if (r == TEXTPAD_DONE) {
+            if (strlen(netedit) > 0 || net_target != settings.net_name) {
+                snprintf(net_target, net_target_size, "%s", netedit);
+                game_apply_settings();
+            }
+            state = M_MULTI;
+        }
+        return;
+    }
     if (pressed_keys[KEY_ESCAPE]) {
         state = M_MULTI;
         return;
@@ -1510,7 +1525,10 @@ static void draw_netedit(void)
     dim_box(16, 70, SCREEN_W - 32, 50);
     font_draw_centered(FONT_SMALL, 76, T(net_target_label), TINT_GRAY);
     char line[64];
-    snprintf(line, sizeof line, "%s%s", netedit, (tics / BLINK) % 2 ? "_" : " ");
+    if (plat_has_keyboard())
+        snprintf(line, sizeof line, "%s%s", netedit, (tics / BLINK) % 2 ? "_" : " ");
+    else /* the character that the d-pad has picked, in brackets */
+        snprintf(line, sizeof line, "%s[%c]", netedit, textpad_char(&netpad));
     font_draw_centered(FONT_MEDIUM, 94, line, TINT_GOLD);
 }
 

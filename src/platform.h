@@ -206,7 +206,7 @@ int plat_pad_style(void);
    look, and buttons that press the pad's own (so the bindings apply). The
    game says which buttons are wanted: those for playing, or the ones that
    steer a menu. Nothing on DOS. */
-enum { TOUCH_NONE, TOUCH_PLAY, TOUCH_MENU };
+enum { TOUCH_NONE, TOUCH_PLAY, TOUCH_MENU, TOUCH_PLAY_NET /* play, plus scoreboard and chat buttons */ };
 void plat_touch_layout(int layout);
 
 /* Screen resolutions, in the order the options show them. 320x200 is the
