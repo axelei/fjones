@@ -28,8 +28,14 @@ set(FJ_3DS OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "Nintendo3DS")
     set(FJ_3DS ON)
 endif()
+set(FJ_SWITCH OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
+    set(FJ_SWITCH ON)
+endif()
 if(DJGPP)
     set(FJ_PLATFORM dos)
+elseif(FJ_SWITCH)
+    set(FJ_PLATFORM switch) # (no SDL: its Switch port is under NDA)
 else()
     set(FJ_PLATFORM sdl3)
 endif()
@@ -101,6 +107,9 @@ if(FJ_PLATFORM STREQUAL "dos")
     list(APPEND fj_sources src/platform/snd_sb.c src/platform/snd_isa.c src/platform/snd_wss.c src/platform/snd_pas.c src/platform/snd_gus.c
          src/platform/gus.c src/platform/mus_gus.c src/platform/mus_mt32.c src/platform/awe_sbk.c
          src/platform/snd_speaker.c src/platform/clock_dos.c src/platform/net_ipx.c src/platform/net_serial.c src/platform/net_link_dos.c src/platform/dos_banner.c) # the cards' drivers
+endif()
+if(FJ_PLATFORM STREQUAL "switch")
+    list(APPEND fj_sources src/platform/audio_switch.c)
 endif()
 if(ANDROID)
     # The app's activity loads this as libmain.so (and SDL as libSDL3.so).
@@ -240,6 +249,25 @@ if(FJ_PLATFORM STREQUAL "dos")
     endif()
     target_sources(fjones PRIVATE src/platform/crash_dos.c)
     target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
+elseif(FJ_SWITCH)
+    # The emulated FM chips (see mus_switch.c): other people's code, built without warnings of its own.
+    set(fj_chips src/third_party/emu8950.c src/third_party/emuadpcm.c)
+    target_sources(fjones PRIVATE ${fj_chips})
+    set_source_files_properties(${fj_chips} PROPERTIES COMPILE_OPTIONS "-w")
+    target_compile_definitions(fjones PRIVATE FJ_PLATFORM_SWITCH)
+    target_link_libraries(fjones PRIVATE m)
+    fj_data_dir(fjones data_dest)
+    add_custom_command(TARGET fjones POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2" "${data_dest}/TIMGM6MB.SF2"
+        VERBATIM)
+    # For a test build (like the other consoles': see FJ_TEST_DIR below): the level test plays by itself.
+    set(FJ_TEST_DIR "" CACHE STRING "Console test build: the folder for its files")
+    if(FJ_TEST_DIR)
+        target_compile_definitions(fjones PRIVATE "FJ_TEST_DIR=\"${FJ_TEST_DIR}\"")
+    endif()
+    include(FjSwitch)
+    fj_switch(fjones)
 else()
     # The emulated FM chips (see mus_sdl3.c): other people's code, built
     # without warnings of its own.

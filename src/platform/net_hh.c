@@ -39,6 +39,21 @@ bool net_hh_start(void)
     return ok;
 }
 
+#elif defined(__SWITCH__)
+#include <switch.h>
+
+bool net_hh_start(void)
+{
+    static bool done, ok;
+    if (!done) {
+        done = true;
+        Result r = socketInitializeDefault();
+        hhlog("switch: socketInitializeDefault %08x\n", (unsigned)r);
+        ok = R_SUCCEEDED(r);
+    }
+    return ok;
+}
+
 #elif defined(__vita__)
 #include <psp2/net/net.h>
 #include <psp2/net/netctl.h>

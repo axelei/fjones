@@ -1,4 +1,4 @@
-#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__)
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__) && !defined(__SWITCH__)
 #define _POSIX_C_SOURCE 200112L /* (-std=c99 hides the sockets API) */
 #define _DEFAULT_SOURCE 1
 #endif
@@ -16,9 +16,9 @@ typedef SOCKET sock_t;
 #define SOCK_BAD INVALID_SOCKET
 #define sock_close closesocket
 #elif (defined(__unix__) || defined(__APPLE__) || defined(__ANDROID__) || defined(__vita__) || defined(__PSP__) || \
-       defined(__3DS__)) && !defined(FJ_PLATFORM_DOS) && !defined(__EMSCRIPTEN__)
+       defined(__3DS__) || defined(__SWITCH__)) && !defined(FJ_PLATFORM_DOS) && !defined(__EMSCRIPTEN__)
 #define FJ_HAVE_UDP 1
-#if defined(__vita__) || defined(__PSP__) || defined(__3DS__)
+#if defined(__vita__) || defined(__PSP__) || defined(__3DS__) || defined(__SWITCH__)
 #define FJ_HANDHELD 1
 bool net_hh_start(void); /* platform/net_hh.c */
 #endif
