@@ -60,6 +60,11 @@ void net_read_cmd(netmsg_t *m, ticcmd_t *c)
     c->center_view = (flags & CMD_CENTER) != 0;
     c->forward = msg_read_s8(m);
     c->side = msg_read_s8(m);
+    /* No controls give more (game.c: forwardmove, sidemove): a modified guest must not run faster than the rest. */
+    if (c->forward > NET_MOVE_FORWARD || c->forward < -NET_MOVE_FORWARD)
+        c->forward = c->forward > 0 ? NET_MOVE_FORWARD : -NET_MOVE_FORWARD;
+    if (c->side > NET_MOVE_SIDE || c->side < -NET_MOVE_SIDE)
+        c->side = c->side > 0 ? NET_MOVE_SIDE : -NET_MOVE_SIDE;
     if (flags & CMD_TURN)
         c->turn = msg_read_s16(m);
     if (flags & CMD_LOOK) {

@@ -84,7 +84,7 @@ def main():
                            serial_host if args.serial else "", args.memory)
     # With several guests they come at different times: each stays until the host ends the game, so that
     # all of them are in it together (the host plays --tics from when the last one is in).
-    many = args.guests > 1
+    many = True  # (a guest joins a little after the host starts: it stays until the host ends, or it would play fewer tics than the host)
     guest_tics = args.tics + 6000 if many else args.tics
     guest_envs = envs + (["SET FJ_GUEST_UNTIL_END=1"] if many else [])
     guest_confs = [write_conf(r, ["@ECHO OFF"] + ipx_g + guest_envs +

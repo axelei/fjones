@@ -1254,7 +1254,7 @@ static int stick(int v)
 
 static void build_ticcmd(ticcmd_t *cmd)
 {
-    static const int forwardmove[2] = { 25, 50 };
+    static const int forwardmove[2] = { 25, 50 }; /* (the most: NET_MOVE_FORWARD) */
     static const int sidemove[2] = { 24, 40 };
     static const int angleturn[3] = { 640, 1280, 320 }; /* normal, run, slow start */
 
@@ -2745,7 +2745,7 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
         test_log(path, "host: FAIL loading: %s\n", problem);
         return 1;
     }
-    net_transport_t *tr = net_link_open(port, true);
+    net_transport_t *tr = net_link_open(port, getenv("FJ_NET_ANY") == NULL); /* (the loopback, unless a test between machines says FJ_NET_ANY) */
     if (!tr) {
         test_log(path, "host: FAIL no socket on port %u\n", port);
         return 1;
@@ -2861,7 +2861,7 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
         host = found;
         test_log(path, "guest: found %s\n", found);
     }
-    net_transport_t *tr = net_link_open(0, true);
+    net_transport_t *tr = net_link_open(0, getenv("FJ_NET_ANY") == NULL);
     net_addr_t addr;
     if (!tr || !net_link_resolve(host, NET_DEFAULT_PORT, &addr)) {
         test_log(path, "guest: FAIL no socket or address\n");
@@ -2964,7 +2964,7 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
     guest_stop();
     net_link_close(tr);
     p_free_level();
-    return bad || played < tics - 5;
+    return bad || (getenv("FJ_GUEST_UNTIL_END") ? played < 100 : played < tics - 5);
 }
 #endif
 

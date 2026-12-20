@@ -40,6 +40,9 @@ def main():
     ap.add_argument("--arena", type=int, default=0, help="a deathmatch on this arena (1-8) instead of a level")
     ap.add_argument("--loss", type=int, default=0, help="percent of packets dropped on arrival")
     ap.add_argument("--fuzz", type=int, default=0, help="percent of packets damaged on arrival (bytes changed, cut, noise): only crashes and hangs fail")
+    ap.add_argument("--host-tics", type=int, default=0, help="the host plays only this many tics (the guests want --tics): the host quits mid-level; only crashes and hangs fail")
+    ap.add_argument("--drop", type=int, default=0, help="after this many seconds guest 1 is killed (our own process): the others must go on; guest 1 is not judged")
+    ap.add_argument("--wsl-guests", action="store_true", help="the host is this (Windows) program run where it is (not copied: the firewall allows it there) and the guests are the Linux program in WSL, over the virtual network: not the loopback")
     ap.add_argument("--delay", type=int, default=0, help="milliseconds each packet is held (one way)")
     ap.add_argument("--browse", action="store_true", help="also check that a game on the network can be found (broadcast, on the loopback)")
     ap.add_argument("--port", type=int, default=0, help="UDP port (default: one from the process id)")
@@ -67,17 +70,44 @@ def main():
         print("no fjones program in", args.exe)
         return 2
 
+    host_addr = "127.0.0.1"
+    if args.wsl_guests:
+        env.pop("FJ_NET_LOCAL", None)
+        env["FJ_NET_ANY"] = "1"
+        host_addr = subprocess.run(["wsl", "--", "bash", "-c", "ip route show default | cut -d' ' -f3"],
+                                   capture_output=True, text=True).stdout.strip()
+        print("the host is at %s for the guests in WSL" % host_addr)
+
+    def wsl_path(p):
+        p = os.path.abspath(p).replace("\\", "/")
+        return "/mnt/" + p[0].lower() + p[2:]
+
+    def start_wsl(n, argv):
+        d = os.path.join(run, n)
+        cmd = ("cd /home/krusher/fj-src/fjones/build/linux/Release && SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy FJ_TEST=1 FJ_NET_ANY=1 FJ_GUEST_UNTIL_END=1 "
+               "FJ_SAVE_DIR=%s ./fjones %s" % (wsl_path(os.path.join(d, "save")), " ".join(argv)))
+        return subprocess.Popen(["wsl", "--", "bash", "-c", cmd], stdout=open(os.path.join(d, "out.txt"), "w"), stderr=subprocess.STDOUT)
+
     def start(n, argv):
         d = os.path.join(run, n)
+        if args.wsl_guests and n == "host":
+            e = dict(env, FJ_SAVE_DIR=os.path.join(d, "save"))
+            return subprocess.Popen([os.path.join(args.exe, exe)] + argv, cwd=args.exe, env=e,
+                                    stdout=open(os.path.join(d, "out.txt"), "w"), stderr=subprocess.STDOUT)
+        if args.wsl_guests:
+            return start_wsl(n, argv)
         e = dict(env, FJ_SAVE_DIR=os.path.join(d, "save"))
         return subprocess.Popen([os.path.join(d, exe)] + argv, cwd=d, env=e,
                                 stdout=open(os.path.join(d, "out.txt"), "w"), stderr=subprocess.STDOUT)
 
-    procs = {"host": start("host", ["-testhost", str(port), str(args.guests), str(args.tics), str(100 + args.arena if args.arena else args.level)])}
+    procs = {"host": start("host", ["-testhost", str(port), str(args.guests), str(args.host_tics or args.tics), str(100 + args.arena if args.arena else args.level)])}
     time.sleep(3)
     for g in range(1, args.guests + 1):
-        procs[str(g)] = start(str(g), ["-testguest", "127.0.0.1:%d" % port, str(args.tics)])
+        procs[str(g)] = start(str(g), ["-testguest", "%s:%d" % (host_addr, port), str(args.tics + 6000 if args.wsl_guests else args.tics)])
     browse_code = None
+    if args.drop:
+        time.sleep(args.drop)
+        procs["1"].kill()  # (the process this tool started above)
     if args.browse:
         bd = os.path.join(run, "browse")
         os.makedirs(os.path.join(bd, "save"))
@@ -100,6 +130,10 @@ def main():
     if browse_code not in (None, 0):
         problems.append("the game was not found by -testbrowse")
     for n, c in codes.items():
+        if args.drop and n == "1":
+            continue
+        if args.host_tics and c in (0, 1):
+            continue  # a guest whose host has gone says so and ends
         if args.fuzz and (c in (0, 1) or c == "timeout"):
             continue  # a game that cannot get through damaged packets gives up (1) or waits: only a crash counts
         if c != 0:
@@ -140,7 +174,9 @@ def main():
             continue
         print("guest %d: %d frames, %d differ from the host's, %d the host has no record of, %d with the wrong thing count"
               % (g, frames, bad_hash, unmatched, bad_count))
-        if args.fuzz:
+        if args.drop and g == 1:
+            continue
+        if args.fuzz or args.host_tics:
             continue  # damaged packets may be taken for good ones (there is no checksum): only a crash or a hang counts
         if frames == 0:
             problems.append("guest %d took no frames" % g)

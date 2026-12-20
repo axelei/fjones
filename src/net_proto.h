@@ -13,6 +13,11 @@
 #include "play.h"
 
 #define NET_PROTOCOL 1
+/* The most a move can ask: what the controls give at a run (game.c: forwardmove[1], sidemove[1]). The host
+   takes no more from a guest. */
+#define NET_MOVE_FORWARD 50
+#define NET_MOVE_SIDE 40
+
 #define NET_DEFAULT_PORT 24700
 
 /* --- outside any channel (connecting; net_chan.h) ------------------------------------------ */
