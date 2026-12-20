@@ -137,7 +137,7 @@ static fixed_t plane_distance(fixed_t h, fixed_t z0, fixed_t slope, fixed_t fall
 {
     if (slope == 0)
         return fallback; /* level: only a moving floor can be in the way */
-    return (fixed_t)(((int64_t)(h - z0) << FRACBITS) / slope);
+    return (fixed_t)(((int64_t)(h - z0) * FRACUNIT) / slope); /* (a multiplication: shifting a negative number is not defined) */
 }
 
 /* The lines and solid things along a line from the shooter, sorted by
@@ -183,7 +183,8 @@ static int gather(const mobj_t *shooter, angle_t angle, fixed_t range)
             return -1;
     }
 
-    qsort(intercepts, n, sizeof *intercepts, compare_intercepts);
+    if (n > 1) /* (qsort is not given a null pointer when there is nothing) */
+        qsort(intercepts, n, sizeof *intercepts, compare_intercepts);
     return n;
 }
 

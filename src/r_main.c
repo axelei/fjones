@@ -64,7 +64,7 @@ fixed_t r_scale_from_global_angle(angle_t visangle)
     angle_t angleb = ANG90 + (visangle - rw_normalangle);
     fixed_t sinea = finesine[anglea >> ANGLETOFINESHIFT];
     fixed_t sineb = finesine[angleb >> ANGLETOFINESHIFT];
-    fixed_t num = fixed_mul(projection, sineb) << detailshift;
+    fixed_t num = fixed_mul(projection, sineb) * (1 << detailshift); /* (a product: shifting a negative number is not defined) */
     fixed_t den = fixed_mul(rw_distance, sinea);
 
     if (den > num >> FRACBITS) {

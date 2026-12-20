@@ -303,8 +303,8 @@ bool world_read(netmsg_t *m, worldstate_t *w, const worldstate_t *init)
             return false;
         secstate_t t = init->sec[idx], *s = &t; /* (taken only if it is all right: w keeps what it had) */
         const secstate_t *o = &init->sec[idx];
-        if (mask & SF_B_FLOOR) s->floor = o->floor + msg_read_svar(m);
-        if (mask & SF_B_CEIL) s->ceil = o->ceil + msg_read_svar(m);
+        if (mask & SF_B_FLOOR) s->floor = (int)((unsigned)o->floor + (unsigned)msg_read_svar(m)); /* (a damaged number may wrap: it is checked below) */
+        if (mask & SF_B_CEIL) s->ceil = (int)((unsigned)o->ceil + (unsigned)msg_read_svar(m));
         if (mask & SF_B_LIGHT) s->light = (int16_t)(o->light + msg_read_svar(m));
         if (mask & SF_B_FPIC) s->floorpic = (int16_t)msg_read_svar(m);
         if (mask & SF_B_CPIC) s->ceilingpic = (int16_t)msg_read_svar(m);
@@ -314,9 +314,10 @@ bool world_read(netmsg_t *m, worldstate_t *w, const worldstate_t *init)
             return false;
         if (mask & SF_B_DAMAGE) s->damage = (int16_t)msg_read_svar(m);
         if (mask & SF_B_HEALTH) s->health = (int16_t)msg_read_svar(m);
-        if (mask & SF_B_WATER) s->water = o->water + msg_read_svar(m);
+        if (mask & SF_B_WATER) s->water = (int)((unsigned)o->water + (unsigned)msg_read_svar(m));
         /* (heights no level has, from a damaged packet, would break the drawing) */
-        if (m->badread || abs(s->floor) > WORLD_LIMIT || abs(s->ceil) > WORLD_LIMIT || abs(s->water) > WORLD_LIMIT)
+        if (m->badread || s->floor > WORLD_LIMIT || s->floor < -WORLD_LIMIT || s->ceil > WORLD_LIMIT ||
+            s->ceil < -WORLD_LIMIT || s->water > WORLD_LIMIT || s->water < -WORLD_LIMIT)
             return false;
         w->sec[idx] = t;
     }

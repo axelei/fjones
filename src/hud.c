@@ -241,8 +241,9 @@ static void draw_status_bar(const player_t *pl)
     gfx_fill_screen(right, top, gfx_width - right, gfx_height - top, side);
     blit(&stbar, 0, stbar.w, stbar.h, 0, BAR_Y, NULL);
 
-    ammotype_t ammo = weaponinfo[s->readyweapon].ammo;
-    if (ammo != AM_NONE) {
+    /* (whatever put these numbers here, a bad one must not be an index) */
+    ammotype_t ammo = (unsigned)s->readyweapon < NUMWEAPONS ? weaponinfo[s->readyweapon].ammo : AM_NONE;
+    if (ammo != AM_NONE && (unsigned)ammo < NUMAMMO) {
         snprintf(buf, sizeof buf, "%d", s->ammo[ammo]);
         right_text(FONT_MEDIUM, AMMO_RIGHT, BAR_Y + NUMBER_Y, buf, TINT_RED);
     }

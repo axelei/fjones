@@ -2848,6 +2848,8 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
              played < tics ? " (FAIL: the guests did not come)" : "");
     test_log(path, "host: of the bytes: header %u, player %u, world %u, events %u, things %u\n", st->bytes_header,
              st->bytes_player, st->bytes_world, st->bytes_events, st->bytes_ents);
+    test_log(path, "host: %u of %u frames left changes out for want of room, %u were whole pictures, the biggest frame %d bytes\n",
+             st->truncated, st->frames_sent, st->frames_full, st->max_frame_bytes);
     for (int k = 1; k < EV_COUNT; k++)
         if (net_ev_written[k])
             test_log(path, "host: events %-11s %5u sent, %6u bytes\n", net_ev_name(k), net_ev_written[k], net_ev_bytes[k]);
