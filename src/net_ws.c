@@ -38,6 +38,10 @@ typedef int sock_t;
 #endif
 #endif
 
+#ifndef INADDR_LOOPBACK
+#define INADDR_LOOPBACK 0x7F000001UL /* (FreeBSD hides it behind the POSIX level asked for above) */
+#endif
+
 #ifndef FJ_HAVE_WS
 
 net_transport_t *net_ws_wrap(net_transport_t *udp, unsigned tcp_port, bool local_only)

@@ -34,6 +34,10 @@ typedef int sock_t;
 #define sock_close close
 #endif
 
+#ifndef INADDR_LOOPBACK
+#define INADDR_LOOPBACK 0x7F000001UL /* (FreeBSD hides it behind the POSIX level asked for above) */
+#endif
+
 #ifdef FJ_HAVE_UDP
 
 #if defined(FJ_HANDHELD) && defined(FJ_TEST_DIR)
