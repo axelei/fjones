@@ -2919,6 +2919,8 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
         uint32_t start = plat_ticks_ms();
         const net_client_t *cl = guest_client();
         ticcmd_t cmd;
+        if (t < 4 || t % 500 == 0)
+            test_log(path, "guest: loop %d, state %d, %u ms\n", t, (int)cl->state, (unsigned)start);
         net_script(&cmd, cl->slot, t);
         if (getenv("FJ_IDLE")) { /* standing still: to look at what moves on its own */
             memset(&cmd, 0, sizeof cmd);

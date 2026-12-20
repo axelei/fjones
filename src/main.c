@@ -289,8 +289,11 @@ int main(int argc, char *argv[])
         FILE *nf = fopen(FJ_TEST_DIR "NETTEST.TXT", "r");
         static char nethost[64];
         int nettics = 0;
+        char netpass[16] = "-"; /* (the game's password; "-": none) */
         if (nf) {
-            if (fscanf(nf, "%63s %d", nethost, &nettics) == 2 && nettics > 0) {
+            if (fscanf(nf, "%63s %d %15s", nethost, &nettics, netpass) >= 2 && nettics > 0) {
+                if (strcmp(netpass, "-") != 0)
+                    setenv("FJ_NET_PASSWORD", netpass, 1);
                 testguest = nethost;
                 host_tics = nettics;
                 testlevels = 0;

@@ -195,9 +195,15 @@ static int udp_recv_raw(net_transport_t *t, net_addr_t *from, void *buf, int siz
 #else
     const int flags = 0;
 #endif
+    static int calls;
+    if (calls < 3)
+        hh_note("recvfrom call %d: going in", calls);
     int n = (int)recvfrom(u->s, (char *)buf, size, flags, (struct sockaddr *)&sa, &sl);
-    if (n <= 0)
-        return 0; /* nothing waiting (or an ICMP "port unreachable" on Windows: ignored) */
+    if (calls < 3)
+        hh_note("recvfrom call %d: %d, errno %d", calls, n, errno);
+    calls++;
+    if (n <= 0 || n > size)
+        return 0; /* nothing waiting (or an ICMP "port unreachable" on Windows: ignored; PPSSPP answers a socket with nothing waiting with a number far over the size) */
     from->len = 6;
     memcpy(from->b, &sa.sin_addr, 4);
     memcpy(from->b + 4, &sa.sin_port, 2);

@@ -32,6 +32,7 @@ def main():
     ap.add_argument("target", choices=("psp", "vita", "3ds"))
     ap.add_argument("--tics", type=int, default=1500, help="tics the host plays once the guest is in")
     ap.add_argument("--level", type=int, default=1)
+    ap.add_argument("--password", default="", help="the host asks for this game password, and the console sends it")
     ap.add_argument("--timeout", type=int, default=10, help="minutes to wait for the emulator")
     ap.add_argument("--lan", action="store_true", help="the host listens on every address and the console joins it at this machine's own address, not 127.0.0.1 (the host runs in place from the build folder, where the firewall allows it)")
     args = ap.parse_args()
@@ -56,6 +57,8 @@ def main():
                SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy")
     if args.lan:
         env["FJ_NET_ANY"] = "1"
+    if args.password:
+        env["FJ_NET_PASSWORD"] = args.password
     host = {}
 
     def start_host():
@@ -67,7 +70,7 @@ def main():
     run = tg.new_run_folder("nethh-%s" % args.target)
     th.prepare(run, "sw")
     print("== %s joins a host on this machine" % args.target, flush=True)
-    problems = th.console(args.target, args, "net", run, extra={"NETTEST.TXT": "%s %d\n" % (address, args.tics)},
+    problems = th.console(args.target, args, "net", run, extra={"NETTEST.TXT": "%s %d %s\n" % (address, args.tics, args.password or "-")},
                           logname="FJGUEST.TXT", done=r"^guest: (slot|FAIL)", before=start_host)
     p = host.get("p")
     if p:
