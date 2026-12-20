@@ -251,6 +251,8 @@ net_transport_t *net_serial_open(int com, int baud)
     ser.tr.name = "serial";
     ser.tr.mtu = MTU;
     ser.tr.default_rate = baud / 14; /* a byte is ten bits, and some go twice with the escapes */
+    if (getenv("FJ_NET_BAUD") && atoi(getenv("FJ_NET_BAUD")) >= 1200) /* (tests: the speed the game keeps to, as of a slower cable) */
+        ser.tr.default_rate = atoi(getenv("FJ_NET_BAUD")) / 14;
     ser.tr.max_peers = 1;
     ser.tr.send = serial_send;
     ser.tr.recv = serial_recv;

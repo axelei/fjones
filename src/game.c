@@ -2852,7 +2852,8 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
              st->truncated, st->frames_sent, st->frames_full, st->max_frame_bytes);
     for (int k = 1; k < EV_COUNT; k++)
         if (net_ev_written[k])
-            test_log(path, "host: events %-11s %5u sent, %6u bytes\n", net_ev_name(k), net_ev_written[k], net_ev_bytes[k]);
+            test_log(path, "host: events %-11s %5u made, %5u sent, %5u left out, %6u bytes\n", net_ev_name(k), net_ev_recorded[k],
+                     net_ev_written[k], net_ev_skipped[k], net_ev_bytes[k]);
     sv_stop();
     net_link_close(tr);
     return played < tics;

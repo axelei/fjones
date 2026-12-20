@@ -52,7 +52,7 @@ void net_ev_stop(void);
    places. */
 void net_ev_add(int type, fixed_t x, fixed_t y, int only, int nargs, const int32_t *args);
 /* How many of each kind were written to guests, and their bytes (for reports). */
-extern unsigned net_ev_written[EV_COUNT], net_ev_bytes[EV_COUNT];
+extern unsigned net_ev_written[EV_COUNT], net_ev_bytes[EV_COUNT], net_ev_recorded[EV_COUNT], net_ev_skipped[EV_COUNT];
 const char *net_ev_name(int type);
 /* A running sum of events (the tests compare what was sent with what was taken). */
 uint32_t event_hash(uint32_t h, const net_event_t *ev);

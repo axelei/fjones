@@ -47,6 +47,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tics", type=int, default=350)
     ap.add_argument("--level", type=int, default=1)
+    ap.add_argument("--baud", type=int, default=0, help="with --serial: the game keeps to the rate of this many baud (the emulated cable stays fast)")
+    ap.add_argument("--noprio", action="store_true", help="the game does not put the events that are only to look at last (to compare)")
     ap.add_argument("--serial", action="store_true", help="a null-modem cable on COM1 (DOSBox-X's nullmodem, TCP 25000) instead of IPX")
     ap.add_argument("--timeout", type=int, default=10, help="minutes")
     ap.add_argument("--guests", type=int, default=1, help="guests, each in a DOSBox-X of its own (IPX only; 7 is a full game)")
@@ -73,7 +75,7 @@ def main():
         if err:
             print(err)
             return 2
-    envs = ["SET FJ_TEST=1", "SET FJ_IPX_DEBUG=1"]
+    envs = ["SET FJ_TEST=1", "SET FJ_IPX_DEBUG=1"] + (["SET FJ_NET_BAUD=%d" % args.baud] if args.baud else []) + (["SET FJ_NET_NOPRIO=1"] if args.noprio else [])
     com = " -com 1" if args.serial else ""
     serial_host = "\n[serial]\nserial1 = nullmodem port:25000\n"
     serial_guest = "\n[serial]\nserial1 = nullmodem server:127.0.0.1 port:25000\n"

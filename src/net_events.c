@@ -38,7 +38,26 @@ static const char *const formats[EV_COUNT] = {
     [EV_MATCH] = "u",
 };
 
-unsigned net_ev_written[EV_COUNT], net_ev_bytes[EV_COUNT];
+unsigned net_ev_written[EV_COUNT], net_ev_bytes[EV_COUNT], net_ev_recorded[EV_COUNT], net_ev_skipped[EV_COUNT];
+
+/* What is only to look at (a hit mark, a stain, a shell on the floor) goes last: it is left out, not put off, when a
+   frame's events are taking the room, so that on a slow line it does not hold up what a player needs to know. */
+static bool cosmetic(int type)
+{
+    switch (type) {
+    case EV_FX_WALL_HIT:
+    case EV_FX_DEBRIS:
+    case EV_FX_CASING:
+    case EV_MARK_FLOOR:
+    case EV_MARK_BLAST:
+    case EV_MARK_BLOOD:
+    case EV_MARK_WALL:
+        return true;
+    default:
+        return false;
+    }
+}
+#define COSMETIC_SHARE 60 /* percent of a frame's room for events that the cosmetic ones may use */
 
 const char *net_ev_name(int type)
 {
@@ -88,6 +107,7 @@ void net_ev_add(int type, fixed_t x, fixed_t y, int only, int nargs, const int32
     r->type = (uint8_t)type;
     r->only = (uint8_t)only;
     r->nargs = (uint8_t)nargs;
+    net_ev_recorded[type]++;
     memcpy(r->a, args, (size_t)nargs * sizeof *args);
 }
 
@@ -126,6 +146,13 @@ int net_ev_write(netmsg_t *m, uint32_t *seq, fixed_t x, fixed_t y, fixed_t near,
                 msg_write_uvar(&em, (uint32_t)r->a[i]);
             else
                 msg_write_svar(&em, r->a[i]);
+        }
+        static int no_priority = -1;
+        if (no_priority < 0)
+            no_priority = getenv("FJ_NET_NOPRIO") != NULL; /* (tests: how a line does without it) */
+        if (!no_priority && cosmetic(r->type) && b.cursize + em.cursize > b.maxsize * COSMETIC_SHARE / 100) {
+            net_ev_skipped[r->type]++; /* (passed over, as the ones too far away are) */
+            continue;
         }
         if (b.cursize + em.cursize > b.maxsize) {
             last = s - 1; /* the rest is for the next time */

@@ -280,7 +280,7 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
     u->port = port;
     u->tr.name = "UDP";
     u->tr.mtu = 1200; /* below what any path carries unbroken */
-    u->tr.default_rate = 20000;
+    u->tr.default_rate = getenv("FJ_NET_RATE") ? atoi(getenv("FJ_NET_RATE")) : 20000; /* (FJ_NET_RATE: tests of a slow line) */
     u->tr.max_peers = 32;
     u->tr.send = udp_send;
     u->tr.recv = udp_recv;
