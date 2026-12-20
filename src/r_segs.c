@@ -361,8 +361,9 @@ void r_store_wall_range(int start, int stop)
             bottomtexture = sidedef->bottomtexture;
             rw_bottomtexturemid = (linedef->flags & ML_DONTPEGBOTTOM) ? worldtop : worldlow;
         }
-        rw_toptexturemid += sidedef->rowoffset + r_scroll_offset(sidedef->scrolly);
-        rw_bottomtexturemid += sidedef->rowoffset + r_scroll_offset(sidedef->scrolly);
+        /* (added as unsigned: a level a damaged packet has put absurd heights in must not overflow) */
+        rw_toptexturemid = (fixed_t)((uint32_t)rw_toptexturemid + (uint32_t)(sidedef->rowoffset + r_scroll_offset(sidedef->scrolly)));
+        rw_bottomtexturemid = (fixed_t)((uint32_t)rw_bottomtexturemid + (uint32_t)(sidedef->rowoffset + r_scroll_offset(sidedef->scrolly)));
     }
 
     /* A grate is drawn later, with the sprites: keep its columns, and the

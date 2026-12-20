@@ -236,7 +236,16 @@ net_transport_t *net_serial_open(int com, int baud)
     ser.base = base;
     ser.irq = irqs[com - 1];
     ser.vector = 8 + ser.irq;
-    _go32_dpmi_lock_code((void *)isr_code_start, (unsigned long)((char *)isr_code_end - (char *)isr_code_start) + 16);
+    { /* (the compiler may place the functions in any order: from the lowest of them to past the highest) */
+        unsigned long fn[4] = { (unsigned long)isr_code_start, (unsigned long)isr_code_end, (unsigned long)feed,
+                                (unsigned long)handler };
+        unsigned long lo = fn[0], hi = fn[0];
+        for (int i = 1; i < 4; i++) {
+            if (fn[i] < lo) lo = fn[i];
+            if (fn[i] > hi) hi = fn[i];
+        }
+        _go32_dpmi_lock_code((void *)lo, hi - lo + 1024);
+    }
     _go32_dpmi_lock_data(&ser, sizeof ser);
     int was = disable();
     ser.old_ier = inportb(base + 1);

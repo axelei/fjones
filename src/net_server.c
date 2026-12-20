@@ -7,11 +7,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define CMDQ 16               /* a guest's moves waiting to be played */
 #define CMDQ_COMFY 2          /* more than this waiting: play two a tic, to catch up (each one waiting is 28 ms between the guest pressing fire and the host playing it) */
 #define MAX_CHALLENGES 32
 #define TIMEOUT_MS 15000
+#define LOADING_TIMEOUT_MS 60000 /* (a guest loading a level sends nothing: a slow PC takes a while) */
 #define KEEPALIVE_MS 150
 #define INTEREST (2048 * FRACUNIT) /* how far from a guest's player the things it is told of may be */
 #define CHALLENGE_MS 10000
@@ -62,7 +64,7 @@ typedef struct {
     char password[NET_PASSWORD_LEN + 1];
     net_addr_t bans[MAX_BANS]; /* kicked for good (until the game ends) */
     int numbans;
-    uint32_t rng;
+    uint32_t rng, secret; /* (the secret is not told: it is made from the time, the clock and where the server is in memory) */
     sv_stats_t stats;
     /* every thing that is told of, by id */
     fent_t *world;
@@ -90,10 +92,17 @@ static int free_color(int slot, int want)
 
 static server_t *sv;
 
+/* A step of a generator whose output is mixed (the murmur3 finish), so that one number seen says nothing of the next. */
 static unsigned sv_rand(void)
 {
     sv->rng = sv->rng * 1664525u + 1013904223u;
-    return sv->rng >> 4;
+    uint32_t x = sv->rng ^ sv->secret;
+    x ^= x >> 16;
+    x *= 0x85EBCA6Bu;
+    x ^= x >> 13;
+    x *= 0xC2B2AE35u;
+    x ^= x >> 16;
+    return x;
 }
 
 bool sv_active(void)
@@ -108,9 +117,6 @@ bool sv_start(net_transport_t *tr, const sv_info_t *info)
     sv = calloc(1, sizeof *sv);
     if (!sv)
         return false;
-    p_rules.net = true;
-    p_rules.antilag = true;
-    p_rules.deathmatch = info->mode == GAME_DEATHMATCH;
     sv->clients = calloc(MAXPLAYERS, sizeof *sv->clients);
     sv->idused = calloc(65536 / 8, 1);
     if (!sv->clients || !sv->idused) {
@@ -120,6 +126,9 @@ bool sv_start(net_transport_t *tr, const sv_info_t *info)
         sv = NULL;
         return false;
     }
+    p_rules.net = true; /* (only now that it cannot fail) */
+    p_rules.antilag = true;
+    p_rules.deathmatch = info->mode == GAME_DEATHMATCH;
     sv->tr = tr;
     sv->info = *info;
     sv->info.protocol = NET_PROTOCOL;
@@ -128,6 +137,8 @@ bool sv_start(net_transport_t *tr, const sv_info_t *info)
     if (sv->info.max_players < 1 || sv->info.max_players > MAXPLAYERS)
         sv->info.max_players = MAXPLAYERS;
     sv->rng = net_now() * 2654435761u + 12345;
+    sv->secret = (uint32_t)time(NULL) * 2246822519u ^ (uint32_t)clock() * 3266489917u ^ (uint32_t)(uintptr_t)sv ^
+                 (uint32_t)(uintptr_t)&sv->rng * 668265263u;
     net_ev_start();
     sv->instance = 1;
     return true;
@@ -526,7 +537,7 @@ bool sv_kick(int slot, bool ban)
     if (!sv || slot < 0 || slot >= MAXPLAYERS || sv->clients[slot].state == CS_FREE)
         return false;
     client_t *c = &sv->clients[slot];
-    if (ban && !banned(&c->chan.addr) && sv->numbans < MAX_BANS)
+    if (ban && c->chan.addr.len >= 6 && !banned(&c->chan.addr) && sv->numbans < MAX_BANS) /* (a browser or a cable has no address to ban) */
         sv->bans[sv->numbans++] = c->chan.addr;
     for (int i = 0; i < 3; i++) { /* (three times: the first may be lost) */
         uint8_t b[32];
@@ -869,14 +880,17 @@ static void send_frame(client_t *c)
     sv->stats.bytes_player += (unsigned)(m.cursize - mark);
     mark = m.cursize;
     bool world_complete = true;
-    fresh.world_to = wt_write(&sv->wt, &m, c->world_base, 360, &world_complete);
+    int left = m.maxsize - m.cursize - 24; /* (what follows: the entities, at least the count) */
+    int world_budget = left / 2 < 360 ? left / 2 : 360;
+    fresh.world_to = wt_write(&sv->wt, &m, c->world_base, world_budget > 0 ? world_budget : 0, &world_complete);
     fresh.world_full = world_complete;
     sv->stats.bytes_world += (unsigned)(m.cursize - mark);
     mark = m.cursize;
     {
         const mobj_t *me = playeringame[c->slot] ? players[c->slot].mo : NULL;
         int start = m.cursize;
-        net_ev_write(&m, &c->ev_seq, me ? me->x : 0, me ? me->y : 0, me ? INTEREST : 0x7FFFFFFF, c->slot, 200);
+        net_ev_write(&m, &c->ev_seq, me ? me->x : 0, me ? me->y : 0, me ? INTEREST : 0x7FFFFFFF, c->slot,
+                    m.maxsize - m.cursize - 24 < 200 ? (m.maxsize - m.cursize - 24 > 0 ? m.maxsize - m.cursize - 24 : 0) : 200);
         netmsg_t back;
         msg_init_read(&back, m.data + start, m.cursize - start);
         net_ev_read(&back, ev_check, c);
@@ -932,7 +946,7 @@ void sv_idle(void)
         client_t *c = &sv->clients[i];
         if (c->state == CS_FREE)
             continue;
-        if ((int32_t)(now - c->chan.last_received) > TIMEOUT_MS) {
+        if ((int32_t)(now - c->chan.last_received) > (c->state == CS_LOADING ? LOADING_TIMEOUT_MS : TIMEOUT_MS)) {
             sv->stats.timeouts++;
             drop(c, "timed out");
             continue;
@@ -962,7 +976,7 @@ void sv_tick(const ticcmd_t *local)
         client_t *c = &sv->clients[i];
         if (c->state == CS_FREE)
             continue;
-        if ((int32_t)(now - c->chan.last_received) > TIMEOUT_MS) {
+        if ((int32_t)(now - c->chan.last_received) > (c->state == CS_LOADING ? LOADING_TIMEOUT_MS : TIMEOUT_MS)) {
             sv->stats.timeouts++;
             drop(c, "timed out");
             continue;

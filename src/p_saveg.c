@@ -298,8 +298,10 @@ static void read_stats(player_stats_t *s)
         if (owned[i])
             s->weaponowned[weapon_now(i)] = true;
     s->readyweapon = (weapontype_t)weapon_now(r32());
-    if (s->readyweapon < 0 || s->readyweapon >= NUMWEAPONS || !weaponinfo[s->readyweapon].name)
+    if (s->readyweapon < 0 || s->readyweapon >= NUMWEAPONS || !weaponinfo[s->readyweapon].name) {
         read_ok = false;
+        s->readyweapon = (weapontype_t)0; /* (the save is refused, but nothing may index with this) */
+    }
     s->score = r32();
     s->cheated = version >= 4 ? r32() != 0 : false;
 }

@@ -352,14 +352,15 @@ static int next_message(ws_client_t *c, void *buf, int size)
         int opcode = c->in[0] & 15, fin = c->in[0] & 0x80, masked = c->in[1] & 0x80;
         unsigned len = c->in[1] & 0x7F;
         int h = 2;
+        if (len == 127 || !masked || !fin) {
+            drop_client(c); /* (a frame of 64 KB, an unmasked one from a browser, or a split message: not for this) */
+            return -1;
+        }
         if (len == 126) {
             if (c->in_len < 4)
                 return -1;
             len = (unsigned)(c->in[2] << 8 | c->in[3]);
             h = 4;
-        } else if (len == 127 || !masked || !fin) {
-            drop_client(c); /* (a frame of 64 KB, an unmasked one from a browser, or a split message: not for this) */
-            return -1;
         }
         if (len > (unsigned)(IN_BYTES - 8)) {
             drop_client(c);

@@ -1522,9 +1522,14 @@ static int match_leader = -1;
 
 static void net_lost(const char *why)
 {
+    static char note[96]; /* (why may point into the client, which guest_stop frees) */
+    if (why) {
+        snprintf(note, sizeof note, "%s", why);
+        why = note;
+    }
     net_left = true;
     if (getenv("FJ_NET_QUIT"))
-        fprintf(stderr, "NETRESULT lost: %s\n", why);
+        fprintf(stderr, "NETRESULT lost: %s\n", why ? why : "-");
     guest_stop();
     sv_stop();
     net_link_close(net_tr);
