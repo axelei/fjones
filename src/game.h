@@ -41,6 +41,7 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
                    int time_limit_minutes, int frag_limit, bool friendly_fire, int dm_start_map);
 bool game_net_join(const char *host);
 bool game_networked(void); /* hosting or a guest */
+bool game_net_hosting(void);
 void game_net_leave(void); /* leaves the network game (a host ends it for the guests) for the title screen */
 #define NUM_DM_MAPS 8 /* maps/dm01.map ... */
 int game_test_host(int res, int detail, int skill, unsigned port, int guests, int tics, int level, const char *path);

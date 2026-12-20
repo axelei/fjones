@@ -3,6 +3,25 @@
 
 #include "net_udp.h"
 
+#ifdef FJ_TEST_DIR
+/* The console test build says how each step went (NETHH.TXT beside it): the emulators say nothing. */
+#include <stdarg.h>
+#include <stdio.h>
+static void hhlog(const char *fmt, ...)
+{
+    FILE *f = fopen(FJ_TEST_DIR "NETHH.TXT", "a");
+    if (!f)
+        return;
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(f, fmt, ap);
+    va_end(ap);
+    fclose(f);
+}
+#else
+#define hhlog(...) ((void)0)
+#endif
+
 #if defined(__3DS__)
 #include <3ds.h>
 #include <malloc.h>
@@ -13,7 +32,9 @@ bool net_hh_start(void)
     if (!done) {
         done = true;
         u32 *buf = memalign(0x1000, 0x40000);
-        ok = buf && R_SUCCEEDED(socInit(buf, 0x40000));
+        Result r = buf ? socInit(buf, 0x40000) : -1;
+        hhlog("3ds: buffer %p, socInit %08x\n", (void *)buf, (unsigned)r);
+        ok = buf && R_SUCCEEDED(r);
     }
     return ok;
 }
@@ -50,11 +71,16 @@ bool net_hh_start(void)
     static bool done, ok;
     if (!done) {
         done = true;
-        ok = sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON) >= 0 && sceUtilityLoadNetModule(PSP_NET_MODULE_INET) >= 0 &&
-             pspSdkInetInit() == 0 && sceNetApctlConnect(1) == 0; /* the first saved connection */
+        int a = sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON), b = sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
+        int c = (a >= 0 && b >= 0) ? pspSdkInetInit() : -1;
+        int d = c == 0 ? sceNetApctlConnect(1) : -1; /* the first saved connection */
+        hhlog("psp: common %08x, inet %08x, inetinit %08x, apctl connect %08x\n", (unsigned)a, (unsigned)b, (unsigned)c, (unsigned)d);
+        ok = a >= 0 && b >= 0 && c == 0 && d == 0;
         for (int i = 0; ok && i < 300; i++) { /* up to 15 s for an address */
             int state = 0;
             sceNetApctlGetState(&state);
+            if (i % 20 == 0)
+                hhlog("psp: apctl state %d\n", state);
             if (state == PSP_NET_APCTL_STATE_GOT_IP)
                 return true;
             sceKernelDelayThread(50 * 1000);

@@ -33,7 +33,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ["fjones.exe", "fjones", "DATA.PAK", "TIMGM6MB.SF2", "gamecontrollerdb.txt"]
 OOB = b"\xff\xff\xff\xff"
-PROTOCOL = 1
+PROTOCOL = 2
 (OOB_GETCHALLENGE, OOB_CHALLENGE, OOB_CONNECT, OOB_ACCEPT, OOB_REJECT, OOB_INFO, OOB_INFO_REPLY) = range(1, 8)
 (CLC_NOP, CLC_DISCONNECT, CLC_MOVE, CLC_READY, CLC_NAME, CLC_SAY) = range(6)
 
@@ -57,13 +57,16 @@ def svar(v):
 class Guest:
     """One end of a channel, as src/net_chan.c's client."""
 
-    def __init__(self, port, qport=None, name=b"Mallory"):
+    def __init__(self, port, qport=None, name=b"Mallory", password=b""):
         self.addr = ("127.0.0.1", port)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))
         self.sock.settimeout(0.05)
         self.qport = qport if qport is not None else random.randrange(65536)
         self.name = name
+        self.password = password
+        self.reason = b""  # why it was turned away or put out
+        self.kicked = False
         self.out_seq = 1
         self.in_seq = 0
         self.rel_parity = 0  # parity of our reliable lot on its way
@@ -91,7 +94,7 @@ class Guest:
                 self.oob(OOB_GETCHALLENGE, bytes([PROTOCOL]))
             else:
                 n = number if challenge_override is None else challenge_override
-                self.oob(OOB_CONNECT, bytes([PROTOCOL]) + struct.pack("<IH", n, self.qport) + self.name + b"\0" + bytes([3]))
+                self.oob(OOB_CONNECT, bytes([PROTOCOL]) + struct.pack("<IH", n, self.qport) + self.name + b"\0" + bytes([3]) + self.password + b"\0")
             for _ in range(4):
                 d = self.recv()
                 if d and d[:4] == OOB and len(d) > 4:
@@ -101,6 +104,7 @@ class Guest:
                         self.slot = d[5] if len(d) > 5 else 0
                         return True
                     elif d[4] == OOB_REJECT:
+                        self.reason = d[5:].split(b"\0")[0]
                         return False
         return False
 
@@ -145,6 +149,9 @@ class Guest:
                 if bool(w1 & 0x40000000) != bool(self.in_rel_parity):
                     self.in_rel_parity = 1 if w1 & 0x40000000 else 0
                     self.take(lot)
+            if body[:1] == b"\x01":  # SVC_DISCONNECT, outside the reliable lot (a kick)
+                self.reason = body[1:].split(b"\0")[0]
+                self.kicked = True
             if body[:1] == b"\x07" and len(body) >= 5:  # SVC_FRAME: u8, u32 number
                 self.frame_no = struct.unpack("<I", body[1:5])[0]
 
@@ -177,7 +184,8 @@ class Guest:
                 if c == 0:  # SVC_NOP
                     pass
                 elif c == 1:  # SVC_DISCONNECT: string
-                    string()
+                    self.reason = string()
+                    self.kicked = True
                 elif c == 2:  # SVC_SERVERINFO: 8 bytes, 2 u16
                     i += 12
                 elif c == 3:  # SVC_LEVEL: string map, uvar instance
@@ -287,7 +295,7 @@ def attack(port, rounds=1):
     for h in socks:
         d = h.recv()
         if d and d[:4] == OOB and len(d) >= 9 and d[4] == OOB_CHALLENGE:
-            h.oob(OOB_CONNECT, bytes([PROTOCOL]) + d[5:9] + struct.pack("<H", h.qport) + b"Flood\0" + bytes([200]))
+            h.oob(OOB_CONNECT, bytes([PROTOCOL]) + d[5:9] + struct.pack("<H", h.qport) + b"Flood\0" + bytes([200]) + b"\0")
     wrong = Guest(port)
     wrong.connect(challenge_override=0xDEADBEEF, tries=4)
     odd = Guest(port)

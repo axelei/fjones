@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""The game password and kicking, on the loopback with a test host (new run folder, nothing deleted).
+
+    python tools/test_kick.py [--level 5]
+
+The host (fjones -testhost) has the password SECRET (FJ_NET_PASSWORD) and, 150 tics after its guest
+is in, puts every guest out and bans it (FJ_NET_KICK_AT, the same call the menu makes). Checks:
+
+  * a guest with no password, and one with a wrong password, are turned away ("wrong password");
+  * one with the right password is let in, and plays;
+  * when the host kicks it, it is told ("kicked by the host");
+  * it cannot join again, with the right password or without ("kicked by the host"), and neither can
+    a new socket (the ban is by address, not port);
+  * the host is still up afterwards, answers a challenge, and exits without a crash log.
+
+Exit code 0 if it passed.
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import test_attack as ta  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--level", type=int, default=5)
+    ap.add_argument("--port", type=int, default=0)
+    ap.add_argument("--exe", default=os.path.join(ta.ROOT, "build", "windows", "Release"))
+    ap.add_argument("--out", default=tempfile.gettempdir())
+    args = ap.parse_args()
+
+    port = args.port or 20000 + os.getpid() % 20000
+    run = os.path.join(args.out, "fjkick-%d-%d" % (int(time.time()), os.getpid()))
+    d = os.path.join(run, "host")
+    os.makedirs(os.path.join(d, "save"))
+    exe = None
+    for f in ta.FILES:
+        src = os.path.join(args.exe, f)
+        if os.path.exists(src):
+            shutil.copy(src, d)
+            if f.startswith("fjones"):
+                exe = f
+    env = dict(os.environ, FJ_TEST="1", FJ_NET_LOCAL="1", SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy",
+               FJ_SAVE_DIR=os.path.join(d, "save"), FJ_NET_PASSWORD="SECRET", FJ_NET_KICK_AT="150")
+    tics = 450
+    host = subprocess.Popen([os.path.join(d, exe), "-testhost", str(port), "1", str(tics), str(args.level)],
+                            cwd=d, env=env, stdout=open(os.path.join(d, "out.txt"), "w"), stderr=subprocess.STDOUT)
+    print("run folder:", run)
+    up = ta.Guest(port)  # (the host takes a while to start)
+    for _ in range(300):
+        up.oob(ta.OOB_GETCHALLENGE, bytes([ta.PROTOCOL]))
+        dd = up.recv()
+        if dd and dd[:4] == ta.OOB:
+            break
+    problems = []
+
+    def check(what, ok):
+        print(("ok    " if ok else "FAIL  ") + what)
+        if not ok:
+            problems.append(what)
+
+    try:
+        none = ta.Guest(port, name=b"NoPass")
+        r = none.connect(tries=60); check("no password is turned away", not r and none.reason == b"wrong password")
+        wrong = ta.Guest(port, name=b"Wrong", password=b"SECRE")
+        check("a wrong password is turned away", not wrong.connect(tries=60) and wrong.reason == b"wrong password")
+        good = ta.Guest(port, name=b"Friend", password=b"secret")
+        check("the right password gets in (capitals or not)", good.connect(tries=20))
+        # plays until the host kicks it (150 tics after it was ready: about 4.3 s)
+        end = time.time() + 20
+        while time.time() < end and not good.kicked:
+            good.send()
+            good.pump()
+            time.sleep(0.03)
+        check("the kicked guest is told why", good.kicked and good.reason == b"kicked by the host")
+        again = ta.Guest(port, name=b"Friend", password=b"SECRET")
+        check("it cannot join again with the password", not again.connect(tries=8) and again.reason == b"kicked by the host")
+        fresh = ta.Guest(port, name=b"Other", password=b"SECRET")
+        check("nor from a new port", not fresh.connect(tries=8) and fresh.reason == b"kicked by the host")
+    except Exception as e:
+        problems.append("the test failed: %r" % (e,))
+        print("FAIL ", problems[-1])
+    probe = ta.Guest(port)
+    probe.oob(ta.OOB_GETCHALLENGE, bytes([ta.PROTOCOL]))
+    answered = False
+    for _ in range(20):
+        dd = probe.recv()
+        if dd and dd[:4] == ta.OOB and dd[4] == ta.OOB_CHALLENGE:
+            answered = True
+            break
+        probe.oob(ta.OOB_GETCHALLENGE, bytes([ta.PROTOCOL]))
+    check("the host still answers", answered)
+    try:
+        code = host.wait(120)
+    except subprocess.TimeoutExpired:
+        host.kill()  # (our own)
+        code = "timeout"
+    crash = os.path.exists(os.path.join(d, "save", "fjones-crash.log"))
+    check("the host ended on its own (code %s), no crash log" % (code,), code in (0, 1) and not crash)
+    print("test_kick: PASS" if not problems else "test_kick: FAIL")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

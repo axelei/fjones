@@ -311,19 +311,24 @@ cp "$b"/EBOOT.PBP "$b"/fjones.vpk "$b"/fjones.3dsx "%(run)s/program/" 2>/dev/nul
 def set_aside(folder, run):
     """A test folder left in an emulator is renamed, never deleted."""
     if os.path.exists(folder):
-        os.rename(folder, "%s-%s-%d" % (folder, os.path.basename(run), os.getpid()))
+        name, n = "%s-%s-%d" % (folder, os.path.basename(run), os.getpid()), 1
+        while os.path.exists(name):  # (one left from before the run, and the run's own)
+            n += 1
+            name = "%s-%s-%d-%d" % (folder, os.path.basename(run), os.getpid(), n)
+        os.rename(folder, name)
 
 
-def play(args, label, run, command, work):
+def play(args, label, run, command, work, logname="FJTEST.TXT", done=None):
     """Runs an emulator until the test in `work` has finished, then copies the
     log and the pictures into the run's folder."""
-    log = os.path.join(work, "FJTEST.TXT")
+    log = os.path.join(work, logname)
     # (the emulator's own messages go to emulator.txt in the run's folder: why it ended, if it did)
     said = open(os.path.join(run, "emulator.txt"), "w")
-    proc = subprocess.Popen(command, cwd=os.path.dirname(command[0]), stdout=said, stderr=subprocess.STDOUT)
+    proc = subprocess.Popen(command, cwd=os.path.dirname(command[0]), stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT)
     print("  %s started (process %d)" % (os.path.basename(command[0]), proc.pid), flush=True)
     try:
-        tg.wait_for_log(log, args.timeout * 60, alive=lambda: proc.poll() is None)
+        tg.wait_for_log(log, args.timeout * 60, alive=lambda: proc.poll() is None,
+                        **({"done": done} if done else {}))
     finally:
         proc.terminate()  # only the one started here
         proc.wait()
@@ -333,10 +338,15 @@ def play(args, label, run, command, work):
         shutil.move(name, os.path.join(run, "shots"))  # not kept twice
     if os.path.exists(log):
         shutil.copy(log, os.path.join(run, "save"))
+    if os.path.exists(os.path.join(work, "NETHH.TXT")):  # (how the console's network came up: net_hh.c)
+        shutil.copy(os.path.join(work, "NETHH.TXT"), os.path.join(run, "save"))
+    if logname != "FJTEST.TXT":
+        return []  # (tools/test_net_hh.py reads the log itself)
     return check_log(os.path.join(run, "save", "FJTEST.TXT"), label)
 
 
-def console(target, args, mode, run, stereo=None):
+def console(target, args, mode, run, stereo=None, extra=None, logname="FJTEST.TXT", done=None, before=None):
+    """extra: {file name: text} put beside the program (tools/test_net_hh.py)."""
     program = build_console(target, run, stereo)
     if not program:
         return ["%s %s: the build failed (%s)" % (target, mode, os.path.join(run, "build.log"))]
@@ -373,8 +383,13 @@ def console(target, args, mode, run, stereo=None):
     os.makedirs(os.path.join(work, "shots-right"))
     os.makedirs(os.path.join(run, "shots-right"), exist_ok=True)
     shutil.copy(os.path.join(run, "save", "FJONES.CFG"), work)
+    for name, text in (extra or {}).items():
+        with open(os.path.join(work, name), "w") as f:
+            f.write(text)
+    if before:
+        before()  # (tools/test_net_hh.py starts its host just before the emulator)
     try:
-        return play(args, "%s %s" % (target, mode), run, command, work)
+        return play(args, "%s %s" % (target, mode), run, command, work, logname, done)
     finally:
         if target != "psp":
             set_aside(work, run)

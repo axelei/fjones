@@ -282,6 +282,24 @@ int main(int argc, char *argv[])
     positions = 8;
     tics = 1;
     detail = 0;
+    /* tools/test_net_hh.py: with NETTEST.TXT ("HOST[:PORT] TICS") beside it the
+       console joins that test host (as -testguest) instead of playing the levels,
+       and stays until the host ends the game. */
+    {
+        FILE *nf = fopen(FJ_TEST_DIR "NETTEST.TXT", "r");
+        static char nethost[64];
+        int nettics = 0;
+        if (nf) {
+            if (fscanf(nf, "%63s %d", nethost, &nettics) == 2 && nettics > 0) {
+                testguest = nethost;
+                host_tics = nettics;
+                testlevels = 0;
+                setenv("FJ_GUEST_UNTIL_END", "1", 1);
+                setenv("FJ_NET_ANY", "1", 1); /* (a console has no loopback of its own to bind to) */
+            }
+            fclose(nf);
+        }
+    }
 #endif
 
     /* The data file is opened before the screen, so a missing one is

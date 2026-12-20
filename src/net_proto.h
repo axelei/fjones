@@ -12,7 +12,8 @@
 #include "net_chan.h"
 #include "play.h"
 
-#define NET_PROTOCOL 1
+#define NET_PROTOCOL 2
+#define NET_PASSWORD_LEN 12 /* the longest game password */
 /* The most a move can ask: what the controls give at a run (game.c: forwardmove[1], sidemove[1]). The host
    takes no more from a guest. */
 #define NET_MOVE_FORWARD 50
@@ -25,7 +26,7 @@
 enum {
     OOB_GETCHALLENGE = 1, /* guest: u8 protocol */
     OOB_CHALLENGE,        /* host: u32 number to send back */
-    OOB_CONNECT,          /* guest: u8 protocol, u32 challenge, u16 qport, string name, u8 colour */
+    OOB_CONNECT,          /* guest: u8 protocol, u32 challenge, u16 qport, string name, u8 colour, string password */
     OOB_ACCEPT,           /* host: (then the channel starts) */
     OOB_REJECT,           /* host: string why */
     OOB_INFO,             /* guest: asks about the game (finding games) */

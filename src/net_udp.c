@@ -36,6 +36,28 @@ typedef int sock_t;
 
 #ifdef FJ_HAVE_UDP
 
+#if defined(FJ_HANDHELD) && defined(FJ_TEST_DIR)
+/* The console test build says why a socket did not open (NETHH.TXT beside it; tools/test_net_hh.py). */
+#include <stdarg.h>
+#ifdef __PSP__
+#include <pspnet_inet.h>
+#endif
+static void hh_note(const char *fmt, ...)
+{
+    FILE *f = fopen(FJ_TEST_DIR "NETHH.TXT", "a");
+    if (!f)
+        return;
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(f, fmt, ap);
+    fputc('\n', f);
+    va_end(ap);
+    fclose(f);
+}
+#else
+#define hh_note(...) ((void)0)
+#endif
+
 typedef struct {
     net_transport_t tr;
     sock_t s;
@@ -66,7 +88,21 @@ static bool udp_send(net_transport_t *t, const net_addr_t *to, const void *data,
     sa.sin_family = AF_INET;
     memcpy(&sa.sin_addr, to->b, 4);
     memcpy(&sa.sin_port, to->b + 4, 2);
-    return sendto(u->s, (const char *)data, len, 0, (struct sockaddr *)&sa, sizeof sa) == len;
+    int sent = (int)sendto(u->s, (const char *)data, len, 0, (struct sockaddr *)&sa, sizeof sa);
+#ifdef FJ_HANDHELD
+    static int notes;
+    if (notes < 4) { /* the first few, for tools/test_net_hh.py */
+        notes++;
+#ifdef __PSP__
+        hh_note("sendto %d.%d.%d.%d:%u, %d bytes: %d, errno %d, inet errno 0x%x", to->b[0], to->b[1], to->b[2], to->b[3],
+                to->b[4] << 8 | to->b[5], len, sent, errno, (unsigned)sceNetInetGetErrno());
+#else
+        hh_note("sendto %d.%d.%d.%d:%u, %d bytes: %d, errno %d", to->b[0], to->b[1], to->b[2], to->b[3],
+                to->b[4] << 8 | to->b[5], len, sent, errno);
+#endif
+    }
+#endif
+    return sent == len;
 }
 
 /* For tests on real sockets: FJ_NET_LOSS=percent drops that share of what arrives, FJ_NET_DELAY=ms (plus up to a
@@ -154,7 +190,12 @@ static int udp_recv_raw(net_transport_t *t, net_addr_t *from, void *buf, int siz
 #else
     socklen_t sl = sizeof sa;
 #endif
-    int n = (int)recvfrom(u->s, (char *)buf, size, 0, (struct sockaddr *)&sa, &sl);
+#ifdef __PSP__
+    const int flags = MSG_DONTWAIT; /* (on top of the socket's own non-blocking mode: an emulator may not honour that) */
+#else
+    const int flags = 0;
+#endif
+    int n = (int)recvfrom(u->s, (char *)buf, size, flags, (struct sockaddr *)&sa, &sl);
     if (n <= 0)
         return 0; /* nothing waiting (or an ICMP "port unreachable" on Windows: ignored) */
     from->len = 6;
@@ -175,12 +216,20 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
     }
 #endif
 #ifdef FJ_HANDHELD
-    if (!net_hh_start())
+    if (!net_hh_start()) {
+        hh_note("net_hh_start failed");
         return NULL;
+    }
 #endif
     sock_t s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-    if (s == SOCK_BAD)
+    if (s == SOCK_BAD) {
+#ifdef __PSP__
+        hh_note("socket failed, errno %d, inet errno 0x%x", errno, (unsigned)sceNetInetGetErrno());
+#else
+        hh_note("socket failed, errno %d", errno);
+#endif
         return NULL;
+    }
 #ifdef _WIN32
     u_long nb = 1;
     ioctlsocket(s, FIONBIO, &nb);
@@ -190,7 +239,8 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
     WSAIoctl(s, _WSAIOW(IOC_VENDOR, 12), &off, sizeof off, NULL, 0, &bytes, NULL, NULL);
 #elif defined(__vita__) || defined(__PSP__)
     int nb = 1; /* (their libraries have no fcntl) */
-    setsockopt(s, SOL_SOCKET, SO_NONBLOCK, &nb, sizeof nb);
+    int sr = setsockopt(s, SOL_SOCKET, SO_NONBLOCK, &nb, sizeof nb);
+    hh_note("setsockopt SO_NONBLOCK: %d", sr);
 #else
     fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
 #endif
@@ -200,9 +250,11 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
     sa.sin_addr.s_addr = htonl(local_only ? INADDR_LOOPBACK : INADDR_ANY);
     sa.sin_port = htons((unsigned short)port);
     if (bind(s, (struct sockaddr *)&sa, sizeof sa) != 0) {
+        hh_note("bind to %s port %u failed, errno %d", local_only ? "loopback" : "any", port, errno);
         sock_close(s);
         return NULL;
     }
+    hh_note("socket and bind ok, port %u, %s", port, local_only ? "loopback" : "any address");
     udp_t *u = calloc(1, sizeof *u);
     if (!u) {
         sock_close(s);

@@ -36,6 +36,8 @@
     X(TXT_PICKUP_SHELLS,      "pickup.shells",            "")    \
     X(TXT_PICKUP_BACKPACK,    "pickup.backpack",          "")    \
     X(TXT_MENU_MULTI, "menu.multi", "") \
+    X(TXT_MENU_KICK, "menu.kick", "") \
+    X(TXT_OPT_NET_PASSWORD, "options.net_password", "") \
     X(TXT_OPT_NET_NAME, "options.net_name", "") \
     X(TXT_OPT_NET_ADDRESS, "options.net_address", "") \
     X(TXT_OPT_NET_JOIN, "options.net_join", "") \

@@ -533,6 +533,13 @@ static void load_level(void)
     g.loaded = true;
 }
 
+static char guest_password[NET_PASSWORD_LEN + 1];
+
+void guest_set_password(const char *password)
+{
+    snprintf(guest_password, sizeof guest_password, "%s", password ? password : "");
+}
+
 bool guest_start(net_transport_t *tr, const net_addr_t *host, const char *name, int color,
                  guest_loader_t loader)
 {
@@ -542,6 +549,8 @@ bool guest_start(net_transport_t *tr, const net_addr_t *host, const char *name, 
     p_predicted_sound_hook = predicted_sound;
     g.cl = cl_create(tr, host, name, color, 1 + (net_now() & 0x7FFF));
     g.loader = loader;
+    if (g.cl)
+        snprintf(g.cl->password, sizeof g.cl->password, "%s", guest_password);
     return g.cl != NULL;
 }
 

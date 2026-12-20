@@ -21,6 +21,14 @@ typedef struct {
 bool sv_start(net_transport_t *tr, const sv_info_t *info);
 void sv_stop(void);
 bool sv_active(void);
+/* The game's password: a guest that does not send it is turned away (empty or NULL: none). */
+void sv_set_password(const char *password);
+/* Puts a guest out ("kicked by the host"). `ban`: it cannot join again until the game ends
+   (by its address, so another guest on the same machine is turned away too; only UDP
+   and IPX are told apart, a browser guest can come back). false: no such guest. */
+bool sv_kick(int slot, bool ban);
+/* The guest in this slot: its name, or NULL if there is none (for a list to pick from). */
+const char *sv_guest_name(int slot);
 /* The level has just been set up (or changed): guests are told to load it. */
 void sv_level_changed(const char *map); /* NULL: there is no level for now */
 /* Between levels (no game running): keeps the guests, lets new ones in. */

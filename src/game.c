@@ -704,6 +704,8 @@ static void load_settings(void)
                 settings.net_color = v;
             else if (strncmp(line, "net_name = ", 11) == 0 && line[11] > ' ' && (name_in_file = true))
                 snprintf(settings.net_name, sizeof settings.net_name, "%.*s", (int)strcspn(line + 11, "\r\n"), line + 11);
+            else if (strncmp(line, "net_password = ", 15) == 0)
+                snprintf(settings.net_password, sizeof settings.net_password, "%.*s", (int)strcspn(line + 15, "\r\n"), line + 15);
             else if (strncmp(line, "net_host = ", 11) == 0)
                 snprintf(settings.net_host, sizeof settings.net_host, "%.*s", (int)strcspn(line + 11, "\r\n"), line + 11);
             else if (sscanf(line, "marks = %d", &v) == 1 && v >= 0 && v < MARKS_COUNT)
@@ -892,7 +894,7 @@ void game_apply_settings(void)
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);
         fprintf(f, "rumble = %d\n", settings.rumble);
-        fprintf(f, "net_com = %d\nnet_color = %d\nnet_name = %s\nnet_host = %s\n", settings.net_com, settings.net_color, settings.net_name, settings.net_host);
+        fprintf(f, "net_com = %d\nnet_color = %d\nnet_name = %s\nnet_host = %s\nnet_password = %s\n", settings.net_com, settings.net_color, settings.net_name, settings.net_host, settings.net_password);
         fprintf(f, "pad_look = %d\npad_invert = %d\npad_swap = %d\npad_deadzone = %d\n",
                 settings.pad_look, settings.pad_invert, settings.pad_swap, settings.pad_deadzone);
         input_save(f);
@@ -992,6 +994,7 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     info.update_tics = NET_UPDATE_TICS;
     info.skill = skill;
     sv_start(net_tr, &info);
+    sv_set_password(settings.net_password);
     sv_say_hook = chat_add;
     chat_typing = false;
     p_rules.friendly_fire = info.friendly_fire != 0;
@@ -1004,6 +1007,11 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     players[consoleplayer].color = settings.net_color;
     game_new_game(skill);
     return true;
+}
+
+bool game_net_hosting(void)
+{
+    return net_role == NET_HOST;
 }
 
 bool game_networked(void)
@@ -1025,6 +1033,7 @@ bool game_net_join(const char *host)
         net_tr = NULL;
         return false;
     }
+    guest_set_password(settings.net_password);
     if (!guest_start(net_tr, &addr, settings.net_name, settings.net_color, test_guest_load)) {
         net_link_close(net_tr);
         net_tr = NULL;
@@ -2765,6 +2774,7 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
     info.update_tics = NET_UPDATE_TICS;
     info.skill = p_skill;
     sv_start(tr, &info);
+    sv_set_password(getenv("FJ_NET_PASSWORD")); /* (tests) */
     char map[32];
     if (arena)
         snprintf(map, sizeof map, "maps/dm%02d.map", dm_map);
@@ -2777,6 +2787,7 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
         test_log(path, "host: level %d on port %u, waiting for %d guests\n", level, port, guests);
     uint32_t seen[MAXPLAYERS] = { 0 };
     int played = -1;
+    int kick_at = getenv("FJ_NET_KICK_AT") ? atoi(getenv("FJ_NET_KICK_AT")) : 0; /* the tic to put the guests out and ban them */
     uint32_t began = plat_ticks_ms(); /* (the guests may take a while to start: waiting is by the clock) */
     for (int t = 0; played < tics && (played >= 0 || plat_ticks_ms() - began < 120000u); t++) {
         uint32_t start = plat_ticks_ms();
@@ -2788,6 +2799,33 @@ int game_test_host(int res, int detail, int skill, unsigned port, int guests, in
             ready += sv_guest_active(i);
         if (played >= 0 || ready >= guests)
             played++;
+        if (getenv("FJ_SHOTS") && getenv("FJ_SHOT_MENU") && played == 60) { /* the password and kick pages, drawn on their own */
+            char saved[sizeof settings.net_password];
+            snprintf(saved, sizeof saved, "%s", settings.net_password);
+            snprintf(settings.net_password, sizeof settings.net_password, "%s", "OPEN");
+            for (int pg = 0; pg < 3; pg++) {
+                menu_test_page(pg);
+                game_draw();
+                menu_draw(game_palette);
+                char shot[320];
+                snprintf(shot, sizeof shot, "%s/menu%d.ppm", getenv("FJ_SHOTS"), pg);
+                FILE *fp = fopen(shot, "wb");
+                if (fp) {
+                    fprintf(fp, "P6 %d %d 255\n", gfx_width, gfx_height);
+                    for (int k = 0; k < gfx_width * gfx_height; k++)
+                        fwrite(&game_palette[gfx_framebuffer[k]], 1, 3, fp);
+                    fclose(fp);
+                }
+                menu_close();
+            }
+            snprintf(settings.net_password, sizeof settings.net_password, "%s", saved);
+        }
+        if (kick_at && played == kick_at) /* (tools/test_kick.py) */
+            for (int i = 1; i < MAXPLAYERS; i++)
+                if (sv_guest_name(i)) {
+                    test_log(path, "host: kicks %d (%s)\n", i, sv_guest_name(i));
+                    sv_kick(i, true);
+                }
         for (int i = 0; i < MAXPLAYERS; i++)
             if (playeringame[i] && players[i].mo)
                 test_log(path, "H %u %d %d %d %d\n", leveltime, i, players[i].mo->x, players[i].mo->y, players[i].mo->z);
@@ -2845,6 +2883,7 @@ static const char *test_guest_load(const char *map)
 int game_test_guest(int res, int detail, int skill, const char *host, int tics, const char *path)
 {
     net_test_settings(res, detail, skill);
+    test_log(path, "guest: joining %s\n", host);
     char found[48];
     if (strcmp(host, "AUTO") == 0) { /* the first game that answers a broadcast (IPX has no address to type in a script) */
         found[0] = '\0';
@@ -2869,7 +2908,10 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
     }
     char name[16];
     snprintf(name, sizeof name, "Tester %d", (int)(plat_ticks_ms() & 255));
+    test_log(path, "guest: socket open, joining\n");
+    guest_set_password(getenv("FJ_NET_PASSWORD")); /* (tests) */
     guest_start(tr, &addr, name, 2, test_guest_load);
+    test_log(path, "guest: asked to join\n");
     uint32_t seen = 0;
     int played = 0, waited = 0, bad = 0;
     uint32_t began = plat_ticks_ms();

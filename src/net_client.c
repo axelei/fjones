@@ -57,6 +57,7 @@ static void connect_tick(net_client_t *c)
         msg_write_u16(&m, c->qport);
         msg_write_string(&m, c->name);
         msg_write_u8(&m, (unsigned)c->color);
+        msg_write_string(&m, c->password);
     } else {
         return;
     }

@@ -213,8 +213,8 @@ def dos_files(run):
     return None
 
 
-def wait_for_log(path, timeout, alive=None):
-    """Waits until the log says PASS or FAIL; returns its text."""
+def wait_for_log(path, timeout, alive=None, done=r"^testlevels: (PASS|FAIL)"):
+    """Waits until the log says PASS or FAIL (or whatever `done` matches); returns its text."""
     end = time.time() + timeout
     text = ""
     while time.time() < end:
@@ -224,7 +224,7 @@ def wait_for_log(path, timeout, alive=None):
                 text = open(path, errors="replace").read()
             except OSError:
                 continue
-            if re.search(r"^testlevels: (PASS|FAIL)", text, re.M):
+            if re.search(done, text, re.M):
                 return text
         if alive and not alive():
             break

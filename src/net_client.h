@@ -35,6 +35,7 @@ typedef struct net_client_s {
     unsigned qport;
     char name[PLAYER_NAME_LEN];
     int color;
+    char password[NET_PASSWORD_LEN + 1]; /* sent with the connect (empty: none) */
     uint32_t challenge;
     uint32_t last_try;        /* when the connecting packet last went */
     char reject[48];

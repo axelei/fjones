@@ -3,6 +3,7 @@
 #include "net_events.h"
 #include "net_world.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +15,7 @@
 #define KEEPALIVE_MS 150
 #define INTEREST (2048 * FRACUNIT) /* how far from a guest's player the things it is told of may be */
 #define CHALLENGE_MS 10000
+#define MAX_BANS 16
 
 enum { CS_FREE, CS_LOADING, CS_ACTIVE };
 
@@ -57,6 +59,9 @@ typedef struct {
     uint32_t instance;
     client_t *clients;        /* MAXPLAYERS of them */
     challenge_t challenges[MAX_CHALLENGES];
+    char password[NET_PASSWORD_LEN + 1];
+    net_addr_t bans[MAX_BANS]; /* kicked for good (until the game ends) */
+    int numbans;
     uint32_t rng;
     sv_stats_t stats;
     /* every thing that is told of, by id */
@@ -338,6 +343,33 @@ static void oob_reply(const net_addr_t *to, const void *data, int len)
     net_send_oob(sv->tr, to, data, len);
 }
 
+/* The same machine: the address without the port (UDP), or the whole of it (IPX); others cannot be told apart. */
+static bool same_machine(const net_addr_t *a, const net_addr_t *b)
+{
+    if (a->len != b->len)
+        return false;
+    if (a->len == 6)
+        return memcmp(a->b, b->b, 4) == 0;
+    return a->len > 6 && net_addr_equal(a, b);
+}
+
+static bool banned(const net_addr_t *a)
+{
+    for (int i = 0; i < sv->numbans; i++)
+        if (same_machine(&sv->bans[i], a))
+            return true;
+    return false;
+}
+
+/* (capitals or not: the menu font has no small letters, and a console types both) */
+static bool same_password(const char *a, const char *b)
+{
+    for (; *a && *b; a++, b++)
+        if (toupper((unsigned char)*a) != toupper((unsigned char)*b))
+            return false;
+    return *a == *b;
+}
+
 static void reject(const net_addr_t *to, const char *why)
 {
     uint8_t b[64];
@@ -391,6 +423,8 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         char name[PLAYER_NAME_LEN];
         msg_read_string(&r, name, sizeof name);
         unsigned color = msg_read_u8(&r);
+        char password[NET_PASSWORD_LEN + 1];
+        msg_read_string(&r, password, sizeof password);
         if (r.badread)
             return;
         if (proto != NET_PROTOCOL) {
@@ -407,6 +441,10 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
                 return;
             }
         }
+        if (banned(from)) {
+            reject(from, "kicked by the host");
+            return;
+        }
         challenge_t *ch = NULL;
         for (int i = 0; i < MAX_CHALLENGES; i++)
             if (sv->challenges[i].used && net_addr_equal(&sv->challenges[i].addr, from) &&
@@ -417,6 +455,10 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
             return;
         }
         ch->used = false;
+        if (sv->password[0] && !same_password(password, sv->password)) {
+            reject(from, "wrong password");
+            return;
+        }
         int slot = -1;
         for (int i = 0; i < sv->info.max_players && slot < 0; i++)
             if (sv->clients[i].state == CS_FREE && !playeringame[i])
@@ -464,6 +506,38 @@ static void drop(client_t *c, const char *why)
     free_client(c);
     sv->stats.left++;
     roster_changed(slot);
+}
+
+void sv_set_password(const char *password)
+{
+    if (sv)
+        snprintf(sv->password, sizeof sv->password, "%s", password ? password : "");
+}
+
+const char *sv_guest_name(int slot)
+{
+    if (!sv || slot < 0 || slot >= MAXPLAYERS || sv->clients[slot].state == CS_FREE)
+        return NULL;
+    return players[slot].name;
+}
+
+bool sv_kick(int slot, bool ban)
+{
+    if (!sv || slot < 0 || slot >= MAXPLAYERS || sv->clients[slot].state == CS_FREE)
+        return false;
+    client_t *c = &sv->clients[slot];
+    if (ban && !banned(&c->chan.addr) && sv->numbans < MAX_BANS)
+        sv->bans[sv->numbans++] = c->chan.addr;
+    for (int i = 0; i < 3; i++) { /* (three times: the first may be lost) */
+        uint8_t b[32];
+        netmsg_t m;
+        msg_init(&m, b, sizeof b);
+        msg_write_u8(&m, SVC_DISCONNECT);
+        msg_write_string(&m, "kicked by the host");
+        netchan_transmit(&c->chan, b, m.cursize);
+    }
+    drop(c, "kicked");
+    return true;
 }
 
 /* --- what the guests do --------------------------------------------------------------------------- */
