@@ -34,6 +34,48 @@
     X(TXT_PICKUP_MEGAARMOR,   "pickup.megaarmor",         "")    \
     X(TXT_PICKUP_CLIP,        "pickup.clip",              "")    \
     X(TXT_PICKUP_SHELLS,      "pickup.shells",            "")    \
+    X(TXT_PICKUP_BACKPACK,    "pickup.backpack",          "")    \
+    X(TXT_MENU_MULTI, "menu.multi", "") \
+    X(TXT_MENU_KICK, "menu.kick", "") \
+    X(TXT_OPT_NET_PASSWORD, "options.net_password", "") \
+    X(TXT_OPT_NET_NAME, "options.net_name", "") \
+    X(TXT_OPT_NET_ADDRESS, "options.net_address", "") \
+    X(TXT_OPT_NET_JOIN, "options.net_join", "") \
+    X(TXT_OPT_NET_HOST, "options.net_host", "") \
+    X(TXT_OPT_NET_MODE, "options.net_mode", "") \
+    X(TXT_OPT_NET_COOP, "options.net_coop", "") \
+    X(TXT_OPT_NET_DEATHMATCH, "options.net_deathmatch", "") \
+    X(TXT_OPT_NET_PLAYERS, "options.net_players", "") \
+    X(TXT_OPT_NET_RESPAWN, "options.net_respawn", "") \
+    X(TXT_OPT_NET_RESPAWN_KEY, "options.net_respawn_key", "") \
+    X(TXT_OPT_NET_RESPAWN_DELAY, "options.net_respawn_delay", "") \
+    X(TXT_OPT_NET_RESPAWN_LEVEL, "options.net_respawn_level", "") \
+    X(TXT_OPT_NET_DELAY, "options.net_delay", "") \
+    X(TXT_OPT_NET_TIME, "options.net_time", "") \
+    X(TXT_OPT_NET_FRAGS, "options.net_frags", "") \
+    X(TXT_OPT_NET_MAP, "options.net_map", "") \
+    X(TXT_OPT_NET_FF, "options.net_ff", "") \
+    X(TXT_OPT_NET_START, "options.net_start", "") \
+    X(TXT_ACT_SCORES, "action.scores", "") \
+    X(TXT_SCORE_FRAGS, "score.frags", "") \
+    X(TXT_SCORE_DEATHS, "score.deaths", "") \
+    X(TXT_SCORE_KILLS, "score.kills", "") \
+    X(TXT_SCORE_SCORE, "score.score", "") \
+    X(TXT_OPT_NET_COLOR, "options.net_color", "") \
+    X(TXT_NET_FAILED, "menu.net_failed", "") \
+    X(TXT_OPT_NET_FIND, "options.net_find", "") \
+    X(TXT_NET_SEARCHING, "menu.net_searching", "") \
+    X(TXT_OPT_NET_LINK, "options.net_link", "") \
+    X(TXT_KILL_MELEE, "kill.melee", "ss")    \
+    X(TXT_KILL_PISTOL, "kill.pistol", "ss")    \
+    X(TXT_KILL_SHOTGUN, "kill.shotgun", "ss")    \
+    X(TXT_KILL_SMG, "kill.smg", "ss")    \
+    X(TXT_KILL_LAUNCHER, "kill.launcher", "ss")    \
+    X(TXT_KILL_PLASMA, "kill.plasma", "ss")    \
+    X(TXT_KILL_TELEFRAG, "kill.telefrag", "ss")    \
+    X(TXT_KILL_SELF, "kill.self", "s")    \
+    X(TXT_KILL_WORLD, "kill.world", "s")    \
+    X(TXT_MATCH_WINNER,       "match.winner",             "s")    \
     X(TXT_PICKUP_SHOTGUN,     "pickup.shotgun",           "")    \
     X(TXT_PICKUP_REDCARD,     "pickup.redcard",           "")    \
     X(TXT_PICKUP_YELLOWCARD,  "pickup.yellowcard",        "")    \
@@ -55,6 +97,8 @@
     X(TXT_DEATH,              "death.restart",            "")  \
     X(TXT_MENU_RESUME,        "menu.resume",              "")  \
     X(TXT_MENU_NEW,           "menu.new_game",            "")  \
+    X(TXT_MENU_EXIT,          "menu.exit_game",           "")  \
+    X(TXT_MENU_CONFIRM_EXIT,  "menu.confirm_exit",        "")  \
     X(TXT_MENU_SKILL,         "menu.skill",               "")  \
     X(TXT_SKILL_EASY,         "skill.easy",               "")  \
     X(TXT_SKILL_NORMAL,       "skill.normal",             "")  \
@@ -226,6 +270,9 @@
     X(TXT_BOOT_3D, "boot.3d", "") \
     X(TXT_BOOT_SOUND, "boot.sound", "") \
     X(TXT_BOOT_MUSIC, "boot.music", "") \
+    X(TXT_BOOT_NETWORK, "boot.network", "") \
+    X(TXT_BOOT_SERIAL, "boot.serial", "") \
+    X(TXT_BOOT_NET_MEMORY, "boot.net_memory", "") \
     X(TXT_BOOT_SKIPPED, "boot.skipped", "") \
     X(TXT_BOOT_SAFE, "boot.safe", "") \
     X(TXT_BOOT_NO_IRQ, "boot.no_irq", "") \
@@ -268,6 +315,9 @@ const char *lang_init(const char *requested);
 int lang_count(void);
 const char *lang_code_at(int index);
 void lang_shutdown(void);
+
+/* Which text a pointer given by T() is (TXT_NONE: it is not one). */
+text_id lang_find_text(const char *s);
 
 /* The active language's code, e.g. "en". */
 const char *lang_code(void);

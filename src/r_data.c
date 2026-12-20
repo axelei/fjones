@@ -306,6 +306,8 @@ void r_reload_localized(void)
 
 const sprite_t *r_sprite(int num)
 {
+    if (num < 0 || num >= numsprites)
+        return &missing_sprite; /* (a thing with none, or a damaged packet's) */
     sprite_entry_t *e = &sprites[num];
     if (!e->loaded) { /* freed at the start of the level: read it again */
         sprite_entry_t fresh;

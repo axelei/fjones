@@ -372,7 +372,7 @@ def trace_loops(edges, verts):
 
 # --- the conversion -------------------------------------------------------------------
 
-def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None):
+def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None, deathmatch=False):
     """own_art: a data directory; the WAD's own textures and floors that the map uses
     are written there and used (tools/wadtex.py; check the WAD's license first)."""
     lumps = wad.map_lumps(mapname)
@@ -797,6 +797,26 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None)
                     out_things.append({"type": "pusher" if typ == 5001 else "puller", "x": x, "y": y,
                                        "tag": max(1, min(65535, strength))})
     for x, y, angle, typ, flags in things:
+        if deathmatch:
+            # a deathmatch map: everything that is there on some skill, multiplayer-only things too;
+            # the deathmatch starts stay, monsters and keys go; the pickups lie where they lay
+            if not flags & 0x07:
+                continue
+            if typ == 1:
+                start = {"type": "player", "x": x, "y": y, "angle": angle}
+            elif typ == 11:
+                out_things.append({"type": "dmstart", "x": x, "y": y, "angle": angle})
+            elif typ == 14:
+                out_things.append({"type": "teleportdest", "x": x, "y": y, "angle": angle})
+            elif typ == BARREL:
+                out_things.append({"type": "barrel", "x": x, "y": y})
+            elif typ in ITEMS and ITEMS[typ] not in ("bills",):
+                out_things.append({"type": ITEMS[typ], "x": x, "y": y})
+            elif typ in DECOR and props:
+                out_things.append({"type": props[typ % len(props)], "x": x, "y": y})
+            elif typ not in DECOR and typ not in THINGS and typ not in ITEMS and typ not in (2, 3, 4):
+                skipped[typ] += 1
+            continue
         if flags & 0x10 or not flags & 0x02:   # multiplayer only; not on medium
             continue
         if typ == 1:

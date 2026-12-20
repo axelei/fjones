@@ -133,19 +133,19 @@ void playbot_hurt(const mobj_t *source, int damage)
     if (!source && trace_path && trace)
         bot_log_hurt(damage);
     static char selfname[24];
-    if (source == player.mo) { /* its own blast: with what in hand, and a barrel near or not */
+    if (source == CONPLAYER->mo) { /* its own blast: with what in hand, and a barrel near or not */
         int barrels = 0;
         for (const mobj_t *m = mobjs; m; m = m->next)
             if ((m->flags & MF_EXPLODES) && dist_to(m) < 200)
                 barrels++;
-        snprintf(selfname, sizeof selfname, "self-w%d%s", (int)player.stats.readyweapon, barrels ? "-barrel" : "");
+        snprintf(selfname, sizeof selfname, "self-w%d%s", (int)CONPLAYER->stats.readyweapon, barrels ? "-barrel" : "");
         name = selfname;
     }
     tally.hurt += damage;
     tally.hits++;
     snprintf(last_by, sizeof last_by, "%s", name);
-    if (player.mo) {
-        int bx = (player.mo->x >> 16) >> 7, by = (player.mo->y >> 16) >> 7, k;
+    if (CONPLAYER->mo) {
+        int bx = (CONPLAYER->mo->x >> 16) >> 7, by = (CONPLAYER->mo->y >> 16) >> 7, k;
         for (k = 0; k < nheat; k++)
             if (heat[k].bx == bx && heat[k].by == by)
                 break;
@@ -194,13 +194,13 @@ static unsigned rnd(void)
 
 static double dist_to(const mobj_t *m)
 {
-    double dx = (m->x - player.mo->x) / 65536.0, dy = (m->y - player.mo->y) / 65536.0;
+    double dx = (m->x - CONPLAYER->mo->x) / 65536.0, dy = (m->y - CONPLAYER->mo->y) / 65536.0;
     return sqrt(dx * dx + dy * dy);
 }
 
 static angle_t angle_to_xy(double x, double y)
 {
-    double dx = x - player.mo->x / 65536.0, dy = y - player.mo->y / 65536.0;
+    double dx = x - CONPLAYER->mo->x / 65536.0, dy = y - CONPLAYER->mo->y / 65536.0;
     double a = atan2(dy, dx) / (2.0 * PB_PI);
     a -= floor(a);
     return (angle_t)(unsigned long long)(a * 4294967296.0);
@@ -209,7 +209,7 @@ static angle_t angle_to_xy(double x, double y)
 /* How far round, signed (positive: to the left), is `want` from where the player faces. */
 static int angle_diff(angle_t want)
 {
-    return (int)(want - player.mo->angle);
+    return (int)(want - CONPLAYER->mo->angle);
 }
 
 /* Turns towards `want`, as fast as the profile allows; returns the angle still to go. */
@@ -235,7 +235,7 @@ static bool is_monster(const mobj_t *m)
 static bool has_ammo_for(weapontype_t w)
 {
     const weaponinfo_t *wi = &weaponinfo[w];
-    return player.stats.weaponowned[w] && (wi->ammo == AM_NONE || player.stats.ammo[wi->ammo] >= wi->per_shot);
+    return CONPLAYER->stats.weaponowned[w] && (wi->ammo == AM_NONE || CONPLAYER->stats.ammo[wi->ammo] >= wi->per_shot);
 }
 
 /* The weapon to use on `m` from `dist` away. */
@@ -245,7 +245,7 @@ static weapontype_t choose_weapon(const mobj_t *m, double dist)
     int hp = m->info->monster->health;
     bool boss = m->info->monster->boss;
     if (hp >= 150 || boss) {
-        if (plasma_ok && has_ammo_for(WP_PLASMA) && player.stats.ammo[AM_PLASMA] >= 3)
+        if (plasma_ok && has_ammo_for(WP_PLASMA) && CONPLAYER->stats.ammo[AM_PLASMA] >= 3)
             return WP_PLASMA;
         if (dist < 450 && has_ammo_for(WP_SHOTGUN))
             return WP_SHOTGUN;
@@ -253,7 +253,7 @@ static weapontype_t choose_weapon(const mobj_t *m, double dist)
             return WP_SMG;
     } else if (dist < 380 && has_ammo_for(WP_SHOTGUN)) {
         return WP_SHOTGUN;
-    } else if (has_ammo_for(WP_SMG) && player.stats.ammo[AM_BULLETS] > 40) {
+    } else if (has_ammo_for(WP_SMG) && CONPLAYER->stats.ammo[AM_BULLETS] > 40) {
         return WP_SMG;
     }
     if (has_ammo_for(WP_PISTOL))
@@ -270,7 +270,7 @@ static weapontype_t choose_weapon(const mobj_t *m, double dist)
 /* Does the player want this pickup (which it can see lying there)? */
 static bool wanted(const mobj_t *m)
 {
-    const player_stats_t *s = &player.stats;
+    const player_stats_t *s = &CONPLAYER->stats;
     switch (m->info->pickup) {
     case PICKUP_HEALTH:
         return s->health < 100 && m->info->amount > 1;
@@ -351,12 +351,12 @@ static bool pickup_at(int x, int y)
 
 static void move_player_to(int x, int y)
 {
-    p_unset_thing_position(player.mo);
-    player.mo->x = x * 65536;
-    player.mo->y = y * 65536;
-    p_set_thing_position(player.mo);
-    player.mo->z = player.mo->subsector->sector->floorheight;
-    player.mo->momx = player.mo->momy = 0;
+    p_unset_thing_position(CONPLAYER->mo);
+    CONPLAYER->mo->x = x * 65536;
+    CONPLAYER->mo->y = y * 65536;
+    p_set_thing_position(CONPLAYER->mo);
+    CONPLAYER->mo->z = CONPLAYER->mo->subsector->sector->floorheight;
+    CONPLAYER->mo->momx = CONPLAYER->mo->momy = 0;
     tally.warps++;
 }
 
@@ -381,12 +381,12 @@ static bool do_fight(ticcmd_t *cmd, const mobj_t *target)
             fighting = true;
             b->fight_tics++;
             weapontype_t want = choose_weapon(target, d);
-            if (want != player.stats.readyweapon && player.pendingweapon != want)
+            if (want != CONPLAYER->stats.readyweapon && CONPLAYER->pendingweapon != want)
                 cmd->weapon = want;
             int diff = turn_to(cmd, angle_to_xy(target->x / 65536.0, target->y / 65536.0));
             int tol = DEG(prof->aim_deg);
-            bool weapon_ready = player.stats.readyweapon == want || want == WP_MELEE;
-            if (abs(diff) < tol && weapon_ready && (player.stats.readyweapon != WP_MELEE || d < 90))
+            bool weapon_ready = CONPLAYER->stats.readyweapon == want || want == WP_MELEE;
+            if (abs(diff) < tol && weapon_ready && (CONPLAYER->stats.readyweapon != WP_MELEE || d < 90))
                 cmd->attack = true;
             /* Not with a barrel beside it: that goes up in its face. */
             for (const mobj_t *bm = mobjs; bm && cmd->attack; bm = bm->next)
@@ -394,10 +394,10 @@ static bool do_fight(ticcmd_t *cmd, const mobj_t *target)
                     cmd->attack = false;
             if (cmd->attack)
                 tally.shots++;
-            if (player.stats.health < 30 && player.stats.readyweapon != WP_MELEE) { /* hurt: back away, firing */
+            if (CONPLAYER->stats.health < 30 && CONPLAYER->stats.readyweapon != WP_MELEE) { /* hurt: back away, firing */
                 cmd->forward = -50;
                 cmd->side = b->strafe_dir * prof->strafe;
-            } else if (player.stats.readyweapon == WP_MELEE) { /* the knife: close in */
+            } else if (CONPLAYER->stats.readyweapon == WP_MELEE) { /* the knife: close in */
                 cmd->forward = 50;
             } else if (!mi->ranged && d < 220 && !mi->charger) { /* it hits hard close up: back off */
                 cmd->forward = -40;
@@ -439,7 +439,7 @@ static void think(ticcmd_t *cmd, int tic)
 {
     memset(cmd, 0, sizeof *cmd);
     cmd->weapon = WP_NONE;
-    if (player.dead)
+    if (CONPLAYER->dead)
         return;
     bot_t *b = &bot;
     const route_t *r = b->route;
@@ -459,13 +459,13 @@ static void think(ticcmd_t *cmd, int tic)
             double d = dist_to(m);
             if (d < 700)
                 near_count++;
-            if (d < best && p_check_sight(player.mo, m)) {
+            if (d < best && p_check_sight(CONPLAYER->mo, m)) {
                 best = d;
                 target = m;
             }
         } else if ((m->flags & MF_SPECIAL) && m->info && m != b->bad_pickup && wanted(m)) {
             double d = dist_to(m);
-            if (d < pbest && p_check_sight(player.mo, m)) {
+            if (d < pbest && p_check_sight(CONPLAYER->mo, m)) {
                 pbest = d;
                 pickup = m;
             }
@@ -474,7 +474,7 @@ static void think(ticcmd_t *cmd, int tic)
     (void)near_count;
 
     /* Not the grenade launcher in hand when nothing is going on: it is never fired here. */
-    if (!target && player.stats.readyweapon == WP_LAUNCHER && player.pendingweapon != WP_PISTOL)
+    if (!target && CONPLAYER->stats.readyweapon == WP_LAUNCHER && CONPLAYER->pendingweapon != WP_PISTOL)
         cmd->weapon = has_ammo_for(WP_PISTOL) ? WP_PISTOL : WP_MELEE;
 
     /* The waypoint it is heading for. */
@@ -500,7 +500,7 @@ static void think(ticcmd_t *cmd, int tic)
     }
 
     /* Progress, for getting unstuck: every half second, did it get anywhere? */
-    int px = player.mo->x >> 16, py = player.mo->y >> 16;
+    int px = CONPLAYER->mo->x >> 16, py = CONPLAYER->mo->y >> 16;
     if (++b->check_tics >= 18) {
         int moved = abs(px - b->pxl) + abs(py - b->pyl);
         b->pxl = px;
@@ -545,7 +545,7 @@ static void think(ticcmd_t *cmd, int tic)
     b->chasing = NULL;
     if (pickup && !fighting) {
         bool urgent = pickup->info->pickup == PICKUP_HEALTH || pickup->info->pickup == PICKUP_LIFEFORCE;
-        if (!urgent || player.stats.health < prof->heal_below + 30 || dist_to(pickup) < 250) {
+        if (!urgent || CONPLAYER->stats.health < prof->heal_below + 30 || dist_to(pickup) < 250) {
             tx = pickup->x / 65536.0;
             ty = pickup->y / 65536.0;
             to_pickup = true;
@@ -588,7 +588,7 @@ static void think(ticcmd_t *cmd, int tic)
         if (b->use_tics % 4 == 1)
             cmd->use = true;
         if (w->kind == 'u' && b->use_tics > 14 && b->use_tics < 20)
-            cmd->attack = player.stats.readyweapon == WP_PISTOL || player.stats.readyweapon == WP_SMG;
+            cmd->attack = CONPLAYER->stats.readyweapon == WP_PISTOL || CONPLAYER->stats.readyweapon == WP_SMG;
         if (w->kind == 'u' && b->use_tics > 24) {
             b->wp++;
             b->wp_tics = 0;
@@ -624,11 +624,11 @@ static void think(ticcmd_t *cmd, int tic)
 
 static void bot_log_hurt(int damage)
 {
-    const sector_t *sec = player.mo->subsector->sector;
+    const sector_t *sec = CONPLAYER->mo->subsector->sector;
     FILE *f = fopen(trace_path, "a");
     if (f) {
         fprintf(f, "  hurt %d with no source at %d,%d z %d: sector floor %d ceil %d damage %d tag %d time %u\n", damage,
-                player.mo->x >> 16, player.mo->y >> 16, player.mo->z >> 16, sec->floorheight >> 16, sec->ceilingheight >> 16,
+                CONPLAYER->mo->x >> 16, CONPLAYER->mo->y >> 16, CONPLAYER->mo->z >> 16, sec->floorheight >> 16, sec->ceilingheight >> 16,
                 sec->damage, (int)sec->tag, leveltime);
         fclose(f);
     }
@@ -735,7 +735,7 @@ static bool want_pick(const mobj_t *m)
     if (!m->info || m->info->pickup == PICKUP_NONE)
         return false;
     if (is_card(m, &card))
-        return !player.cards[card];
+        return !CONPLAYER->cards[card];
     return wanted(m) || m->info->pickup == PICKUP_TREASURE;
 }
 
@@ -752,7 +752,7 @@ static double pick_weight(const mobj_t *m, double *limit)
         *limit = 1e9;
         return 0.4;
     case PICKUP_HEALTH: case PICKUP_LIFEFORCE:
-        if (player.stats.health < prof->heal_below) {
+        if (CONPLAYER->stats.health < prof->heal_below) {
             *limit = 1e9;
             return 0.25;
         }
@@ -796,9 +796,9 @@ static void front_normal(const line_t *ld, double *nx, double *ny)
 /* Would the real engine let the player's box stand there (walls, things and head room)? */
 static bool real_ok(double x, double y)
 {
-    if (!p_check_position(player.mo, (fixed_t)(x * 65536.0), (fixed_t)(y * 65536.0)))
+    if (!p_check_position(CONPLAYER->mo, (fixed_t)(x * 65536.0), (fixed_t)(y * 65536.0)))
         return false;
-    return tmceilingz - tmfloorz >= player.mo->height || true;
+    return tmceilingz - tmfloorz >= CONPLAYER->mo->height || true;
 }
 
 /* Where to stand to use a switch, and what to face. */
@@ -921,7 +921,7 @@ static int collect_goals(goal_t *out, int tic, bool desperate)
         g.key = key;
         g.m = NULL;
         if (LINE_IS_SWITCH(ld)) {
-            if (ld->switchtics != 0 || (ld->lock && !player.cards[ld->lock - 1]))
+            if (ld->switchtics != 0 || (ld->lock && !CONPLAYER->cards[ld->lock - 1]))
                 continue;
             if (closing_action(ld->action) && !desperate)
                 continue;
@@ -1002,7 +1002,7 @@ static bool exit_goal(goal_t *g)
 
 static void plan(int tic)
 {
-    int px = player.mo->x >> 16, py = player.mo->y >> 16;
+    int px = CONPLAYER->mo->x >> 16, py = CONPLAYER->mo->y >> 16;
     ex.replans++;
     ex.need_replan = false;
     ex.replan_at = tic + 105;
@@ -1100,7 +1100,7 @@ static void goal_done(int tic, bool ok)
 {
     if (trace)
         bot_log(trace_path, "  goal %s %s %d,%d at tic %d (player %d,%d)\n", ok ? "done" : "FAILED", goal_names[ex.goal.kind], (int)ex.goal.x,
-                (int)ex.goal.y, tic, player.mo->x >> 16, player.mo->y >> 16);
+                (int)ex.goal.y, tic, CONPLAYER->mo->x >> 16, CONPLAYER->mo->y >> 16);
     if (ex.goal.kind == G_SWITCH || ex.goal.kind == G_WALK) {
         ex.lstate[ex.goal.line] = ok ? 1 : 2;
         if (!ok)
@@ -1127,7 +1127,7 @@ static bool crossed_line(const line_t *ld, double x0, double y0, double x1, doub
 
 static void flee(ticcmd_t *cmd, double cx, double cy)
 {
-    double px = player.mo->x / 65536.0, py = player.mo->y / 65536.0;
+    double px = CONPLAYER->mo->x / 65536.0, py = CONPLAYER->mo->y / 65536.0;
     double best = -1, bx = px, by = py;
     for (int k = 0; k < 16; k++) {
         double a = k * (2 * PB_PI / 16), tx = px + cos(a) * 64, ty = py + sin(a) * 64;
@@ -1150,13 +1150,13 @@ static void think_explore(ticcmd_t *cmd, int tic)
 {
     memset(cmd, 0, sizeof *cmd);
     cmd->weapon = WP_NONE;
-    if (player.dead || ex.giveup)
+    if (CONPLAYER->dead || ex.giveup)
         return;
     bot_t *b = &bot;
     ex.ex_tics = tic;
     if (b->ignored_tics > 0 && --b->ignored_tics == 0)
         b->ignored = NULL;
-    double px = player.mo->x / 65536.0, py = player.mo->y / 65536.0;
+    double px = CONPLAYER->mo->x / 65536.0, py = CONPLAYER->mo->y / 65536.0;
 
     /* What it sees. */
     const mobj_t *target = NULL;
@@ -1173,7 +1173,7 @@ static void think_explore(ticcmd_t *cmd, int tic)
         }
         if (m == b->ignored)
             continue;
-        if (d < best && p_check_sight(player.mo, m)) {
+        if (d < best && p_check_sight(CONPLAYER->mo, m)) {
             best = d;
             target = m;
         }
@@ -1182,12 +1182,12 @@ static void think_explore(ticcmd_t *cmd, int tic)
         cx /= near_count;
         cy /= near_count;
     }
-    if (!target && player.stats.readyweapon == WP_LAUNCHER && player.pendingweapon != WP_PISTOL)
+    if (!target && CONPLAYER->stats.readyweapon == WP_LAUNCHER && CONPLAYER->pendingweapon != WP_PISTOL)
         cmd->weapon = has_ammo_for(WP_PISTOL) ? WP_PISTOL : WP_MELEE;
 
     /* A floor that hurts, a ceiling coming down: not the place to stand and shoot. */
-    const sector_t *here = player.mo->subsector->sector;
-    bool hazard = (here->damage > 0 && player.bootstics <= 0) ||
+    const sector_t *here = CONPLAYER->mo->subsector->sector;
+    bool hazard = (here->damage > 0 && CONPLAYER->bootstics <= 0) ||
                   ((here->flags & SF_CYCLE) && (here->ceilingheight - here->floorheight) < 80 * 65536);
 
     /* Hurt and outnumbered: back off. */
@@ -1197,14 +1197,14 @@ static void think_explore(ticcmd_t *cmd, int tic)
         ex.flee_tics--;
         if (!ex.flee_tics)
             ex.flee_cool = 140;
-    } else if (prof->retreat_hp && player.stats.health < prof->retreat_hp && near_count >= 2 && !ex.flee_cool && !ghost) {
+    } else if (prof->retreat_hp && CONPLAYER->stats.health < prof->retreat_hp && near_count >= 2 && !ex.flee_cool && !ghost) {
         ex.flee_tics = 70;
     }
     if (ex.flee_tics > 0 && near_count) {
         flee(cmd, cx, cy);
         if (target && b->react <= 0) {
             int diff = angle_diff(angle_to_xy(target->x / 65536.0, target->y / 65536.0));
-            if (abs(diff) < DEG(prof->aim_deg * 2) && has_ammo_for(player.stats.readyweapon))
+            if (abs(diff) < DEG(prof->aim_deg * 2) && has_ammo_for(CONPLAYER->stats.readyweapon))
                 cmd->attack = true;
         }
         return;
@@ -1228,12 +1228,12 @@ static void think_explore(ticcmd_t *cmd, int tic)
             if (sl < 1)
                 continue;
             double along = ((bx - px) * sx + (by - py) * sy) / sl, across = fabs(((bx - px) * sy - (by - py) * sx) / sl);
-            if (along < 0 || along > sl + 40 || across > 44 || !p_check_sight(player.mo, m))
+            if (along < 0 || along > sl + 40 || across > 44 || !p_check_sight(CONPLAYER->mo, m))
                 continue;
             int diff = turn_to(cmd, angle_to_xy(bx, by));
             if (abs(diff) < DEG(5) && has_ammo_for(WP_PISTOL)) {
                 cmd->attack = true;
-                if (player.stats.readyweapon != WP_PISTOL && player.pendingweapon != WP_PISTOL)
+                if (CONPLAYER->stats.readyweapon != WP_PISTOL && CONPLAYER->pendingweapon != WP_PISTOL)
                     cmd->weapon = WP_PISTOL;
             }
             return;
@@ -1335,14 +1335,14 @@ static void think_explore(ticcmd_t *cmd, int tic)
             double dx = tx - px, dy = ty - py, l = hypot(dx, dy);
             for (int dd = 4; dd <= 64 && l > 0; dd += 4) {
                 fixed_t qx = (fixed_t)((px + dx / l * dd) * 65536.0), qy = (fixed_t)((py + dy / l * dd) * 65536.0);
-                if (!p_check_position(player.mo, qx, qy)) {
+                if (!p_check_position(CONPLAYER->mo, qx, qy)) {
                     bot_log(trace_path, "  blocked at %d toward %d,%d from %d,%d z=%d: floor %d ceil %d; nav says %d\n", dd, (int)tx,
-                            (int)ty, (int)px, (int)py, player.mo->z >> 16, tmfloorz >> 16, tmceilingz >> 16,
+                            (int)ty, (int)px, (int)py, CONPLAYER->mo->z >> 16, tmfloorz >> 16, tmceilingz >> 16,
                             (int)nav_cell_ok(px + dx / l * dd, py + dy / l * dd));
                     for (const mobj_t *m = mobjs; m; m = m->next)
-                        if (m != player.mo && abs(m->x - qx) < (m->radius + player.mo->radius) && abs(m->y - qy) < (m->radius + player.mo->radius))
+                        if (m != CONPLAYER->mo && abs(m->x - qx) < (m->radius + CONPLAYER->mo->radius) && abs(m->y - qy) < (m->radius + CONPLAYER->mo->radius))
                             bot_log(trace_path, "    thing %s flags %x hp %d\n", m->info ? m->info->name : "?", m->flags, m->health);
-                    fixed_t box[4] = { qy + player.mo->radius, qy - player.mo->radius, qx - player.mo->radius, qx + player.mo->radius };
+                    fixed_t box[4] = { qy + CONPLAYER->mo->radius, qy - CONPLAYER->mo->radius, qx - CONPLAYER->mo->radius, qx + CONPLAYER->mo->radius };
                     lineiter_t li;
                     lineiter_box(&li, box[BOXLEFT], box[BOXBOTTOM], box[BOXRIGHT], box[BOXTOP]);
                     for (line_t *ld; (ld = lineiter_next(&li));)
@@ -1365,7 +1365,7 @@ static void think_explore(ticcmd_t *cmd, int tic)
             b->unstick_turn = (int)(rnd() % 3) - 1;
         }
         if (b->stuck >= 6 && !at_goal) { /* this way isn't open: take that spot off the map for a while */
-            double ang = player.mo->angle * (2 * PB_PI / 4294967296.0);
+            double ang = CONPLAYER->mo->angle * (2 * PB_PI / 4294967296.0);
             nav_penalize(px + cos(ang) * 24, py + sin(ang) * 24, 22, tic + 1200);
             ex.nav_fails++;
             ex.goal_fails++;
@@ -1407,7 +1407,7 @@ static void think_explore(ticcmd_t *cmd, int tic)
         if (ex.use_tics % 4 == 1 && abs(angle_diff(angle_to_xy(ax, ay))) < DEG(12))
             cmd->use = true;
         if (g->kind == G_SWITCH && ex.use_tics > 14 && ex.use_tics < 20)
-            cmd->attack = player.stats.readyweapon == WP_PISTOL || player.stats.readyweapon == WP_SMG;
+            cmd->attack = CONPLAYER->stats.readyweapon == WP_PISTOL || CONPLAYER->stats.readyweapon == WP_SMG;
         if (ex.use_tics > 50) {
             if (g->kind == G_SWITCH)
                 ex.lat[g->line]++;
@@ -1449,7 +1449,7 @@ static void think_explore(ticcmd_t *cmd, int tic)
     /* A door in the way: use it (a lift, too). */
     if (++b->use_pulse >= 8) {
         b->use_pulse = 0;
-        double ang = player.mo->angle * (2 * PB_PI / 4294967296.0);
+        double ang = CONPLAYER->mo->angle * (2 * PB_PI / 4294967296.0);
         const sector_t *ahead = point_in_subsector((fixed_t)((px + cos(ang) * 44) * 65536.0), (fixed_t)((py + sin(ang) * 44) * 65536.0))->sector;
         if ((ahead->type == SECTOR_DOOR || ahead->type == SECTOR_LIFT) && !(ahead->flags & SF_REMOTE))
             cmd->use = true;
@@ -1480,8 +1480,8 @@ static void explore_begin(int n)
     for (int i = 0; i < numsectors; i++)
         ex.secrets0 += (sectors[i].flags & SF_SECRET) != 0;
     ex.need_replan = true;
-    ex.lastx = player.mo->x / 65536.0;
-    ex.lasty = player.mo->y / 65536.0;
+    ex.lastx = CONPLAYER->mo->x / 65536.0;
+    ex.lasty = CONPLAYER->mo->y / 65536.0;
     nav_init();
     nav_tick(0);
 }
@@ -1520,9 +1520,9 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
         secrets += (sectors[i].flags & SF_SECRET) && (sectors[i].flags & SF_FOUND);
     bot_log(path, "C level=%d try=%d pickups=%d/%d switches=%d/%d triggers=%d/%d secrets=%d/%d replans=%d nav_fails=%d reason=%s at=%d,%d\n",
             n, try, ex.pickups0 - pick_left, ex.pickups0, sw_done, ex.switches0, walk_done, ex.walks0, secrets, ex.secrets0,
-            ex.replans, ex.nav_fails, r->reason ? r->reason : "-", player.mo->x >> 16, player.mo->y >> 16);
+            ex.replans, ex.nav_fails, r->reason ? r->reason : "-", CONPLAYER->mo->x >> 16, CONPLAYER->mo->y >> 16);
     if (r->outcome == OUT_DEAD)
-        bot_log(path, "D level=%d try=%d x=%d y=%d secs=%d killer=%s\n", n, try, player.mo->x >> 16, player.mo->y >> 16,
+        bot_log(path, "D level=%d try=%d x=%d y=%d secs=%d killer=%s\n", n, try, CONPLAYER->mo->x >> 16, CONPLAYER->mo->y >> 16,
                 r->tics / 35, last_by);
     for (int k = 0; k < nheat; k++)
         if (heat[k].dmg >= 4)
@@ -1530,7 +1530,7 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
     if (r->outcome == OUT_EXIT)
         return;
     /* What was left: reachable from where it ended, or not. */
-    nav_flood(player.mo->x / 65536.0, player.mo->y / 65536.0, 0xffffffffu, false);
+    nav_flood(CONPLAYER->mo->x / 65536.0, CONPLAYER->mo->y / 65536.0, 0xffffffffu, false);
     if (getenv("FJ_BOT_PGMEND"))
         nav_dump_pgm(getenv("FJ_BOT_PGMEND"));
     if (getenv("FJ_BOT_FRONTIER"))
@@ -1540,7 +1540,7 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
             double bx, by;
             if (sscanf(q, "%lf,%lf", &bx, &by) != 2)
                 break;
-            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, bx, by, path, true);
+            nav_block_report(CONPLAYER->mo->x / 65536.0, CONPLAYER->mo->y / 65536.0, bx, by, path, true);
             while (*q && *q != ';')
                 q++;
             if (*q == ';')
@@ -1552,7 +1552,7 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
         for (int s = 0; s < numsectors; s++)
             bot_log(path, "E level=%d sector=%d touched=%d f=%d c=%d\n", n, s, t[s], sectors[s].floorheight >> 16, sectors[s].ceilingheight >> 16);
         free(t);
-        bot_log(path, "E player at %d,%d\n", player.mo->x >> 16, player.mo->y >> 16);
+        bot_log(path, "E player at %d,%d\n", CONPLAYER->mo->x >> 16, CONPLAYER->mo->y >> 16);
         if (getenv("FJ_BOT_DBGSEC"))
             for (const char *q = getenv("FJ_BOT_DBGSEC"); *q;) {
                 nav_debug_sector(atoi(q), path);
@@ -1578,7 +1578,7 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
         bot_log(path, "U level=%d try=%d kind=pickup what=%s x=%d y=%d why=%s\n", n, try, m->info->name, m->x >> 16, m->y >> 16,
                 reach ? "left" : "unreachable");
         if (!reach && pass == 0 && getenv("FJ_BOT_BLOCKALL"))
-            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, m->x / 65536.0, m->y / 65536.0, path, true);
+            nav_block_report(CONPLAYER->mo->x / 65536.0, CONPLAYER->mo->y / 65536.0, m->x / 65536.0, m->y / 65536.0, path, true);
         shown++;
     }
     shown = 0;
@@ -1595,7 +1595,7 @@ static void explore_end(const char *path, int n, int try, const result_t *r)
             double mx, my, nx, ny;
             front_normal(ld, &nx, &ny);
             line_mid(ld, &mx, &my);
-            nav_block_report(player.mo->x / 65536.0, player.mo->y / 65536.0, mx + nx * 30, my + ny * 30, path, true);
+            nav_block_report(CONPLAYER->mo->x / 65536.0, CONPLAYER->mo->y / 65536.0, mx + nx * 30, my + ny * 30, path, true);
         }
         shown++;
     }
@@ -1623,11 +1623,11 @@ static const char *pickup_class(const mobj_t *m)
 
 static void closure_check(const char *path, int n, int margin)
 {
-    double sx = player.mo->x / 65536.0, sy = player.mo->y / 65536.0;
+    double sx = CONPLAYER->mo->x / 65536.0, sy = CONPLAYER->mo->y / 65536.0;
     bool had[NUMCARDS];
     for (int c = 0; c < NUMCARDS; c++) {
-        had[c] = player.cards[c];
-        player.cards[c] = false;
+        had[c] = CONPLAYER->cards[c];
+        CONPLAYER->cards[c] = false;
     }
     nav_set_margin(margin);
     nav_set_thrown(-1, false);
@@ -1650,9 +1650,9 @@ static void closure_check(const char *path, int n, int margin)
         nav_flood(sx, sy, 0xffffffffu, false);
         for (const mobj_t *m = mobjs; m; m = m->next) {
             int card;
-            if ((m->flags & MF_SPECIAL) && m->info && is_card(m, &card) && !player.cards[card] &&
+            if ((m->flags & MF_SPECIAL) && m->info && is_card(m, &card) && !CONPLAYER->cards[card] &&
                 nav_reach(m->x / 65536.0, m->y / 65536.0, 36, NULL, NULL)) {
-                player.cards[card] = true;
+                CONPLAYER->cards[card] = true;
                 changed = true;
             }
         }
@@ -1766,16 +1766,16 @@ static void closure_check(const char *path, int n, int margin)
     for (int t = 1; t < 4096; t++)
         tags += nav_is_thrown(t);
     char keys[8] = "";
-    if (player.cards[CARD_RED]) strcat(keys, "r");
-    if (player.cards[CARD_YELLOW]) strcat(keys, "y");
-    if (player.cards[CARD_BLUE]) strcat(keys, "b");
+    if (CONPLAYER->cards[CARD_RED]) strcat(keys, "r");
+    if (CONPLAYER->cards[CARD_YELLOW]) strcat(keys, "y");
+    if (CONPLAYER->cards[CARD_BLUE]) strcat(keys, "b");
     bot_log(path, "Z level=%d summary %s=%s mode=%s rounds=%d keys=%s tags=%d shot=%d", n, e ? "exit" : "boss", fin ? "ok" : "NO",
             margin ? "squeeze" : "strict", iter, keys[0] ? keys : "-", tags, shot);
     for (int k = 0; k < 8; k++)
         bot_log(path, " %s=%d/%d", names[k], cls[k].total - cls[k].left, cls[k].total);
     bot_log(path, "\n");
     for (int k = 0; k < NUMCARDS; k++)
-        player.cards[k] = had[k];
+        CONPLAYER->cards[k] = had[k];
     nav_set_thrown(-1, false);
     nav_set_breakables_open(false);
     nav_set_margin(0);
@@ -1787,7 +1787,7 @@ static void closure_check(const char *path, int n, int margin)
    get to, and what only just fits (a margin of 3 units either side takes it off the map). */
 static void static_coverage(const char *path, int n)
 {
-    double sx = player.mo->x / 65536.0, sy = player.mo->y / 65536.0;
+    double sx = CONPLAYER->mo->x / 65536.0, sy = CONPLAYER->mo->y / 65536.0;
     enum { MAXI = 800 };
     static struct {
         double x, y;
@@ -1889,7 +1889,7 @@ static void static_coverage(const char *path, int n)
             double bx, by;
             if (sscanf(q, "%lf,%lf", &bx, &by) != 2)
                 break;
-            bool ok = p_check_position(player.mo, (fixed_t)(bx * 65536.0), (fixed_t)(by * 65536.0));
+            bool ok = p_check_position(CONPLAYER->mo, (fixed_t)(bx * 65536.0), (fixed_t)(by * 65536.0));
             bot_log(path, "P %d,%d %s\n", (int)bx, (int)by, ok ? "fits" : "blocked");
             while (*q && *q != ';')
                 q++;
@@ -1966,8 +1966,8 @@ static result_t play_level(int n, int try_no, const player_stats_t *entry, unsig
     if (explore_mode) {
         if (getenv("FJ_BOT_ALLKEYS")) /* (to tell a lock that can't be opened from a way that can't be found) */
             for (int k = 0; k < 8; k++)
-                if (k < (int)(sizeof player.cards / sizeof *player.cards) && (atoi(getenv("FJ_BOT_ALLKEYS")) & (1 << k)))
-                    player.cards[k] = true;
+                if (k < (int)(sizeof CONPLAYER->cards / sizeof *CONPLAYER->cards) && (atoi(getenv("FJ_BOT_ALLKEYS")) & (1 << k)))
+                    CONPLAYER->cards[k] = true;
         explore_begin(n);
         if (getenv("FJ_BOT_STATIC") && try_no == 1)
             static_coverage(trace_path, n);
@@ -1982,8 +1982,8 @@ static result_t play_level(int n, int try_no, const player_stats_t *entry, unsig
     }
     bot.route = &routes[n];
     bot.strafe_dir = 1;
-    bot.pxl = player.mo->x >> 16;
-    bot.pyl = player.mo->y >> 16;
+    bot.pxl = CONPLAYER->mo->x >> 16;
+    bot.pyl = CONPLAYER->mo->y >> 16;
     tallying = true;
     ticcmd_t cmd;
     res.outcome = OUT_TIME;
@@ -1991,40 +1991,40 @@ static result_t play_level(int n, int try_no, const player_stats_t *entry, unsig
     if (explore_mode && getenv("FJ_BOT_STATIC_ONLY"))
         maxtics = 1;
     for (int t = 0; t < maxtics; t++) {
-        int health = player.stats.health, armor = player.stats.armor;
+        int health = CONPLAYER->stats.health, armor = CONPLAYER->stats.armor;
         int ammo[NUMAMMO];
-        memcpy(ammo, player.stats.ammo, sizeof ammo);
+        memcpy(ammo, CONPLAYER->stats.ammo, sizeof ammo);
         if (explore_mode)
             think_explore(&cmd, t);
         else
             think(&cmd, t);
         if (trace && t % trace == 0) {
             const wp_t *tw = bot.wp < bot.route->n ? &bot.route->w[bot.wp] : NULL;
-            bot_log(trace_path, "  t=%d at %d,%d wp %d/%d %c %d,%d health %d stuck %d target %s\n", t, player.mo->x >> 16,
-                    player.mo->y >> 16, bot.wp, bot.route->n, tw ? tw->kind : '-', tw ? tw->x : 0, tw ? tw->y : 0,
-                    player.stats.health, bot.stuck, bot.target ? bot.target->info->name : "-");
+            bot_log(trace_path, "  t=%d at %d,%d wp %d/%d %c %d,%d health %d stuck %d target %s\n", t, CONPLAYER->mo->x >> 16,
+                    CONPLAYER->mo->y >> 16, bot.wp, bot.route->n, tw ? tw->kind : '-', tw ? tw->x : 0, tw ? tw->y : 0,
+                    CONPLAYER->stats.health, bot.stuck, bot.target ? bot.target->info->name : "-");
         }
         if (explore_mode && trace && t % trace == 0)
             bot_log(trace_path, "  x t=%d at %d,%d goal %s %d,%d score %.0f path %d/%d hop %d stuck %d fails %d health %d\n", t,
-                    player.mo->x >> 16, player.mo->y >> 16, ex.has_goal ? goal_names[ex.goal.kind] : "-", (int)ex.goal.x,
-                    (int)ex.goal.y, ex.goal.score, ex.pi, ex.pn, ex.hop, bot.stuck, ex.nav_fails, player.stats.health);
-        p_ticker(&cmd);
+                    CONPLAYER->mo->x >> 16, CONPLAYER->mo->y >> 16, ex.has_goal ? goal_names[ex.goal.kind] : "-", (int)ex.goal.x,
+                    (int)ex.goal.y, ex.goal.score, ex.pi, ex.pn, ex.hop, bot.stuck, ex.nav_fails, CONPLAYER->stats.health);
+        p_tick_one(&cmd);
         res.tics = t + 1;
-        if (player.stats.health > health)
-            tally.healed += player.stats.health - health;
-        if (player.stats.armor > armor)
+        if (CONPLAYER->stats.health > health)
+            tally.healed += CONPLAYER->stats.health - health;
+        if (CONPLAYER->stats.armor > armor)
             tally.healed += 0;
         for (int a = 0; a < NUMAMMO; a++) {
-            if (player.stats.ammo[a] < ammo[a])
-                tally.spent[a] += ammo[a] - player.stats.ammo[a];
-            else if (player.stats.ammo[a] > ammo[a])
-                tally.found[a] += player.stats.ammo[a] - ammo[a];
+            if (CONPLAYER->stats.ammo[a] < ammo[a])
+                tally.spent[a] += ammo[a] - CONPLAYER->stats.ammo[a];
+            else if (CONPLAYER->stats.ammo[a] > ammo[a])
+                tally.found[a] += CONPLAYER->stats.ammo[a] - ammo[a];
         }
         if (level_exited) {
             res.outcome = OUT_EXIT;
             break;
         }
-        if (player.dead && ++dead_for > 35) {
+        if (CONPLAYER->dead && ++dead_for > 35) {
             res.outcome = OUT_DEAD;
             break;
         }
@@ -2035,8 +2035,8 @@ static result_t play_level(int n, int try_no, const player_stats_t *entry, unsig
     }
     tallying = false;
     p_level_counts(&res.kills, &res.total_kills, &(int){ 0 }, &(int){ 0 });
-    res.health = player.stats.health;
-    res.armor = player.stats.armor;
+    res.health = CONPLAYER->stats.health;
+    res.armor = CONPLAYER->stats.armor;
     res.wps_done = bot.wp;
     res.wps = bot.route->n;
     if (explore_mode) {
@@ -2047,7 +2047,7 @@ static result_t play_level(int n, int try_no, const player_stats_t *entry, unsig
         nav_shutdown();
     }
     if (out)
-        *out = player.stats;
+        *out = CONPLAYER->stats;
     p_free_level();
     r_purge_level();
     return res;

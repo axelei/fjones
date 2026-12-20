@@ -85,7 +85,7 @@ static void speak(int what)
 
 void frankie_say(voice_t what)
 {
-    if (!settings.frankie || player.dead || (pending >= 0 && pending > (int)what))
+    if (!settings.frankie || CONPLAYER->dead || (pending >= 0 && pending > (int)what))
         return;
     if (silence < (unsigned)voices[what].quiet * 35)
         return;
@@ -126,7 +126,7 @@ void frankie_tick(void)
         frankie_say(VOICE_START);
     if (pending < 0 || --delay > 0)
         return;
-    if (!player.dead && settings.frankie)
+    if (!CONPLAYER->dead && settings.frankie)
         speak(pending);
     pending = -1;
 }

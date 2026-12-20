@@ -36,6 +36,9 @@ void menu_shutdown(void);
 void menu_reload_texts(void);
 
 void menu_open(void);
+/* Tests (pictures of the pages): puts the menu on the multiplayer page with the password row picked
+   (0), the password being typed (1), or the list of guests to kick (2). */
+void menu_test_page(int which);
 void menu_close(void);
 /* F6 and F9, like Doom: the quick save slot is the one last saved to or
    loaded from; saving or loading it asks first. With no slot yet, F6 shows
@@ -118,6 +121,12 @@ typedef struct {
     bool auto_aim;     /* shots find their height by themselves */
     bool auto_switch;  /* to a weapon just picked up */
     bool blood;
+    int net_com;       /* DOS: 0 plays over IPX, 1..4 over a cable on that COM port */
+    int net_baud;      /* DOS cable: the speed (0: the best the port has; both PCs must use the same: -baud N) */
+    int net_color;     /* of the 16 uniform colours */
+    char net_name[16]; /* the name in a network game (capitals: the small font has no others) */
+    char net_host[48]; /* the address last joined */
+    char net_password[13]; /* the game's password: asked of guests when hosting, sent when joining (empty: none) */
     int marks;         /* MARKS_* (marks.h): bullet holes and the like */
     int gamma;         /* 0 (none) .. GAMMA_MAX: brighter */
     int fov;           /* field of view, degrees: FOV_MIN..FOV_MAX */

@@ -294,6 +294,14 @@ const char *T(text_id id)
     return id >= 0 && id < NUM_TEXTS && texts[id] ? texts[id] : "?";
 }
 
+text_id lang_find_text(const char *s)
+{
+    for (int i = 0; i < NUM_TEXTS; i++)
+        if (texts[i] == s)
+            return (text_id)i;
+    return TXT_NONE;
+}
+
 const char *lang_get(const char *key)
 {
     const char *v = active ? find(active, key) : NULL;

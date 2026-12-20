@@ -243,7 +243,7 @@ static void make_spans(int x, int t1, int b1, int t2, int b2)
 static void draw_sky(const visplane_t *pl)
 {
     int sky = pl->lightlevel ? pl->lightlevel - 1 : skytexture;
-    if (sky < 0)
+    if (sky < 0 || sky >= r_texture_count())
         return;
     /* The sky is a cylinder: column by view angle, fixed vertical position,
        always full bright. 256 texels cover 90 degrees. */
@@ -292,6 +292,9 @@ void r_draw_planes(void)
             continue;
         }
 
+        if (pl->picnum < 0 || pl->picnum >= r_flat_count() || !r_flat_pixels(pl->picnum)) {
+            continue; /* (a picture that is not there: only a damaged level state gives one) */
+        }
         ds_source = r_flat_pixels(pl->picnum);
         plane_colour = r_flat_colour(pl->picnum);
         planeheight = abs(pl->height - viewz);

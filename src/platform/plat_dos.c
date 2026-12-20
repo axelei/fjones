@@ -15,6 +15,7 @@
 
 #include "lang.h"
 #include "music.h"
+#include "net_ipx.h"
 
 #include "clock_dos.h"
 #include "dos_banner.h"
@@ -35,6 +36,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/farptr.h>
 #include <sys/movedata.h>
 #include <time.h>
 #include <unistd.h>
@@ -722,9 +724,35 @@ bool plat_init(const char *title)
     return true;
 }
 
+bool plat_user_name(char *buf, size_t size)
+{
+    (void)buf;
+    (void)size;
+    return false; /* DOS has no users */
+}
+
 bool plat_has_keyboard(void)
 {
     return true;
+}
+
+/* How deep the stack goes (-testlevels and the network tests report it). */
+extern unsigned __djgpp_stack_limit, __djgpp_stack_top;
+void plat_stack_paint(void)
+{
+    char here;
+    unsigned char *lo = (unsigned char *)__djgpp_stack_limit, *hi = (unsigned char *)&here - 1024;
+    if (lo < hi)
+        memset(lo, 0xA5, (size_t)(hi - lo));
+}
+
+unsigned long plat_stack_used(unsigned long *total)
+{
+    unsigned char *lo = (unsigned char *)__djgpp_stack_limit, *top = (unsigned char *)__djgpp_stack_top, *p = lo;
+    while (p < top && *p == 0xA5)
+        p++;
+    *total = (unsigned long)(top - lo);
+    return (unsigned long)(top - p);
 }
 
 void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
@@ -1018,6 +1046,29 @@ void plat_boot_line(const char *label, const char *value)
     out_nl();
 }
 
+/* The network, for the detect screen: an IPX driver loaded (the card shows only through its driver), the serial ports
+   the BIOS found (the ones the null-modem link can use), and a note when there is less than 16 MB: network games run
+   on the 8 MB every game needs (a PC with 8 MB has some 6.5 MB of it for the program), but a host with many players on
+   the biggest levels is at the edge of it, so 16 MB is recommended for hosting. */
+static void report_network(unsigned long total_kb)
+{
+    plat_boot_line(T(TXT_BOOT_NETWORK), net_ipx_available() ? T(TXT_BOOT_FOUND) : T(TXT_BOOT_NONE));
+    static const unsigned short standard[4] = { 0x3F8, 0x2F8, 0x3E8, 0x2E8 };
+    char ports[32] = "";
+    for (int i = 0; i < 4; i++)
+        if (_farpeekw(_dos_ds, 0x400 + 2 * i) == standard[i])
+            snprintf(ports + strlen(ports), sizeof ports - strlen(ports), "%sCOM%d", ports[0] ? " " : "", i + 1);
+    plat_boot_line(T(TXT_BOOT_SERIAL), ports[0] ? ports : T(TXT_BOOT_NONE));
+    plat_detect_log("network: IPX driver %s, serial ports %s, %lu KB of memory", net_ipx_available() ? "found" : "not found",
+                    ports[0] ? ports : "none", total_kb);
+    if (total_kb < 12288) {
+        char note[96];
+        to_codepage(T(TXT_BOOT_NET_MEMORY), note, sizeof note);
+        out(C_YELLOW, note);
+        out_nl();
+    }
+}
+
 static bool flag_changes(unsigned mask)
 {
     unsigned before, after;
@@ -1186,6 +1237,7 @@ void plat_boot_hardware(void)
     plat_boot_line(T(TXT_BOOT_3D), voodoo ? "3dfx Voodoo" : T(TXT_BOOT_NONE));
     report_sound();
     report_music();
+    report_network(used + free_kb);
 }
 
 

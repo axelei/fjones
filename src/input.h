@@ -29,6 +29,7 @@ typedef enum {
     ACT_RUN, ACT_FIRE, ACT_USE, ACT_NEXT_WEAPON, ACT_PREV_WEAPON,
     ACT_WEAPON1, ACT_WEAPON2, ACT_WEAPON3, ACT_WEAPON4, ACT_WEAPON5, ACT_WEAPON6,
     ACT_LOOK_UP, ACT_LOOK_DOWN, ACT_LOOK_AHEAD, ACT_MAP,
+    ACT_SCORES, /* held, in a network game: who has how many frags */
     NUM_ACTIONS
 } action_t;
 

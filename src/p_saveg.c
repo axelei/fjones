@@ -132,7 +132,7 @@ bool p_save_game(const char *path, const char *description, int level,
         char name[NAME_LEN] = { 0 };
         snprintf(name, sizeof name, "%s", mo->info->name);
         wbytes(name, sizeof name);
-        w32(mo == player.mo);
+        w32(mo == players[0].mo);
         w32(mo->x);
         w32(mo->y);
         w32(mo->z);
@@ -158,22 +158,22 @@ bool p_save_game(const char *path, const char *description, int level,
         w32(mo->goaly);
     }
 
-    w32(player.viewz);
-    w32(player.viewheight);
-    w32(player.deltaviewheight);
-    w32(player.bob);
-    write_stats(&player.stats);
+    w32(players[0].viewz);
+    w32(players[0].viewheight);
+    w32(players[0].deltaviewheight);
+    w32(players[0].bob);
+    write_stats(&players[0].stats);
     for (int i = 0; i < NUMCARDS; i++)
-        w32(player.cards[i]);
-    w32(player.pendingweapon);
-    w32(player.psp.phase);
-    w32(player.psp.step);
-    w32(player.psp.tics);
-    w32(player.psp.sy);
-    w32(player.psp.flashtics);
-    w32(player.attacktics);
-    w32(player.bonustics);
-    w32(player.damagecount);
+        w32(players[0].cards[i]);
+    w32(players[0].pendingweapon);
+    w32(players[0].psp.phase);
+    w32(players[0].psp.step);
+    w32(players[0].psp.tics);
+    w32(players[0].psp.sy);
+    w32(players[0].psp.flashtics);
+    w32(players[0].attacktics);
+    w32(players[0].bonustics);
+    w32(players[0].damagecount);
 
     /* Added later, so older saves (without it) still load: the walls seen,
        one bit each. */
@@ -221,14 +221,14 @@ bool p_save_game(const char *path, const char *description, int level,
         }
 
     wbytes(BERSERK_TAG, 4);
-    w32(player.berserktics);
+    w32(players[0].berserktics);
     wbytes(BOOTS_TAG, 4);
-    w32(player.bootstics);
+    w32(players[0].bootstics);
     wbytes(ARMOR_TAG, 4);
-    w32(player.stats.armorheavy);
+    w32(players[0].stats.armorheavy);
     w32(entered->armorheavy);
     wbytes(INVULN_TAG, 4);
-    w32(player.invulntics);
+    w32(players[0].invulntics);
 
     if (fclose(out) != 0)
         write_ok = false;
@@ -402,7 +402,8 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
     }
     while (mobjs)
         p_remove_mobj(mobjs);
-    player.mo = NULL;
+    for (int i = 0; i < MAXPLAYERS; i++)
+        players[i].mo = NULL;
 
     loaded_t *things = NULL;
     leveltime = (unsigned)r32();
@@ -466,8 +467,10 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
             read_ok = false;
             break;
         }
-        if (v[0])
-            player.mo = mo;
+        if (v[0]) {
+            players[0].mo = mo;
+            mo->player = &players[0];
+        }
         mo->z = v[3];
         mo->angle = (angle_t)v[4];
         mo->momx = v[5];
@@ -510,35 +513,35 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
         else
             things[i].mo->target = t >= 0 ? things[t].mo : NULL;
     }
-    if (!player.mo)
+    if (!players[0].mo)
         read_ok = false;
 
-    player.viewz = r32();
-    player.viewheight = r32();
-    player.deltaviewheight = r32();
-    player.bob = r32();
-    read_stats(&player.stats);
+    players[0].viewz = r32();
+    players[0].viewheight = r32();
+    players[0].deltaviewheight = r32();
+    players[0].bob = r32();
+    read_stats(&players[0].stats);
     for (int i = 0; i < NUMCARDS; i++)
-        player.cards[i] = (version >= 6 || i < 2) && r32() != 0;
+        players[0].cards[i] = (version >= 6 || i < 2) && r32() != 0;
     int pending = r32();
-    player.pendingweapon = pending == WP_NONE ? WP_NONE : (weapontype_t)weapon_now(pending);
-    if (player.pendingweapon != WP_NONE &&
-        (player.pendingweapon < 0 || player.pendingweapon >= NUMWEAPONS ||
-         !weaponinfo[player.pendingweapon].name))
+    players[0].pendingweapon = pending == WP_NONE ? WP_NONE : (weapontype_t)weapon_now(pending);
+    if (players[0].pendingweapon != WP_NONE &&
+        (players[0].pendingweapon < 0 || players[0].pendingweapon >= NUMWEAPONS ||
+         !weaponinfo[players[0].pendingweapon].name))
         read_ok = false;
     int phase = r32();
-    player.psp.phase = (psp_phase_t)phase;
-    player.psp.step = r32();
-    if (phase < PSP_READY || phase > PSP_FIRE || player.psp.step < 0 ||
-        player.psp.step >= 8 ||
-        player.psp.step >= (weaponinfo[player.stats.readyweapon].numframes ? weaponinfo[player.stats.readyweapon].numframes : 1))
+    players[0].psp.phase = (psp_phase_t)phase;
+    players[0].psp.step = r32();
+    if (phase < PSP_READY || phase > PSP_FIRE || players[0].psp.step < 0 ||
+        players[0].psp.step >= 8 ||
+        players[0].psp.step >= (weaponinfo[players[0].stats.readyweapon].numframes ? weaponinfo[players[0].stats.readyweapon].numframes : 1))
         read_ok = false;
-    player.psp.tics = r32();
-    player.psp.sy = r32();
-    player.psp.flashtics = r32();
-    player.attacktics = r32();
-    player.bonustics = r32();
-    player.damagecount = r32();
+    players[0].psp.tics = r32();
+    players[0].psp.sy = r32();
+    players[0].psp.flashtics = r32();
+    players[0].attacktics = r32();
+    players[0].bonustics = r32();
+    players[0].damagecount = r32();
     if (read_ok && in_end - in >= 8 && memcmp(in, MAP_TAG, 4) == 0) {
         in += 4;
         if (r32() != numlines || in_end - in < (numlines + 7) / 8) {
@@ -594,33 +597,33 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
     }
     if (read_ok && in_end - in >= 8 && memcmp(in, BERSERK_TAG, 4) == 0) {
         in += 4;
-        player.berserktics = r32();
-        if (player.berserktics < 0 || player.berserktics > BERSERK_TICS)
-            player.berserktics = 0;
+        players[0].berserktics = r32();
+        if (players[0].berserktics < 0 || players[0].berserktics > BERSERK_TICS)
+            players[0].berserktics = 0;
     }
     if (read_ok && in_end - in >= 8 && memcmp(in, BOOTS_TAG, 4) == 0) {
         in += 4;
-        player.bootstics = r32();
-        if (player.bootstics < 0 || player.bootstics > BOOTS_TICS)
-            player.bootstics = 0;
+        players[0].bootstics = r32();
+        if (players[0].bootstics < 0 || players[0].bootstics > BOOTS_TICS)
+            players[0].bootstics = 0;
     }
     if (read_ok && in_end - in >= 12 && memcmp(in, ARMOR_TAG, 4) == 0) {
         in += 4;
-        player.stats.armorheavy = r32() != 0;
+        players[0].stats.armorheavy = r32() != 0;
         entered->armorheavy = r32() != 0;
     }
-    player.pitch = 0;      /* where you were looking isn't kept */
-    player.invulntics = 0; /* only what the save had left, not a new level's */
+    players[0].pitch = 0;      /* where you were looking isn't kept */
+    players[0].invulntics = 0; /* only what the save had left, not a new level's */
     if (read_ok && in_end - in >= 8 && memcmp(in, INVULN_TAG, 4) == 0) {
         in += 4;
-        player.invulntics = r32();
-        if (player.invulntics < 0 || player.invulntics > INVULN_TICS)
-            player.invulntics = 0;
+        players[0].invulntics = r32();
+        if (players[0].invulntics < 0 || players[0].invulntics > INVULN_TICS)
+            players[0].invulntics = 0;
     }
-    player.message = NULL;
-    player.message_tics = 0;
-    player.dead = false;
-    player.deadtics = 0;
+    players[0].message = NULL;
+    players[0].message_tics = 0;
+    players[0].dead = false;
+    players[0].deadtics = 0;
     level_exited = false;
 
 fail:

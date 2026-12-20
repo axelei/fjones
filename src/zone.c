@@ -31,6 +31,8 @@ typedef struct {
 static chunk_t chunks[MAX_CHUNKS];
 static int numchunks;
 static size_t spilled;
+static size_t peak_ask;
+static unsigned asks_128k, asks_256k;
 
 static block_t *at(uint8_t *p) { return (block_t *)p; }
 
@@ -66,6 +68,12 @@ static void *take(chunk_t *c, uint32_t need)
 
 void *z_malloc(size_t n)
 {
+    if (n > peak_ask)
+        peak_ask = n;
+    if (n > 128 * 1024)
+        asks_128k++;
+    if (n > 256 * 1024)
+        asks_256k++;
     if (n <= CHUNK - sizeof(block_t)) {
         uint32_t need = (uint32_t)(sizeof(block_t) + ((n ? n : 1) + ALIGN - 1) / ALIGN * ALIGN);
         void *p;
@@ -135,6 +143,25 @@ void *z_pak_load(const char *name, uint32_t *size)
     if (size)
         *size = n;
     return buf;
+}
+
+void zone_detail_reset(void)
+{
+    peak_ask = 0;
+    asks_128k = asks_256k = 0;
+}
+
+void zone_detail(size_t *in_use, size_t *largest_ask, unsigned *over_128k, unsigned *over_256k)
+{
+    size_t used = 0;
+    for (int i = 0; i < numchunks; i++)
+        for (uint8_t *p = chunks[i].start; p < chunks[i].start + CHUNK; p += at(p)->size)
+            if (at(p)->used)
+                used += at(p)->size;
+    *in_use = used;
+    *largest_ask = peak_ask;
+    *over_128k = asks_128k;
+    *over_256k = asks_256k;
 }
 
 void zone_stats(size_t *size, size_t *over)

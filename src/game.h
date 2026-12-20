@@ -31,6 +31,26 @@ void game_bench(int res, int detail, int skill, int frames, const char *path);
    `positions` places, runs `tics` tics asleep and awake, saves and loads it, and logs
    one line each to `path` (and "testlevels: PASS" or "FAIL ..." last). 0 if all passed. */
 int game_test_levels(int res, int detail, int skill, int positions, int tics, const char *path);
+/* -testmulti [players]: every level with that many players (default 4): where they start, every
+   one's view drawn, and the same tics played twice for the same result. 0 if all passed. */
+int game_test_net(int res, int detail, int skill, int guests, int tics, int loss, int latency, const char *path);
+/* Playing with others (see net_server.h, net_guest.h): host a game for up to `max_players` on `port`
+   and start it, or join the one at "host[:port]". */
+/* deathmatch: a match to `frag_limit` frags and/or `time_limit_minutes` (0: none), then the level starts again. */
+bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs, int deathmatch,
+                   int time_limit_minutes, int frag_limit, bool friendly_fire, int dm_start_map);
+bool game_net_join(const char *host);
+bool game_networked(void); /* hosting or a guest */
+bool game_net_hosting(void);
+void game_net_leave(void); /* leaves the network game (a host ends it for the guests) for the title screen */
+#define NUM_DM_MAPS 8 /* maps/dm01.map ... */
+int game_test_host(int res, int detail, int skill, unsigned port, int guests, int tics, int level, const char *path);
+int game_test_guest(int res, int detail, int skill, const char *host, int tics, const char *path);
+int game_test_link(const char *mode, const char *path);
+int game_test_browse(const char *path);
+int game_test_dm(int res, int detail, int skill, int count, int tics, const char *path);
+int game_test_coop(int res, int detail, int skill, const char *path);
+int game_test_multi(int res, int detail, int skill, int players, int tics, const char *path);
 /* -testlang: the biggest levels with every language switched to, twice over, while playing. */
 int game_test_languages(int res, int detail, int skill, const char *path);
 /* A line about what the game is doing, for a crash report. */

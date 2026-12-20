@@ -100,7 +100,7 @@ extern int dc_x, dc_yl, dc_yh;
 extern fixed_t dc_iscale, dc_texturemid;
 extern const uint8_t *dc_source, *dc_colormap;
 extern const uint8_t *dc_translation; /* transcolfunc: colours swapped first */
-extern uint8_t r_translations[NUMTRANSLATIONS][256];
+extern uint8_t r_translations[NUMTRANSLATIONS + NUM_PLAYER_COLORS][256];
 extern int dc_mask;
 extern int ds_y, ds_x1, ds_x2;
 extern fixed_t ds_xfrac, ds_yfrac, ds_xstep, ds_ystep;

@@ -16,6 +16,7 @@
 #include "pak.h"
 #include "platform.h"
 #include "play.h"
+#include "net_events.h"
 
 #define CLIP_DIST  1200 /* map units: farther away, not heard */
 #define CLOSE_DIST 160  /* nearer, full volume */
@@ -615,7 +616,7 @@ bool sound_chance(int n)
 /* Left and right volumes (0..256) of a sound at x, y; false if too far. */
 static bool spatialize(int base, fixed_t x, fixed_t y, int *vl, int *vr)
 {
-    const mobj_t *l = player.mo;
+    const mobj_t *l = VIEWPLAYER->mo;
     if (!l) {
         *vl = *vr = base;
         return true;
@@ -709,16 +710,18 @@ static void start(const void *key, const mobj_t *origin, bool positional, fixed_
 
 void sound_start(const mobj_t *origin, sfx_id id)
 {
+    net_ev_sound(origin, (int)id);
     if (!origin) {
         start(NULL, NULL, false, 0, 0, id);
         return;
     }
-    bool own = origin == player.mo;
+    bool own = origin == VIEWPLAYER->mo;
     start(origin, own ? NULL : origin, !own, origin->x, origin->y, id);
 }
 
 void sound_start_at(const void *key, fixed_t x, fixed_t y, sfx_id id)
 {
+    net_ev_sound_at(x, y, (int)id);
     start(key, NULL, true, x, y, id);
 }
 

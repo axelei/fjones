@@ -7,6 +7,7 @@
 #include "frankie.h"
 #include "menu.h"
 #include "play.h"
+#include <string.h>
 #include "sound.h"
 
 #include <stdio.h>
@@ -126,13 +127,20 @@ static void enter_frame(player_t *pl, int step)
     pl->psp.tics = wi->frames[step].tics;
     if (pl->berserktics > 0 && pl->stats.readyweapon == WP_MELEE)
         pl->psp.tics = (pl->psp.tics + 1) / 3; /* berserk: a swing in 4 tics, not 13 */
-    if (wi->frames[step].sound)
+    /* (A guest plays its own weapon ahead of the host: the animation, the flash and the sound at once; the shot,
+       the ammunition and what the shot does are the host's, and come back in its pictures.) */
+    if (wi->frames[step].sound && (!p_predicting || !p_replaying)) {
         sound_start(pl->mo, (sfx_id)wi->frames[step].sound);
+        if (p_predicting && p_predicted_sound_hook)
+            p_predicted_sound_hook(wi->frames[step].sound);
+    }
     if (wi->frames[step].fire) {
-        if (wi->ammo != AM_NONE)
-            pl->stats.ammo[wi->ammo] -= wi->per_shot;
         pl->psp.flashtics = wi->flashtics;
-        p_fire_weapon(pl);
+        if (!p_predicting) {
+            if (wi->ammo != AM_NONE)
+                pl->stats.ammo[wi->ammo] -= wi->per_shot;
+            p_fire_weapon(pl);
+        }
     }
 }
 
@@ -247,6 +255,98 @@ weapontype_t p_cycle_weapon(const player_t *pl, int dir)
     return WP_NONE;
 }
 
+#define MAX_BACKPACKS 32
+static struct {
+    mobj_t *mo;
+    int ammo[NUMAMMO];
+    bool weapons[NUMWEAPONS];
+} packs[MAX_BACKPACKS];
+static int next_pack;
+
+void p_clear_backpacks(void)
+{
+    memset(packs, 0, sizeof packs);
+    next_pack = 0;
+}
+
+void p_drop_backpack(player_t *pl)
+{
+    const mobjinfo_t *info = p_find_mobjinfo("backpack");
+    if (!info || !pl->mo)
+        return;
+    mobj_t *mo = p_spawn_mobj(pl->mo->x, pl->mo->y, info);
+    if (!mo)
+        return;
+    mo->z = pl->mo->floorz;
+    int k = next_pack;
+    next_pack = (next_pack + 1) % MAX_BACKPACKS;
+    if (packs[k].mo) /* the oldest one goes (what it had is lost) */
+        p_remove_mobj(packs[k].mo);
+    packs[k].mo = mo;
+    memcpy(packs[k].ammo, pl->stats.ammo, sizeof packs[k].ammo);
+    memcpy(packs[k].weapons, pl->stats.weaponowned, sizeof packs[k].weapons);
+    mo->health = k;
+    memset(pl->stats.ammo, 0, sizeof pl->stats.ammo);
+    for (int w = 0; w < NUMWEAPONS; w++)
+        if (w != WP_MELEE)
+            pl->stats.weaponowned[w] = false;
+}
+
+/* Picked up: its contents, the sound, the message, and it is gone. */
+void p_pick_up_backpack(player_t *pl, mobj_t *pack)
+{
+    if (pl->dead || !p_take_backpack(pl, pack))
+        return;
+    sound_start(NULL, SFX_WEAPON_PICKUP);
+    pl->message = T(TXT_PICKUP_BACKPACK);
+    pl->message_tics = 2 * 35;
+    p_remove_mobj(pack);
+}
+
+/* One lying under a player who stands still is picked up too (walking into one does it as well). */
+void p_check_backpacks(void)
+{
+    for (int k = 0; k < MAX_BACKPACKS; k++) {
+        mobj_t *pack = packs[k].mo;
+        if (!pack)
+            continue;
+        for (int i = 0; i < MAXPLAYERS; i++) {
+            player_t *pl = &players[i];
+            if (!playeringame[i] || !pl->mo || pl->dead)
+                continue;
+            fixed_t reach = pl->mo->radius + pack->radius;
+            if (abs(pl->mo->x - pack->x) < reach && abs(pl->mo->y - pack->y) < reach &&
+                pack->z < pl->mo->z + pl->mo->height && pl->mo->z < pack->z + pack->height) {
+                p_pick_up_backpack(pl, pack);
+                break;
+            }
+        }
+    }
+}
+
+bool p_take_backpack(player_t *pl, mobj_t *pack)
+{
+    int k = pack->health;
+    if (k < 0 || k >= MAX_BACKPACKS || packs[k].mo != pack)
+        return true; /* (its contents were lost: it just goes) */
+    player_stats_t *s = &pl->stats;
+    bool got_weapon = false;
+    for (int w = 0; w < NUMWEAPONS; w++)
+        if (packs[k].weapons[w] && !s->weaponowned[w]) {
+            s->weaponowned[w] = true;
+            got_weapon = true;
+        }
+    for (int a = 0; a < NUMAMMO; a++) {
+        s->ammo[a] += packs[k].ammo[a];
+        if (s->ammo[a] > maxammo[a])
+            s->ammo[a] = maxammo[a];
+    }
+    packs[k].mo = NULL;
+    if (got_weapon)
+        pl->bonustics = BONUSTICS;
+    return true;
+}
+
 bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
 {
     player_stats_t *s = &pl->stats;
@@ -266,7 +366,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         if (s->weaponowned[WP_SHOTGUN])
             return give_ammo(s, AM_SHELLS, info->amount);
         s->weaponowned[WP_SHOTGUN] = true;
-        frankie_say(VOICE_SHOTGUN);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_SHOTGUN);
         give_ammo(s, AM_SHELLS, info->amount);
         switch_to(pl, WP_SHOTGUN);
         pl->bonustics = BONUSTICS;
@@ -279,7 +380,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         if (s->weaponowned[WP_SMG])
             return give_ammo(s, AM_BULLETS, info->amount);
         s->weaponowned[WP_SMG] = true;
-        frankie_say(VOICE_SMG);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_SMG);
         give_ammo(s, AM_BULLETS, info->amount);
         switch_to(pl, WP_SMG);
         pl->bonustics = BONUSTICS;
@@ -290,7 +392,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         if (s->weaponowned[WP_PLASMA])
             return give_ammo(s, AM_PLASMA, info->amount);
         s->weaponowned[WP_PLASMA] = true;
-        frankie_say(VOICE_PLASMA);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_PLASMA);
         give_ammo(s, AM_PLASMA, info->amount);
         switch_to(pl, WP_PLASMA);
         pl->bonustics = BONUSTICS;
@@ -299,7 +402,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         if (s->weaponowned[WP_LAUNCHER])
             return give_ammo(s, AM_GRENADES, info->amount);
         s->weaponowned[WP_LAUNCHER] = true;
-        frankie_say(VOICE_LAUNCHER);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_LAUNCHER);
         give_ammo(s, AM_GRENADES, info->amount);
         switch_to(pl, WP_LAUNCHER);
         pl->bonustics = BONUSTICS;
@@ -308,7 +412,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         if (s->health >= LIFEFORCE_HEALTH)
             return false;
         s->health = LIFEFORCE_HEALTH;
-        frankie_say(VOICE_LIFEFORCE);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_LIFEFORCE);
         return true;
     case PICKUP_BOOTS:
         pl->bootstics = BOOTS_TICS; /* a second pair starts it over */
@@ -321,7 +426,8 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
         return true;
     case PICKUP_BERSERK:
         pl->berserktics = BERSERK_TICS; /* taking another starts it over */
-        frankie_say(VOICE_BERSERK);
+        if (pl == CONPLAYER)
+            frankie_say(VOICE_BERSERK);
         if (s->readyweapon != WP_MELEE)
             switch_to(pl, WP_MELEE); /* and the knife is drawn */
         return true;
@@ -330,6 +436,15 @@ bool p_give_pickup(player_t *pl, const mobjinfo_t *info)
     case PICKUP_BLUECARD: {
         card_t card = info->pickup == PICKUP_REDCARD ? CARD_RED
                     : info->pickup == PICKUP_YELLOWCARD ? CARD_YELLOW : CARD_BLUE;
+        if (p_team_has_cards()) { /* co-op: the card is the team's */
+            if (p_team_cards[card])
+                return false;
+            p_team_cards[card] = true;
+            for (int i = 0; i < MAXPLAYERS; i++)
+                if (playeringame[i])
+                    players[i].cards[card] = true;
+            return true;
+        }
         if (pl->cards[card])
             return false;
         pl->cards[card] = true;

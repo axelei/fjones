@@ -118,7 +118,7 @@ static void project_sprite(const mobj_t *thing)
     if (vis->x1 > x1)
         vis->startfrac += vis->xiscale * (vis->x1 - x1);
 
-    vis->translation = thing->info->translation ? r_translations[thing->info->translation] : NULL;
+    vis->translation = thing->translation ? r_translations[thing->translation] : NULL;
     if (thing->flags & MF_FULLBRIGHT) {
         vis->colormap = colormaps;
     } else {
@@ -427,7 +427,7 @@ void r_for_each_sprite(void (*fn)(const r_sprite_inst_t *inst, void *user), void
                 angle_t an = r_point_to_angle(thing->x, thing->y) - thing->angle + (ANG45 / 2) * 9;
                 num = thing->rotations[an >> 29];
             }
-            r_sprite_inst_t in = { thing->x, thing->y, thing->z, num, thing->info->translation,
+            r_sprite_inst_t in = { thing->x, thing->y, thing->z, num, thing->translation,
                                    (thing->flags & MF_FULLBRIGHT) != 0, thing->info->alpha,
                                    thing->info->glow, sec };
             fn(&in, user);

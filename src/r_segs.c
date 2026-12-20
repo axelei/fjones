@@ -166,6 +166,8 @@ static void render_seg_loop(void)
 
         if (segtextured) {
             angle_t angle = (rw_centerangle + xtoviewangle[rw_x]) >> ANGLETOFINESHIFT;
+            if (angle >= FINEANGLES / 2)
+                angle = FINEANGLES / 2 - 1; /* (the table ends at the wall's edge on one side; past it was another table) */
             texturecolumn = (rw_offset - fixed_mul(finetangent[angle], rw_distance)) >> FRACBITS;
             dc_colormap = walllights[r_scale_light(rw_scale)];
             dc_x = rw_x;
