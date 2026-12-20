@@ -37,7 +37,7 @@ void profile_apply(settings_t *s)
     /* What the generic defaults in game.c are tuned for: a 486 DX2-66. */
     s->resolution = RES_320X200;
     /* What the processor can keep up with in a fight (measured in DOSBox-X,
-       see "Performance" in README.md): a Pentium Pro or later has room for
+       see "Performance" in docs/ARCHITECTURE.md): a Pentium Pro or later has room for
        320x240 and every effect, a Pentium the normal ones at 320x200. A 486
        or 386 keeps the generic defaults (320x200, normal effects, high
        detail). A saved FJONES.CFG overrides all this. */

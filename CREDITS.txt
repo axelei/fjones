@@ -279,6 +279,12 @@ level 31  Hellbound, MAP04
           license: idgames readme: authors may use the contents as a base, with credit
           source: https://www.doomworld.com/idgames/levels/doom2/Ports/megawads/hellbnd
 
+Multiplayer player sprites (art/player/)
+----------------------------------------
+
+The sprites that show other players in a network game (Frankie in his Hawaiian shirt, eight directions, walking and
+attacking) were made with the PixelLab pixel art service (https://pixellab.ai). tools/build_player_art.py turns them into the game's sprites and the sixteen uniform colours.
+
 Deathmatch maps (dm01-dm08)
 ---------------------------
 

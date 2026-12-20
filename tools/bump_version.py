@@ -5,8 +5,8 @@
 
 The version lives in CMakeLists.txt (project VERSION); the Vita's version (00.30)
 and the Android version code (30) are worked out from it by their own build
-files, so they follow. This also updates the examples in the README. It does
-not make the git tag: release builds show the tag (see "Releases" in the README),
+files, so they follow. This also updates the examples in docs/BUILDING.md. It does
+not make the git tag: release builds show the tag (see "Releases" in docs/BUILDING.md),
 so after this commit, tag it: git tag 0.4.0
 """
 import re
@@ -30,7 +30,7 @@ def main():
         sys.exit(__doc__)
     v = sys.argv[1]
     sub(ROOT / "CMakeLists.txt", r"(project\(fjones VERSION )\d+\.\d+\.\d+", rf"\g<1>{v}")
-    readme = ROOT / "README.md"
+    readme = ROOT / "docs" / "BUILDING.md" # (where the release steps are)
     sub(readme, r"git tag \d+\.\d+\.\d+", f"git tag {v}")
     sub(readme, r"git push origin \d+\.\d+\.\d+", f"git push origin {v}")
     sub(readme, r"so `v\d+\.\d+\.\d+` shows as \d+\.\d+\.\d+", f"so `v{v}` shows as {v}")

@@ -1,0 +1,362 @@
+# Building, packaging and releases
+
+(Part of the technical documentation of Frankie Jones 3D: [README](../README.md) has the player's side.)
+
+## Requirements
+
+- CMake 3.25+ and Ninja
+- Python 3.8+ (builds DATA.PAK)
+- Windows, Linux, macOS: a C99 compiler. SDL3 (3.4.20) is downloaded and
+  built automatically on first configure.
+- The web, Android, PSP, Vita and 3DS builds need their own toolchains (Emscripten, the
+  Android SDK and NDK, pspdev, vitasdk, devkitPro): see [Building](#building).
+- DOS: the DJGPP cross-compiler (`i586-pc-msdosdjgpp-gcc`), found through
+  `DJGPP_PREFIX`, the `PATH`, or `C:\djgpp`, `/usr/local/djgpp`, `/opt/djgpp`.
+  Prebuilt toolchains: <https://github.com/andrewwutw/build-djgpp/releases>.
+  `CWSDPMI.EXE` (the DPMI host) is downloaded and copied next to the
+  executable by the build.
+
+### Windows with MSYS2
+
+From the *MSYS2 UCRT64* shell:
+
+```sh
+pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+```
+
+or add `C:\msys64\ucrt64\bin` to the `PATH` of your usual shell. For DOS,
+unpack `djgpp-mingw-gcc1220-standalone.zip` to `C:\djgpp`.
+
+### Linux
+
+SDL3 needs the usual X11/Wayland/audio development packages. On Debian or
+Ubuntu (the list the CI uses):
+
+```sh
+sudo apt-get install -y cmake ninja-build python3 \
+    libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
+    libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
+    libwayland-dev wayland-protocols libdecor-0-dev \
+    libegl1-mesa-dev libgl1-mesa-dev libgles2-mesa-dev libdrm-dev libgbm-dev \
+    libasound2-dev libpulse-dev libpipewire-0.3-dev \
+    libdbus-1-dev libudev-dev libibus-1.0-dev
+```
+
+### macOS, FreeBSD
+
+macOS: Xcode's command line tools (`xcode-select --install`) and
+`brew install cmake ninja`. FreeBSD (the OpenBSD and NetBSD packages have other
+names):
+
+```sh
+pkg install -y cmake ninja python3 pkgconf git \
+    libX11 libXext libXrandr libXcursor libXfixes libXi libXScrnSaver libxkbcommon \
+    wayland wayland-protocols libdecor evdev-proto mesa-libs sndio
+```
+
+### Windows and the Linux-only toolchains (WSL)
+
+The web, PSP, Vita and 3DS toolchains only exist for Linux (or in containers). On
+Windows, install a WSL distribution (`wsl --install -d Ubuntu` in an
+administrator PowerShell) and, inside it:
+
+```sh
+sudo apt-get update && sudo apt-get install -y cmake ninja-build python3 zip rsync curl git
+```
+
+`scripts/package.cmd` and `scripts/package-wsl.sh` then build those platforms
+there. They copy the sources to `~/fj-src/fjones` (building on Windows' disk from
+WSL is several times slower) and look for each toolchain in its usual
+environment variable (`EMSDK`, `PSPDEV`, `VITASDK`, `DEVKITPRO`) and else in
+`~/fj-toolchains/<name>` (`emsdk`, `pspdev`, `vitasdk`, `devkitpro`), and for a
+newer CMake in `~/fj-toolchains/cmake`. A toolchain that is missing is skipped. The
+same steps work on a Linux machine, with the commands below.
+
+### The toolchains of the other platforms
+
+- **Web:** the Emscripten SDK; the CI uses 7.0.5.
+
+  ```sh
+  git clone https://github.com/emscripten-core/emsdk ~/fj-toolchains/emsdk
+  cd ~/fj-toolchains/emsdk && ./emsdk install 7.0.5 && ./emsdk activate 7.0.5
+  source ./emsdk_env.sh      # puts emcmake on the PATH, in each new shell
+  ```
+
+- **PSP:** pspdev. Unpack a release of <https://github.com/pspdev/pspdev/releases>
+  (`pspdev-ubuntu-latest-x86_64.tar.gz`) into `~/fj-toolchains`, then
+  `export PSPDEV=~/fj-toolchains/pspdev` and add `$PSPDEV/bin` to the `PATH`. The
+  CI uses the `ghcr.io/pspdev/pspdev` container instead.
+- **Vita:** vitasdk, with its installer:
+
+  ```sh
+  export VITASDK=~/fj-toolchains/vitasdk
+  git clone --depth 1 https://github.com/vitasdk/vdpm.git ~/fj-toolchains/vdpm
+  cd ~/fj-toolchains/vdpm && ./bootstrap-vitasdk.sh && ./install-all.sh
+  export PATH=$VITASDK/bin:$PATH
+  ```
+
+  The CI uses the `vitasdk/vitasdk` container (Docker Hub).
+- **3DS:** devkitPro. Install its package manager as described in
+  <https://devkitpro.org/wiki/Getting_Started> (it puts everything in
+  `/opt/devkitpro`), then `sudo dkp-pacman -S 3ds-dev` and
+  `export DEVKITPRO=/opt/devkitpro`. The CI uses the `devkitpro/devkitarm`
+  container and runs `dkp-pacman -Sy 3ds-dev` in it. The game's SDL3 for the 3DS
+  is built from source by `cmake/N3DS.cmake`. For the CIA, `tools/make_cia.py`
+  downloads makerom and bannertool itself.
+- **Android:** a JDK (8 or later), the Android SDK with a platform, build-tools and
+  the NDK, found through `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME`, or in
+  the usual places. With the SDK's command line tools, for example:
+
+  ```sh
+  sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;<version>"
+  ```
+
+  (`sdkmanager --list` shows the NDK versions; the script takes the newest
+  platform, build-tools and NDK it finds, and which NDK versions work has not
+  been checked). The CI builds it on GitHub's Ubuntu runner, which already has all of
+  this; the script has not been run here on a machine without it.
+- **DOS** (from Linux): unpack the `djgpp-linux64-gcc1220.tar.bz2` of
+  <https://github.com/andrewwutw/build-djgpp/releases> (v3.4) into `/opt`, and set
+  `DJGPP_PREFIX=/opt/djgpp`.
+
+Emscripten 7.0.5 and DJGPP 3.4 are the versions the CI uses; the others are whatever was current. The
+toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
+(Ubuntu), and Android's only on the CI.
+
+## Building
+
+| Platform | Configure              | Build                                  | Output                              |
+|----------|------------------------|----------------------------------------|-------------------------------------|
+| Windows  | `cmake --preset windows` | `cmake --build --preset windows-release` | `build/windows/Release/fjones.exe` |
+| Linux    | `cmake --preset linux`   | `cmake --build --preset linux-release`   | `build/linux/Release/fjones`       |
+| macOS    | `cmake --preset macos`   | `cmake --build --preset macos-release`   | `build/macos/Release/Frankie Jones 3D.app` |
+| DOS, 486DX | `cmake --preset dos-486dx` | `cmake --build --preset dos-486dx-release` | `build/dos-486dx/Release/FJONES.exe` + `CWSDPMI.EXE` |
+| DOS, Pentium | `cmake --preset dos-pentium` | `cmake --build --preset dos-pentium-release` | `build/dos-pentium/Release/FJONES.exe` + `CWSDPMI.EXE` |
+| DOS, 386 (best effort) | `cmake --preset dos-386` | `cmake --build --preset dos-386-release` | `build/dos-386/Release/FJONES.exe` + `CWSDPMI.EXE` |
+| FreeBSD, OpenBSD, NetBSD | `cmake --preset freebsd` (`openbsd`, `netbsd`) | `cmake --build --preset freebsd-release` | `build/freebsd/Release/fjones` |
+| Web (browser) | `emcmake cmake -S . -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release` | `cmake --build build/web` | `build/web/fjones.html` (+ `.js`, `.wasm`, `.data`) |
+| Android | | `python scripts/build-android.py` | `dist/fjones-<ver>-android.apk` |
+| PS Vita (vitasdk) | `cmake -S . -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake` | `cmake --build build/vita` | `build/vita/fjones.vpk` |
+| PSP (pspdev) | `cmake -S . -B build/psp -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PSPDEV/psp/share/pspdev.cmake` | `cmake --build build/psp` | `build/psp/EBOOT.PBP` + `DATA.PAK` |
+| Nintendo 3DS (devkitPro) | `cmake -S . -B build/3ds -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake` | `cmake --build build/3ds` | `build/3ds/fjones.3dsx` + `DATA.PAK` |
+
+**How far each one has been tested:** Windows, DOS (DOSBox-X's 486 and Pentium profiles, and
+86Box, where Print Screen and Pause were also pressed for real) and Linux x86-64 are played and tested level by level (see Testing); the web build was
+driven in headless Chrome, and Linux ARM64 only ran its checks under QEMU. macOS and FreeBSD
+are built by the CI but nobody has run them; PSP, Vita and 3DS compile and link but have not
+run on a console or an emulator; Android's first CI build failed and was fixed, and has not
+been seen to build since.
+
+The same SDL3 backend serves every one of them except DOS. The **BSDs** and
+**ARM Linux** (Raspberry Pi, Steam Deck-like handhelds) need nothing special:
+install SDL3's development packages and use the Linux or BSD preset.
+
+The **web** build needs the Emscripten SDK (`emcmake` on the `PATH`). Serve the
+files from any web server (`python -m http.server` will do) and open
+`fjones.html`; `?lang=es` picks the language. Saved games and settings are
+kept in the browser's storage, and the game's files travel in `fjones.data`.
+The picture is drawn at the page's proportions with at most 960x540 pixels
+(about 800x600) and scaled to the page; `?res=1280x720` allows more. A browser
+would use some keys for itself, so the page keeps them (arrows, Space, Tab,
+the function keys, Alt) and the cover page lists the keys, in the browser's
+language (the six of the game): fire is the mouse, Ctrl or F, and strafing is
+Alt or C, because Ctrl+W closes the tab and Alt opens the browser's menu
+(the page can't stop Ctrl+W, Ctrl+T and Ctrl+N, so F is the safer fire key).
+Keys a browser takes have a letter instead: the menu is Esc, F10 or the key under Esc (`),
+the map Tab or M, quick save F6 or K, quick load F9 or L, detail F5 or H, frame
+rate F12 or G. When the browser takes the mouse back with Esc, the game opens its menu.
+
+The **Android** app is plain native code: CMake and the NDK build it, SDL's
+Java files are compiled with `javac` and `d8`, and `aapt2`, `zipalign` and
+`apksigner` pack and sign it, with no Gradle (see the top of
+`scripts/build-android.py` for what it needs). It runs in landscape and draws
+an on-screen gamepad: touch the left half to get a stick, drag the right half
+to look, and use the buttons for fire, use, weapons, map and menu (they press
+the gamepad's own buttons, so the bindings apply). In menus the screen shows a
+D-pad and OK / Back. The same controls appear on any touch screen, and go
+away when a key or a gamepad is used. The Back button is Esc.
+
+The **handhelds** (PSP, Vita, 3DS) are built from the same sources with their
+toolchains' own SDL3 (the 3DS one is built from source). The Vita plays the
+music with the SoundFont, carried in its VPK; the PSP and 3DS with the FM
+emulation (see Music), as there is no room for it there. The
+PSP's `EBOOT.PBP` and `DATA.PAK` go in `ms0:/PSP/GAME/fjones/`, the 3DS's
+`fjones.3dsx` and `DATA.PAK` in `sdmc:/3ds/fjones/`; the Vita's VPK installs
+with VitaShell and carries its data. The 3DS also comes as a CIA to install with FBI,
+with `DATA.PAK` inside it (the game looks in its own romfs first); its saves and
+settings go to `sdmc:/3ds/fjones/` either way. `tools/make_cia.py` makes it (downloading
+makerom and bannertool, pinned and checked), from `res/n3ds.rsf`, `res/n3ds_banner.png`
+and `res/n3ds_banner.wav`; the package script does it after the 3DS build. The title
+version has room for the minor number only, so 0.4.0 is 4. These three builds compile and link but
+have not been run on a console or an emulator.
+
+On the 3DS the upper screen (400x240) shows the whole view and the lower one the
+status bar and a small map round the player, redrawn twice a second (there are
+no touch buttons there). That part was checked by drawing both screens on a PC,
+not on a 3DS.
+
+Their buttons are set for what the handhelds have, shoulders and no triggers:
+the stick moves (and, on the PSP and 3DS, which have one, turns), R fires, L
+runs, the bottom face button (Cross on the PSP and Vita, B on the 3DS) uses,
+the left and top ones change weapon, the right one centres the view, Select is
+the map, Start the menu and the d-pad strafes. The menus' hints show the
+buttons as pictures, in the PlayStation (PSP, Vita) or Nintendo (3DS) style, and
+on any platform whenever a gamepad was the last thing used (the keys' names come
+back as soon as a key is pressed). In the language files a hint has `{ok|ENTER}`
+where a picture can go: its words are shown if no pad is in use.
+
+DATA.PAK does not depend on the platform, so it is built once and kept in
+`build/pakcache/` (or `$FJ_PAK_CACHE`), keyed by a hash of `data/` and the
+tools: every other build directory or platform reuses it. The packing itself
+runs on all the processors. The package scripts go further and make it the
+first step: `scripts/package.cmake` builds `build/pak/DATA.PAK` once and every
+platform's build copies that file (set `FJ_PAK` to a DATA.PAK to do the same by
+hand); the CI does it too, with a first job that builds and caches the pack and
+the others downloading it.
+
+`scripts/package.cmd` / `package.sh` (all of `all`) builds every package this
+machine can: Windows, the three DOS builds, and, with their toolchains, web,
+PSP, Vita, 3DS and Android; on Windows, Linux and the Linux-only toolchains
+are built in WSL (`scripts/package-wsl.sh`). A platform that fails (no NDK, a
+missing library) is skipped, and the summary at the end says which.
+
+### The 386 build
+
+There for the fun of it, **on a best effort basis: no guarantees** that it
+works, keeps working or gets fixed. It runs on a 386SX or DX, with or without
+a maths coprocessor (without one, DJGPP's emulator does that work), still
+needs 8 MB, and is **atrociously slow**. On a 386SX at 25 MHz it takes about a
+minute and a half to reach the title screen. The sine, tangent, gamma and
+FM-synthesiser tables are computed when it is built, and there is no star
+transition between screens, as they would take minutes on the emulator. The
+rest of the floating point is gone too: the map, the bullet and blood marks and
+the "use" and line tests work in 16.16 fixed point and 64-bit integers on every
+platform, as Doom did (`fixed.h`), so no frame of the map waits for the emulator. It has been tried briefly in 86Box
+(DOSBox-X can't stand in for a machine without a coprocessor: with
+`fpu=false` it shows a black screen). The releases include it, as
+`fjones-<ver>-dos-386.zip`, with the same warning in its `README.TXT`.
+
+`DATA.PAK` is placed next to each executable (inside the app bundle's
+`Contents/Resources` on macOS, with the SoundFont). The Windows executable
+and the macOS app carry the hero's face as their icon. Use the `-debug`
+build presets for debug builds.
+
+## Packaging
+
+The package scripts do a Release build and create distributable archives in
+`dist/`:
+
+```bat
+scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|android|all]
+```
+
+```sh
+scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|android|all]
+```
+
+Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they
+package the platform you are on, plus the three DOS builds if DJGPP is installed, plus
+the web, PSP, Vita, 3DS and Android packages when their toolchains are found. Linux, macOS and
+BSD packages have to be built on those systems; packages built on an ARM machine say `-arm64`.
+
+| Target  | Archive                         | Contents |
+|---------|---------------------------------|----------|
+| DOS, 486DX | `fjones-<ver>-dos-486dx.zip` | `FJONES\` with `FJONES.EXE`, `CWSDPMI.EXE`, `DATA.PAK`, `README.TXT`, `LICENSE.TXT` |
+| DOS, Pentium | `fjones-<ver>-dos-pentium.zip` | the same, compiled for the Pentium |
+| DOS, 386 | `fjones-<ver>-dos-386.zip` | the same, for the 386 (best effort; the warning heads `README.TXT`) |
+| Windows | `fjones-<ver>-windows.zip`      | `fjones.exe`, `DATA.PAK`, `TIMGM6MB.SF2`, `README.txt`, `LICENSE.txt` |
+| Linux   | `fjones-<ver>-linux.AppImage`   | one file: the same files inside, plus a desktop entry and icon; also `.tar.gz` when built by hand without appimagetool |
+| Linux, ARM | `fjones-<ver>-linux-arm64.AppImage` | the same, built on an ARM machine |
+| macOS   | `fjones-<ver>-macos.tar.gz` (`-macos-arm64` on Apple Silicon) | `Frankie Jones 3D.app`, `README`, `LICENSE` |
+| FreeBSD | `fjones-<ver>-freebsd.tar.gz`   | like Linux (OpenBSD and NetBSD likewise) |
+| Web     | `fjones-<ver>-web.zip`          | `fjones.html`, `.js`, `.wasm`, `.data`: serve the folder |
+| Android | `fjones-<ver>-android.apk`      | arm64-v8a, armeabi-v7a and x86_64, signed with a debug key |
+| PS Vita | `fjones-<ver>-vita.vpk`         | install with VitaShell |
+| PSP     | `fjones-<ver>-psp.zip`          | `fjones/EBOOT.PBP`, `DATA.PAK` |
+| 3DS     | `fjones-<ver>-3ds.zip`          | `fjones/fjones.3dsx`, `DATA.PAK` |
+| 3DS, CIA | `fjones-<ver>-3ds-cia.zip`     | `fjones-cia/fjones.cia` (`DATA.PAK` is inside it) |
+
+`<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
+
+### Releases
+
+CI (`.github/workflows/ci.yml`) runs only when a tag is pushed (a push to `main` does
+nothing). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
+macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita and 3DS
+builds (in the toolchains' own containers; the 3DS comes twice, as a `.3dsx` and as a CIA), and publishes them as a GitHub Release named
+after the tag. A platform whose build fails is left out and the release notes say which. The web
+build goes in the release as a zip and is also published as a GitHub Pages site (the page of
+the latest tag, at `https://<owner>.github.io/fjones/`); that needs **Settings > Pages > Source:
+GitHub Actions** in the repository, and the `github-pages` environment (Settings > Environments)
+to allow deployments from tags, once:
+
+```sh
+git tag 0.6.0
+git push origin 0.6.0
+```
+
+The tag also becomes the version the game shows (on the title screen, and on
+DOS when quitting), so there is nothing to edit first: a leading `v` is
+dropped, so `v0.6.0` shows as 0.6.0. Other builds show the version in
+`CMakeLists.txt`, unless `FJ_VERSION` is set when configuring. To change that
+version (and the Vita's and Android's, which follow it) run
+`python tools/bump_version.py 0.4.0`, then commit and tag.
+
+## Running the DOS build
+
+For a 3dfx Voodoo card, see [3dfx Voodoo cards](HARDWARE.md#3dfx-voodoo-cards-dos).
+
+The run scripts build the DOS target and launch it in
+[DOSBox-X](https://dosbox-x.com/):
+
+```bat
+scripts\run-dos.cmd            :: debug, keep (stay at DOS prompt), nobuild, conf FILE
+```
+
+```sh
+scripts/run-dos.sh             # --debug, --keep, --no-build, --conf FILE
+```
+
+By default they use `scripts/dosbox-486.conf`, which approximates a 1993-94
+VLB machine: a 486DX2-66 (fixed 26800 cycles, normal core) with FPU, 8 MB
+RAM and no PCI bus, plus an S3 86C928 VLB card with 1 MB and video memory
+slowed to roughly VLB speed (`vmemdelay`), and a hard disk limited to the
+1.2 MB a second of an IDE drive of the time (seek times are not emulated):
+starting the game takes about 4 seconds, and loading a level from half a
+second to 2. It replaces your personal
+`dosbox-x.conf` for the run, so settings kept there (language, window
+size, ...) are not applied.
+
+`scripts/dosbox-pentium.conf` approximates a 1996 PCI machine, for the
+higher resolutions: a Pentium 133 (fixed 71240 cycles, DOSBox-X's own
+preset, normal core) with 16 MB RAM and a PCI bus, plus an S3 Trio64V+
+PCI card with 2 MB (VESA BIOS 2.0 with a linear framebuffer, room for two
+800x600 pages) and video memory slowed to roughly PCI speed, SVGA modes
+included. Use it with `--conf scripts/dosbox-pentium.conf` (`conf
+scripts\dosbox-pentium.conf` on Windows).
+
+DOSBox-X is looked up through the `DOSBOX_X` environment variable, then the
+`PATH`, then `C:\DOSBox-X\dosbox-x.exe`.
+
+On quitting, the DOS version leaves the title in the title in big letters (figlet's Colossal
+font, shaded from yellow to dark red) on the text
+screen (`dos_banner.c`, made by `tools/gen_dos_banner.py`), with a thank-you (translated:
+`bye.thanks`) and the version and author.
+
+On real hardware or another emulator, copy `FJONES.EXE`, `CWSDPMI.EXE` and
+`DATA.PAK` to the same directory and run `FJONES`. It needs VGA and a 486DX or
+later (a 486SX has no maths coprocessor, which the game uses).
+
+**Memory:** it needs 5,000 KB free when it starts, which an 8 MB PC has with
+a plain setup (`HIMEM.SYS`, a CD-ROM driver and sound card utilities are
+fine). **Don't load SMARTDRV** or other disk caches on 8 MB: they take up to
+2 MB, and the game then says there isn't enough memory and quits. Under 8 MB
+it won't run. The 640x400 and higher resolutions are only offered on a
+Pentium or better.
+
+There are two DOS builds of the same game to play: `dos-486dx`, compiled for the 486
+(`-march=i486`), and `dos-pentium` (`-march=pentium`), which orders its
+instructions for the Pentium's two pipelines and needs one. A third,
+`dos-386`, is a best-effort curiosity (see [The 386 build](#the-386-build)). DOSBox-X counts
+instructions without modelling pipelines, so it can't show what the Pentium
+build gains on real hardware.
