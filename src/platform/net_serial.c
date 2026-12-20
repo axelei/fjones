@@ -98,6 +98,14 @@ bool net_serial_present(int com)
     outportb(base + 7, 0xA5);
     ok = ok && inportb(base + 7) == 0xA5;
     outportb(base + 7, was);
+    if (!ok) { /* an 8250 has no scratch register (86Box's default one): its line control and interrupt enable registers do read back */
+        unsigned char lcr = inportb(base + 3), ier = inportb(base + 1);
+        outportb(base + 3, 0x1B);
+        outportb(base + 1, 0x05);
+        ok = inportb(base + 3) == 0x1B && inportb(base + 1) == 0x05;
+        outportb(base + 1, ier);
+        outportb(base + 3, lcr);
+    }
     return ok;
 }
 
@@ -209,6 +217,13 @@ net_transport_t *net_serial_open(int com, int baud)
         return NULL;
     memset(&ser, 0, sizeof ser);
     int base = ports[com - 1];
+    /* A UART without the 16550's FIFO (an 8250 or 16450: 86Box's default one is an 8250) interrupts for every byte and
+       loses them at 115200 baud: such a port is run at 19200, which it keeps up with. */
+    outportb(base + 2, 0x01);
+    bool fifo = (inportb(base + 2) & 0xC0) == 0xC0;
+    outportb(base + 2, 0x00);
+    if (!fifo && baud > 19200)
+        baud = 19200;
     ser.base = base;
     ser.irq = irqs[com - 1];
     ser.vector = 8 + ser.irq;

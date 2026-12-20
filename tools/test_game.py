@@ -52,6 +52,10 @@ DOSBOX = os.environ.get("DOSBOX_X", r"C:\DOSBox-X\dosbox-x.exe")
 DOSBOX_CONF = os.path.join(ROOT, "scripts", "dosbox-486.conf")
 BOX86_DIR = os.environ.get("BOX86_DIR", r"D:\emus\86box")
 BOX86_VM = os.environ.get("BOX86_VM", "486 8mb RAM")
+# The drive letters in the machine: the test is copied to WORK (the machine's hard disk) and read from CDROM.
+# On "486 test" (a second hard disk, testdisk.img, with room) they are, for example, D and E.
+WORK = os.environ.get("BOX86_WORK", "C")
+CDROM = os.environ.get("BOX86_CD", "D")
 DJGPP_BIN = r"C:\djgpp\bin"
 
 NUM_LEVELS = 32
@@ -321,16 +325,16 @@ def run_86box(args):
         return [err], []
     name = "FJ" + stamp  # DOS names stop at 8 characters
     with open(os.path.join(folder, "GO.BAT"), "w", newline="") as f:
-        f.write("@ECHO OFF\r\nIF NOT EXIST C:\\%s\\NUL MD C:\\%s\r\nCOPY D:\\%s\\*.* C:\\%s > NUL\r\nC:\r\nCD \\%s\r\n"
+        f.write("@ECHO OFF\r\nIF NOT EXIST %s:\\%s\\NUL MD %s:\\%s\r\nCOPY %s:\\%s\\*.* %s:\\%s > NUL\r\n%s:\r\nCD \\%s\r\n"
                 "SET FJ_TEST=1\r\nFJONES -testlevels %d %d -res 0 -detail %d\r\n"
                 "COPY FJTEST.TXT A:\\T%s.TXT\r\nECHO TEST FINISHED\r\n"
-                % (name, name, name, name, name, args.positions_dos, args.tics_dos, args.detail, stamp))
+                % (WORK, name, WORK, name, CDROM, name, WORK, name, WORK, name, args.positions_dos, args.tics_dos, args.detail, stamp))
     run = new_run_folder("86box486")
     shutil.copy(os.path.join(folder, "GO.BAT"), run)
     before = os.path.getmtime(floppy) if os.path.exists(floppy) else 0
     proc = subprocess.Popen([exe, "-P", vm, "-N"], cwd=BOX86_DIR)
-    print("  86Box started (process %d). In the machine, at the DOS prompt, type:  D:\\%s\\GO.BAT"
-          % (proc.pid, name))
+    print("  86Box started (process %d). In the machine, at the DOS prompt, type:  %s:\\%s\\GO.BAT"
+          % (proc.pid, CDROM, name))
     target = "T%s.TXT" % stamp
     text = ""
     end = time.time() + args.timeout * 60
