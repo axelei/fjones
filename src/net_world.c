@@ -243,7 +243,7 @@ void wt_write(const worldtrack_t *t, netmsg_t *m, uint32_t base, int budget, boo
         if (mask & SF_B_NEWPIC) msg_write_svar(&em, c->newpic);
         if (mask & SF_B_DAMAGE) msg_write_svar(&em, c->damage);
         if (mask & SF_B_HEALTH) msg_write_svar(&em, c->health);
-        if (mask & SF_B_WATER) msg_write_svar(&em, c->water - o->water);
+        if (mask & SF_B_WATER) msg_write_svar(&em, (int32_t)((unsigned)c->water - (unsigned)o->water)); /* (NO_WATER is far below any height: wraps, and comes back the same) */
         if (sb.cursize + em.cursize > sb.maxsize) {
             *complete = false;
             break;
@@ -315,9 +315,9 @@ bool world_read(netmsg_t *m, worldstate_t *w, const worldstate_t *init)
         if (mask & SF_B_DAMAGE) s->damage = (int16_t)msg_read_svar(m);
         if (mask & SF_B_HEALTH) s->health = (int16_t)msg_read_svar(m);
         if (mask & SF_B_WATER) s->water = (int)((unsigned)o->water + (unsigned)msg_read_svar(m));
-        /* (heights no level has, from a damaged packet, would break the drawing) */
+        /* (heights no level has, from a damaged packet, would break the drawing; NO_WATER is a number of its own, far below) */
         if (m->badread || s->floor > WORLD_LIMIT || s->floor < -WORLD_LIMIT || s->ceil > WORLD_LIMIT ||
-            s->ceil < -WORLD_LIMIT || s->water > WORLD_LIMIT || s->water < -WORLD_LIMIT)
+            s->ceil < -WORLD_LIMIT || (s->water != NO_WATER && (s->water > WORLD_LIMIT || s->water < -WORLD_LIMIT)))
             return false;
         w->sec[idx] = t;
     }

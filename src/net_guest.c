@@ -281,7 +281,7 @@ static void update(gent_t *ge, const netent_t *e, bool created, bool own, uint32
     mo->translation = e->translation < NUM_ALL_TRANSLATIONS ? e->translation : 0; /* (a damaged packet) */
     if (!own) {
         mo->angle = (angle_t)e->angle << 24;
-        fixed_t ntx = e->x8 * 0x8000, nty = e->y8 * 0x8000, ntz = e->z8 * 0x8000;
+        fixed_t ntx = (fixed_t)((uint32_t)e->x8 * 0x8000u), nty = (fixed_t)((uint32_t)e->y8 * 0x8000u), ntz = (fixed_t)((uint32_t)e->z8 * 0x8000u); /* (a damaged number may wrap) */
         uint32_t dt = tic - ge->last_tic;
         ge->vx = ge->vy = ge->vz = 0;
         if (!created && dt >= 1 && dt <= 8) { /* its speed, from where it was last said to be */
