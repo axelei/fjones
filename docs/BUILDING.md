@@ -107,7 +107,14 @@ same steps work on a Linux machine, with the commands below.
   (devkitA64 and libnx). SDL's Switch port is under NDA, so the game has a platform
   layer of its own on libnx (`src/platform/plat_switch.c`, `audio_switch.c`,
   `snd_switch.c`, `mus_switch.c`); the sockets come through `net_hh.c`. The CI uses the
-  `devkitpro/devkita64` container. Only the `.nro` is released: an installable
+  `devkitpro/devkita64` container. There is a hardware renderer too, on deko3d
+  (`src/platform/hw_switch.c`, shaders in `src/platform/switch_shaders/`, compiled by
+  `uam` at build time and built into the program): it is **off by default** (*Hardware
+  renderer* in the options turns it on). It has never run: the Eden emulator (v0.2.1)
+  aborts inside itself on any deko3d program, devkitPro's own examples included, so
+  it can only be tried on a console. While it starts, `HWTRY.TXT` is kept in
+  `sdmc:/switch/fjones/`; if it is still there at the next start the game falls back to
+  software (and saves that), and `FJLOG.TXT` says how far the renderer got. Only the `.nro` is released: an installable
   title (NSP) needs the builder's own Nintendo keys and works only on a console with
   custom firmware, so it is left out.
 - **Android:** a JDK (8 or later), the Android SDK with a platform, build-tools and
@@ -154,7 +161,8 @@ driven in headless Chrome, and Linux ARM64 only ran its checks under QEMU. macOS
 are built by the CI but nobody has run them; PSP, Vita and 3DS compile and link but have not
 run on a console or an emulator; Android's first CI build failed and was fixed, and has not
 been seen to build since. The Switch build runs in the Eden emulator (the title screen, and the 32-level
-test passes); it has never run on a console, and touch input and rumble are missing.
+test passes) in software; it has never run on a console, the hardware renderer has not run anywhere, and touch input
+and rumble are missing.
 
 The same SDL3 backend serves every one of them except DOS. The **BSDs** and
 **ARM Linux** (Raspberry Pi, Steam Deck-like handhelds) need nothing special:

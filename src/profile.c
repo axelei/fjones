@@ -76,6 +76,17 @@ void profile_apply(settings_t *s)
     s->rumble = false; /* nothing in them shakes */
     s->hardware = true; /* their own graphics chips draw the 3D view */
     default_player_name(s);
+#elif defined(__SWITCH__)
+    /* As the desktops, but the hardware renderer (deko3d) is off until someone has seen it work on a
+       console: it is one switch in the options. */
+    s->resolution = RES_ADAPTIVE;
+    s->detail = DETAIL_HIGH;
+    s->marks = MARKS_HIGH;
+    s->hud_scale = UI_SCALE_EXACT;
+    s->sound_rate = 44100;
+    s->sound_channels = 16;
+    s->hardware = false;
+    default_player_name(s);
 #else
     /* Windows, Linux, the BSDs, macOS, the web, Android, the Vita. */
     s->resolution = RES_ADAPTIVE;

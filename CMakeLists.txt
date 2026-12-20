@@ -267,6 +267,7 @@ elseif(FJ_SWITCH)
         target_compile_definitions(fjones PRIVATE "FJ_TEST_DIR=\"${FJ_TEST_DIR}\"")
     endif()
     include(FjSwitch)
+    fj_switch_hardware(fjones)
     fj_switch(fjones)
 else()
     # The emulated FM chips (see mus_sdl3.c): other people's code, built

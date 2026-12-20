@@ -12,7 +12,10 @@
 #include <sys/stat.h>
 #include <switch.h>
 
+#include "gfx.h"
+#include "hw.h"
 #include "platform.h"
+#include "render.h"
 
 #define NX_W 1280
 #define NX_H 720
@@ -28,6 +31,12 @@ static bool want_quit;
 static bool shown_once;
 static unsigned long start_ticks;
 static int touch_layout = TOUCH_NONE;
+static bool using_gpu;
+static int want_gpu;
+/* Rumble: the motors of the console's own controllers (handheld mode), of a pair of Joy-Cons and of a Pro Controller. */
+static HidVibrationDeviceHandle vib_handheld[2], vib_dual[2], vib_pro[1];
+static uint32_t rumble_until;
+static bool rumbling;
 
 /* There is no console to read what the game says: it goes to a file next to the game (FJLOG.TXT, new at each start). */
 __attribute__((constructor)) static void open_log(void)
@@ -40,20 +49,124 @@ __attribute__((constructor)) static void open_log(void)
 
 /* --- what there is nothing of --------------------------------------------------------------------- */
 
-void plat_request_gpu(int mode) { (void)mode; }
-bool plat_gpu_active(void) { return false; }
-bool plat_gpu_shot(const char *path) { (void)path; return false; }
 bool plat_shot_next(const char *path) { (void)path; return false; }
-int plat_gpu_mode(void) { return 0; }
-bool plat_gpu_available(void) { return false; }
-bool plat_gpu_has_options(void) { return false; }
-bool plat_gpu_has_filtering(void) { return false; }
+bool plat_gpu_has_options(void)
+{
+#ifdef FJ_HW
+    return true;
+#else
+    return false;
+#endif
+}
+bool plat_gpu_has_filtering(void)
+{
+#ifdef FJ_HW
+    return true;
+#else
+    return false;
+#endif
+}
+void plat_gpu_motion_blur(bool on)
+{
+    (void)on; /* no motion blur here: it only smeared the picture when turning (hwb_set_motion is left for later) */
+}
+
+/* --- the hardware renderer (hw_switch.c, deko3d) ------------------------------------------------------ */
+
+/* The system's framebuffer and deko3d's swapchain can't both have the window: one is closed for the other. */
+static bool open_framebuffer(void)
+{
+    NWindow *win = nwindowGetDefault();
+    nwindowSetDimensions(win, NX_W, NX_H);
+    if (R_FAILED(framebufferCreate(&fb, win, NX_W, NX_H, PIXEL_FORMAT_RGBA_8888, 2)))
+        return false;
+    framebufferMakeLinear(&fb);
+    fb_ready = true;
+    return true;
+}
+
+void plat_request_gpu(int mode) { want_gpu = mode; }
+int plat_gpu_mode(void) { return using_gpu ? want_gpu : 0; }
+bool plat_gpu_active(void) { return using_gpu; }
+
+bool plat_gpu_available(void)
+{
+#ifdef FJ_HW
+    return true;
+#else
+    return false;
+#endif
+}
+
+/* The hardware renderer has never run on a console, and a crash in it would come back at every start (the setting is saved):
+   so a file is made before it starts and removed once it has drawn a few frames. If it is still there at the next start
+   the renderer went wrong, and the game starts in software (and saves that). */
+#define HW_TRY BASE_DIR "HWTRY.TXT"
+static int hw_frames;
+#ifdef FJ_HW
+static void hw_try_done(void)
+{
+    if (hw_frames >= 0)
+        remove(HW_TRY);
+    hw_frames = -1;
+}
+#endif
+
 bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
 {
+#ifdef FJ_HW
+    static bool checked;
+    FILE *f;
+    if (hwb_set_options(texmode, mipmaps, effects != 0, antialias != 0) && using_gpu)
+        hw_refresh();
+    if (on == using_gpu)
+        return using_gpu;
+    if (on && !checked) {
+        checked = true;
+        f = fopen(HW_TRY, "rb");
+        if (f) {
+            fclose(f);
+            remove(HW_TRY);
+            fprintf(stderr, "hardware renderer: it did not get through its first frames last time: software instead\n");
+            return false;
+        }
+    }
+    if (on) {
+        if ((f = fopen(HW_TRY, "wb")) != NULL)
+            fclose(f);
+        hw_frames = 0;
+        if (fb_ready)
+            framebufferClose(&fb);
+        fb_ready = false;
+        using_gpu = hw_start();
+        if (!using_gpu) {
+            fprintf(stderr, "hardware renderer: could not start, software instead\n");
+            open_framebuffer();
+        } else
+            fprintf(stderr, "hardware renderer: on\n");
+    } else {
+        hw_stop();
+        using_gpu = false;
+        hw_try_done();
+        open_framebuffer();
+        fprintf(stderr, "hardware renderer: off\n");
+    }
+    return using_gpu;
+#else
     (void)on, (void)texmode, (void)mipmaps, (void)effects, (void)antialias;
     return false;
+#endif
 }
-void plat_gpu_motion_blur(bool on) { (void)on; }
+
+bool plat_gpu_shot(const char *path)
+{
+#if defined(FJ_HW) && defined(FJ_TEST_DIR)
+    return using_gpu && hwb_shot(path);
+#else
+    (void)path;
+    return false;
+#endif
+}
 void plat_request_gpu_api(const char *name) { (void)name; }
 const char *plat_gpu_api_request(void) { return ""; }
 int plat_gpu_apis(const char **names, int max) { (void)names, (void)max; return 0; }
@@ -125,13 +238,12 @@ bool plat_init(const char *title)
     mkdir(BASE_DIR, 0777);
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&pad);
+    hidInitializeVibrationDevices(vib_handheld, 2, HidNpadIdType_Handheld, HidNpadStyleTag_NpadHandheld);
+    hidInitializeVibrationDevices(vib_dual, 2, HidNpadIdType_No1, HidNpadStyleTag_NpadJoyDual);
+    hidInitializeVibrationDevices(vib_pro, 1, HidNpadIdType_No1, HidNpadStyleTag_NpadFullKey);
     hidInitializeTouchScreen();
-    NWindow *win = nwindowGetDefault();
-    nwindowSetDimensions(win, NX_W, NX_H);
-    if (R_FAILED(framebufferCreate(&fb, win, NX_W, NX_H, PIXEL_FORMAT_RGBA_8888, 2)))
+    if (!open_framebuffer())
         return false;
-    framebufferMakeLinear(&fb);
-    fb_ready = true;
     start_ticks = (unsigned long)armGetSystemTick();
     fprintf(stderr, "framebuffer ok\n");
     return true;
@@ -139,6 +251,14 @@ bool plat_init(const char *title)
 
 void plat_shutdown(void)
 {
+#ifdef FJ_HW
+    if (using_gpu) {
+        hw_stop();
+        using_gpu = false;
+        if (hw_frames > 0) /* a clean exit after drawing: nothing went wrong */
+            hw_try_done();
+    }
+#endif
     if (fb_ready)
         framebufferClose(&fb);
     fb_ready = false;
@@ -214,6 +334,17 @@ void plat_set_palette(const gfx_color pal[256])
 
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
+#ifdef FJ_HW
+    if (using_gpu) { /* deko3d draws the whole screen: the 3D view, then this picture over it */
+        switch_present(framebuffer, w, h, palette_, r_view_h < h ? r_view_h : h, gfx_dimmed ? gfx_dim_plane : NULL,
+                       GPU_KEY_COLOR, true);
+        if (hw_frames >= 0 && ++hw_frames == 30) {
+            fprintf(stderr, "hardware renderer: 30 frames drawn\n");
+            hw_try_done();
+        }
+        return;
+    }
+#endif
     if (!fb_ready)
         return;
     static int frames;
@@ -286,6 +417,8 @@ void plat_poll(void)
     if (!appletMainLoop())
         want_quit = true;
     padUpdate(&pad);
+    if (rumbling && (int32_t)(plat_ticks_ms() - rumble_until) >= 0)
+        plat_rumble(0, 0, 0);
 }
 
 bool plat_quit_requested(void)
@@ -320,9 +453,17 @@ bool plat_pad(plat_pad_t *p)
     return true;
 }
 
+/* heavy and light are 0 to 65535: the low-pitched motor is the heavy one, the high-pitched one the light one. */
 void plat_rumble(unsigned heavy, unsigned light, unsigned ms)
 {
-    (void)heavy, (void)light, (void)ms; /* (not yet) */
+    HidVibrationValue v = { .amp_low = (float)heavy / 65535.0f, .freq_low = 160.0f,
+                            .amp_high = (float)light / 65535.0f, .freq_high = 320.0f };
+    HidVibrationValue two[2] = { v, v };
+    hidSendVibrationValues(vib_handheld, two, 2);
+    hidSendVibrationValues(vib_dual, two, 2);
+    hidSendVibrationValues(vib_pro, two, 1);
+    rumbling = heavy || light;
+    rumble_until = plat_ticks_ms() + ms;
 }
 
 int plat_pad_style(void)

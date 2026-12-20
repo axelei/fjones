@@ -464,7 +464,9 @@ static void video_page(void)
         if (settings.hardware && plat_gpu_has_options()) {
             options[numoptions++] = OPT_EFFECTS;
             options[numoptions++] = OPT_ANTIALIAS;
+#ifndef __SWITCH__ /* (its renderer has no motion blur) */
             options[numoptions++] = OPT_MOTION;
+#endif
         }
         if (settings.hardware && plat_stereo_available())
             options[numoptions++] = OPT_3D;
