@@ -264,6 +264,61 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
+  # The Switch's homebrew build (libnx, its own platform layer: SDL's Switch port is
+  # under NDA). A .nro for the Homebrew Launcher; run only in an emulator so far.
+  switch:
+    name: switch
+    needs: pak
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282 # latest, pinned
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: data-pak
+          path: pak
+
+      - name: Build the NRO
+        run: |
+          apt-get update && apt-get install -y cmake ninja-build python3 zip
+          # pkg.devkitpro.org sometimes answers 403 to a runner: try again a few times.
+          for attempt in 1 2 3 4 5; do
+            dkp-pacman -Sy --noconfirm switch-dev && break
+            [ "$attempt" = 5 ] && exit 1
+            echo "devkitPro package server failed (attempt $attempt), waiting"
+            sleep $((attempt * 30))
+          done
+          cmake -S . -B build/switch -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake
+          cmake --build build/switch
+          # Unzip into sdmc:/switch/
+          mkdir -p dist/fjones
+          cp build/switch/fjones.nro build/switch/DATA.PAK build/switch/TIMGM6MB.SF2 dist/fjones/
+          cp LICENSE dist/fjones/LICENSE.txt
+          cp CREDITS.txt dist/fjones/CREDITS.txt
+          cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
+          cat > dist/fjones/README.txt <<EOF
+          Frankie Jones 3D ${FJ_VERSION} for the Nintendo Switch (homebrew)
+
+          Unzip this folder into sdmc:/switch/ and start it from the Homebrew Launcher.
+          Saves and settings go in sdmc:/switch/fjones/. What the game says is in FJLOG.TXT there.
+          Tested only in an emulator so far, not on a console.
+          The SoundFont (TIMGM6MB.SF2) is TimGM6mb (GPL v2).
+
+          Free software under the GNU GPL v3 (see LICENSE.txt).
+          Source code: https://github.com/${GITHUB_REPOSITORY}
+          Uses emu8950 (MIT) and fonts from Freedoom; see CREDITS.txt.
+          EOF
+          (cd dist && zip -r "fjones-${FJ_VERSION}-switch.zip" fjones)
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: package-switch
+          path: dist/*.zip
+          if-no-files-found: error
+
   n3ds:
     name: 3ds
     needs: pak
@@ -418,7 +473,7 @@ jobs:
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
   release:
-    needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, web]
+    needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, switch, web]
     if: ${{ !cancelled() && needs.pak.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
@@ -450,7 +505,7 @@ jobs:
           for p in windows:'*-windows.zip' linux:'*-linux.AppImage' linux-arm64:'*-linux-arm64.AppImage' \
                    macos:'*-macos*.tar.gz' freebsd:'*-freebsd.tar.gz' \
                    dos-486dx:'*-dos-486dx.zip' dos-pentium:'*-dos-pentium.zip' dos-386:'*-dos-386.zip' \
-                   android:'*-android.apk' vita:'*-vita.vpk' psp:'*-psp.zip' 3ds:'*-3ds.zip' 3ds-cia:'*-3ds-cia.zip' web:'*-web.zip'; do
+                   android:'*-android.apk' vita:'*-vita.vpk' psp:'*-psp.zip' 3ds:'*-3ds.zip' 3ds-cia:'*-3ds-cia.zip' switch:'*-switch.zip' web:'*-web.zip'; do
             name=${p%%:*}; pattern=${p#*:}
             if ! compgen -G "dist/$pattern" >/dev/null; then
               missing="$missing $name"
