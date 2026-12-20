@@ -161,7 +161,9 @@ def load(path, size=None):
 def stereo_report(hw_run, sheet_size=12):
     """Left against right eye of the pictures of a 3ds3d run: a sheet of
     red/cyan pairs to look at through glasses, and how far apart the eyes are."""
-    left = {os.path.splitext(os.path.basename(p))[0]: p for p in glob.glob(os.path.join(hw_run, "shots", "*"))}
+    # (the automap, NNmap.ppm, is always drawn in software: it has no right eye)
+    left = {os.path.splitext(os.path.basename(p))[0]: p for p in glob.glob(os.path.join(hw_run, "shots", "*"))
+            if not p.lower().endswith("map.ppm")}
     right = {os.path.splitext(os.path.basename(p))[0]: p for p in glob.glob(os.path.join(hw_run, "shots-right", "*"))}
     names = sorted(set(left) & set(right))
     if not names:
@@ -222,7 +224,8 @@ def compare(label, sw, hw, out, sheet_size):
     """Compares the two runs' pictures. Returns (problems, notes)."""
     soft = {os.path.splitext(os.path.basename(p))[0].lower(): p for p in glob.glob(os.path.join(sw, "*"))}
     hard = {os.path.splitext(os.path.basename(p))[0].lower(): p for p in glob.glob(os.path.join(hw, "*"))}
-    if any(p.lower().endswith(".ppm") for p in hard.values()) and label != "dosbox":
+    # (the automap, NNmap.ppm, is always drawn in software: it is not a 3D view)
+    if any(p.lower().endswith(".ppm") and not os.path.basename(p).lower().endswith("map.ppm") for p in hard.values()) and label != "dosbox":
         return ["%s: the hardware run drew in software" % label], []
     both = sorted(set(soft) & set(hard))
     if not both:
@@ -315,8 +318,9 @@ def play(args, label, run, command, work):
     """Runs an emulator until the test in `work` has finished, then copies the
     log and the pictures into the run's folder."""
     log = os.path.join(work, "FJTEST.TXT")
-    proc = subprocess.Popen(command, cwd=os.path.dirname(command[0]), stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL)
+    # (the emulator's own messages go to emulator.txt in the run's folder: why it ended, if it did)
+    said = open(os.path.join(run, "emulator.txt"), "w")
+    proc = subprocess.Popen(command, cwd=os.path.dirname(command[0]), stdout=said, stderr=subprocess.STDOUT)
     print("  %s started (process %d)" % (os.path.basename(command[0]), proc.pid), flush=True)
     try:
         tg.wait_for_log(log, args.timeout * 60, alive=lambda: proc.poll() is None)

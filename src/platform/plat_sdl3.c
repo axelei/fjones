@@ -15,6 +15,7 @@
 #include "platform.h"
 
 #include <SDL3/SDL.h>
+#include <stdio.h>
 #ifdef FJ_GPU
 #include "gpu.h"
 #endif
@@ -33,6 +34,23 @@ PSP_HEAP_SIZE_KB(-1);
 PSP_MAIN_THREAD_STACK_SIZE_KB(512);
 #endif
 #ifdef __vita__
+/* Whether FJONES.CFG leaves the hardware renderer on (as the options will say,
+   read later by game.c): it is on unless the file says "hardware = 0". */
+static bool vita_wants_hardware(void)
+{
+    bool on = true;
+    char path[600], line[64];
+    SDL_snprintf(path, sizeof path, "%sFJONES.CFG", plat_save_dir());
+    FILE *f = fopen(path, "r");
+    if (f) {
+        int v;
+        while (fgets(line, sizeof line, f))
+            if (SDL_sscanf(line, "hardware = %d", &v) == 1)
+                on = v != 0;
+        fclose(f);
+    }
+    return on;
+}
 /* Room for the SoundFont's samples beside the game, whatever the C library
    would give by itself. */
 unsigned int _newlib_heap_size_user = 192 * 1024 * 1024;
@@ -1086,8 +1104,29 @@ bool plat_init(const char *title)
         }
     }
 #endif
+#ifdef __vita__
+    /* SDL's renderer and ours can't both hold the one graphics context, and
+       taking SDL's down again is where Vita3K crashes: with the hardware
+       renderer wanted (the default), SDL's is never made. If ours can't start,
+       SDL's is made after all. */
+    bool made = false;
+    if (vita_wants_hardware()) {
+        window = SDL_CreateWindow(title, win_w, win_h, win_flags);
+        if (window) {
+            made = true;
+            using_gpu = hw_start();
+            if (!using_gpu) {
+                renderer = SDL_CreateRenderer(window, NULL);
+                if (!renderer)
+                    SDL_Log("Could not make a renderer: %s", SDL_GetError());
+            }
+        }
+    } else
+        made = SDL_CreateWindowAndRenderer(title, win_w, win_h, win_flags, &window, &renderer);
+#else
     const bool made =
         window || SDL_CreateWindowAndRenderer(title, win_w, win_h, win_flags, &window, &renderer);
+#endif
 #endif
     if (!made) {
         SDL_Log("Could not create window: %s", SDL_GetError());
