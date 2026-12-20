@@ -46,6 +46,10 @@ static unsigned short crc16(const unsigned char *p, int n)
     return (unsigned short)crc;
 }
 
+/* Everything between these two is what the interrupt runs, and is locked in memory with the data it touches
+   (a page fault in an interrupt is the end of the machine). */
+static void isr_code_start(void) { __asm__ __volatile__("nop"); }
+
 /* Gives the UART what is waiting to go: up to 16 bytes (the FIFO). Interrupts are off, or in the handler. */
 static void feed(void)
 {
@@ -86,6 +90,8 @@ static void handler(void)
     }
     outportb(0x20, 0x20);
 }
+
+static void isr_code_end(void) { __asm__ __volatile__("nop; nop"); }
 
 bool net_serial_present(int com)
 {
@@ -213,6 +219,9 @@ static int serial_recv(net_transport_t *t, net_addr_t *from, void *buf, int size
 
 net_transport_t *net_serial_open(int com, int baud)
 {
+    const bool automatic = baud == 0;
+    if (automatic)
+        baud = 115200;
     if (ser.open || !net_serial_present(com) || baud < 1200 || baud > 115200)
         return NULL;
     memset(&ser, 0, sizeof ser);
@@ -222,11 +231,13 @@ net_transport_t *net_serial_open(int com, int baud)
     outportb(base + 2, 0x01);
     bool fifo = (inportb(base + 2) & 0xC0) == 0xC0;
     outportb(base + 2, 0x00);
-    if (!fifo && baud > 19200)
-        baud = 19200;
+    if (!fifo && automatic)
+        baud = 19200; /* (the other PC must be run at the same: -baud 19200) */
     ser.base = base;
     ser.irq = irqs[com - 1];
     ser.vector = 8 + ser.irq;
+    _go32_dpmi_lock_code((void *)isr_code_start, (unsigned long)((char *)isr_code_end - (char *)isr_code_start) + 16);
+    _go32_dpmi_lock_data(&ser, sizeof ser);
     int was = disable();
     ser.old_ier = inportb(base + 1);
     ser.old_lcr = inportb(base + 3);

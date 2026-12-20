@@ -62,8 +62,13 @@ void al_record(void)
     if (!hist) {
         hist = calloc(AL_MAX, sizeof *hist);
         saved = calloc(AL_MAX, sizeof *saved);
-        if (!hist || !saved)
+        if (!hist || !saved) { /* (both or none: al_rewind uses both) */
+            free(hist);
+            free(saved);
+            hist = NULL;
+            saved = NULL;
             return;
+        }
     }
     unsigned slot = leveltime % AL_FRAMES;
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {

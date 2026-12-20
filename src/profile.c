@@ -1,6 +1,5 @@
 #include "profile.h"
 
-#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,9 +11,8 @@
 #include "render.h"
 #include "sound.h"
 
-/* The name a player starts with in a network game: where there is a computer with a user, the user's, as the
-   name editor would take it (capitals, digits, space, - and _; it has to fit the scoreboard); otherwise one of
-   these. */
+/* The name a player starts with in a network game: one of these (the account's own name is not given out to
+   whoever joins: a player types their own). */
 static const char *const player_names[] = {
     "JACK", "MAX", "RICK", "DUKE", "BRUNO", "VICTOR", "HANK", "GUS", "ROCKY", "TANK", "BUTCH", "MARCUS",
     "DIEGO", "CARLOS", "IVAN", "VLAD", "SVEN", "BORIS", "RAUL", "OTTO", "ZACK", "CHAD", "DEXTER", "TRAVIS",
@@ -24,30 +22,13 @@ static const char *const player_names[] = {
 
 static void default_player_name(settings_t *s)
 {
-    char user[64], clean[16];
-    size_t n = 0;
-    if (plat_user_name(user, sizeof user)) {
-        for (const char *p = user; *p && n < 12; p++) {
-            int c = toupper((unsigned char)*p);
-            if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_')
-                clean[n++] = (char)c;
-            else if ((c == ' ' || c == '.') && n > 0 && clean[n - 1] != ' ')
-                clean[n++] = ' ';
-        }
-        while (n > 0 && clean[n - 1] == ' ')
-            n--;
-    }
-    clean[n] = '\0';
-    if (n == 0) {
-        static unsigned rng;
-        if (!rng)
-            rng = (unsigned)time(NULL) * 2654435761u ^ 0x9E3779B9u;
-        rng ^= rng << 13;
-        rng ^= rng >> 17;
-        rng ^= rng << 5;
-        snprintf(clean, sizeof clean, "%s", player_names[rng % (sizeof player_names / sizeof *player_names)]);
-    }
-    snprintf(s->net_name, sizeof s->net_name, "%s", clean);
+    static unsigned rng;
+    if (!rng)
+        rng = (unsigned)time(NULL) * 2654435761u ^ 0x9E3779B9u;
+    rng ^= rng << 13;
+    rng ^= rng >> 17;
+    rng ^= rng << 5;
+    snprintf(s->net_name, sizeof s->net_name, "%s", player_names[rng % (sizeof player_names / sizeof *player_names)]);
 }
 
 void profile_apply(settings_t *s)

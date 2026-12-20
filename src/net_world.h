@@ -38,14 +38,18 @@ void world_smooth_step(void);
 /* The host's record of what changed when. */
 typedef struct {
     worldstate_t init, cur;
-    uint32_t *sec_stamp, *line_stamp;   /* the leveltime of the last change; 0: never */
+    uint32_t *sec_stamp, *line_stamp;   /* when it last changed, as a count of changes (each has a number of its own); 0: never */
+    uint32_t counter;                   /* the newest number given */
+    int *order;                         /* (room for wt_write to put the changed ones in order of their numbers) */
 } worldtrack_t;
 
 bool wt_start(worldtrack_t *t);              /* the level has just been loaded */
 void wt_free(worldtrack_t *t);
 void wt_update(worldtrack_t *t, uint32_t tic);
-/* Writes what changed after `base` (as far as `budget` bytes go); *complete if all of it. */
-void wt_write(const worldtrack_t *t, netmsg_t *m, uint32_t base, int budget, bool *complete);
+/* Writes what changed after `base` (as far as `budget` bytes go), the oldest changes first: the guest then has
+   everything up to the number returned (all the changes so far if *complete). A guest that says it has a frame
+   has it up to that frame's number: so there is always progress, however much has changed. */
+uint32_t wt_write(const worldtrack_t *t, netmsg_t *m, uint32_t base, int budget, bool *complete);
 /* A guest takes it in: `w` starts as `init` and is changed. False if damaged. */
 bool world_read(netmsg_t *m, worldstate_t *w, const worldstate_t *init);
 

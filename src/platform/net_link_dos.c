@@ -10,6 +10,11 @@ int net_link_com(void)
     return settings.net_com;
 }
 
+int net_link_baud(void)
+{
+    return settings.net_baud;
+}
+
 /* A cable has one other end: whatever the address says. */
 bool net_link_resolve(const char *text, unsigned default_port, net_addr_t *out)
 {

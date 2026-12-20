@@ -23,7 +23,8 @@ typedef struct {
 typedef struct {
     uint32_t number;   /* 0: not used */
     uint32_t tic;      /* leveltime it shows */
-    uint32_t world_to; /* the level is told up to this tic once it is acknowledged */
+    uint32_t world_to; /* the level is told up to this change (wt_write) once it is acknowledged */
+    bool world_full;   /* (the host) all that had changed was in it */
     uint32_t sent_ms;  /* (the host) when it went: the guest's acknowledgement gives the round trip */
     int count;
     int cap;

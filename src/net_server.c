@@ -869,8 +869,8 @@ static void send_frame(client_t *c)
     sv->stats.bytes_player += (unsigned)(m.cursize - mark);
     mark = m.cursize;
     bool world_complete = true;
-    wt_write(&sv->wt, &m, c->world_base, 360, &world_complete);
-    fresh.world_to = world_complete ? leveltime : c->world_base;
+    fresh.world_to = wt_write(&sv->wt, &m, c->world_base, 360, &world_complete);
+    fresh.world_full = world_complete;
     sv->stats.bytes_world += (unsigned)(m.cursize - mark);
     mark = m.cursize;
     {
@@ -892,11 +892,13 @@ static void send_frame(client_t *c)
     bool had_player = fresh.has_player;
     netplayer_t keep = fresh.player;
     uint32_t world_to = fresh.world_to;
+    bool world_full = fresh.world_full;
     frame_free(out);
     *out = fresh;
     out->has_player = had_player;
     out->player = keep;
     out->world_to = world_to;
+    out->world_full = world_full;
     out->number = c->frame_seq;
     out->sent_ms = net_now();
     out->tic = leveltime;

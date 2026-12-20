@@ -380,7 +380,7 @@ int net_test_level(const char *path, int level, const char *map, int guests, int
                                    net_ent_equal(&mine->ents[k].e, &theirs->ents[k].e);
                         ring_bad += !same;
                         /* Told the whole level of that tic: it must look as the game did then. */
-                        if (mine->number != world_seen[g] && theirs->world_to == theirs->tic &&
+                        if (mine->number != world_seen[g] && theirs->world_full &&
                             leveltime - theirs->tic < 64) {
                             world_seen[g] = mine->number;
                             world_checked++;

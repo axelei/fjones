@@ -38,6 +38,7 @@ typedef struct net_client_s {
     char password[NET_PASSWORD_LEN + 1]; /* sent with the connect (empty: none) */
     uint32_t challenge;
     uint32_t last_try;        /* when the connecting packet last went */
+    uint32_t began;           /* when connecting began (a host that never answers is given up) */
     char reject[48];
 
     sv_info_t info;

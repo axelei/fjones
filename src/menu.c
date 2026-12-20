@@ -198,7 +198,8 @@ void menu_open(void)
         items[numitems++] = ITEM_MULTI;
     else if (game_net_hosting() && sv_num_guests() > 0)
         items[numitems++] = ITEM_KICK; /* (a host, with someone to put out) */
-    items[numitems++] = ITEM_LOAD;
+    if (!game_networked()) /* (a saved game would pull the level away from the other players) */
+        items[numitems++] = ITEM_LOAD;
     items[numitems++] = ITEM_SAVE;
     items[numitems++] = ITEM_OPTIONS;
     items[numitems++] = ITEM_HELP;

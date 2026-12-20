@@ -171,7 +171,8 @@ bool wt_start(worldtrack_t *t)
         return false;
     t->sec_stamp = calloc((size_t)(numsectors ? numsectors : 1), sizeof *t->sec_stamp);
     t->line_stamp = calloc((size_t)(numlines ? numlines : 1), sizeof *t->line_stamp);
-    if (!t->sec_stamp || !t->line_stamp) {
+    t->order = malloc((size_t)(numsectors + numlines + 1) * sizeof *t->order);
+    if (!t->sec_stamp || !t->line_stamp || !t->order) {
         wt_free(t);
         return false;
     }
@@ -184,11 +185,13 @@ void wt_free(worldtrack_t *t)
     world_free(&t->cur);
     free(t->sec_stamp);
     free(t->line_stamp);
+    free(t->order);
     memset(t, 0, sizeof *t);
 }
 
 void wt_update(worldtrack_t *t, uint32_t tic)
 {
+    (void)tic;
     if (!t->sec_stamp || t->cur.nsec != numsectors || t->cur.nline != numlines)
         return;
     for (int i = 0; i < numsectors; i++) {
@@ -197,82 +200,124 @@ void wt_update(worldtrack_t *t, uint32_t tic)
         sector_state(&s, &sectors[i]);
         if (memcmp(&s, &t->cur.sec[i], sizeof s)) {
             t->cur.sec[i] = s;
-            t->sec_stamp[i] = tic;
+            t->sec_stamp[i] = ++t->counter;
         }
     }
     for (int i = 0; i < numlines; i++)
         if (lines[i].switchtics != t->cur.line[i]) {
             t->cur.line[i] = lines[i].switchtics;
-            t->line_stamp[i] = tic;
+            t->line_stamp[i] = ++t->counter;
         }
 }
 
-void wt_write(const worldtrack_t *t, netmsg_t *m, uint32_t base, int budget, bool *complete)
+static const uint32_t *sort_stamps; /* (for by_stamp) */
+
+static int by_stamp(const void *a, const void *b)
 {
-    *complete = true;
-    int nsec = 0, nline = 0;
-    uint8_t secbuf[400], linebuf[112];
-    netmsg_t sb, lb;
-    if (!t->sec_stamp) {
-        msg_write_uvar(m, 0);
-        msg_write_uvar(m, 0);
-        return;
-    }
-    msg_init(&sb, secbuf, budget > (int)sizeof secbuf ? (int)sizeof secbuf : budget);
-    msg_init(&lb, linebuf, budget / 4 < (int)sizeof linebuf ? budget / 4 : (int)sizeof linebuf);
-    int prev = 0;
-    for (int i = 0; i < t->cur.nsec; i++) {
-        if (t->sec_stamp[i] <= base)
-            continue;
-        const secstate_t *c = &t->cur.sec[i], *o = &t->init.sec[i];
-        unsigned mask = (c->floor != o->floor ? SF_B_FLOOR : 0) | (c->ceil != o->ceil ? SF_B_CEIL : 0) |
-                        (c->light != o->light ? SF_B_LIGHT : 0) | (c->floorpic != o->floorpic ? SF_B_FPIC : 0) |
-                        (c->ceilingpic != o->ceilingpic ? SF_B_CPIC : 0) | (c->newpic != o->newpic ? SF_B_NEWPIC : 0) |
-                        (c->damage != o->damage ? SF_B_DAMAGE : 0) | (c->health != o->health ? SF_B_HEALTH : 0) |
-                        (c->water != o->water ? SF_B_WATER : 0);
+    uint32_t x = sort_stamps[*(const int *)a], y = sort_stamps[*(const int *)b];
+    return x < y ? -1 : x > y;
+}
+
+static int by_index(const void *a, const void *b)
+{
+    return *(const int *)a - *(const int *)b;
+}
+
+static void sector_entry(netmsg_t *em, int delta, const secstate_t *c, const secstate_t *o)
+{
+    unsigned mask = (c->floor != o->floor ? SF_B_FLOOR : 0) | (c->ceil != o->ceil ? SF_B_CEIL : 0) |
+                    (c->light != o->light ? SF_B_LIGHT : 0) | (c->floorpic != o->floorpic ? SF_B_FPIC : 0) |
+                    (c->ceilingpic != o->ceilingpic ? SF_B_CPIC : 0) | (c->newpic != o->newpic ? SF_B_NEWPIC : 0) |
+                    (c->damage != o->damage ? SF_B_DAMAGE : 0) | (c->health != o->health ? SF_B_HEALTH : 0) |
+                    (c->water != o->water ? SF_B_WATER : 0);
+    msg_write_uvar(em, (uint32_t)delta);
+    msg_write_uvar(em, mask);
+    if (mask & SF_B_FLOOR) msg_write_svar(em, c->floor - o->floor);
+    if (mask & SF_B_CEIL) msg_write_svar(em, c->ceil - o->ceil);
+    if (mask & SF_B_LIGHT) msg_write_svar(em, c->light - o->light);
+    if (mask & SF_B_FPIC) msg_write_svar(em, c->floorpic);
+    if (mask & SF_B_CPIC) msg_write_svar(em, c->ceilingpic);
+    if (mask & SF_B_NEWPIC) msg_write_svar(em, c->newpic);
+    if (mask & SF_B_DAMAGE) msg_write_svar(em, c->damage);
+    if (mask & SF_B_HEALTH) msg_write_svar(em, c->health);
+    if (mask & SF_B_WATER) msg_write_svar(em, (int32_t)((unsigned)c->water - (unsigned)o->water)); /* (NO_WATER is far below any height: wraps, and comes back the same) */
+}
+
+/* The changed ones among `n` (stamps after base), the oldest first as far as `room` bytes go: their indices, in
+   order of index, are put in `order`; returns how many, and in *upto the stamp the guest then has everything up to. */
+static int pick(const uint32_t *stamps, int n, uint32_t base, uint32_t counter, int *order, int room, bool sector,
+                const worldtrack_t *t, bool *complete, uint32_t *upto)
+{
+    int cand = 0;
+    for (int i = 0; i < n; i++)
+        if (stamps[i] > base)
+            order[cand++] = i;
+    sort_stamps = stamps;
+    if (cand > 1)
+        qsort(order, (size_t)cand, sizeof *order, by_stamp);
+    int used = 0, k = 0;
+    *upto = counter;
+    for (; k < cand; k++) {
         uint8_t e[48];
         netmsg_t em;
         msg_init(&em, e, sizeof e);
-        msg_write_uvar(&em, (uint32_t)(i - prev));
-        msg_write_uvar(&em, mask);
-        if (mask & SF_B_FLOOR) msg_write_svar(&em, c->floor - o->floor);
-        if (mask & SF_B_CEIL) msg_write_svar(&em, c->ceil - o->ceil);
-        if (mask & SF_B_LIGHT) msg_write_svar(&em, c->light - o->light);
-        if (mask & SF_B_FPIC) msg_write_svar(&em, c->floorpic);
-        if (mask & SF_B_CPIC) msg_write_svar(&em, c->ceilingpic);
-        if (mask & SF_B_NEWPIC) msg_write_svar(&em, c->newpic);
-        if (mask & SF_B_DAMAGE) msg_write_svar(&em, c->damage);
-        if (mask & SF_B_HEALTH) msg_write_svar(&em, c->health);
-        if (mask & SF_B_WATER) msg_write_svar(&em, (int32_t)((unsigned)c->water - (unsigned)o->water)); /* (NO_WATER is far below any height: wraps, and comes back the same) */
-        if (sb.cursize + em.cursize > sb.maxsize) {
+        if (sector)
+            sector_entry(&em, order[k], &t->cur.sec[order[k]], &t->init.sec[order[k]]); /* (the whole index: no smaller than the real step) */
+        else {
+            msg_write_uvar(&em, (uint32_t)order[k]);
+            msg_write_svar(&em, t->cur.line[order[k]]);
+        }
+        if (used + em.cursize > room) {
             *complete = false;
+            *upto = stamps[order[k]] - 1; /* (those before it, and no other with a number below it, were taken) */
             break;
         }
+        used += em.cursize;
+    }
+    if (k > 1)
+        qsort(order, (size_t)k, sizeof *order, by_index);
+    return k;
+}
+
+uint32_t wt_write(const worldtrack_t *t, netmsg_t *m, uint32_t base, int budget, bool *complete)
+{
+    *complete = true;
+    if (!t->sec_stamp) {
+        msg_write_uvar(m, 0);
+        msg_write_uvar(m, 0);
+        return t->counter;
+    }
+    uint8_t secbuf[400], linebuf[112];
+    netmsg_t sb, lb;
+    msg_init(&sb, secbuf, budget > (int)sizeof secbuf ? (int)sizeof secbuf : budget);
+    msg_init(&lb, linebuf, budget / 4 < (int)sizeof linebuf ? budget / 4 : (int)sizeof linebuf);
+    uint32_t upto_sec, upto_line;
+    int nsec = pick(t->sec_stamp, t->cur.nsec, base, t->counter, t->order, sb.maxsize, true, t, complete, &upto_sec);
+    for (int k = 0, prev = 0; k < nsec; k++) {
+        int i = t->order[k];
+        uint8_t e[48];
+        netmsg_t em;
+        msg_init(&em, e, sizeof e);
+        sector_entry(&em, i - prev, &t->cur.sec[i], &t->init.sec[i]);
         msg_write_bytes(&sb, e, em.cursize);
         prev = i;
-        nsec++;
     }
-    prev = 0;
-    for (int i = 0; i < t->cur.nline; i++) {
-        if (t->line_stamp[i] <= base)
-            continue;
+    int nline = pick(t->line_stamp, t->cur.nline, base, t->counter, t->order, lb.maxsize, false, t, complete, &upto_line);
+    for (int k = 0, prev = 0; k < nline; k++) {
+        int i = t->order[k];
         uint8_t e[12];
         netmsg_t em;
         msg_init(&em, e, sizeof e);
         msg_write_uvar(&em, (uint32_t)(i - prev));
         msg_write_svar(&em, t->cur.line[i]);
-        if (lb.cursize + em.cursize > lb.maxsize) {
-            *complete = false;
-            break;
-        }
         msg_write_bytes(&lb, e, em.cursize);
         prev = i;
-        nline++;
     }
     msg_write_uvar(m, (uint32_t)nsec);
     msg_write_bytes(m, secbuf, sb.cursize);
     msg_write_uvar(m, (uint32_t)nline);
     msg_write_bytes(m, linebuf, lb.cursize);
+    return upto_sec < upto_line ? upto_sec : upto_line;
 }
 
 /* --- a guest ------------------------------------------------------------------------------------ */

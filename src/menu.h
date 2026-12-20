@@ -122,6 +122,7 @@ typedef struct {
     bool auto_switch;  /* to a weapon just picked up */
     bool blood;
     int net_com;       /* DOS: 0 plays over IPX, 1..4 over a cable on that COM port */
+    int net_baud;      /* DOS cable: the speed (0: the best the port has; both PCs must use the same: -baud N) */
     int net_color;     /* of the 16 uniform colours */
     char net_name[16]; /* the name in a network game (capitals: the small font has no others) */
     char net_host[48]; /* the address last joined */

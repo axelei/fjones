@@ -248,7 +248,8 @@ static void forget(gent_t *e)
     if (!mo)
         return;
     if (mo->player) {
-        mo->player->mo = NULL;
+        if (mo->player->mo == mo) /* (not if the player has a newer body already) */
+            mo->player->mo = NULL;
         mo->player = NULL;
     }
     p_remove_mobj(mo);

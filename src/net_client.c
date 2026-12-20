@@ -5,6 +5,15 @@
 #include <string.h>
 
 #define RETRY_MS 250
+#define CONNECT_TIMEOUT_MS 30000 /* (a host loading a level on a slow PC does not answer for a while) */
+#define HOST_TIMEOUT_MS 20000    /* nothing from the host in a game (the host drops a silent guest after 15 s) */
+
+/* How long the tests wait (FJ_NET_TIMEOUT, in ms: both of the above). */
+static int timeout_ms(int ordinary)
+{
+    const char *e = getenv("FJ_NET_TIMEOUT");
+    return e && atoi(e) > 0 ? atoi(e) : ordinary;
+}
 
 net_client_t *cl_create(net_transport_t *tr, const net_addr_t *server, const char *name, int color,
                         unsigned qport)
@@ -19,6 +28,7 @@ net_client_t *cl_create(net_transport_t *tr, const net_addr_t *server, const cha
     c->color = color;
     c->state = CL_CHALLENGING;
     c->last_try = net_now() - RETRY_MS;
+    c->began = net_now();
     return c;
 }
 
@@ -265,6 +275,20 @@ void cl_poll(net_client_t *c)
         netmsg_t payload;
         if (netchan_process(&c->chan, buf, n, &payload))
             parse_server(c, &payload);
+    }
+    uint32_t now = net_now();
+    if (c->state == CL_DISCONNECTED)
+        return; /* (it has ended already, for a reason it has given) */
+    if (c->state < CL_CONNECTED) {
+        if ((int32_t)(now - c->began) > timeout_ms(CONNECT_TIMEOUT_MS)) {
+            snprintf(c->reject, sizeof c->reject, "No answer from the host");
+            c->state = CL_DISCONNECTED;
+            return;
+        }
+    } else if ((int32_t)(now - c->chan.last_received) > timeout_ms(HOST_TIMEOUT_MS)) { /* (after the packets that waited were taken) */
+        snprintf(c->reject, sizeof c->reject, "Lost contact with the host");
+        c->state = CL_DISCONNECTED;
+        return;
     }
     connect_tick(c);
 }

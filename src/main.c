@@ -170,6 +170,8 @@ int main(int argc, char *argv[])
         }
         else if (strcmp(argv[i], "-com") == 0 && next) /* DOS: play over a cable on COM1..4 (0: IPX) */
             settings.net_com = atoi(next) >= 0 && atoi(next) <= 4 ? atoi(next) : 0;
+        else if (strcmp(argv[i], "-baud") == 0 && next) /* DOS cable: the speed, the same on both PCs (0: the best the port has) */
+            settings.net_baud = atoi(next) >= 1200 && atoi(next) <= 115200 ? atoi(next) : 0;
         else if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)
             lang = next;
         else if (strcmp(argv[i], "-checkmaps") == 0)

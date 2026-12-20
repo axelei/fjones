@@ -119,6 +119,7 @@ static int exit_timer;
 static const char *fatal_error;
 #define NO_LOAD (-2)
 static int pending_load = NO_LOAD;  /* slot loaded on entering SCENE_PLAY */
+static bool net_left;               /* a network game was left: the players and rules it set go when its level is freed */
 static int autosave_level;          /* level the hidden save holds, or 0 */
 /* Playing with others: this program hosts (it runs the game, and plays too), or is a guest in somebody's. */
 /* Deathmatch is played on maps of its own (maps/dm01.map ...): the number of the one being played (0: the campaign).
@@ -518,6 +519,14 @@ static void enter_scene(scene_id id)
            always go into an empty zone rather than between a level's blocks. */
         p_free_level();
         r_purge_level();
+        if (net_left && net_role == NET_OFF) { /* (a single game after a network one starts as any other) */
+            net_left = false;
+            memset(playeringame, 0, sizeof playeringame);
+            consoleplayer = displayplayer = 0;
+            p_rules = (p_rules_t){ .respawn_tics = 5 * GAME_TICK_HZ };
+            p_guest_level = false;
+            dm_map = 0;
+        }
     }
     if ((fatal_error = load_pictures(id)) != NULL) {
         quitting = true;
@@ -700,6 +709,8 @@ static void load_settings(void)
                 settings.blood = v != 0;
             else if (sscanf(line, "net_com = %d", &v) == 1 && v >= 0 && v <= 4)
                 settings.net_com = v;
+            else if (sscanf(line, "net_baud = %d", &v) == 1 && (v == 0 || (v >= 1200 && v <= 115200)))
+                settings.net_baud = v;
             else if (sscanf(line, "net_color = %d", &v) == 1 && v >= 0 && v < NUM_PLAYER_COLORS)
                 settings.net_color = v;
             else if (strncmp(line, "net_name = ", 11) == 0 && line[11] > ' ' && (name_in_file = true))
@@ -894,7 +905,7 @@ void game_apply_settings(void)
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);
         fprintf(f, "rumble = %d\n", settings.rumble);
-        fprintf(f, "net_com = %d\nnet_color = %d\nnet_name = %s\nnet_host = %s\nnet_password = %s\n", settings.net_com, settings.net_color, settings.net_name, settings.net_host, settings.net_password);
+        fprintf(f, "net_com = %d\nnet_baud = %d\nnet_color = %d\nnet_name = %s\nnet_host = %s\nnet_password = %s\n", settings.net_com, settings.net_baud, settings.net_color, settings.net_name, settings.net_host, settings.net_password);
         fprintf(f, "pad_look = %d\npad_invert = %d\npad_swap = %d\npad_deadzone = %d\n",
                 settings.pad_look, settings.pad_invert, settings.pad_swap, settings.pad_deadzone);
         input_save(f);
@@ -993,7 +1004,12 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
         info.max_players = net_tr->max_peers + 1; /* (a cable: two) */
     info.update_tics = NET_UPDATE_TICS;
     info.skill = skill;
-    sv_start(net_tr, &info);
+    if (!sv_start(net_tr, &info)) { /* (out of memory) */
+        net_link_close(net_tr);
+        net_tr = NULL;
+        dm_map = 0;
+        return false;
+    }
     sv_set_password(settings.net_password);
     sv_say_hook = chat_add;
     chat_typing = false;
@@ -1049,6 +1065,8 @@ bool game_net_join(const char *host)
 void game_load(int slot)
 {
     menu_close();
+    if (net_role != NET_OFF)
+        return; /* (not while others are playing) */
     pending_load = slot;
     leave_to(SCENE_PLAY);
 }
@@ -1504,6 +1522,7 @@ static int match_leader = -1;
 
 static void net_lost(const char *why)
 {
+    net_left = true;
     if (getenv("FJ_NET_QUIT"))
         fprintf(stderr, "NETRESULT lost: %s\n", why);
     guest_stop();
@@ -1536,7 +1555,13 @@ static void update_guest(bool idle)
     }
     if (!guest_tick(&cmd)) {
         const net_client_t *cl = guest_client();
-        net_lost(cl && cl->reject[0] ? cl->reject : "Disconnected");
+        const char *why = cl && cl->reject[0] ? cl->reject : "Disconnected";
+        static char hint[96];
+        if (net_tr && net_tr->name[0] == 's' && strncmp(why, "No answer", 9) == 0) { /* a cable: the speeds may differ */
+            snprintf(hint, sizeof hint, "%s. Cable: both PCs need the same speed (-baud)", why);
+            why = hint;
+        }
+        net_lost(why);
         return;
     }
     if (guest_playing())
@@ -1672,7 +1697,7 @@ static void update_play(void)
         CONPLAYER->message = T(TXT_QUICK_NO_SAVE);
         CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
     }
-    if (keys_pressed[KEY_F1 + 8]) { /* F9: quick load */
+    if (keys_pressed[KEY_F1 + 8] && net_role == NET_OFF) { /* F9: quick load */
         if (menu_quick_load())
             return;
         CONPLAYER->message = T(TXT_QUICK_NO_SLOT);
@@ -3007,6 +3032,26 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
                 fwrite(&game_palette[gfx_framebuffer[k]], 1, 3, fp);
             fclose(fp);
         }
+    }
+    if (getenv("FJ_TEST_LEAVE")) { /* leaving a game as a guest, then a single game: it must start as any other */
+        net_role = NET_GUEST;
+        net_lost(NULL);
+        enter_scene(SCENE_TITLE);
+        int ingame = 0;
+        for (int i = 0; i < MAXPLAYERS; i++)
+            ingame += playeringame[i];
+        bool clean = ingame == 0 && consoleplayer == 0 && displayplayer == 0 && !p_rules.net && !p_rules.deathmatch &&
+                     !p_guest_level && net_role == NET_OFF;
+        new_game = true;
+        next_level = 1;
+        const char *problem = clean ? start_level() : "not clean";
+        ingame = 0;
+        for (int i = 0; i < MAXPLAYERS; i++)
+            ingame += playeringame[i];
+        bool ok = clean && !problem && ingame == 1 && playeringame[0] && players[0].mo && consoleplayer == 0;
+        test_log(path, "leave: %s (%d players after, console %d, rules.net %d)\n", ok ? "PASS" : "FAIL", ingame, consoleplayer,
+                 p_rules.net);
+        bad |= !ok;
     }
     guest_stop();
     net_link_close(tr);

@@ -12,7 +12,7 @@
 #include "net_transport.h"
 
 /* COM1..COM4 (the usual ports and IRQs) at `baud`; NULL if it is not there or the ring does not fit. */
-net_transport_t *net_serial_open(int com, int baud);
+net_transport_t *net_serial_open(int com, int baud); /* baud 0: 115200, or 19200 on a port without a FIFO */
 void net_serial_close(net_transport_t *t);
 /* Is there a UART at that COM port? (A scratch register that keeps what is written.) */
 bool net_serial_present(int com);
