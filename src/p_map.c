@@ -125,7 +125,7 @@ static void touch_special(mobj_t *toucher, mobj_t *special)
     pl->stats.score += info->score;
     if (info->pickup == PICKUP_LIFEFORCE)
         p_fx_lifeforce(toucher->x, toucher->y, toucher->z);
-    sound_start(NULL, info->pickup == PICKUP_SHOTGUN || info->pickup == PICKUP_SMG ||
+    p_player_sound(pl, info->pickup == PICKUP_SHOTGUN || info->pickup == PICKUP_SMG ||
                       info->pickup == PICKUP_LAUNCHER || info->pickup == PICKUP_LIFEFORCE
                       ? SFX_WEAPON_PICKUP
                       : info->pickup == PICKUP_TREASURE ? SFX_TREASURE_PICKUP

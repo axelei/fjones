@@ -11,6 +11,7 @@
 #include "lang.h"
 #include "fixed.h"
 #include "level.h"
+#include "sound.h"
 #include "tables.h"
 
 /* mobj flags */
@@ -593,6 +594,8 @@ extern bool p_telefragging;
 void p_drop_backpack(player_t *pl);
 bool p_take_backpack(player_t *pl, mobj_t *pack);
 void p_pick_up_backpack(player_t *pl, mobj_t *pack);
+/* A sound only that player hears (what it picks up): here, or sent to the guest it is. */
+void p_player_sound(const player_t *pl, sfx_id id);
 void p_check_backpacks(void); /* those under a player who stands still */
 void p_clear_backpacks(void);
 /* A dead player starts again at the level's start with the new-game kit, keeping the score. */

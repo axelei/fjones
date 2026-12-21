@@ -146,6 +146,10 @@ static void on_event(const net_event_t *ev, void *user)
                     pred_sfx[i].tics = 0;
                     return;
                 }
+        if (!a[1] && a[4] == consoleplayer + 1) { /* ours alone (net_ev_own_sound) */
+            sound_start(NULL, (sfx_id)a[0]);
+            break;
+        }
         mobj_t *mo = mobj_of((unsigned)a[1]);
         if (mo)
             sound_start(mo, (sfx_id)a[0]);

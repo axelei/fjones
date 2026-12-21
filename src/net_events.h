@@ -75,6 +75,8 @@ static inline fixed_t net_ev_unpos(int32_t v)
 }
 void net_ev_sound(const mobj_t *origin, int sfx);
 void net_ev_sound_at(fixed_t x, fixed_t y, int sfx);
+/* A sound for one player alone, heard centred: what it picks up. */
+void net_ev_own_sound(int slot, int sfx);
 void net_ev_effect(fixed_t x, fixed_t y, fixed_t z, const mobjinfo_t *info);
 void net_ev_message(int slot, int text, int tics);
 void net_ev_match(int slot, int winner);

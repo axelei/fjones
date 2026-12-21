@@ -219,6 +219,14 @@ void net_ev_sound_at(fixed_t x, fixed_t y, int sfx)
     NOTE(EV_SOUND, x, y, 0, sfx, 0, net_ev_pos(x), net_ev_pos(y), 0);
 }
 
+void net_ev_own_sound(int slot, int sfx)
+{
+    if (!net_ev_recording)
+        return;
+    int32_t args[5] = { sfx, 0, 0, 0, slot + 1 }; /* no thing and a player: the guest's own */
+    net_ev_add(EV_SOUND, 0, 0, slot + 1, 5, args);
+}
+
 void net_ev_message(int slot, int text, int tics)
 {
     if (!net_ev_recording)

@@ -6,6 +6,7 @@
 
 #include "frankie.h"
 #include "menu.h"
+#include "net_events.h"
 #include "play.h"
 #include <string.h>
 #include "sound.h"
@@ -292,12 +293,20 @@ void p_drop_backpack(player_t *pl)
             pl->stats.weaponowned[w] = false;
 }
 
+void p_player_sound(const player_t *pl, sfx_id id)
+{
+    if (pl == CONPLAYER)
+        sound_start(NULL, id);
+    else
+        net_ev_own_sound((int)(pl - players), (int)id);
+}
+
 /* Picked up: its contents, the sound, the message, and it is gone. */
 void p_pick_up_backpack(player_t *pl, mobj_t *pack)
 {
     if (pl->dead || !p_take_backpack(pl, pack))
         return;
-    sound_start(NULL, SFX_WEAPON_PICKUP);
+    p_player_sound(pl, SFX_WEAPON_PICKUP);
     pl->message = T(TXT_PICKUP_BACKPACK);
     pl->message_tics = 2 * 35;
     p_remove_mobj(pack);
