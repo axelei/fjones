@@ -117,7 +117,8 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
 #ifdef FJ_HW
     static bool checked;
     FILE *f;
-    if (hwb_set_options(texmode, mipmaps, effects != 0, antialias != 0) && using_gpu)
+    (void)effects; /* too slow on the console, and not offered: off whatever the settings say */
+    if (hwb_set_options(texmode, mipmaps, false, antialias != 0) && using_gpu)
         hw_refresh();
     if (on == using_gpu)
         return using_gpu;

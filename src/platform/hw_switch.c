@@ -47,10 +47,10 @@
 #define SAMPLERS    3           /* 0 repeat, 1 clamp (both as the options say), 2 the picture's (clamp, crisp) */
 #define STAGE_MIPS  (STAGE_TEX * 2)
 
-/* Which way up and round things come out. The first guess (clip space y running down) came out upside down on a console;
-   with both axes turned, on the 3D view and on the picture, it is believed right: that is what these are. HWFLIP.TXT in
-   the game's folder (four digits, 3D x, 3D y, picture x, picture y: 1 turns it, 0 doesn't) overrides them, for trying. */
-static int flip_sx = 0, flip_sy = 0, flip_px = 1, flip_py = 0;
+/* Which way up and round things come out: nothing is turned (clip space x runs right and y up, as tried on a console).
+   HWFLIP.TXT in the game's folder (four digits, 3D x, 3D y, picture x, picture y: 1 turns it, 0 doesn't) overrides
+   that, for trying. */
+static int flip_sx = 0, flip_sy = 0, flip_px = 0, flip_py = 0;
 
 /* The options: how textures are sampled (0 crisp, 1 balanced, 2 smooth) and whether they have mipmaps. */
 static int opt_tex;
@@ -250,7 +250,7 @@ static void read_flips(void)
 {
     FILE *f = fopen("sdmc:/switch/fjones/HWFLIP.TXT", "rb");
     if (f) {
-        char d[4] = { '0', '0', '1', '0' };
+        char d[4] = { '0', '0', '0', '0' };
         if (fread(d, 1, 4, f) == 4) {
             flip_sx = d[0] == '1';
             flip_sy = d[1] == '1';

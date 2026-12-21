@@ -462,9 +462,11 @@ static void video_page(void)
             options[numoptions++] = OPT_MIPMAPS;
         }
         if (settings.hardware && plat_gpu_has_options()) {
+#ifdef __SWITCH__ /* its renderer has antialiasing only: effects cost too much there, and motion blur is not done */
+            options[numoptions++] = OPT_ANTIALIAS;
+#else
             options[numoptions++] = OPT_EFFECTS;
             options[numoptions++] = OPT_ANTIALIAS;
-#ifndef __SWITCH__ /* (its renderer has no motion blur) */
             options[numoptions++] = OPT_MOTION;
 #endif
         }
