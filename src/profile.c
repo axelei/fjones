@@ -11,7 +11,7 @@
 #include "render.h"
 #include "sound.h"
 
-/* The name a player starts with in a network game: one of these (the account's own name is not given out to
+/* The name and uniform colour a player starts with in a network game. The name is one of these (the account's own name is not given out to
    whoever joins: a player types their own). */
 static const char *const player_names[] = {
     "JACK", "MAX", "RICK", "DUKE", "BRUNO", "VICTOR", "HANK", "GUS", "ROCKY", "TANK", "BUTCH", "MARCUS",
@@ -20,7 +20,7 @@ static const char *const player_names[] = {
     "FRANK", "GRANT", "HUGO", "JOEL", "KEN", "LUKE", "MIKE", "NED", "OSCAR", "PETE", "RAY", "SAM", "TED",
 };
 
-static void default_player_name(settings_t *s)
+static void default_player(settings_t *s)
 {
     static unsigned rng;
     if (!rng)
@@ -29,6 +29,10 @@ static void default_player_name(settings_t *s)
     rng ^= rng >> 17;
     rng ^= rng << 5;
     snprintf(s->net_name, sizeof s->net_name, "%s", player_names[rng % (sizeof player_names / sizeof *player_names)]);
+    rng ^= rng << 13;
+    rng ^= rng >> 17;
+    rng ^= rng << 5;
+    s->net_color = (int)(rng % NUM_PLAYER_COLORS);
 }
 
 void profile_apply(settings_t *s)
@@ -62,7 +66,7 @@ void profile_apply(settings_t *s)
     }
     s->hud_scale = UI_SCALE_INTEGER;
     s->hardware = true; /* where a Voodoo card is found (486 and Pentium builds) */
-    default_player_name(s);
+    default_player(s);
     s->textures = 0;    /* its textures crisp, as in software, and without mipmaps (they take the card's memory) */
     s->mipmaps = false;
 #elif defined(__PSP__) || defined(__3DS__)
@@ -75,7 +79,7 @@ void profile_apply(settings_t *s)
     s->sound_channels = 8;
     s->rumble = false; /* nothing in them shakes */
     s->hardware = true; /* their own graphics chips draw the 3D view */
-    default_player_name(s);
+    default_player(s);
 #elif defined(__SWITCH__)
     /* As the desktops, but the hardware renderer (deko3d) is off until someone has seen it work on a
        console: it is one switch in the options. */
@@ -86,7 +90,7 @@ void profile_apply(settings_t *s)
     s->sound_rate = 44100;
     s->sound_channels = 16;
     s->hardware = false;
-    default_player_name(s);
+    default_player(s);
 #else
     /* Windows, Linux, the BSDs, macOS, the web, Android, the Vita. */
     s->resolution = RES_ADAPTIVE;
@@ -98,6 +102,6 @@ void profile_apply(settings_t *s)
     /* Where there is a hardware renderer (the desktops, the Vita); where there
        is none, or it fails, this goes off again as the game starts. */
     s->hardware = true;
-    default_player_name(s);
+    default_player(s);
 #endif
 }

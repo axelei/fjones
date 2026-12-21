@@ -122,7 +122,7 @@ same steps work on a Linux machine, with the commands below.
   the usual places. With the SDK's command line tools, for example:
 
   ```sh
-  sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;<version>"
+  sdkmanager "platforms;android-34" "build-tools;35.0.0" "ndk;<version>"
   ```
 
   (`sdkmanager --list` shows the NDK versions; the script takes the newest

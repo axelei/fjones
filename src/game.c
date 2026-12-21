@@ -643,7 +643,8 @@ static void load_language_setting(void)
     fclose(f);
 }
 
-static bool name_in_file; /* the settings file has a name (else the profile's was made up: saved when first used) */
+/* The settings file has a name and a uniform colour (else the profile's were made up: saved when first used). */
+static bool name_in_file, color_in_file;
 
 static void load_settings(void)
 {
@@ -711,8 +712,11 @@ static void load_settings(void)
                 settings.net_com = v;
             else if (sscanf(line, "net_baud = %d", &v) == 1 && (v == 0 || (v >= 1200 && v <= 115200)))
                 settings.net_baud = v;
-            else if (sscanf(line, "net_color = %d", &v) == 1 && v >= 0 && v < NUM_PLAYER_COLORS)
-                settings.net_color = v;
+            else if (sscanf(line, "player_color = %d", &v) == 1 && v >= 0 && v < NUM_PLAYER_COLORS)
+                settings.net_color = v, color_in_file = true;
+            /* Older files wrote 0 whether or not a colour had been chosen: only another one counts. */
+            else if (sscanf(line, "net_color = %d", &v) == 1 && v > 0 && v < NUM_PLAYER_COLORS)
+                settings.net_color = v, color_in_file = true;
             else if (strncmp(line, "net_name = ", 11) == 0 && line[11] > ' ' && (name_in_file = true))
                 snprintf(settings.net_name, sizeof settings.net_name, "%.*s", (int)strcspn(line + 11, "\r\n"), line + 11);
             else if (strncmp(line, "net_password = ", 15) == 0)
@@ -905,7 +909,7 @@ void game_apply_settings(void)
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);
         fprintf(f, "rumble = %d\n", settings.rumble);
-        fprintf(f, "net_com = %d\nnet_baud = %d\nnet_color = %d\nnet_name = %s\nnet_host = %s\nnet_password = %s\n", settings.net_com, settings.net_baud, settings.net_color, settings.net_name, settings.net_host, settings.net_password);
+        fprintf(f, "net_com = %d\nnet_baud = %d\nplayer_color = %d\nnet_name = %s\nnet_host = %s\nnet_password = %s\n", settings.net_com, settings.net_baud, settings.net_color, settings.net_name, settings.net_host, settings.net_password);
         fprintf(f, "pad_look = %d\npad_invert = %d\npad_swap = %d\npad_deadzone = %d\n",
                 settings.pad_look, settings.pad_invert, settings.pad_swap, settings.pad_deadzone);
         input_save(f);
@@ -967,11 +971,10 @@ static void chat_add(int slot, const char *text);
 static bool test_show_scores; /* FJ_SHOT_UI: the test guest's pictures of the scoreboard and the chat line */
 static bool chat_typing;
 
-/* The name made up for this player (profile.c) goes in the settings file when it is first used, so that it stays. */
-static void keep_net_name(void)
+void game_keep_net_player(void)
 {
-    if (!name_in_file) {
-        name_in_file = true;
+    if (!name_in_file || !color_in_file) {
+        name_in_file = color_in_file = true;
         game_apply_settings(); /* (saves them) */
     }
 }
@@ -981,7 +984,7 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
 {
     if (net_role != NET_OFF)
         return false;
-    keep_net_name();
+    game_keep_net_player();
     dm_map = deathmatch ? (dm_start_map >= 1 && dm_start_map <= NUM_DM_MAPS ? dm_start_map : 1) : 0;
     net_tr = net_link_open(port, getenv("FJ_NET_LOCAL") != NULL);
     if (!net_tr)
@@ -1040,7 +1043,7 @@ bool game_net_join(const char *host)
     net_addr_t addr;
     if (net_role != NET_OFF)
         return false;
-    keep_net_name();
+    game_keep_net_player();
     net_tr = net_link_open(0, getenv("FJ_NET_LOCAL") != NULL); /* (first: sockets start up here) */
     if (!net_tr)
         return false;

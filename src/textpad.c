@@ -33,7 +33,12 @@ textpad_result_t textpad_update(textpad_t *tp, char *buf, size_t size, const boo
         buf[len++] = set[tp->pick];
         buf[len] = '\0';
     }
-    if (pressed[KEY_LEFT] && len > 0)
-        buf[len - 1] = '\0';
+    if (pressed[KEY_LEFT] && len > 0) {
+        /* (a whole UTF-8 character: a name offered may have accents) */
+        do
+            len--;
+        while (len > 0 && ((unsigned char)buf[len] & 0xC0) == 0x80);
+        buf[len] = '\0';
+    }
     return TEXTPAD_EDITING;
 }

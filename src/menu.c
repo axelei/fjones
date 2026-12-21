@@ -78,6 +78,10 @@ static bool slot_used[SAVE_SLOTS];
 static char slot_desc[SAVE_SLOTS][SAVE_DESC_LEN];
 static int slot_level[SAVE_SLOTS];
 static char edit[SAVE_DESC_LEN];
+static textpad_t savepad; /* the same name, typed with a gamepad */
+static void draw_osk_hint(int y);
+static bool osk_on;                 /* the system's on-screen keyboard is typing a name */
+static char osk_text[64], osk_was[64]; /* as it stands, and what was there before */
 
 static char *story, *help, *help_shown;
 static const char *page_text;
@@ -247,6 +251,10 @@ void menu_open_level_select(void)
 
 void menu_close(void)
 {
+    if (osk_on) {
+        plat_osk_close();
+        osk_on = false;
+    }
     if (state == M_SCORES)
         close_scores();
     if (state == M_BROWSE)
@@ -417,9 +425,107 @@ char key_char(int key, bool shift)
     return 0;
 }
 
+/* Opens the system's keyboard on a name of at most size - 1 bytes. */
+static void osk_start(const char *text, size_t size)
+{
+    snprintf(osk_was, sizeof osk_was, "%s", text);
+    snprintf(osk_text, sizeof osk_text, "%s", text);
+    osk_on = plat_osk_open(text, size < sizeof osk_text ? size : sizeof osk_text);
+}
+
+/* What the keyboard has, without what the game's font can't write (anything past Latin-1). */
+static void osk_take(char *out, size_t size)
+{
+    size_t n = 0;
+    for (const unsigned char *p = (const unsigned char *)osk_text; *p;) {
+        size_t len = *p < 0x80 ? 1 : *p < 0xE0 ? 2 : *p < 0xF0 ? 3 : 4;
+        bool drawn = (len == 1 && *p >= 0x20 && *p < 0x7F) || (len == 2 && (*p == 0xC2 || *p == 0xC3) && p[1]);
+        if (drawn && n + len < size) {
+            memcpy(out + n, p, len);
+            n += len;
+        }
+        for (size_t i = 0; i < len && *p; i++)
+            p++;
+    }
+    out[n] = '\0';
+}
+
+/* The keyboard, while it is up: true when it has just been closed with an answer. Given up, the name is what
+   it was. */
+static bool osk_run(char *out, size_t size, bool *given_up)
+{
+    plat_osk_t s = plat_osk_poll(osk_text, sizeof osk_text);
+    if (s == PLAT_OSK_OPEN && pressed_keys[KEY_ESCAPE]) { /* (the touch screen's Back) */
+        plat_osk_close();
+        s = PLAT_OSK_CANCELLED;
+    }
+    *given_up = s == PLAT_OSK_CANCELLED;
+    if (*given_up)
+        snprintf(out, size, "%s", osk_was);
+    else
+        osk_take(out, size);
+    if (s != PLAT_OSK_OPEN)
+        osk_on = false;
+    return s == PLAT_OSK_DONE;
+}
+
+/* The pad's Y asks for the keyboard. */
+static bool osk_asked(void)
+{
+    return plat_osk_available() && input_pressed(IN_PAD + PAD_Y);
+}
+
+/* Whether a name is typed with a gamepad (textpad.h): there is no keyboard, or the pad is what is in use. */
+static bool pad_typing(void)
+{
+    return !plat_has_keyboard() || input_pad_style() != PAD_STYLE_NONE;
+}
+
 static void update_edit(void)
 {
     size_t len = strlen(edit);
+    if (osk_on) {
+        bool given_up;
+        bool done = osk_run(edit, SAVE_DESC_LEN, &given_up);
+        while (edit[0] && font_width(FONT_SMALL, edit) > 170) {
+            size_t n = strlen(edit) - 1;
+            while (n > 0 && ((unsigned char)edit[n] & 0xC0) == 0x80)
+                n--;
+            edit[n] = '\0';
+        }
+        if (done && edit[0]) {
+            menu_close();
+            quick_slot = slot;
+            game_save(slot, edit);
+        } else if (given_up && !input_pad()->real) {
+            state = M_SAVE; /* by touch there is no picking letters instead */
+        }
+        return;
+    }
+    if (osk_asked()) {
+        osk_start(edit, SAVE_DESC_LEN);
+        return;
+    }
+    if (pad_typing()) {
+        bool keys[KEY_COUNT];
+        memcpy(keys, pressed_keys, sizeof keys);
+        keys[KEY_UP] = hit(KEY_UP); /* (held, these go on) */
+        keys[KEY_DOWN] = hit(KEY_DOWN);
+        keys[KEY_LEFT] = hit(KEY_LEFT);
+        if (pressed_keys[KEY_DELETE]) /* the pad's X: all of it away */
+            edit[0] = '\0';
+        textpad_result_t r = textpad_update(&savepad, edit, SAVE_DESC_LEN, keys);
+        if (r == TEXTPAD_CANCELLED) {
+            state = M_SAVE;
+        } else if (r == TEXTPAD_DONE && edit[0]) {
+            menu_close();
+            quick_slot = slot;
+            game_save(slot, edit);
+        } else if (font_width(FONT_SMALL, edit) > 170) {
+            edit[strlen(edit) - 1] = '\0'; /* (only the letter just added can make it too long) */
+        }
+        return;
+    }
     if (pressed_keys[KEY_ESCAPE]) {
         state = M_SAVE;
         return;
@@ -478,14 +584,10 @@ static void default_desc(char *out)
 static void start_edit(void)
 {
     default_desc(edit);
-    if (!plat_has_keyboard()) {
-        /* Nothing to type with: it is saved as it is. */
-        menu_close();
-        quick_slot = slot;
-        game_save(slot, edit);
-        return;
-    }
+    textpad_start(&savepad); /* for a gamepad: the name offered is kept with one more press of A */
     state = M_EDIT;
+    if (!input_pad()->real && plat_osk_available())
+        osk_start(edit, SAVE_DESC_LEN); /* by touch: the system's keyboard at once */
 }
 
 /* The sound setup page: what this machine can change. */
@@ -928,6 +1030,7 @@ static text_id net_target_label;
 
 static void multi_page(void)
 {
+    game_keep_net_player();
     numoptions = 0;
     options[numoptions++] = OPT_NET_NAME;
     options[numoptions++] = OPT_NET_COLOR;
@@ -980,11 +1083,44 @@ static void start_netedit(char *target, size_t size, text_id label)
     snprintf(netedit, sizeof netedit, "%s", target);
     textpad_start(&netpad);
     state = M_NETEDIT;
+    if (!input_pad()->real && plat_osk_available())
+        osk_start(netedit, size < sizeof netedit ? size : sizeof netedit);
 }
 
 static void update_netedit(void)
 {
     size_t len = strlen(netedit);
+    size_t most = net_target_size < sizeof netedit ? net_target_size : sizeof netedit;
+    if (osk_on) {
+        bool given_up;
+        bool done = osk_run(netedit, most, &given_up);
+        if (!given_up && (net_target == settings.net_name || net_target == settings.net_password)) {
+            /* the same letters a real keyboard gives (capitals: a password then matches one typed there) */
+            size_t n = 0;
+            for (const char *p = netedit; *p; p++) {
+                char c = *p >= 'a' && *p <= 'z' ? (char)(*p - 'a' + 'A') : *p;
+                if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '-' || c == '_')
+                    netedit[n++] = c;
+            }
+            netedit[n] = '\0';
+        }
+        while (netedit[0] && font_width(FONT_MEDIUM, netedit) >= 270)
+            netedit[strlen(netedit) - 1] = '\0';
+        if (done) {
+            if (netedit[0] || net_target != settings.net_name) {
+                snprintf(net_target, net_target_size, "%s", netedit);
+                game_apply_settings();
+            }
+            state = M_MULTI;
+        } else if (given_up && !input_pad()->real) {
+            state = M_MULTI;
+        }
+        return;
+    }
+    if (osk_asked()) {
+        osk_start(netedit, most);
+        return;
+    }
     if (!plat_has_keyboard()) {
         size_t cap = net_target_size < sizeof netedit ? net_target_size : sizeof netedit;
         textpad_result_t r = textpad_update(&netpad, netedit, cap, pressed_keys);
@@ -1661,6 +1797,8 @@ static void draw_netedit(void)
     else /* the character that the d-pad has picked, in brackets */
         snprintf(line, sizeof line, "%s[%c]", netedit, textpad_char(&netpad));
     font_draw_centered(FONT_MEDIUM, 94, line, TINT_GOLD);
+    if (plat_osk_available() && input_pad()->real)
+        draw_osk_hint(130);
 }
 
 static void draw_browse(void)
@@ -1697,6 +1835,24 @@ static void draw_kick(void)
     }
 }
 
+static void draw_osk_hint(int y)
+{
+    const char *hint = T(TXT_MENU_OSK_HINT);
+    int w = padhint_width(FONT_SMALL, hint);
+    dim_box((SCREEN_W - w) / 2 - 6, y, w + 12, font_cap_height(FONT_SMALL) + 8);
+    padhint_draw_centered(FONT_SMALL, y + 4, hint, TINT_CHROME);
+}
+
+/* The name as the system's keyboard has it, high up: the keyboard covers the bottom of the screen. */
+static void draw_osk_text(void)
+{
+    char line[64];
+    snprintf(line, sizeof line, "%s_", state == M_EDIT ? edit : netedit);
+    dim_box(16, 8, SCREEN_W - 32, 30);
+    fill_box(16, 8, SCREEN_W - 32, 1, col_light);
+    font_draw_centered(FONT_MEDIUM, 16, line, TINT_GOLD);
+}
+
 static void draw_slots(void)
 {
     char buf[32];
@@ -1711,8 +1867,13 @@ static void draw_slots(void)
         bool editing = state == M_EDIT && i == slot;
         if (editing) {
             int end = font_draw(FONT_SMALL, bx + 6, y, edit, TINT_GOLD);
-            if ((tics / BLINK) % 2 == 0)
+            if (pad_typing()) { /* the character the d-pad has picked, in brackets */
+                char pick[4];
+                snprintf(pick, sizeof pick, "[%c]", textpad_char(&savepad));
+                font_draw(FONT_SMALL, end + 1, y, pick, TINT_CHROME);
+            } else if ((tics / BLINK) % 2 == 0) {
                 font_draw(FONT_SMALL, end + 1, y, "_", TINT_GOLD);
+            }
         } else if (slot_used[i]) {
             font_draw(FONT_SMALL, bx + 6, y, slot_desc[i], i == slot ? TINT_GOLD : TINT_CHROME);
         } else {
@@ -1726,9 +1887,16 @@ static void draw_slots(void)
             draw_skull(bx - 28, y + cap / 2);
     }
     if (state == M_EDIT) {
-        /* (a pad can't type: it keeps the name offered) */
-        const char *hint = T(input_pad_style() ? TXT_MENU_SAVE_HINT_PAD : TXT_MENU_SAVE_HINT);
+        const char *hint = T(pad_typing() ? TXT_MENU_SAVE_HINT_PAD : TXT_MENU_SAVE_HINT);
         int w = padhint_width(FONT_SMALL, hint);
+        if (pad_typing()) { /* how the letters are picked, over it */
+            const char *how = T(TXT_MENU_TYPE_PAD);
+            int hw = font_width(FONT_SMALL, how);
+            dim_box((SCREEN_W - hw) / 2 - 6, 164, hw + 12, cap + 6);
+            font_draw_centered(FONT_SMALL, 167, how, TINT_GRAY);
+        }
+        if (plat_osk_available() && input_pad()->real)
+            draw_osk_hint(150);
         dim_box((SCREEN_W - w) / 2 - 6, 176, w + 12, cap + 8);
         padhint_draw_centered(FONT_SMALL, 180, hint, TINT_CHROME);
     }
@@ -2410,6 +2578,8 @@ void menu_draw(const gfx_color *palette)
     case M_CLOSED:
         break;
     }
+    if (osk_on)
+        draw_osk_text();
 }
 
 void menu_test_page(int which)

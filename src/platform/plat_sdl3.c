@@ -1530,6 +1530,107 @@ static void web_fit_canvas(void)
 }
 #endif
 
+/* The on-screen keyboard: Android's, through SDL's text input. What is typed comes as text events; taking
+   back, Enter and Back as keys. */
+#ifdef __ANDROID__
+static char osk_answer[64];
+static size_t osk_max;
+static plat_osk_t osk_state = PLAT_OSK_CANCELLED;
+static bool osk_on, osk_seen; /* asked for; and seen on the screen */
+
+static void osk_erase(void)
+{
+    size_t n = SDL_strlen(osk_answer);
+    if (n == 0)
+        return;
+    do
+        n--;
+    while (n > 0 && ((unsigned char)osk_answer[n] & 0xC0) == 0x80);
+    osk_answer[n] = 0;
+}
+
+static void osk_end(plat_osk_t how)
+{
+    osk_state = how;
+    osk_on = false;
+    SDL_StopTextInput(window);
+}
+
+/* True if the event was the keyboard's. */
+static bool osk_event(const SDL_Event *ev)
+{
+    if (!osk_on)
+        return false;
+    if (ev->type == SDL_EVENT_TEXT_INPUT) {
+        size_t n = SDL_strlen(osk_answer), add = SDL_strlen(ev->text.text);
+        if (n + add < osk_max) {
+            SDL_memcpy(osk_answer + n, ev->text.text, add + 1);
+        }
+        return true;
+    }
+    if (ev->type == SDL_EVENT_KEY_DOWN) {
+        SDL_Scancode k = ev->key.scancode;
+        if (k == SDL_SCANCODE_BACKSPACE)
+            osk_erase();
+        else if (k == SDL_SCANCODE_RETURN || k == SDL_SCANCODE_KP_ENTER)
+            osk_end(PLAT_OSK_DONE);
+        else if (k == SDL_SCANCODE_AC_BACK || k == SDL_SCANCODE_ESCAPE)
+            osk_end(PLAT_OSK_CANCELLED);
+        return true;
+    }
+    return ev->type == SDL_EVENT_KEY_UP;
+}
+
+bool plat_osk_available(void)
+{
+    return SDL_HasScreenKeyboardSupport();
+}
+
+bool plat_osk_open(const char *initial, size_t size)
+{
+    if (size < 2 || !plat_osk_available())
+        return false;
+    osk_max = size < sizeof osk_answer ? size : sizeof osk_answer;
+    SDL_strlcpy(osk_answer, initial, osk_max);
+    SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_TYPE_NUMBER, SDL_TEXTINPUT_TYPE_TEXT_NAME);
+    SDL_SetBooleanProperty(props, SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN, false);
+    bool ok = SDL_StartTextInputWithProperties(window, props);
+    SDL_DestroyProperties(props);
+    if (!ok)
+        return false;
+    osk_state = PLAT_OSK_OPEN;
+    osk_on = true;
+    osk_seen = false;
+    return true;
+}
+
+plat_osk_t plat_osk_poll(char *buf, size_t size)
+{
+    if (osk_on) {
+        /* Put away by the system (its own Back): that is giving up. */
+        bool shown = SDL_ScreenKeyboardShown(window);
+        if (shown)
+            osk_seen = true;
+        else if (osk_seen)
+            osk_end(PLAT_OSK_CANCELLED);
+    }
+    SDL_strlcpy(buf, osk_answer, size);
+    return osk_state;
+}
+
+void plat_osk_close(void)
+{
+    if (osk_on)
+        osk_end(PLAT_OSK_CANCELLED);
+}
+#else
+bool plat_osk_available(void) { return false; }
+bool plat_osk_open(const char *initial, size_t size) { (void)initial, (void)size; return false; }
+plat_osk_t plat_osk_poll(char *buf, size_t size) { (void)buf, (void)size; return PLAT_OSK_CANCELLED; }
+void plat_osk_close(void) {}
+#endif
+
 void plat_poll(void)
 {
 #ifdef __EMSCRIPTEN__
@@ -1544,6 +1645,10 @@ void plat_poll(void)
 #endif
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
+#ifdef __ANDROID__
+        if (osk_event(&ev))
+            continue;
+#endif
         switch (ev.type) {
         case SDL_EVENT_QUIT:
             quit = true;

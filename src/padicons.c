@@ -312,14 +312,18 @@ static int hint_walk(font_id font, int x, int y, const char *text, tint_id tint,
             words = piece;
         }
         int button = !strcmp(name, "ok") ? PAD_A : !strcmp(name, "back") ? PAD_B
-                   : !strcmp(name, "clear") ? PAD_X : !strcmp(name, "start") ? PAD_START
-                   : !strcmp(name, "view") ? PAD_BACK : -1;
+                   : !strcmp(name, "clear") ? PAD_X : !strcmp(name, "alt") ? PAD_Y : !strcmp(name, "start") ? PAD_START
+                   : !strcmp(name, "view") ? PAD_BACK : !strcmp(name, "lb") ? PAD_LB
+                   : !strcmp(name, "rb") ? PAD_RB : -1;
         bool stick = !strcmp(name, "move");
         if (style && (button >= 0 || stick)) {
             if (draw)
                 x += stick ? padicon_stick(x, top, false) : padicon_button(x, top, style, button);
             else
-                x += stick ? PADICON_H : (button == PAD_START || button == PAD_BACK ? 13 : PADICON_H);
+                x += stick ? PADICON_H
+                     : button == PAD_START || button == PAD_BACK ? 13
+                     : button == PAD_LB || button == PAD_RB ? (int)strlen(padicon_name(style, button)) * 4 + 5
+                     : PADICON_H;
         } else {
             if (draw)
                 font_draw(font, x, y, words, tint);

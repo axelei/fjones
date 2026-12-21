@@ -23,7 +23,7 @@ const char *padicon_name(int style, int button);
 
 /* Hints with pictures in them. The text has {name|words} in it: with a gamepad
    in the player's hands a button's picture goes there, else the words. Names:
-   ok (A), back (B), clear (X), start, view, move (the left stick). */
+   ok (A), back (B), clear (X), alt (Y), start, view, lb, rb (the shoulder buttons), move (the left stick). */
 int padhint_width(font_id font, const char *text);
 int padhint_draw(font_id font, int x, int y, const char *text, tint_id tint);
 int padhint_draw_centered(font_id font, int y, const char *text, tint_id tint);

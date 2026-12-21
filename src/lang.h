@@ -200,6 +200,8 @@
     X(TXT_MENU_SLOT_LEVEL,    "menu.slot_level",          "d") \
     X(TXT_MENU_SAVE_HINT,     "menu.save_hint",           "")  \
     X(TXT_MENU_SAVE_HINT_PAD,   "menu.save_hint_pad", "") \
+    X(TXT_MENU_TYPE_PAD,        "menu.type_pad",            "")  \
+    X(TXT_MENU_OSK_HINT,        "menu.osk_hint",            "")  \
     X(TXT_MENU_CONFIRM_NEW,   "menu.confirm_new",         "")  \
     X(TXT_MENU_CONFIRM_QUIT,  "menu.confirm_quit",        "")  \
     X(TXT_MENU_CONFIRM_QSAVE, "menu.confirm_qsave",       "")  \

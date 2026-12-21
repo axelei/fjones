@@ -13,6 +13,7 @@
 #include "automap.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "font.h"
 #include "game.h"
@@ -94,6 +95,25 @@ bool am_active(void)
     return active;
 }
 
+/* A gamepad: the left stick or the d-pad move the map (the stick as far as it is pushed), the shoulder buttons
+   or the right stick zoom (R and up: in). */
+static void pad_view(fixed_t step)
+{
+    const plat_pad_t *p = input_pad();
+    const int far = PAD_AXIS_MAX / 4;
+    int mx = abs(p->lx) > far ? p->lx : 0, my = abs(p->ly) > far ? p->ly : 0;
+    if (input_down(IN_PAD + PAD_LEFT)) mx = -PAD_AXIS_MAX;
+    if (input_down(IN_PAD + PAD_RIGHT)) mx = PAD_AXIS_MAX;
+    if (input_down(IN_PAD + PAD_UP)) my = -PAD_AXIS_MAX; /* (a stick's down is positive) */
+    if (input_down(IN_PAD + PAD_DOWN)) my = PAD_AXIS_MAX;
+    cx += (fixed_t)((int64_t)step * mx / PAD_AXIS_MAX);
+    cy -= (fixed_t)((int64_t)step * my / PAD_AXIS_MAX);
+    if (input_down(IN_PAD + PAD_RB) || p->ry < -PAD_AXIS_MAX / 2)
+        zoom = fixed_mul(zoom, ZOOM_STEP);
+    if (input_down(IN_PAD + PAD_LB) || p->ry > PAD_AXIS_MAX / 2)
+        zoom = fixed_div(zoom, ZOOM_STEP);
+}
+
 void am_update(const bool *pressed, const bool *down)
 {
     if (pressed[KEY_TAB] || pressed[KEY_ESCAPE]) {
@@ -126,6 +146,7 @@ void am_update(const bool *pressed, const bool *down)
     if (input_pressed(IN_WHEEL_DOWN))
         for (int i = 0; i < 6; i++)
             zoom = fixed_div(zoom, ZOOM_STEP);
+    pad_view(step);
     clamp_view();
 }
 
@@ -271,7 +292,7 @@ static void draw_text(int level, const char *level_name)
     darken_rows(0, gfx_ui_y(4 + 2 * lh));
     snprintf(buf, sizeof buf, T(TXT_LEVEL_START), level, level_name);
     font_draw(FONT_SMALL, 4, 3, buf, TINT_GOLD);
-    if (input_pad_style()) { /* a pad does not move the map: only how to leave it */
+    if (input_pad_style()) {
         padicons_palette(gfx_palette);
         padhint_draw(FONT_SMALL, 4, 3 + lh, T(TXT_MAP_KEYS_PAD), TINT_GRAY);
     } else {

@@ -271,6 +271,14 @@ bool plat_second_screen(int *w, int *h);
 /* A keyboard to type with (not on the handhelds and phones): else a save gets
    its name without asking. */
 bool plat_has_keyboard(void);
+/* The system's on-screen keyboard (Switch, Android). Open it with the text to start from and the most bytes
+   the answer may have, its ending zero included; then poll until it is no longer OPEN. Poll gives the text as
+   it stands (UTF-8). False from open: there is none, or it did not come up. */
+typedef enum { PLAT_OSK_OPEN, PLAT_OSK_DONE, PLAT_OSK_CANCELLED } plat_osk_t;
+bool plat_osk_available(void);
+bool plat_osk_open(const char *initial, size_t size);
+plat_osk_t plat_osk_poll(char *buf, size_t size);
+void plat_osk_close(void);
 /* The name of whoever is logged in to the computer (as the system gives it: not cleaned up), or false if
    there is none to be had (the web, phones, handhelds). */
 bool plat_user_name(char *buf, size_t size);

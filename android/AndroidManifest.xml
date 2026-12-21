@@ -10,6 +10,9 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.hardware.type.pc" android:required="false" />
 
+    <!-- Multiplayer: without it Android refuses every socket. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Rumble -->
     <uses-permission android:name="android.permission.VIBRATE" />
 

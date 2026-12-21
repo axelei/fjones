@@ -185,6 +185,39 @@ void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_col
     (void)framebuffer, (void)w, (void)h, (void)pal;
 }
 bool plat_has_keyboard(void) { return false; }
+
+/* libnx's keyboard is an applet over the game: open does not return until it is closed, so poll only hands
+   over what it said. */
+static char osk_answer[64];
+static plat_osk_t osk_state = PLAT_OSK_CANCELLED;
+
+bool plat_osk_available(void) { return true; }
+
+bool plat_osk_open(const char *initial, size_t size)
+{
+    SwkbdConfig kbd;
+    if (size < 2 || R_FAILED(swkbdCreate(&kbd, 0)))
+        return false;
+    if (size > sizeof osk_answer)
+        size = sizeof osk_answer;
+    swkbdConfigMakePresetDefault(&kbd);
+    swkbdConfigSetStringLenMax(&kbd, (u32)(size - 1));
+    swkbdConfigSetInitialText(&kbd, initial);
+    snprintf(osk_answer, sizeof osk_answer, "%s", initial);
+    Result r = swkbdShow(&kbd, osk_answer, size); /* (an error is also how it says it was given up) */
+    swkbdClose(&kbd);
+    osk_state = R_SUCCEEDED(r) ? PLAT_OSK_DONE : PLAT_OSK_CANCELLED;
+    fprintf(stderr, "keyboard: %s\n", R_SUCCEEDED(r) ? "done" : "given up");
+    return true;
+}
+
+plat_osk_t plat_osk_poll(char *buf, size_t size)
+{
+    snprintf(buf, size, "%s", osk_answer);
+    return osk_state;
+}
+
+void plat_osk_close(void) {}
 bool plat_user_name(char *buf, size_t size) { (void)buf, (void)size; return false; }
 void plat_goodbye(const char *thanks, const char *credits) { (void)thanks, (void)credits; }
 bool plat_key_down(int key) { (void)key; return false; }

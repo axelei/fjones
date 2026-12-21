@@ -37,6 +37,8 @@ int game_test_net(int res, int detail, int skill, int guests, int tics, int loss
 /* Playing with others (see net_server.h, net_guest.h): host a game for up to `max_players` on `port`
    and start it, or join the one at "host[:port]". */
 /* deathmatch: a match to `frag_limit` frags and/or `time_limit_minutes` (0: none), then the level starts again. */
+/* The name and colour made up for this player (profile.c) go in the settings file when first used, so that they stay. */
+void game_keep_net_player(void);
 bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs, int deathmatch,
                    int time_limit_minutes, int frag_limit, bool friendly_fire, int dm_start_map);
 bool game_net_join(const char *host);

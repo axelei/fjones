@@ -736,6 +736,11 @@ bool plat_has_keyboard(void)
     return true;
 }
 
+bool plat_osk_available(void) { return false; }
+bool plat_osk_open(const char *initial, size_t size) { (void)initial, (void)size; return false; }
+plat_osk_t plat_osk_poll(char *buf, size_t size) { (void)buf, (void)size; return PLAT_OSK_CANCELLED; }
+void plat_osk_close(void) {}
+
 /* How deep the stack goes (-testlevels and the network tests report it). */
 extern unsigned __djgpp_stack_limit, __djgpp_stack_top;
 void plat_stack_paint(void)
