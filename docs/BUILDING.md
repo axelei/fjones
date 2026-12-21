@@ -8,7 +8,7 @@
 - Python 3.8+ (builds DATA.PAK)
 - Windows, Linux, macOS: a C99 compiler. SDL3 (3.4.20) is downloaded and
   built automatically on first configure.
-- The web, Android, PSP, Vita and 3DS builds need their own toolchains (Emscripten, the
+- The web, Android, PSP, Vita, 3DS and Switch builds need their own toolchains (Emscripten, the
   Android SDK and NDK, pspdev, vitasdk, devkitPro): see [Building](#building).
 - DOS: the DJGPP cross-compiler (`i586-pc-msdosdjgpp-gcc`), found through
   `DJGPP_PREFIX`, the `PATH`, or `C:\djgpp`, `/usr/local/djgpp`, `/opt/djgpp`.
@@ -103,6 +103,20 @@ same steps work on a Linux machine, with the commands below.
   container and runs `dkp-pacman -Sy 3ds-dev` in it. The game's SDL3 for the 3DS
   is built from source by `cmake/N3DS.cmake`. For the CIA, `tools/make_cia.py`
   downloads makerom and bannertool itself.
+- **Switch (homebrew):** devkitPro as above, with `sudo dkp-pacman -S switch-dev`
+  (devkitA64 and libnx). SDL's Switch port is under NDA, so the game has a platform
+  layer of its own on libnx (`src/platform/plat_switch.c`, `audio_switch.c`,
+  `snd_switch.c`, `mus_switch.c`); the sockets come through `net_hh.c`. The CI uses the
+  `devkitpro/devkita64` container. There is a hardware renderer too, on deko3d
+  (`src/platform/hw_switch.c`, shaders in `src/platform/switch_shaders/`, compiled by
+  `uam` at build time and built into the program): it is **off by default** (*Hardware
+  renderer* in the options turns it on). It has never run: the Eden emulator (v0.2.1)
+  aborts inside itself on any deko3d program, devkitPro's own examples included, so
+  it can only be tried on a console. While it starts, `HWTRY.TXT` is kept in
+  `sdmc:/switch/fjones/`; if it is still there at the next start the game falls back to
+  software (and saves that), and `FJLOG.TXT` says how far the renderer got. Only the `.nro` is released: an installable
+  title (NSP) needs the builder's own Nintendo keys and works only on a console with
+  custom firmware, so it is left out.
 - **Android:** a JDK (8 or later), the Android SDK with a platform, build-tools and
   the NDK, found through `ANDROID_HOME`, `ANDROID_NDK_HOME` and `JAVA_HOME`, or in
   the usual places. With the SDK's command line tools, for example:
@@ -138,6 +152,7 @@ toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
 | Android | | `python scripts/build-android.py` | `dist/fjones-<ver>-android.apk` |
 | PS Vita (vitasdk) | `cmake -S . -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake` | `cmake --build build/vita` | `build/vita/fjones.vpk` |
 | PSP (pspdev) | `cmake -S . -B build/psp -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PSPDEV/psp/share/pspdev.cmake` | `cmake --build build/psp` | `build/psp/EBOOT.PBP` + `DATA.PAK` |
+| Nintendo Switch (devkitPro, homebrew) | `cmake -S . -B build/switch -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake` | `cmake --build build/switch` | `build/switch/fjones.nro` + `DATA.PAK` + `TIMGM6MB.SF2` |
 | Nintendo 3DS (devkitPro) | `cmake -S . -B build/3ds -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake` | `cmake --build build/3ds` | `build/3ds/fjones.3dsx` + `DATA.PAK` |
 
 **How far each one has been tested:** Windows, DOS (DOSBox-X's 486 and Pentium profiles, and
@@ -145,7 +160,9 @@ toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
 driven in headless Chrome, and Linux ARM64 only ran its checks under QEMU. macOS and FreeBSD
 are built by the CI but nobody has run them; PSP, Vita and 3DS compile and link but have not
 run on a console or an emulator; Android's first CI build failed and was fixed, and has not
-been seen to build since.
+been seen to build since. The Switch build runs in the Eden emulator (the title screen, and the 32-level
+test passes) in software; it has never run on a console, the hardware renderer has not run anywhere, and touch input
+and rumble are missing.
 
 The same SDL3 backend serves every one of them except DOS. The **BSDs** and
 **ARM Linux** (Raspberry Pi, Steam Deck-like handhelds) need nothing special:
@@ -247,11 +264,11 @@ The package scripts do a Release build and create distributable archives in
 `dist/`:
 
 ```bat
-scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|android|all]
+scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|switch|android|all]
 ```
 
 ```sh
-scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|android|all]
+scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|switch|android|all]
 ```
 
 Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they
@@ -275,6 +292,7 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 | PSP     | `fjones-<ver>-psp.zip`          | `fjones/EBOOT.PBP`, `DATA.PAK` |
 | 3DS     | `fjones-<ver>-3ds.zip`          | `fjones/fjones.3dsx`, `DATA.PAK` |
 | 3DS, CIA | `fjones-<ver>-3ds-cia.zip`     | `fjones-cia/fjones.cia` (`DATA.PAK` is inside it) |
+| Switch  | `fjones-<ver>-switch.zip`       | `fjones/fjones.nro`, `DATA.PAK`, `TIMGM6MB.SF2` |
 
 `<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
 
@@ -282,7 +300,7 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 
 CI (`.github/workflows/ci.yml`) runs only when a tag is pushed (a push to `main` does
 nothing). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
-macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita and 3DS
+macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita, 3DS and Switch
 builds (in the toolchains' own containers; the 3DS comes twice, as a `.3dsx` and as a CIA), and publishes them as a GitHub Release named
 after the tag. A platform whose build fails is left out and the release notes say which. The web
 build goes in the release as a zip and is also published as a GitHub Pages site (the page of

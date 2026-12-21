@@ -1,14 +1,14 @@
 # Builds release packages into dist/.
 #
 #   cmake -P scripts/package.cmake [dos-486dx|dos-pentium|dos-386|windows|linux|macos|
-#                                   web|psp|vita|3ds|android|all]...
+#                                   web|psp|vita|3ds|switch|android|all]...
 #
 # (or scripts/package.cmd / scripts/package.sh, which call this). With no
 # target, or "all", it packages everything this machine can build: the host
 # platform, the DOS builds if the DJGPP cross-compiler is installed, and
-# the web, PSP, Vita, 3DS and Android packages if their toolchains are (see
+# the web, PSP, Vita, 3DS, Switch and Android packages if their toolchains are (see
 # "Cross toolchains" below). On Windows, Linux and the toolchains that only
-# exist for Linux (web, PSP, Vita, 3DS) are built in WSL, through
+# exist for Linux (web, PSP, Vita, 3DS, Switch) are built in WSL, through
 # scripts/package-wsl.sh, if there is a WSL distribution with them.
 #
 # The version in the file names comes from $FJ_VERSION, else from
@@ -28,6 +28,7 @@
 #   dist/fjones-<version>-psp.zip         fjones/EBOOT.PBP, DATA.PAK: unzip in ms0:/PSP/GAME/
 #   dist/fjones-<version>-vita.vpk        install with VitaShell
 #   dist/fjones-<version>-3ds.zip         fjones/fjones.3dsx, DATA.PAK: unzip in sdmc:/3ds/
+#   dist/fjones-<version>-switch.zip      fjones/fjones.nro, DATA.PAK, TIMGM6MB.SF2: unzip in sdmc:/switch/
 #   dist/fjones-<version>-android.apk     signed with a debug key (sideload)
 # ($FJ_DIST, if set, is the output folder instead of dist/.)
 
@@ -73,11 +74,12 @@ find_program(djgpp_gcc i586-pc-msdosdjgpp-gcc
 # Found from the environment (EMSDK, PSPDEV, VITASDK, DEVKITPRO, ANDROID_HOME)
 # or in ~/fj-toolchains. Each sets its variables for the commands run below.
 set(tc_home "$ENV{HOME}/fj-toolchains")
-set(cross_targets web psp vita 3ds android)
+set(cross_targets web psp vita 3ds switch android)
 set(have_web OFF)
 set(have_psp OFF)
 set(have_vita OFF)
 set(have_3ds OFF)
+set(have_switch OFF)
 set(have_android OFF)
 
 find_program(emcmake emcmake
@@ -91,7 +93,8 @@ endif()
 
 foreach(var_dir "PSPDEV;pspdev;psp;psp/share/pspdev.cmake"
                 "VITASDK;vitasdk;vita;share/vita.toolchain.cmake"
-                "DEVKITPRO;devkitpro;3ds;cmake/3DS.cmake")
+                "DEVKITPRO;devkitpro;3ds;cmake/3DS.cmake"
+                "DEVKITPRO;devkitpro;switch;cmake/Switch.cmake")
     list(GET var_dir 0 var)
     list(GET var_dir 1 dir)
     list(GET var_dir 2 name)
@@ -109,6 +112,9 @@ foreach(var_dir "PSPDEV;pspdev;psp;psp/share/pspdev.cmake"
         if(name STREQUAL "3ds")
             set(ENV{DEVKITARM} "${base}/devkitARM")
             set(ENV{PATH} "${base}/devkitARM/bin:$ENV{PATH}")
+        endif()
+        if(name STREQUAL "switch")
+            set(ENV{PATH} "${base}/devkitA64/bin:$ENV{PATH}")
         endif()
     endif()
 endforeach()
@@ -157,12 +163,12 @@ foreach(t IN LISTS requested)
         endforeach()
         if(CMAKE_HOST_WIN32)
             if(wsl_ready)
-                list(APPEND wsl_targets linux web psp vita 3ds)
+                list(APPEND wsl_targets linux web psp vita 3ds switch)
             else()
-                message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita and 3ds packages.")
+                message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita, 3ds and switch packages.")
             endif()
         endif()
-    elseif(t MATCHES "^(web|psp|vita|3ds|android)$")
+    elseif(t MATCHES "^(web|psp|vita|3ds|switch|android)$")
         if(have_${t})
             list(APPEND targets ${t})
         elseif(CMAKE_HOST_WIN32 AND wsl_ready AND NOT t STREQUAL "android")
@@ -183,7 +189,7 @@ foreach(t IN LISTS requested)
         endif()
         list(APPEND targets ${t})
     else()
-        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, linux, macos, freebsd, openbsd, netbsd, web, psp, vita, 3ds, android or all.")
+        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, linux, macos, freebsd, openbsd, netbsd, web, psp, vita, 3ds, switch, android or all.")
     endif()
 endforeach()
 list(REMOVE_DUPLICATES targets)
@@ -377,7 +383,7 @@ function(package_3ds_cia build out_var)
     set(${out_var} "${cia_name}" PARENT_SCOPE)
 endfunction()
 
-# The packages built with a cross toolchain: web, psp, vita, 3ds and android.
+# The packages built with a cross toolchain: web, psp, vita, 3ds, switch and android.
 function(package_cross target)
     set(cia_archive)
     set(build "${root}/build/${target}")
@@ -417,6 +423,11 @@ function(package_cross target)
             set(files EBOOT.PBP DATA.PAK)
             set(where "Unzip this folder into ms0:/PSP/GAME/ on the memory stick.")
             set(extra "")
+        elseif(target STREQUAL "switch")
+            set(folder fjones)
+            set(files fjones.nro DATA.PAK TIMGM6MB.SF2)
+            set(where "Unzip this folder into sdmc:/switch/ and start it from the Homebrew Launcher. Saves and settings go in sdmc:/switch/fjones/. Tested only in an emulator so far, not on a console.")
+            set(extra "The SoundFont (TIMGM6MB.SF2) is TimGM6mb (GPL v2).")
         else()
             set(folder fjones)
             set(files fjones.3dsx DATA.PAK)
@@ -430,8 +441,13 @@ function(package_cross target)
         endforeach()
         file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE.txt")
         copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.txt" LF)
-        if(target STREQUAL "web")
+        if(target STREQUAL "web" OR target STREQUAL "switch")
             copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/TIMGM6MB-LICENSE.txt" LF)
+        endif()
+        if(target STREQUAL "switch")
+            set(uses "Uses emu8950 (MIT) and fonts from Freedoom (see CREDITS.txt).")
+        else()
+            set(uses "Uses SDL3 (zlib license), emu8950 (MIT) and fonts from Freedoom (see CREDITS.txt).")
         endif()
         write_text("${stage}/README.txt" LF
             "Frankie Jones 3D ${version} for ${target}"
@@ -441,7 +457,7 @@ function(package_cross target)
             ""
             "Free software under the GNU GPL v3 (see LICENSE.txt)."
             "Source code: ${source_url}"
-            "Uses SDL3 (zlib license), emu8950 (MIT) and fonts from Freedoom; see CREDITS.txt."
+            "${uses}"
         )
         set(archive "fjones-${version}-${target}.zip")
         make_archive("${archive}" zip "${stage_root}" "${folder}")

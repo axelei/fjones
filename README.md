@@ -42,6 +42,7 @@ the game:
 | PSP | `fjones-<ver>-psp.zip` | unzip in `ms0:/PSP/GAME/` |
 | Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/`, start from the Homebrew Launcher |
 | Nintendo 3DS, installable | `fjones-<ver>-3ds-cia.zip` | install `fjones.cia` with FBI; it appears on the HOME menu |
+| Nintendo Switch (homebrew) | `fjones-<ver>-switch.zip` | unzip in `sdmc:/switch/`, start from the Homebrew Launcher; only tried in an emulator so far |
 
 On DOS the game starts on a text screen, as Doom does: it looks for the hardware (processor,
 memory, mouse, video modes, 3D card, sound and music devices), shows what it found, and loads the

@@ -843,6 +843,15 @@ static void hw_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look
     float focal = (float)r_view_w / 2 / tanf(half);
     frame = (hw_frame_t){ gfx_width, gfx_height, r_view_h, (float)r_view_w / 2 / focal, (float)r_view_h / 2 / focal,
                           NEAR_Z, FAR_Z, 0, CONVERGE };
+    {
+        static angle_t last_angle;
+        static float last_pitch;
+        const float pitch_now = atanf(fl(look));
+        frame.dyaw = (float)(int32_t)(angle - last_angle) * (6.2831853f / 4294967296.0f);
+        frame.dpitch = pitch_now - last_pitch;
+        last_angle = angle;
+        last_pitch = pitch_now;
+    }
     float depth = stereo_wanted ? hwb_stereo_depth() : 0.0f;
     if (depth > 0.0f && (!sub_stamp || !seg_stamp)) {
         sub_stamp = calloc((size_t)numsubsectors + 1, sizeof *sub_stamp);

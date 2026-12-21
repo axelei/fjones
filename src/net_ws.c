@@ -1,4 +1,4 @@
-#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__)
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__) && !defined(__SWITCH__)
 #define _POSIX_C_SOURCE 200112L /* (-std=c99 hides the sockets API) */
 #define _DEFAULT_SOURCE 1
 #endif
@@ -19,7 +19,7 @@ typedef SOCKET sock_t;
 #define sock_close closesocket
 #define SEND_FLAGS 0
 #elif (defined(__unix__) || defined(__APPLE__)) && !defined(FJ_PLATFORM_DOS) && !defined(__EMSCRIPTEN__) && \
-    !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__)
+    !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__) && !defined(__SWITCH__)
 #define FJ_HAVE_WS 1
 #include <arpa/inet.h>
 #include <errno.h>

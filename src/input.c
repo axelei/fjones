@@ -9,7 +9,7 @@
 
 /* Whether the last thing the player did was with a gamepad: a handheld's own
    pad from the start. */
-#if defined(__PSP__) || defined(__vita__) || defined(__3DS__)
+#if defined(__PSP__) || defined(__vita__) || defined(__3DS__) || defined(__SWITCH__)
 static bool pad_last = true;
 #else
 static bool pad_last;

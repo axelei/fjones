@@ -2,7 +2,7 @@
 #define FJ_HW_H
 
 /*
- * The hardware renderer of the consoles (PSP, 3DS, Vita) and of DOS with a
+ * The hardware renderer of the consoles (PSP, 3DS, Vita, Switch) and of DOS with a
  * Voodoo card. hw_scene.c makes the triangles of the 3D view; a small backend
  * for each machine (hw_psp.c, hw_3ds.c, hw_vita.c, hw_voodoo.c) draws them. It is plainer than the desktop's (gpu.c):
  * walls, floors, sky, sprites, decals, marks and weather, lit by vertex.
@@ -33,6 +33,8 @@ typedef struct {
        to the right (world units), both turned so that what is `converge` away
        is at the same place in each. What the backend gets is cut to fit both. */
     float eye, converge;
+    /* How far the view turned since the last frame (radians): what the motion blur smears along. */
+    float dyaw, dpitch;
 } hw_frame_t;
 
 typedef struct hw_tex hw_tex_t; /* each backend's own */
@@ -108,6 +110,16 @@ void n3ds_present(const uint8_t *framebuffer, int w, int h, const uint32_t lut[2
 /* As n3ds_present, on the Vita's screen. */
 void vita_present(const uint8_t *framebuffer, int w, int h, const uint32_t lut[256], int view_rows,
                   const uint8_t *dim, uint8_t key, bool vsync);
+#endif
+
+#ifdef __SWITCH__
+/* The options (hw_switch.c): how textures are sampled (0 crisp, 1 balanced, 2 smooth) and whether they have
+   mipmaps. True if the textures have to be made again (hw_refresh). */
+bool hwb_set_options(int texmode, bool mips, bool effects, bool antialias);
+void hwb_set_motion(bool on);
+/* As n3ds_present, on the Switch's screen (deko3d, hw_switch.c): the picture's palette is pal. */
+void switch_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
+                    const uint8_t *dim, uint8_t key, bool vsync);
 #endif
 
 #ifdef __PSP__
