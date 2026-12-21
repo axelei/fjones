@@ -235,6 +235,40 @@ int padicon_stick(int x, int y, bool right)
     return put(x, y, PADICON_H);
 }
 
+const char *padicon_name(int style, int button)
+{
+    /* Xbox, PlayStation, Nintendo; in the order of PAD_*. */
+#if defined(__PSP__) || defined(__vita__)
+#define L1 "L"
+#define R1 "R"
+#define PS_BACK "SELECT"
+#define PS_START "START"
+#else
+#define L1 "L1"
+#define R1 "R1"
+#define PS_BACK "SHARE"
+#define PS_START "OPTIONS"
+#endif
+#ifdef __SWITCH__
+#define NX_BACK "MINUS"
+#define NX_START "PLUS"
+#else
+#define NX_BACK "SELECT"
+#define NX_START "START"
+#endif
+    static const char *const names[3][PAD_BUTTONS] = {
+        { "A", "B", "X", "Y", "BACK", "START", "LS", "RS", "LB", "RB",
+          "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "LT", "RT" },
+        { "CROSS", "CIRCLE", "SQUARE", "TRIANGLE", PS_BACK, PS_START, "L3", "R3", L1, R1,
+          "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "L2", "R2" },
+        { "B", "A", "Y", "X", NX_BACK, NX_START, "LS", "RS", "L", "R",
+          "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "ZL", "ZR" },
+    };
+    if (style < PAD_STYLE_XBOX || style > PAD_STYLE_NINTENDO || button < 0 || button >= PAD_BUTTONS)
+        return "?";
+    return names[style - PAD_STYLE_XBOX][button];
+}
+
 /* --- Hints ---------------------------------------------------------------- */
 
 /* Walks a hint, drawing it (or only measuring it): returns its width. */

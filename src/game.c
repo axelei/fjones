@@ -4240,8 +4240,9 @@ static void draw_play(void)
         /* Time to start again: said in the middle of the view (the way
            the player died stays at the top). */
         const char *again = T(TXT_DEATH);
-        font_id f = font_width(FONT_MEDIUM, again) <= R_VIEW_W - 8 ? FONT_MEDIUM : FONT_SMALL;
-        font_draw_centered(f, R_VIEW_H / 2 + font_cap_height(f) / 2, again, TINT_DEFAULT);
+        font_id f = padhint_width(FONT_MEDIUM, again) <= R_VIEW_W - 8 ? FONT_MEDIUM : FONT_SMALL;
+        padicons_palette(gfx_palette);
+        padhint_draw_centered(f, R_VIEW_H / 2 + font_cap_height(f) / 2, again, TINT_DEFAULT);
     }
     if (settings.crosshair != CROSSHAIR_OFF && !VIEWPLAYER->dead)
         draw_crosshair();

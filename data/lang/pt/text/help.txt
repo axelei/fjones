@@ -2,6 +2,7 @@ TECLAS
 
 Estas são as teclas iniciais: OPÇÕES, CONTROLES, TECLAS permite mudá-las.
 
+[keys]
 CIMA / BAIXO ou W / S: andar para a frente e para trás
 ESQUERDA / DIREITA: girar
 A / D ou , / .: passo lateral
@@ -22,6 +23,18 @@ F12: mostrar ou ocultar a taxa de quadros
 F11 ou ALT + ENTER: tela cheia ou janela (não no DOS)
 
 CONTROLE: o analógico esquerdo move, o direito gira e olha. RT atira, A abre e usa, LT corre, LB e RB trocam de arma, BACK mostra o mapa e START abre o menu. Um joystick num PC com DOS também funciona, depois de ligar CONTROLE nas opções.
+[/keys]
+[pad]
+ANALÓGICO ESQUERDO: andar e passo lateral (com um só analógico: andar e girar)
+ANALÓGICO DIREITO: girar e olhar
+{fire}: atirar
+{use}: abrir portas, usar elevadores, interruptores e botões
+{run} (segurado): correr, ou andar se SEMPRE CORRER estiver ligado
+{prev} / {next}: arma anterior ou seguinte
+{ahead}: olhar para a frente
+{map}: mapa (o jogo espera)
+{menu}: menu (o jogo espera)
+[/pad]
 
 OPÇÕES, CONTROLES também tem SEMPRE CORRER, o mouse (ligado ou desligado, olhar para cima e para baixo, sensibilidade, invertido) e o controle. OPÇÕES, JOGO tem a mira automática, a troca para a arma que você pega, a mira e o sangue. No DOS, o mouse precisa do driver carregado.
 
@@ -29,7 +42,7 @@ COMO JOGAR
 
 Encontre a saída de cada fase e use-a. Algumas portas estão trancadas: o cartão vermelho, amarelo ou azul as abre, e os cartões só valem na fase em que você os achou.
 
-Interruptores e botões abrem portas e movem pisos, às vezes longe de onde você está: depois de usar um, vá ver o que mudou. Alguns lugares fazem algo só de você entrar neles. Uma plataforma com uma luz flutuando em cima é um teletransportador. Lava, lodo e rocha brilhante queimam quem pisa neles. E toda fase tem coisas escondidas: tente ESPAÇO numa parede que pareça fora do lugar.
+Interruptores e botões abrem portas e movem pisos, às vezes longe de onde você está: depois de usar um, vá ver o que mudou. Alguns lugares fazem algo só de você entrar neles. Uma plataforma com uma luz flutuando em cima é um teletransportador. Lava, lodo e rocha brilhante queimam quem pisa neles. E toda fase tem coisas escondidas: tente {use|ESPAÇO} numa parede que pareça fora do lugar.
 
 Zumbis batem forte de perto, e cães zumbis chegam em você duas vezes mais rápido. Policiais mutantes atiram de longe: não pare de se mover e use as quinas. Os gazers aguentam muito tiro e cospem bolas de energia que dá para ver chegando: desvie. Eles deixam pacotes de plasma. Ciborgues são policiais mais duros, meio máquina: os azuis levam uma pistola, os vermelhos uma espingarda. A fera, um urso enorme que anda em duas patas, custa a morrer e te despedaça de perto; de longe cospe ácido em arco: desvie e não deixe que chegue perto. A fera cinza não cospe, mas te alcança duas vezes mais rápido: atire antes que ela chegue. Duendes jogam granadas de mão de longe e recuam se você chega perto; eles miram mal, então continue se movendo e as granadas explodem ao seu redor. Os verdes jogam também nos outros monstros. O touro, uma coisa chifruda que anda de quatro, se levanta e depois te ataca em linha reta: desvie e deixe que ele bata em alguma coisa. As torres nunca se movem, mas enxergam tudo ao redor, e algumas disparam granadas: use as quinas. E no final de tudo, o demônio: um gigante que enche a sala de bolas de plasma, em leques, rajadas e anéis, e cospe ácido também. Não pare de se mover, procure as brechas e leve todo o plasma que puder carregar. Seus tiros miram para cima e para baixo sozinhos, então basta virar para o alvo. Se você está olhando para cima ou para baixo, eles só mirão perto de onde você olha. (Com a MIRA AUTOMÁTICA desligada, vão exatamente para onde você olha.)
 
@@ -45,4 +58,4 @@ O que você carrega continua com você de uma fase para outra. Se morrer, você 
 
 SALVAR
 
-SALVAR JOGO no menu guarda o jogo exatamente como está, em um de seis slots. Digite um nome e aperte ENTER. CARREGAR JOGO leva você de volta a esse ponto.
+SALVAR JOGO no menu guarda o jogo exatamente como está, em um de seis slots. Digite um nome e aperte {ok|ENTER}. CARREGAR JOGO leva você de volta a esse ponto.

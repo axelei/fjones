@@ -2,6 +2,7 @@ TECLAS
 
 Estas son las teclas de partida: se cambian en OPCIONES, CONTROLES, CAMBIAR TECLAS.
 
+[keys]
 ARRIBA / ABAJO o W / S: andar adelante y atrás
 IZQUIERDA / DERECHA: girar
 A / D o , / .: paso lateral
@@ -22,6 +23,18 @@ F12: mostrar u ocultar las imágenes por segundo
 F11 o ALT + ENTER: pantalla completa o ventana (no en DOS)
 
 MANDO: la palanca izquierda mueve, la derecha gira y mira. RT dispara, A abre y usa, LT corre, LB y RB cambian de arma, BACK enseña el mapa y START abre el menú. En DOS también vale un joystick, activando MANDO en las opciones.
+[/keys]
+[pad]
+STICK IZQUIERDO: andar y paso lateral (con un solo stick: andar y girar)
+STICK DERECHO: girar y mirar
+{fire}: disparar
+{use}: abrir puertas, subir a montacargas, usar interruptores y botones
+{run} (pulsado): correr, o andar si CORRER SIEMPRE está activado
+{prev} / {next}: arma anterior o siguiente
+{ahead}: mirar al frente
+{map}: mapa (el juego espera)
+{menu}: menú (el juego espera)
+[/pad]
 
 En OPCIONES, CONTROLES están además CORRER SIEMPRE, el ratón (activado o no, mirar arriba y abajo, sensibilidad, invertido) y el mando. En OPCIONES, JUEGO están el autoapuntado, el cambio al arma que recoges, el punto de mira y la sangre. En DOS el ratón necesita tener cargado su controlador.
 
@@ -29,7 +42,7 @@ CÓMO SE JUEGA
 
 Encuentra la salida de cada nivel y úsala. Algunas puertas están cerradas: las abre la tarjeta roja, la amarilla o la azul, y las tarjetas solo sirven en el nivel donde las encontraste.
 
-Los interruptores y botones abren puertas y mueven suelos, a veces lejos de donde estás: después de usar uno, ve a ver qué ha cambiado. En algunos sitios pasa algo con solo entrar. Una plataforma con una luz flotando encima es un teletransporte. La lava, el lodo tóxico y la roca al rojo queman a quien los pise. Y todos los niveles esconden cosas: prueba a pulsar ESPACIO en una pared que desentone.
+Los interruptores y botones abren puertas y mueven suelos, a veces lejos de donde estás: después de usar uno, ve a ver qué ha cambiado. En algunos sitios pasa algo con solo entrar. Una plataforma con una luz flotando encima es un teletransporte. La lava, el lodo tóxico y la roca al rojo queman a quien los pise. Y todos los niveles esconden cosas: prueba a pulsar {use|ESPACIO} en una pared que desentone.
 
 Los zombis pegan fuerte de cerca, y los perros zombi te alcanzan el doble de rápido. Los policías mutantes disparan desde lejos: no te quedes quieto y aprovecha las esquinas. Los ojos flotantes aguantan muchos disparos y escupen bolas de energía que ves venir: apártate. Dejan paquetes de plasma. Los cíborgs son policías más duros, medio máquina: los azules llevan pistola y los rojos, escopeta. La bestia, un oso enorme sobre dos patas, aguanta muchísimo y te despedaza de cerca; desde más lejos escupe ácido en parábola: apártate y no dejes que se acerque. La bestia gris no escupe, pero te alcanza el doble de rápido: dispárale antes de que llegue. Los duendes lanzan granadas de mano desde lejos y retroceden si te acercas; apuntan mal, así que no te quedes quieto y estallarán a tu alrededor. Los verdes también se las tiran a otros monstruos. El embestidor, un bicho con cuernos que anda a cuatro patas, se encabrita y luego carga contra ti en línea recta: apártate y deja que se estrelle contra algo. Las torretas no se mueven, pero ven todo a su alrededor, y algunas disparan granadas: aprovecha las esquinas. Y al final de todo, el demonio: un gigante que llena la sala de bolas de plasma, en abanicos, ráfagas y anillos, y que también escupe ácido. No dejes de moverte, busca los huecos y trae todo el plasma que puedas cargar. Tus disparos apuntan arriba y abajo solos; basta con girar hacia el objetivo. Si estás mirando arriba o abajo, solo apuntan cerca de donde miras. (Sin autoapuntado, van justo adonde miras.)
 
@@ -45,4 +58,4 @@ Lo que llevas te acompaña de un nivel al siguiente. Si mueres, empiezas el nive
 
 GUARDAR
 
-GUARDAR PARTIDA, en el menú, guarda la partida tal como está en una de seis ranuras. Escribe un nombre y pulsa ENTER. CARGAR PARTIDA te devuelve allí.
+GUARDAR PARTIDA, en el menú, guarda la partida tal como está en una de seis ranuras. Escribe un nombre y pulsa {ok|ENTER}. CARGAR PARTIDA te devuelve allí.

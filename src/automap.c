@@ -19,6 +19,7 @@
 #include "hud.h"
 #include "input.h"
 #include "lang.h"
+#include "padicons.h"
 #include "level.h"
 #include "platform.h"
 #include "play.h"
@@ -270,7 +271,12 @@ static void draw_text(int level, const char *level_name)
     darken_rows(0, gfx_ui_y(4 + 2 * lh));
     snprintf(buf, sizeof buf, T(TXT_LEVEL_START), level, level_name);
     font_draw(FONT_SMALL, 4, 3, buf, TINT_GOLD);
-    font_draw(FONT_SMALL, 4, 3 + lh, T(TXT_MAP_KEYS), TINT_GRAY);
+    if (input_pad_style()) { /* a pad does not move the map: only how to leave it */
+        padicons_palette(gfx_palette);
+        padhint_draw(FONT_SMALL, 4, 3 + lh, T(TXT_MAP_KEYS_PAD), TINT_GRAY);
+    } else {
+        font_draw(FONT_SMALL, 4, 3 + lh, T(TXT_MAP_KEYS), TINT_GRAY);
+    }
 
     /* Bottom: the stats, and what the player carries. */
     gfx_ui_anchor(0, 2);

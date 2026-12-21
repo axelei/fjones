@@ -79,7 +79,7 @@ static char slot_desc[SAVE_SLOTS][SAVE_DESC_LEN];
 static int slot_level[SAVE_SLOTS];
 static char edit[SAVE_DESC_LEN];
 
-static char *story, *help;
+static char *story, *help, *help_shown;
 static const char *page_text;
 static text_id page_title;
 static int page_scroll, page_max;
@@ -162,7 +162,8 @@ void menu_shutdown(void)
     image_free(&monitor);
     free(story);
     free(help);
-    story = help = NULL;
+    free(help_shown);
+    story = help = help_shown = NULL;
 }
 
 /* --- state ------------------------------------------------------------------------ */
@@ -297,6 +298,83 @@ static void open_page(text_id title, const char *text)
     page_title = title;
     page_text = text;
     page_scroll = 0;
+}
+
+/* A button as the help page names it: the one bound to the action called name (or, for "ok" and "menu",
+   the one the menus use). NULL if there is no such action. */
+static const char *help_button(const char *name)
+{
+    static const struct { const char *name; action_t act; } acts[] = {
+        { "fire", ACT_FIRE }, { "use", ACT_USE }, { "run", ACT_RUN }, { "prev", ACT_PREV_WEAPON },
+        { "next", ACT_NEXT_WEAPON }, { "ahead", ACT_LOOK_AHEAD }, { "map", ACT_MAP },
+    };
+    int style = input_pad_style();
+    if (!strcmp(name, "ok"))
+        return padicon_name(style, PAD_A);
+    if (!strcmp(name, "menu"))
+        return padicon_name(style, PAD_START);
+    for (size_t i = 0; i < sizeof acts / sizeof acts[0]; i++)
+        if (!strcmp(name, acts[i].name)) {
+            int code = input_binding(acts[i].act, BIND_PAD);
+            return code >= IN_PAD && code < IN_PAD + PAD_BUTTONS ? padicon_name(style, code - IN_PAD) : "-";
+        }
+    return NULL;
+}
+
+/* The help as it reads for what the player holds: the lines between [keys] and [/keys] are for a keyboard,
+   those between [pad] and [/pad] for a gamepad, and {name|words} is the words with a keyboard and the
+   button's name with a pad. */
+static const char *expand_help(void)
+{
+    bool pad = input_pad_style() != PAD_STYLE_NONE, skip = false;
+    /* Room to spare: button names are short, and there are few places for them. */
+    size_t size = strlen(help) + 1024, n = 0;
+    free(help_shown);
+    if (!(help_shown = malloc(size)))
+        return help;
+    for (const char *p = help; *p;) {
+        if (*p == '[') {
+            size_t len = strcspn(p, "\r\n");
+            bool mark = true;
+            if (len == 6 && !strncmp(p, "[keys]", len))
+                skip = pad;
+            else if (len == 5 && !strncmp(p, "[pad]", len))
+                skip = !pad;
+            else if ((len == 7 && !strncmp(p, "[/keys]", len)) || (len == 6 && !strncmp(p, "[/pad]", len)))
+                skip = false;
+            else
+                mark = false;
+            if (mark) { /* the whole line goes */
+                p += len;
+                p += *p == '\r';
+                p += *p == '\n';
+                continue;
+            }
+        }
+        const char *close = *p == '{' ? strchr(p, '}') : NULL;
+        if (close && !skip) {
+            const char *bar = memchr(p + 1, '|', (size_t)(close - p - 1));
+            const char *end = bar ? bar : close;
+            char name[8];
+            snprintf(name, sizeof name, "%.*s", (int)(end - p - 1), p + 1);
+            const char *button = help_button(name);
+            if (button) {
+                const char *words = pad ? button : bar ? bar + 1 : "";
+                size_t len = pad ? strlen(button) : (size_t)(close - words);
+                if (n + len < size) {
+                    memcpy(help_shown + n, words, len);
+                    n += len;
+                }
+                p = close + 1;
+                continue;
+            }
+        }
+        if (!skip && n + 1 < size)
+            help_shown[n++] = *p;
+        p++;
+    }
+    help_shown[n] = '\0';
+    return help_shown;
 }
 
 /* --- input ------------------------------------------------------------------------ */
@@ -1109,7 +1187,7 @@ static void choose_item(void)
         choose_options();
         break;
     case ITEM_HELP:
-        open_page(TXT_MENU_HELP, help);
+        open_page(TXT_MENU_HELP, expand_help());
         break;
     case ITEM_STORY:
         open_page(TXT_MENU_STORY, story);
@@ -1648,10 +1726,11 @@ static void draw_slots(void)
             draw_skull(bx - 28, y + cap / 2);
     }
     if (state == M_EDIT) {
-        const char *hint = T(TXT_MENU_SAVE_HINT);
-        int w = font_width(FONT_SMALL, hint);
+        /* (a pad can't type: it keeps the name offered) */
+        const char *hint = T(input_pad_style() ? TXT_MENU_SAVE_HINT_PAD : TXT_MENU_SAVE_HINT);
+        int w = padhint_width(FONT_SMALL, hint);
         dim_box((SCREEN_W - w) / 2 - 6, 176, w + 12, cap + 8);
-        font_draw_centered(FONT_SMALL, 180, hint, TINT_CHROME);
+        padhint_draw_centered(FONT_SMALL, 180, hint, TINT_CHROME);
     }
 }
 

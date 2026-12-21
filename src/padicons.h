@@ -18,6 +18,9 @@ int padicon_button(int x, int y, int style, int button);
 /* The same for a stick itself, the left one or the right one. */
 int padicon_stick(int x, int y, bool right);
 
+/* What a button PAD_* is called in that style, for running text ("ZR", "CROSS"). */
+const char *padicon_name(int style, int button);
+
 /* Hints with pictures in them. The text has {name|words} in it: with a gamepad
    in the player's hands a button's picture goes there, else the words. Names:
    ok (A), back (B), clear (X), start, view, move (the left stick). */

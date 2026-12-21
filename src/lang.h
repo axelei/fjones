@@ -199,6 +199,7 @@
     X(TXT_MENU_EMPTY,         "menu.empty_slot",          "")  \
     X(TXT_MENU_SLOT_LEVEL,    "menu.slot_level",          "d") \
     X(TXT_MENU_SAVE_HINT,     "menu.save_hint",           "")  \
+    X(TXT_MENU_SAVE_HINT_PAD,   "menu.save_hint_pad", "") \
     X(TXT_MENU_CONFIRM_NEW,   "menu.confirm_new",         "")  \
     X(TXT_MENU_CONFIRM_QUIT,  "menu.confirm_quit",        "")  \
     X(TXT_MENU_CONFIRM_QSAVE, "menu.confirm_qsave",       "")  \
@@ -256,6 +257,7 @@
     X(TXT_MAP_TIME,             "map.time", "dd") \
     X(TXT_MAP_SCORE,            "map.score", "ld") \
     X(TXT_MAP_KEYS,             "map.keys", "") \
+    X(TXT_MAP_KEYS_PAD,         "map.keys_pad", "") \
     X(TXT_TITLE_VERSION,        "title.version", "s") \
     X(TXT_TITLE_386,            "title.386", "") \
     X(TXT_BYE_THANKS,           "bye.thanks", "") \
