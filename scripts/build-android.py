@@ -155,7 +155,7 @@ def main():
     # The version code, which only has to go up: 0.4.0 is 400 (CMakeLists.txt has the version).
     major, minor, patch = (int(n) for n in re.search(
         r"project\(fjones VERSION (\d+)\.(\d+)\.(\d+)", (ROOT / "CMakeLists.txt").read_text()).groups())
-    code = int(os.environ.get("FJ_VERSION_CODE", major * 10000 + minor * 100 + patch))
+    code = int(os.environ.get("FJ_VERSION_CODE") or major * 10000 + minor * 100 + patch)
     run([bt / f"aapt2{EXE}", "link", "-o", base_apk, "-I", android_jar,
          "--manifest", ROOT / "android" / "AndroidManifest.xml",
          "--min-sdk-version", str(MIN_SDK), "--target-sdk-version", str(TARGET_SDK),
@@ -181,8 +181,8 @@ def main():
     run([bt / f"zipalign{EXE}", "-p", "-f", "4", unaligned, aligned])
 
     ks = os.environ.get("FJ_KEYSTORE")
-    ks_pass = os.environ.get("FJ_KEYSTORE_PASS", "android")
-    alias = os.environ.get("FJ_KEY_ALIAS", "fjdebug")
+    ks_pass = os.environ.get("FJ_KEYSTORE_PASS") or "android"
+    alias = os.environ.get("FJ_KEY_ALIAS") or "fjdebug"
     if not ks:
         ks = str(OUT / "debug.keystore")
         if not Path(ks).is_file():

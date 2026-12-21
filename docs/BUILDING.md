@@ -234,8 +234,9 @@ the others downloading it.
 `scripts/package.cmd` / `package.sh` (all of `all`) builds every package this
 machine can: Windows, the three DOS builds, and, with their toolchains, web,
 PSP, Vita, 3DS and Android; on Windows, Linux and the Linux-only toolchains
-are built in WSL (`scripts/package-wsl.sh`). A platform that fails (no NDK, a
-missing library) is skipped, and the summary at the end says which.
+are built in WSL (`scripts/package-wsl.sh`), and so is Android if only WSL has
+its SDK. A platform that fails (no NDK, a missing library) is skipped, and the
+summary at the end says which.
 
 ### The 386 build
 

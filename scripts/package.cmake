@@ -9,7 +9,8 @@
 # the web, PSP, Vita, 3DS, Switch and Android packages if their toolchains are (see
 # "Cross toolchains" below). On Windows, Linux and the toolchains that only
 # exist for Linux (web, PSP, Vita, 3DS, Switch) are built in WSL, through
-# scripts/package-wsl.sh, if there is a WSL distribution with them.
+# scripts/package-wsl.sh, if there is a WSL distribution with them; so is
+# Android when Windows itself has no SDK with an NDK.
 #
 # The version in the file names comes from $FJ_VERSION, else from
 # `git describe`, else "dev". $FJ_VERSION is also the version the game shows
@@ -72,7 +73,7 @@ find_program(djgpp_gcc i586-pc-msdosdjgpp-gcc
 
 # --- Cross toolchains --------------------------------------------------------
 # Found from the environment (EMSDK, PSPDEV, VITASDK, DEVKITPRO, ANDROID_HOME)
-# or in ~/fj-toolchains. Each sets its variables for the commands run below.
+# or in ~/fj-toolchains (Android: or where its SDK is usually installed). Each sets its variables for the commands run below.
 set(tc_home "$ENV{HOME}/fj-toolchains")
 set(cross_targets web psp vita 3ds switch android)
 set(have_web OFF)
@@ -123,6 +124,14 @@ set(sdk "$ENV{ANDROID_HOME}")
 if(sdk STREQUAL "")
     set(sdk "$ENV{ANDROID_SDK_ROOT}")
 endif()
+if(sdk STREQUAL "") # (the places scripts/build-android.py looks in)
+    foreach(guess "$ENV{LOCALAPPDATA}/Android/Sdk" "$ENV{HOME}/Android/Sdk" "$ENV{HOME}/Library/Android/sdk")
+        if(IS_DIRECTORY "${guess}")
+            file(TO_CMAKE_PATH "${guess}" sdk)
+            break()
+        endif()
+    endforeach()
+endif()
 if(NOT sdk STREQUAL "")
     file(GLOB ndks "${sdk}/ndk/*")
     find_program(python NAMES python3 python NO_CACHE)
@@ -164,6 +173,9 @@ foreach(t IN LISTS requested)
         if(CMAKE_HOST_WIN32)
             if(wsl_ready)
                 list(APPEND wsl_targets linux web psp vita 3ds switch)
+                if(NOT have_android)
+                    list(APPEND wsl_targets android)
+                endif()
             else()
                 message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita, 3ds and switch packages.")
             endif()
@@ -171,7 +183,7 @@ foreach(t IN LISTS requested)
     elseif(t MATCHES "^(web|psp|vita|3ds|switch|android)$")
         if(have_${t})
             list(APPEND targets ${t})
-        elseif(CMAKE_HOST_WIN32 AND wsl_ready AND NOT t STREQUAL "android")
+        elseif(CMAKE_HOST_WIN32 AND wsl_ready)
             list(APPEND wsl_targets ${t})
         else()
             message(FATAL_ERROR "No toolchain for the ${t} package (see the top of scripts/package.cmake).")
@@ -479,7 +491,8 @@ if(wsl_targets)
     message(STATUS "=== ${wsl_targets} in WSL (${version})")
     set(ENV{FJ_VERSION} "${version}")
     # /p turns the pack's Windows path into WSL's.
-    set(ENV{WSLENV} "FJ_VERSION:FJ_PAK/p:FJ_VOICES")
+    # (The FJ_KEY* ones and FJ_VERSION_CODE are for signing an Android release.)
+    set(ENV{WSLENV} "FJ_VERSION:FJ_PAK/p:FJ_VOICES:FJ_VERSION_CODE:FJ_KEYSTORE/p:FJ_KEYSTORE_PASS:FJ_KEY_ALIAS")
     string(REGEX REPLACE "^([A-Za-z]):" "/mnt/\\1" wsl_root "${root}")
     string(REGEX MATCH "^/mnt/[A-Za-z]" drive "${wsl_root}")
     string(TOLOWER "${drive}" drive_lower)
