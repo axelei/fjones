@@ -266,7 +266,7 @@ void music_advance(uint32_t us)
 
 static bool open_device(music_device d)
 {
-#if defined(__PSP__) || defined(__3DS__)
+#if FJ_FM_ONE_CHIP
     /* Slow handhelds: one FM chip, mono. (Neither carries the
        SoundFont.) */
     static const music_device order[] = { MUS_OPL2, MUS_OPL3 };

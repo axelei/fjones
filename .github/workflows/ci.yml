@@ -1,15 +1,24 @@
 name: CI
 
-# Runs when a tag is pushed: builds every platform with scripts/package.cmake
-# and publishes the packages as a GitHub Release named after the tag.
+# Builds every platform with scripts/package.cmake, on every push to main and every pull request,
+# so that none breaks unnoticed. When a tag is pushed it also publishes the packages as a GitHub
+# Release named after the tag, and the web build as the live page.
 on:
   push:
+    branches:
+      - main
     tags:
       - '**'
+  pull_request:
+
+# A newer push to the same branch makes the run for the older one pointless (never a release's).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 env:
-  # The tag names the packages and is the version the game shows.
-  FJ_VERSION: ${{ github.ref_name }}
+  # The tag names the packages and is the version the game shows (empty otherwise: the build's own).
+  FJ_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
   # DATA.PAK is the same on every platform: the pak job builds it once and
   # the others use that one (CMake copies it instead of packing again).
   FJ_PAK: pak/DATA.PAK
@@ -47,7 +56,7 @@ jobs:
   package:
     name: ${{ matrix.name || matrix.target }}
     needs: pak
-    continue-on-error: true
+    continue-on-error: ${{ github.ref_type == 'tag' }} # (a release goes out without it; a push shows the failure)
     strategy:
       fail-fast: false
       matrix:
@@ -129,6 +138,14 @@ jobs:
       - name: Package
         run: cmake -P scripts/package.cmake ${{ matrix.target }}
 
+      # Every map loads, with no screen or sound card. (The one test that runs here: see docs/TESTING.md.)
+      - name: Check the maps (Linux)
+        if: matrix.target == 'linux'
+        run: |
+          mkdir -p check
+          SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy FJ_TEST=1 FJ_SAVE_DIR="$PWD/check/" \
+            timeout 600 build/linux/Release/fjones -checkmaps
+
       # Linux is published as the AppImage only.
       - name: Keep only the AppImage (Linux)
         if: matrix.target == 'linux'
@@ -149,7 +166,7 @@ jobs:
   freebsd:
     name: freebsd
     needs: pak
-    continue-on-error: true
+    continue-on-error: ${{ github.ref_type == 'tag' }} # (a release goes out without it; a push shows the failure)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -181,7 +198,7 @@ jobs:
   android:
     name: android
     needs: pak
-    continue-on-error: true
+    continue-on-error: ${{ github.ref_type == 'tag' }} # (a release goes out without it; a push shows the failure)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -207,7 +224,7 @@ jobs:
   vita:
     name: vita
     needs: pak
-    continue-on-error: true
+    continue-on-error: ${{ github.ref_type == 'tag' }} # (a release goes out without it; a push shows the failure)
     runs-on: ubuntu-latest
     container: vitasdk/vitasdk@sha256:670d6569aac2e316195372568adde3a9ce2d84aae600167321dbfab4fa7993de # latest, pinned; on Docker Hub (there is no ghcr.io image)
     steps:
@@ -236,7 +253,7 @@ jobs:
   psp:
     name: psp
     needs: pak
-    continue-on-error: true
+    continue-on-error: ${{ github.ref_type == 'tag' }} # (a release goes out without it; a push shows the failure)
     runs-on: ubuntu-latest
     container: ghcr.io/pspdev/pspdev:latest
     steps:
@@ -269,7 +286,7 @@ jobs:
   switch:
     name: switch
     needs: pak
-    continue-on-error: true
+    continue-on-error: ${{ github.ref_type == 'tag' }} # (a release goes out without it; a push shows the failure)
     runs-on: ubuntu-latest
     container: devkitpro/devkita64@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282 # latest, pinned
     steps:
@@ -322,7 +339,7 @@ jobs:
   n3ds:
     name: 3ds
     needs: pak
-    continue-on-error: true
+    continue-on-error: ${{ github.ref_type == 'tag' }} # (a release goes out without it; a push shows the failure)
     runs-on: ubuntu-latest
     container: devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5 # latest, pinned
     steps:
@@ -372,7 +389,7 @@ jobs:
   n3ds-cia:
     name: 3ds-cia
     needs: [pak, n3ds]
-    continue-on-error: true
+    continue-on-error: ${{ github.ref_type == 'tag' }} # (a release goes out without it; a push shows the failure)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -420,7 +437,7 @@ jobs:
   web:
     name: web
     needs: pak
-    continue-on-error: true
+    continue-on-error: ${{ github.ref_type == 'tag' }} # (a release goes out without it; a push shows the failure)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -459,8 +476,8 @@ jobs:
   pages:
     name: pages
     needs: web
-    if: ${{ !cancelled() && needs.web.result == 'success' }}
-    continue-on-error: true
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.web.result == 'success' }}
+    continue-on-error: ${{ github.ref_type == 'tag' }} # (a release goes out without it; a push shows the failure)
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -474,7 +491,7 @@ jobs:
 
   release:
     needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, switch, web]
-    if: ${{ !cancelled() && needs.pak.result == 'success' }}
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.pak.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

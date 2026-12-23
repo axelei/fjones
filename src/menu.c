@@ -6,7 +6,7 @@
 #include "net_browse.h"
 #include "net_server.h"
 #include "textpad.h"
-#ifdef FJ_PLATFORM_DOS
+#if FJ_SERIAL_LINK
 #include "net_serial.h"
 #endif
 #include "padicons.h"
@@ -200,7 +200,7 @@ void menu_open(void)
     if (game_in_level())
         items[numitems++] = ITEM_RESUME;
     items[numitems++] = ITEM_NEW;
-    if (!game_in_level() || !game_networked())
+    if (FJ_NETWORK && (!game_in_level() || !game_networked()))
         items[numitems++] = ITEM_MULTI;
     else if (game_net_hosting() && sv_num_guests() > 0)
         items[numitems++] = ITEM_KICK; /* (a host, with someone to put out) */
@@ -643,7 +643,7 @@ static void video_page(void)
             options[numoptions++] = OPT_MIPMAPS;
         }
         if (settings.hardware && plat_gpu_has_options()) {
-#ifdef __SWITCH__ /* its renderer has antialiasing only: effects cost too much there, and motion blur is not done */
+#if FJ_GPU_ANTIALIAS_ONLY /* (the Switch's renderer: effects cost too much there, and motion blur is not done) */
             options[numoptions++] = OPT_ANTIALIAS;
 #else
             options[numoptions++] = OPT_EFFECTS;
@@ -688,13 +688,13 @@ static void pad_page(void)
     numoptions = 0;
     options[numoptions++] = OPT_GAMEPAD;
     options[numoptions++] = OPT_PAD_SENSITIVITY;
-#ifndef FJ_PLATFORM_DOS
+#if FJ_PAD_FULL
     options[numoptions++] = OPT_PAD_LOOK;
     options[numoptions++] = OPT_PAD_INVERT;
     options[numoptions++] = OPT_PAD_STICKS;
 #endif
     options[numoptions++] = OPT_PAD_DEADZONE;
-#ifndef FJ_PLATFORM_DOS
+#if FJ_PAD_FULL
     options[numoptions++] = OPT_RUMBLE;
 #endif
     option = 0;
@@ -1035,10 +1035,10 @@ static void multi_page(void)
     numoptions = 0;
     options[numoptions++] = OPT_NET_NAME;
     options[numoptions++] = OPT_NET_COLOR;
-#ifdef FJ_PLATFORM_DOS
+#if FJ_SERIAL_LINK
     options[numoptions++] = OPT_NET_LINK;
 #endif
-#ifndef __EMSCRIPTEN__ /* (a browser can only join: no UDP to host or search with) */
+#if FJ_CAN_HOST /* (a browser can only join: no UDP to host or search with) */
     options[numoptions++] = OPT_NET_HOST;
     options[numoptions++] = OPT_NET_FIND;
 #endif
@@ -1202,7 +1202,7 @@ static void change_net_option(int dir)
         game_apply_settings();
         break;
     case OPT_NET_LINK:
-#ifdef FJ_PLATFORM_DOS
+#if FJ_SERIAL_LINK
     {
         int c = settings.net_com;
         do /* IPX, then the COM ports that are there */

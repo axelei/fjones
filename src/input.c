@@ -3,17 +3,14 @@
  */
 
 #include "input.h"
+#include "platform/caps.h"
 
 #include <stdlib.h>
 #include <string.h>
 
 /* Whether the last thing the player did was with a gamepad: a handheld's own
    pad from the start. */
-#if defined(__PSP__) || defined(__vita__) || defined(__3DS__) || defined(__SWITCH__)
-static bool pad_last = true;
-#else
-static bool pad_last;
-#endif
+static bool pad_last = FJ_PAD_FIRST;
 static bool down[IN_COUNT], pressed[IN_COUNT];
 static plat_mouse_t mouse;
 static plat_pad_t pad;
@@ -185,7 +182,7 @@ void input_default_bindings(void)
     memset(binds, 0, sizeof binds);
     for (int a = 0; a < NUM_ACTIONS; a++)
         memcpy(binds[a], keys[a], BIND_KEYS);
-#ifdef __EMSCRIPTEN__
+#if FJ_BROWSER
     /* In a browser Ctrl+W closes the tab (and W is forward), and Alt opens
        the browser's menu: F and C do the same without the risk (the cover
        page, web/shell.html, says so). */
@@ -193,13 +190,13 @@ void input_default_bindings(void)
     binds[ACT_STRAFE][1] = KEY_C;
     binds[ACT_MAP][1] = KEY_M; /* Tab moves the browser's focus */
 #endif
-#ifdef FJ_PLATFORM_DOS
+#if FJ_PAD_JOYSTICK
     /* A PC joystick has two to four buttons. */
     binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_A;
     binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_B;
     binds[ACT_PREV_WEAPON][BIND_PAD] = IN_PAD + PAD_X;
     binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_Y;
-#elif defined(__PSP__) || defined(__vita__) || defined(__3DS__)
+#elif FJ_PAD_HANDHELD
     /* A handheld has shoulder buttons but no triggers (and the PSP and the 3DS
        one stick, which moves and turns): fire with R, run with L, and the
        face buttons for the rest. The d-pad strafes. */

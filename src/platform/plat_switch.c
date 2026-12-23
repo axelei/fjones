@@ -168,24 +168,6 @@ bool plat_gpu_shot(const char *path)
     return false;
 #endif
 }
-void plat_request_gpu_api(const char *name) { (void)name; }
-const char *plat_gpu_api_request(void) { return ""; }
-int plat_gpu_apis(const char **names, int max) { (void)names, (void)max; return 0; }
-const char *plat_gpu_api(void) { return ""; }
-bool plat_set_gpu_api(const char *name, int texmode, bool mipmaps, bool effects, bool antialias)
-{
-    (void)name, (void)texmode, (void)mipmaps, (void)effects, (void)antialias;
-    return false;
-}
-bool plat_stereo_available(void) { return false; }
-void plat_set_stereo(bool on) { (void)on; }
-bool plat_second_screen(int *w, int *h) { (void)w, (void)h; return false; }
-void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256])
-{
-    (void)framebuffer, (void)w, (void)h, (void)pal;
-}
-bool plat_has_keyboard(void) { return false; }
-
 /* libnx's keyboard is an applet over the game: open does not return until it is closed, so poll only hands
    over what it said. */
 static char osk_answer[64];
@@ -218,16 +200,18 @@ plat_osk_t plat_osk_poll(char *buf, size_t size)
 }
 
 void plat_osk_close(void) {}
-bool plat_user_name(char *buf, size_t size) { (void)buf, (void)size; return false; }
-void plat_goodbye(const char *thanks, const char *credits) { (void)thanks, (void)credits; }
-bool plat_key_down(int key) { (void)key; return false; }
-void plat_mouse_capture(bool on) { (void)on; }
-void plat_mouse(plat_mouse_t *m) { memset(m, 0, sizeof *m); }
-int plat_fullscreen(void) { return -1; }
-void plat_set_fullscreen(bool on) { (void)on; }
 bool plat_res_needs_confirm(void) { return false; }
 void plat_set_vsync(bool on) { (void)on; }
 uint32_t plat_free_kb(void) { return UINT32_MAX; }
+
+#define PLAT_NONE_GPU_APIS
+#define PLAT_NONE_STEREO
+#define PLAT_NONE_SECOND_SCREEN
+#define PLAT_NONE_WINDOW
+#define PLAT_NONE_KEYBOARD_MOUSE
+#define PLAT_NONE_USER_NAME
+#define PLAT_NONE_GOODBYE
+#include "plat_none.h"
 
 /* --- start and stop ------------------------------------------------------------------------------- */
 

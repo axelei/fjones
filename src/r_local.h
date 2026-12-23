@@ -4,6 +4,7 @@
 /* Renderer internals shared between the r_*.c files. */
 
 #include "level.h"
+#include "platform/caps.h"
 #include "play.h"
 #include "render.h"
 
@@ -15,7 +16,7 @@
    fixed arrays, quicker to reach on a 486; elsewhere the view can be any
    size and they are allocated. VIEW_TABLE declares one; TABLE_SIZE makes
    it hold n entries (false if it can't). */
-#ifdef FJ_PLATFORM_DOS
+#if FJ_LOW_MEMORY
 #define R_MAX_W 800
 #define R_MAX_H 600
 #define VIEW_TABLE(type, name, n) type name[n]
@@ -131,7 +132,7 @@ typedef struct {
 #define SIL_TOP    2
 /* Level 27 seen across its open water needs 700 at 320 wide and more at 640. DOS has
    no memory to spare and mostly runs small. */
-#ifdef __DJGPP__
+#if FJ_LOW_MEMORY
 #define MAXDRAWSEGS 768
 #else
 #define MAXDRAWSEGS 1280

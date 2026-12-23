@@ -474,21 +474,6 @@ void plat_touch_layout(int layout)
     (void)layout;
 }
 
-bool plat_second_screen(int *w, int *h)
-{
-    (void)w;
-    (void)h;
-    return false;
-}
-
-void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_color palette[256])
-{
-    (void)framebuffer;
-    (void)w;
-    (void)h;
-    (void)palette;
-}
-
 int plat_pad_style(void)
 {
     return PAD_STYLE_NONE;
@@ -553,38 +538,6 @@ void plat_request_gpu(int mode)
     (void)mode;
 }
 
-void plat_request_gpu_api(const char *name)
-{
-    (void)name;
-}
-
-const char *plat_gpu_api_request(void)
-{
-    return "";
-}
-
-int plat_gpu_apis(const char **names, int max)
-{
-    (void)names;
-    (void)max;
-    return 0;
-}
-
-const char *plat_gpu_api(void)
-{
-    return "";
-}
-
-bool plat_set_gpu_api(const char *name, int texmode, bool mipmaps, bool effects, bool antialias)
-{
-    (void)name;
-    (void)texmode;
-    (void)mipmaps;
-    (void)effects;
-    (void)antialias;
-    return plat_gpu_active();
-}
-
 void plat_gpu_motion_blur(bool on)
 {
     (void)on;
@@ -622,16 +575,6 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
 bool plat_gpu_active(void)
 {
     return hw_on();
-}
-
-bool plat_stereo_available(void)
-{
-    return false;
-}
-
-void plat_set_stereo(bool on)
-{
-    (void)on;
 }
 
 bool plat_gpu_shot(const char *path)
@@ -678,15 +621,6 @@ bool plat_gpu_active(void)
     return false;
 }
 
-bool plat_stereo_available(void)
-{
-    return false;
-}
-
-void plat_set_stereo(bool on)
-{
-    (void)on;
-}
 #endif
 
 bool plat_gpu_has_options(void)
@@ -724,22 +658,18 @@ bool plat_init(const char *title)
     return true;
 }
 
-bool plat_user_name(char *buf, size_t size)
-{
-    (void)buf;
-    (void)size;
-    return false; /* DOS has no users */
-}
-
 bool plat_has_keyboard(void)
 {
     return true;
 }
 
-bool plat_osk_available(void) { return false; }
-bool plat_osk_open(const char *initial, size_t size) { (void)initial, (void)size; return false; }
-plat_osk_t plat_osk_poll(char *buf, size_t size) { (void)buf, (void)size; return PLAT_OSK_CANCELLED; }
-void plat_osk_close(void) {}
+#define PLAT_NONE_GPU_APIS
+#define PLAT_NONE_STEREO
+#define PLAT_NONE_SECOND_SCREEN
+#define PLAT_NONE_WINDOW
+#define PLAT_NONE_OSK
+#define PLAT_NONE_USER_NAME
+#include "plat_none.h"
 
 /* How deep the stack goes (-testlevels and the network tests report it). */
 extern unsigned __djgpp_stack_limit, __djgpp_stack_top;
@@ -836,16 +766,6 @@ const char *plat_base_dir(void)
         dir[len] = '\0';
     }
     return dir;
-}
-
-int plat_fullscreen(void)
-{
-    return -1;
-}
-
-void plat_set_fullscreen(bool on)
-{
-    (void)on;
 }
 
 const char *plat_save_dir(void)

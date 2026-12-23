@@ -103,10 +103,16 @@ same steps work on a Linux machine, with the commands below.
   container and runs `dkp-pacman -Sy 3ds-dev` in it. The game's SDL3 for the 3DS
   is built from source by `cmake/N3DS.cmake`. For the CIA, `tools/make_cia.py`
   downloads makerom and bannertool itself.
+- **Wii (homebrew, work in progress):** devkitPro as above, with `sudo dkp-pacman -S wii-dev`.
+  A platform layer of its own on libogc (`src/platform/plat_ogc.c`, `audio_ogc.c`):
+  `cmake -S . -B build/wii -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Wii.cmake`,
+  then `cmake --build build/wii`. Put `fjones.dol` (as `boot.dol`) and `DATA.PAK` in
+  `apps/fjones/` on the SD card. Software renderer, FM music, no network yet. So far only
+  run in the Dolphin emulator.
 - **Switch (homebrew):** devkitPro as above, with `sudo dkp-pacman -S switch-dev`
   (devkitA64 and libnx). SDL's Switch port is under NDA, so the game has a platform
   layer of its own on libnx (`src/platform/plat_switch.c`, `audio_switch.c`,
-  `snd_switch.c`, `mus_switch.c`); the sockets come through `net_hh.c`. The CI uses the
+  `audio_mixed.c`, `snd_mixed.c`, `mus_mixed.c`); the sockets come through `net_hh.c`. The CI uses the
   `devkitpro/devkita64` container. There is a hardware renderer too, on deko3d
   (`src/platform/hw_switch.c`, shaders in `src/platform/switch_shaders/`, compiled by
   `uam` at build time and built into the program): it is **off by default** (*Hardware
@@ -299,11 +305,12 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 
 ### Releases
 
-CI (`.github/workflows/ci.yml`) runs only when a tag is pushed (a push to `main` does
-nothing). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
+CI (`.github/workflows/ci.yml`) builds every platform on each push to `main` and each pull
+request, so that a broken one is seen at once, and checks on Linux that every map loads;
+nothing is published then. When a tag is pushed it also publishes. It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
 macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita, 3DS and Switch
 builds (in the toolchains' own containers; the 3DS comes twice, as a `.3dsx` and as a CIA), and publishes them as a GitHub Release named
-after the tag. A platform whose build fails is left out and the release notes say which. The web
+after the tag. A platform whose build fails in a tag's run is left out and the release notes say which. The web
 build goes in the release as a zip and is also published as a GitHub Pages site (the page of
 the latest tag, at `https://<owner>.github.io/fjones/`); that needs **Settings > Pages > Source:
 GitHub Actions** in the repository, and the `github-pages` environment (Settings > Environments)

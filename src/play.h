@@ -7,6 +7,7 @@
  */
 
 #include <stdbool.h>
+#include "platform/caps.h"
 
 #include "lang.h"
 #include "fixed.h"
@@ -254,11 +255,7 @@ typedef struct {
 /* Most players a game can have on this platform: 16 where there is room and speed to spare, 8 on
    DOS and the handhelds. (Co-op is always up to 4; a host can set a lower number for its game.
    The network protocol numbers players with 5 bits, so 32 would still fit.) */
-#if defined(FJ_PLATFORM_DOS) || defined(__vita__) || defined(__PSP__) || defined(__3DS__)
-#define MAXPLAYERS 8
-#else
-#define MAXPLAYERS 16
-#endif
+#define MAXPLAYERS FJ_MAXPLAYERS
 #define PLAYER_NAME_LEN 16
 
 typedef struct player_s {

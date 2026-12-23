@@ -389,7 +389,7 @@ bool sound_rate_ok(int rate, bool stereo)
     return rate <= max + max / 50;
 }
 
-#ifdef __DJGPP__
+#if FJ_LOW_MEMORY
 /* On a 486 the sounds are the largest thing in memory (2.6 MB at their
    18.8 kHz): they are kept at 11 kHz, the rate the card is run at there, made
    by linear interpolation. Each is read into one scratch buffer and the small

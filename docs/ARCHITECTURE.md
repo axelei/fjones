@@ -55,8 +55,15 @@ src/
     playbot.c       the play-test bot (botnav.c: its paths), developer builds
   platform.h      the host interface: input, timing, palette, present
   platform/
+    caps.h        what this machine can do (caps/<platform>.h): the game asks
+                  these, never which machine it is
+    plat_none.h   the answers of a machine that hasn't got something
     plat_sdl3.c   Windows, Linux, the BSDs, macOS, web, Android, PSP, Vita, 3DS (SDL3)
     plat_dos.c    MS-DOS (DJGPP): VGA mode 13h, INT 9 keyboard, uclock timer
+    plat_switch.c Nintendo Switch (libnx)
+    plat_ogc.c    Nintendo Wii (libogc)
+    audio_*.c     the Switch's and the Wii's sound output, under audio_mixed.c,
+                  which mixes snd_mixed.c's effects and mus_mixed.c's music
     crash_*.c     crash reports, one per system (Windows, POSIX, DOS, PSP, 3DS)
     mus_*.c       music devices (SoundFont, Windows MIDI; AWE32, OPL, MPU-401)
     snd_*.c       sound output (SDL; Sound Blaster)

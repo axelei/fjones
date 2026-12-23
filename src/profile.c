@@ -80,7 +80,7 @@ void profile_apply(settings_t *s)
     s->rumble = false; /* nothing in them shakes */
     s->hardware = true; /* their own graphics chips draw the 3D view */
     default_player(s);
-#elif defined(__SWITCH__)
+#elif defined(__SWITCH__) || defined(GEKKO)
     /* As the desktops, but the hardware renderer (deko3d) is off until someone has seen it work on a
        console: it is one switch in the options. */
     s->resolution = RES_ADAPTIVE;

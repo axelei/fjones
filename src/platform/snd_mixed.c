@@ -1,8 +1,8 @@
 /*
- * Sound effects output on the Switch: the game's own mixer (sound.c) makes 16-bit audio at the chosen rate,
- * and audio_switch.c mixes it with the music and plays it at 48 kHz.
+ * Sound effects output on the Switch and the Wii: the game's own mixer (sound.c) makes 16-bit audio at the chosen rate,
+ * and audio_mixed.c mixes it with the music and plays it at 48 kHz.
  */
-#include "audio_switch.h"
+#include "audio_mixed.h"
 #include "platform.h"
 #include "sound.h"
 

@@ -720,20 +720,7 @@ void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_col
     SDL_UpdateWindowSurface(second);
 }
 #else
-bool plat_second_screen(int *w, int *h)
-{
-    (void)w;
-    (void)h;
-    return false;
-}
-
-void plat_present_second(const uint8_t *framebuffer, int w, int h, const gfx_color palette[256])
-{
-    (void)framebuffer;
-    (void)w;
-    (void)h;
-    (void)palette;
-}
+#define PLAT_NONE_SECOND_SCREEN
 #endif
 
 void plat_request_gpu(int mode)
@@ -944,38 +931,9 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
 #endif
 
 #ifndef FJ_GPU
-void plat_request_gpu_api(const char *name)
-{
-    (void)name;
-}
-
-const char *plat_gpu_api_request(void)
-{
-    return "";
-}
-
-int plat_gpu_apis(const char **names, int max)
-{
-    (void)names;
-    (void)max;
-    return 0;
-}
-
-const char *plat_gpu_api(void)
-{
-    return "";
-}
-
-bool plat_set_gpu_api(const char *name, int texmode, bool mipmaps, bool effects, bool antialias)
-{
-    (void)name;
-    (void)texmode;
-    (void)mipmaps;
-    (void)effects;
-    (void)antialias;
-    return using_gpu;
-}
+#define PLAT_NONE_GPU_APIS
 #endif
+#include "plat_none.h"
 
 bool plat_gpu_active(void)
 {

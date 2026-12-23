@@ -164,7 +164,7 @@ static int dpad(int x, int y, int button)
 int padicon_button(int x, int y, int style, int button)
 {
     /* Shoulders, triggers and stick clicks: Xbox, PlayStation, Nintendo. */
-    #if defined(__PSP__) || defined(__vita__)
+    #if FJ_SHOULDERS_UNNUMBERED
     /* Those pads have L and R, with no 1 after them. */
     static const char *const lb[] = { "LB", "L", "L" }, *const rb[] = { "RB", "R", "R" };
 #else
@@ -238,7 +238,7 @@ int padicon_stick(int x, int y, bool right)
 const char *padicon_name(int style, int button)
 {
     /* Xbox, PlayStation, Nintendo; in the order of PAD_*. */
-#if defined(__PSP__) || defined(__vita__)
+#if FJ_SHOULDERS_UNNUMBERED
 #define L1 "L"
 #define R1 "R"
 #define PS_BACK "SELECT"
@@ -249,13 +249,8 @@ const char *padicon_name(int style, int button)
 #define PS_BACK "SHARE"
 #define PS_START "OPTIONS"
 #endif
-#ifdef __SWITCH__
-#define NX_BACK "MINUS"
-#define NX_START "PLUS"
-#else
-#define NX_BACK "SELECT"
-#define NX_START "START"
-#endif
+#define NX_BACK  FJ_NINTENDO_BACK
+#define NX_START FJ_NINTENDO_START
     static const char *const names[3][PAD_BUTTONS] = {
         { "A", "B", "X", "Y", "BACK", "START", "LS", "RS", "LB", "RB",
           "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "LT", "RT" },

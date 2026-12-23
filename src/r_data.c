@@ -1,6 +1,7 @@
 /* Textures, flats and sprites, loaded from DATA.PAK on first use. */
 
 #include "r_local.h"
+#include "platform/caps.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,7 +12,7 @@
 
 #define MAX_TEXTURES 192
 #define MAX_FLATS    128
-#ifdef __DJGPP__
+#if FJ_LOW_MEMORY
 #define MAX_SPRITES  1152 /* (the 8 MB machine counts every KB; there are some 900) */
 #else
 #define MAX_SPRITES  1536

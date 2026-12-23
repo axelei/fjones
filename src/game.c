@@ -186,7 +186,7 @@ settings_t settings = {
     .mouse = true,
     .mouse_look = true,
     .mouse_sensitivity = 5,
-#ifndef FJ_PLATFORM_DOS
+#if FJ_PAD_FULL
     /* On DOS the game port is only read if asked to. */
     .gamepad = true,
 #endif
@@ -284,7 +284,7 @@ static const char *loading_screen(void)
     for (int i = 0; i < 256; i++)
         disk_map[i] = (uint8_t)nearest_color(game_palette, disk.palette[i]);
     black = (uint8_t)nearest_color(game_palette, (gfx_color){ 0, 0, 0 });
-#ifndef FJ_PLATFORM_DOS /* there the text screen's report shows the loading */
+#if FJ_LOADING_SCREEN
     show_loading();
 #endif
     return NULL;
@@ -1080,7 +1080,7 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
         return false;
     if (!net_tr)
         net_tr = &nobody;
-#ifndef FJ_PLATFORM_DOS
+#if FJ_WEBSOCKET_HOST
     if (net_tr != &nobody) { /* browsers join through a WebSocket (net_ws.h); if its port is taken, the game goes on without */
         net_transport_t *both = net_ws_wrap(net_tr, NET_WS_PORT, getenv("FJ_NET_LOCAL") != NULL);
         if (both)

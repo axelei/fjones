@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 #include "gfx.h"
+#include "platform/caps.h"
 
 /* Key codes are PC keyboard scancodes (set 1), so the DOS backend can use
    them directly. Extended keys (arrows) share codes with the numeric keypad. */

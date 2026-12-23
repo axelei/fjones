@@ -5,13 +5,10 @@
    shared by the host (net_server.c) and the guest (net_client.c). */
 
 #include "net_proto.h"
+#include "platform/caps.h"
 
 /* frames kept to tell changes against (a power of 2): the longer, the worse a line it copes with */
-#if defined(FJ_PLATFORM_DOS) || defined(__vita__) || defined(__PSP__) || defined(__3DS__)
-#define NET_FRAMES 8
-#else
-#define NET_FRAMES 16
-#endif
+#define NET_FRAMES FJ_NET_FRAMES
 #define NET_MAX_ENTS 600   /* things in one frame, at most */
 
 typedef struct {

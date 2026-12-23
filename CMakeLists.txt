@@ -32,10 +32,16 @@ set(FJ_SWITCH OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
     set(FJ_SWITCH ON)
 endif()
+set(FJ_OGC OFF)
+if(CMAKE_SYSTEM_NAME STREQUAL "NintendoWii")
+    set(FJ_OGC ON)
+endif()
 if(DJGPP)
     set(FJ_PLATFORM dos)
 elseif(FJ_SWITCH)
     set(FJ_PLATFORM switch) # (no SDL: its Switch port is under NDA)
+elseif(FJ_OGC)
+    set(FJ_PLATFORM ogc) # (no SDL: its own layer)
 else()
     set(FJ_PLATFORM sdl3)
 endif()
@@ -50,12 +56,10 @@ set(fj_sources
     src/music.c
     src/profile.c
     src/opl_synth.c
-    src/platform/mus_${FJ_PLATFORM}.c
     src/sound.c
     src/frankie.c
     src/scores.c
     src/input.c
-    src/platform/snd_${FJ_PLATFORM}.c
     src/font8x8.c
     src/pak.c
     src/zone.c
@@ -112,8 +116,12 @@ if(FJ_PLATFORM STREQUAL "dos")
          src/platform/gus.c src/platform/mus_gus.c src/platform/mus_mt32.c src/platform/awe_sbk.c
          src/platform/snd_speaker.c src/platform/clock_dos.c src/platform/net_ipx.c src/platform/net_serial.c src/platform/net_link_dos.c src/platform/dos_banner.c) # the cards' drivers
 endif()
-if(FJ_PLATFORM STREQUAL "switch")
-    list(APPEND fj_sources src/platform/audio_switch.c)
+# The consoles with one audio output of their own share the mixing of sound and music (audio_mixed.h).
+if(FJ_PLATFORM STREQUAL "switch" OR FJ_PLATFORM STREQUAL "ogc")
+    list(APPEND fj_sources src/platform/mus_mixed.c src/platform/snd_mixed.c src/platform/audio_mixed.c
+         src/platform/audio_${FJ_PLATFORM}.c)
+else()
+    list(APPEND fj_sources src/platform/mus_${FJ_PLATFORM}.c src/platform/snd_${FJ_PLATFORM}.c)
 endif()
 if(ANDROID)
     # The app's activity loads this as libmain.so (and SDL as libSDL3.so).
@@ -254,7 +262,7 @@ if(FJ_PLATFORM STREQUAL "dos")
     target_sources(fjones PRIVATE src/platform/crash_dos.c)
     target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
 elseif(FJ_SWITCH)
-    # The emulated FM chips (see mus_switch.c): other people's code, built without warnings of its own.
+    # The emulated FM chips (see mus_mixed.c): other people's code, built without warnings of its own.
     set(fj_chips src/third_party/emu8950.c src/third_party/emuadpcm.c)
     target_sources(fjones PRIVATE ${fj_chips})
     set_source_files_properties(${fj_chips} PROPERTIES COMPILE_OPTIONS "-w")
@@ -273,6 +281,18 @@ elseif(FJ_SWITCH)
     include(FjSwitch)
     fj_switch_hardware(fjones)
     fj_switch(fjones)
+elseif(FJ_OGC)
+    set(fj_chips src/third_party/emu8950.c src/third_party/emuadpcm.c)
+    target_sources(fjones PRIVATE ${fj_chips})
+    set_source_files_properties(${fj_chips} PROPERTIES COMPILE_OPTIONS "-w")
+    # FM music only: the SoundFont synth doesn't read its file on a big-endian processor.
+    target_compile_definitions(fjones PRIVATE FJ_PLATFORM_OGC FJ_NO_SOUNDFONT)
+    target_link_libraries(fjones PRIVATE wiiuse bte fat ogc m)
+    set(FJ_TEST_DIR "" CACHE STRING "Console test build: the folder for its files")
+    if(FJ_TEST_DIR)
+        target_compile_definitions(fjones PRIVATE "FJ_TEST_DIR=\"${FJ_TEST_DIR}\"")
+    endif()
+    ogc_create_dol(fjones)
 else()
     # The emulated FM chips (see mus_sdl3.c): other people's code, built
     # without warnings of its own.

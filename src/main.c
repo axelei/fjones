@@ -19,7 +19,7 @@
 /* Lets SDL provide the real entry point where needed (WinMain on Windows). */
 #include <SDL3/SDL_main.h>
 #endif
-#ifdef __EMSCRIPTEN__
+#if FJ_BROWSER
 #include <emscripten.h>
 #endif
 
@@ -43,7 +43,7 @@ static bool run_frame(void)
     if (!running || plat_quit_requested())
         return false;
 
-#ifndef __EMSCRIPTEN__ /* a browser paces the frames itself */
+#if !FJ_BROWSER /* a browser paces the frames itself */
     if (settings.fps_cap > 0) {
         uint32_t step = 1000000u / (uint32_t)settings.fps_cap;
         while ((int32_t)(next_us - plat_ticks_ms() * 1000u) > 0)
@@ -94,7 +94,7 @@ static int finish(void)
     return err ? 1 : 0;
 }
 
-#ifdef __EMSCRIPTEN__
+#if FJ_BROWSER
 static void web_frame(void)
 {
     if (!run_frame()) {
@@ -240,7 +240,7 @@ int main(int argc, char *argv[])
         return tested;
     }
 
-#ifdef __EMSCRIPTEN__
+#if FJ_BROWSER
     /* The browser calls for each frame; this doesn't return. */
     emscripten_set_main_loop(web_frame, 0, 1);
     return 0;
