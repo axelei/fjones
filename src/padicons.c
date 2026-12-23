@@ -136,6 +136,59 @@ static int face(int x, int y, int style, int button)
     return put(x, y, PADICON_H);
 }
 
+static int labelled(int x, int y, const char *text);
+
+/* A GameCube pad's buttons by what is written on them. Its X is the game's LB and its Y the game's BACK,
+   besides being X and Y where the game asks for those (plat_ogc.c's map); Z is RB, L and R the triggers. */
+static int gamecube(int x, int y, int button)
+{
+    static const char *const a[] = { " ### ", "#   #", "#####", "#   #", "#   #" };
+    static const char *const b[] = { "#### ", "#   #", "#### ", "#   #", "#### " };
+    static const char *const xx[] = { "#   #", " # # ", "  #  ", " # # ", "#   #" };
+    static const char *const yy[] = { "#   #", " # # ", "  #  ", "  #  ", "  #  " };
+    if (button == PAD_START) { /* START/PAUSE: a triangle and two bars */
+        static const char *const go[] = { "#   # #", "##  # #", "### # #", "##  # #", "#   # #" };
+        pill(13, C_LIGHT);
+        shape(3, 3, go, 5, C_DARK);
+        return put(x, y, 13);
+    }
+    if (button == PAD_RB)
+        return labelled(x, y, "Z");
+    if (button == PAD_LT)
+        return labelled(x, y, "L");
+    if (button == PAD_RT)
+        return labelled(x, y, "R");
+    if (button == PAD_A) {
+        disc(C_GREEN);
+        shape(3, 3, a, 5, C_DARK);
+    } else if (button == PAD_B) {
+        disc(C_RED);
+        shape(3, 3, b, 5, C_LIGHT);
+    } else {
+        disc(C_LIGHT);
+        shape(3, 3, button == PAD_X || button == PAD_LB ? xx : yy, 5, C_DARK);
+    }
+    return put(x, y, PADICON_H);
+}
+
+/* Whether a GameCube pad's button is drawn by gamecube(); the rest are as a Nintendo pad's. */
+static bool gamecube_own(int button)
+{
+    return (button >= PAD_A && button <= PAD_Y) || button == PAD_BACK || button == PAD_LB || button == PAD_RB ||
+           button == PAD_LT || button == PAD_RT || button == PAD_START;
+}
+
+static int width(int style, int button)
+{
+    if (style == PAD_STYLE_GAMECUBE && gamecube_own(button))
+        return button == PAD_START ? 13 : button == PAD_RB || button == PAD_LT || button == PAD_RT ? 9 : PADICON_H;
+    if (button == PAD_START || button == PAD_BACK)
+        return 13;
+    if (button == PAD_LB || button == PAD_RB)
+        return (int)strlen(padicon_name(style, button)) * 4 + 5;
+    return PADICON_H;
+}
+
 static int labelled(int x, int y, const char *text)
 {
     int n = (int)strlen(text), w = n * 4 + 5;
@@ -179,8 +232,13 @@ int padicon_button(int x, int y, int style, int button)
     static const char *const minus[] = { "#####", "#####" };
     static const char *const menu[] = { "#######", "       ", "#######", "       ", "#######" };
     static const char *const plus[] = { "  #  ", "  #  ", "#####", "  #  ", "  #  " };
-    int s = style - PAD_STYLE_XBOX;
     memset(icon, 0, sizeof icon);
+    if (style == PAD_STYLE_GAMECUBE) {
+        if (gamecube_own(button))
+            return gamecube(x, y, button);
+        style = PAD_STYLE_NINTENDO;
+    }
+    int s = style - PAD_STYLE_XBOX;
     switch (button) {
     case PAD_A:
     case PAD_B:
@@ -251,15 +309,17 @@ const char *padicon_name(int style, int button)
 #endif
 #define NX_BACK  FJ_NINTENDO_BACK
 #define NX_START FJ_NINTENDO_START
-    static const char *const names[3][PAD_BUTTONS] = {
+    static const char *const names[4][PAD_BUTTONS] = {
         { "A", "B", "X", "Y", "BACK", "START", "LS", "RS", "LB", "RB",
           "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "LT", "RT" },
         { "CROSS", "CIRCLE", "SQUARE", "TRIANGLE", PS_BACK, PS_START, "L3", "R3", L1, R1,
           "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "L2", "R2" },
         { "B", "A", "Y", "X", NX_BACK, NX_START, "LS", "RS", "L", "R",
           "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "ZL", "ZR" },
+        { "A", "B", "X", "Y", "Y", "START", "LS", "RS", "X", "Z",
+          "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "L", "R" },
     };
-    if (style < PAD_STYLE_XBOX || style > PAD_STYLE_NINTENDO || button < 0 || button >= PAD_BUTTONS)
+    if (style < PAD_STYLE_XBOX || style > PAD_STYLE_GAMECUBE || button < 0 || button >= PAD_BUTTONS)
         return "?";
     return names[style - PAD_STYLE_XBOX][button];
 }
@@ -315,10 +375,7 @@ static int hint_walk(font_id font, int x, int y, const char *text, tint_id tint,
             if (draw)
                 x += stick ? padicon_stick(x, top, false) : padicon_button(x, top, style, button);
             else
-                x += stick ? PADICON_H
-                     : button == PAD_START || button == PAD_BACK ? 13
-                     : button == PAD_LB || button == PAD_RB ? (int)strlen(padicon_name(style, button)) * 4 + 5
-                     : PADICON_H;
+                x += stick ? PADICON_H : width(style, button);
         } else {
             if (draw)
                 font_draw(font, x, y, words, tint);

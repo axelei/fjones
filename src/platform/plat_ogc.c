@@ -44,6 +44,9 @@ static int current_res = RES_ADAPTIVE;
 static volatile bool want_quit;
 static bool vsync = true;
 static bool in_menu;
+#ifdef __wii__
+static bool gc_pad_last; /* a GameCube pad was used since the remote was: the button pictures follow */
+#endif
 static uint32_t rumble_until;
 static bool rumbling;
 
@@ -361,6 +364,10 @@ static void gamecube_pad(plat_pad_t *p)
     if (held || p->lx || p->ly || p->rx || p->ry)
         p->two_sticks = true;
     buttons(p, held, map, COUNT(map));
+#ifdef __wii__
+    if (held || p->lx || p->ly || p->rx || p->ry)
+        gc_pad_last = true;
+#endif
 }
 
 #ifdef __wii__
@@ -371,6 +378,8 @@ static void remote(plat_pad_t *p)
     if (WPAD_Probe(WPAD_CHAN_0, &type) != WPAD_ERR_NONE)
         return;
     u32 held = WPAD_ButtonsHeld(WPAD_CHAN_0);
+    if (held)
+        gc_pad_last = false;
     WPADData *d = WPAD_Data(WPAD_CHAN_0);
     if (d->exp.type == WPAD_EXP_CLASSIC) { /* by position: the south button is the game's A */
         static const struct button map[] = {
@@ -436,9 +445,9 @@ void plat_rumble(unsigned heavy, unsigned light, unsigned ms)
 int plat_pad_style(void)
 {
 #ifdef __wii__
-    return PAD_STYLE_NINTENDO;
+    return gc_pad_last ? PAD_STYLE_GAMECUBE : PAD_STYLE_NINTENDO;
 #else
-    return PAD_STYLE_XBOX; /* its A, B, X and Y are named as these are */
+    return PAD_STYLE_GAMECUBE;
 #endif
 }
 

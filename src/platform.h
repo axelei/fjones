@@ -206,7 +206,7 @@ static inline bool plat_pad_one_stick(void) { return FJ_PAD_ONE_STICK; }
 #endif
 /* Whose shapes and letters its buttons carry, to show them as pictures;
    NONE where they are only named (DOS). Xbox's when there is no telling. */
-enum { PAD_STYLE_NONE, PAD_STYLE_XBOX, PAD_STYLE_PLAYSTATION, PAD_STYLE_NINTENDO };
+enum { PAD_STYLE_NONE, PAD_STYLE_XBOX, PAD_STYLE_PLAYSTATION, PAD_STYLE_NINTENDO, PAD_STYLE_GAMECUBE };
 int plat_pad_style(void);
 
 /* Touch screens get an on-screen gamepad: a stick to move with, a drag to

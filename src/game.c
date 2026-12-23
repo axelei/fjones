@@ -1349,7 +1349,8 @@ static void pad_keys(bool *held)
         held[KEY_ENTER] = true;
     if (input_down(IN_PAD + PAD_B))
         held[KEY_ESCAPE] = true;
-    if (input_down(IN_PAD + PAD_X)) /* clears a binding */
+    if (input_down(IN_PAD + PAD_X) || /* clears a binding */
+        (input_pad_style() == PAD_STYLE_GAMECUBE && input_down(IN_PAD + PAD_LB)))
         held[KEY_DELETE] = true;
 }
 
@@ -1540,7 +1541,11 @@ static void check_pad_cheats(void)
     if (plat_has_keyboard() || !cheats_allowed())
         return; /* the typed cheats are for these; the sequences only where there is no keyboard */
     for (size_t b = 0; b < sizeof buttons / sizeof buttons[0]; b++) {
-        if (!input_pressed(IN_PAD + buttons[b].button))
+        int button = buttons[b].button;
+        bool gc = input_pad_style() == PAD_STYLE_GAMECUBE; /* (its X and Y are LB and BACK in play) */
+        if (!input_pressed(IN_PAD + button) &&
+            !(gc && button == PAD_X && input_pressed(IN_PAD + PAD_LB)) &&
+            !(gc && button == PAD_Y && input_pressed(IN_PAD + PAD_BACK)))
             continue;
         size_t n = strlen(typed);
         if (n == sizeof typed - 1) {
