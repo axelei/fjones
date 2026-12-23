@@ -110,6 +110,12 @@ same steps work on a Linux machine, with the commands below.
   then `cmake --build build/wii`; `scripts/package.sh wii` makes the zip (`apps/fjones/` for the SD
   card). Software renderer, no network yet. So far only run in the Dolphin emulator. The music
   library (`src/third_party/tsf.h`) is patched here to read the SoundFont on a big-endian processor.
+- **GameCube (homebrew):** `sudo dkp-pacman -S gamecube-dev`, then as the Wii but with
+  `$DEVKITPRO/cmake/GameCube.cmake`. The build makes `fjones.iso`, a disc image with its own boot
+  loader (`src/platform/gc_apploader`, so nothing of Nintendo's is in it) and `DATA.PAK`;
+  `scripts/package.sh gamecube` zips it. Music is FM synthesis, as on an OPL sound card: the
+  SoundFont does not fit in 24 MB beside the game. Saves go to `fjones/` on an SD card (no memory
+  card yet); no network. So far only run in the Dolphin emulator.
 - **Switch (homebrew):** devkitPro as above, with `sudo dkp-pacman -S switch-dev`
   (devkitA64 and libnx). SDL's Switch port is under NDA, so the game has a platform
   layer of its own on libnx (`src/platform/plat_switch.c`, `audio_switch.c`,
@@ -272,11 +278,11 @@ The package scripts do a Release build and create distributable archives in
 `dist/`:
 
 ```bat
-scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|switch|wii|android|all]
+scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|switch|wii|gamecube|android|all]
 ```
 
 ```sh
-scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|switch|wii|android|all]
+scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|switch|wii|gamecube|android|all]
 ```
 
 Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they
@@ -302,6 +308,7 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 | 3DS, CIA | `fjones-<ver>-3ds-cia.zip`     | `fjones-cia/fjones.cia` (`DATA.PAK` is inside it) |
 | Switch  | `fjones-<ver>-switch.zip`       | `fjones/fjones.nro`, `DATA.PAK`, `TIMGM6MB.SF2` |
 | Wii     | `fjones-<ver>-wii.zip`          | `apps/fjones/boot.dol`, `meta.xml`, `icon.png`, `DATA.PAK`, `TIMGM6MB.SF2` |
+| GameCube | `fjones-<ver>-gamecube.zip`    | `fjones/fjones.iso` (`DATA.PAK` is inside it) |
 
 `<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
 
@@ -309,8 +316,8 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 
 CI (`.github/workflows/ci.yml`) runs only when a tag is pushed (a push to `main` does
 nothing). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
-macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita, 3DS, Switch and Wii
-builds (in the toolchains' own containers; the 3DS comes twice, as a `.3dsx` and as a CIA), and publishes them as a GitHub Release named
+macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita, 3DS, Switch, Wii and
+GameCube builds (in the toolchains' own containers; the 3DS comes twice, as a `.3dsx` and as a CIA), and publishes them as a GitHub Release named
 after the tag. A platform whose build fails is left out and the release notes say which. The web
 build goes in the release as a zip and is also published as a GitHub Pages site (the page of
 the latest tag, at `https://<owner>.github.io/fjones/`); that needs **Settings > Pages > Source:

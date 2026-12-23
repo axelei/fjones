@@ -40,6 +40,7 @@ the game:
 | Android | `fjones-<ver>-android.apk` (signed with a debug key: sideload it) | touch controls |
 | PS Vita | `fjones-<ver>-vita.vpk` | install with VitaShell |
 | Nintendo Wii | `fjones-<ver>-wii.zip` | unzip onto the SD card (it makes `apps/fjones/`), start from the Homebrew Channel |
+| Nintendo GameCube | `fjones-<ver>-gamecube.zip` | `fjones.iso`, a disc image (Swiss, or the Dolphin emulator); saving needs an SD card; only tried in an emulator so far |
 | PSP | `fjones-<ver>-psp.zip` | unzip in `ms0:/PSP/GAME/` |
 | Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/`, start from the Homebrew Launcher |
 | Nintendo 3DS, installable | `fjones-<ver>-3ds-cia.zip` | install `fjones.cia` with FBI; it appears on the HOME menu |

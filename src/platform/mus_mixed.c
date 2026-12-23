@@ -16,8 +16,11 @@
 #include "platform.h"
 #include "third_party/emu8950.h"
 
+/* FJ_NO_SOUNDFONT: a console without the memory for one. */
+#ifndef FJ_NO_SOUNDFONT
 #define TSF_IMPLEMENTATION
 #include "third_party/tsf.h"
+#endif
 
 #define SOUNDFONT "TIMGM6MB.SF2"
 #define RATE      44100
@@ -27,6 +30,7 @@
 static int device = MUS_NONE;
 static sw_source_t *source;
 
+#ifndef FJ_NO_SOUNDFONT
 /* --- TinySoundFont ------------------------------------------------------------------ */
 
 static tsf *synth;
@@ -94,6 +98,7 @@ static void soundfont_send(uint8_t status, uint8_t d1, uint8_t d2)
         break;
     }
 }
+#endif
 
 /* --- Emulated FM chips ---------------------------------------------------------------- */
 
@@ -197,6 +202,7 @@ bool plat_music_available(int d)
         return false;
     if (d == MUS_OPL3 || d == MUS_OPL2)
         return opl_synth_load();
+#ifndef FJ_NO_SOUNDFONT
     if (d == MUS_SOUNDFONT) {
         char path[1024];
         snprintf(path, sizeof path, "%s%s", plat_base_dir(), SOUNDFONT);
@@ -206,14 +212,17 @@ bool plat_music_available(int d)
         fclose(f);
         return true;
     }
+#endif
     return false;
 }
 
 bool plat_music_open(int d)
 {
     bool ok = false;
+#ifndef FJ_NO_SOUNDFONT
     if (d == MUS_SOUNDFONT)
         ok = open_soundfont();
+#endif
     if (d == MUS_OPL3 || d == MUS_OPL2)
         ok = open_fm(d == MUS_OPL3);
     device = ok ? d : MUS_NONE;
@@ -222,8 +231,10 @@ bool plat_music_open(int d)
 
 void plat_music_close(void)
 {
+#ifndef FJ_NO_SOUNDFONT
     if (device == MUS_SOUNDFONT)
         close_soundfont();
+#endif
     if (device == MUS_OPL3 || device == MUS_OPL2)
         close_fm();
     device = MUS_NONE;
@@ -243,8 +254,10 @@ void plat_music_unlock(void)
 
 void plat_music_send(uint8_t status, uint8_t d1, uint8_t d2)
 {
+#ifndef FJ_NO_SOUNDFONT
     if (device == MUS_SOUNDFONT)
         soundfont_send(status, d1, d2);
+#endif
     if (device == MUS_OPL3 || device == MUS_OPL2)
         opl_synth_send(status, d1, d2);
 }

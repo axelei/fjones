@@ -17,6 +17,8 @@
 #include "caps/3ds.h"
 #elif defined(FJ_PLATFORM_SWITCH)
 #include "caps/switch.h"
+#elif defined(FJ_PLATFORM_OGC) && defined(__gamecube__)
+#include "caps/gamecube.h"
 #elif defined(FJ_PLATFORM_OGC)
 #include "caps/wii.h"
 #elif defined(__EMSCRIPTEN__)

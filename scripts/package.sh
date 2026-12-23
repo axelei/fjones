@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds release packages into dist/.
-# Usage: scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|web|psp|vita|3ds|switch|wii|android|all]...
+# Usage: scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|web|psp|vita|3ds|switch|wii|gamecube|android|all]...
 # See scripts/package.cmake for details.
 set -eu
 

@@ -1,26 +1,40 @@
 /*
- * The Nintendo Wii (homebrew, libogc; devkitPro's toolchain: see cmake/Wii.cmake of theirs). No SDL: the
- * picture is the software renderer's, turned into the video output's YCbCr by the processor; the input is a
- * GameCube pad, a Classic Controller or a Wiimote with its Nunchuk; audio_ogc.c is the sound.
+ * The Nintendo Wii and GameCube (homebrew, libogc; devkitPro's toolchain: see cmake/Wii.cmake and
+ * cmake/GameCube.cmake of theirs). No SDL: the picture is the software renderer's, turned into the video
+ * output's YCbCr by the processor; the input is a GameCube pad, or on the Wii a Classic Controller or a
+ * Wiimote with its Nunchuk; audio_ogc.c is the sound. The GameCube reads its files from the disc.
  */
 
 #define _DEFAULT_SOURCE 1 /* (-std=c99 hides usleep) */
 #include <fat.h>
 #include <gccore.h>
 #include <malloc.h>
-#include <ogc/conf.h>
 #include <ogc/lwp_watchdog.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#ifdef __wii__
+#include <ogc/conf.h>
 #include <wiiuse/wpad.h>
+#else
+#include "gc_disc.h"
+#endif
 
 #include "gfx.h"
 #include "platform.h"
 
-#define BASE_DIR "sd:/apps/fjones/"
+#ifdef __wii__
+#define SD_DIR "sd:/apps/fjones/"
+#else
+#define SD_DIR "sd:/fjones/"
+#endif
+
+/* Where DATA.PAK is read from and where the saves go: the SD card, but a GameCube disc for the first
+   (and for both, to no avail, if there is no card to save on). */
+static const char *base_dir = SD_DIR;
+static const char *save_dir = SD_DIR;
 
 static GXRModeObj *mode;
 static void *xfb[2];
@@ -38,11 +52,13 @@ static void quit_button(void)
     want_quit = true;
 }
 
+#ifdef __wii__
 static void remote_quit_button(s32 chan)
 {
     (void)chan;
     want_quit = true;
 }
+#endif
 
 /* --- what there is nothing of --------------------------------------------------------------------- */
 
@@ -64,35 +80,58 @@ uint32_t plat_free_kb(void) { return UINT32_MAX; }
 
 const char *plat_base_dir(void)
 {
-    return BASE_DIR;
+    return base_dir;
 }
 
 const char *plat_save_dir(void)
 {
-    return BASE_DIR;
+    return save_dir;
 }
 
 const char *plat_language(void)
 {
+#ifdef __wii__
     static const char *const codes[] = { "ja", "en", "de", "fr", "es", "it", "nl", "zh", "zh", "ko" };
     CONF_Init();
     s32 l = CONF_GetLanguage();
+#else
+    static const char *const codes[] = { "en", "de", "fr", "es", "it", "nl" };
+    s32 l = SYS_GetLanguage();
+#endif
     return l >= 0 && l < (s32)(sizeof codes / sizeof codes[0]) ? codes[l] : "en";
 }
 
-/* The SD card is mounted before main: the game reads DATA.PAK, and the log is opened, before plat_init.
-   There is no console to read what the game says: it goes to FJLOG.TXT, new at each start. */
-__attribute__((constructor)) static void mount_card(void)
+/* The SD card (and the disc) are mounted before main: the game reads DATA.PAK, and the log is opened,
+   before plat_init. There is no console to read what the game says: it goes to FJLOG.TXT, new at each
+   start (with no card, to the debugger's output, which Dolphin shows). */
+__attribute__((constructor)) static void mount_storage(void)
 {
-    if (!fatInitDefault())
-        return;
-    mkdir("sd:/apps", 0777);
-    mkdir(BASE_DIR, 0777);
-    chdir(BASE_DIR);
-    if (freopen(BASE_DIR "FJLOG.TXT", "w", stderr)) {
-        setvbuf(stderr, NULL, _IONBF, 0);
-        fprintf(stderr, "Frankie Jones 3D on the Wii\n");
+    bool card = fatInitDefault();
+    if (card) {
+#ifdef __wii__
+        mkdir("sd:/apps", 0777);
+#endif
+        mkdir(SD_DIR, 0777);
+        chdir(SD_DIR);
     }
+#ifndef __wii__
+    if (gc_disc_mount()) {
+        FILE *f = fopen("dvd:/DATA.PAK", "rb");
+        if (f) { /* started from the disc: its files are the game's */
+            fclose(f);
+            base_dir = "dvd:/";
+            if (!card)
+                save_dir = base_dir;
+        }
+    }
+#endif
+    static char log[64];
+    snprintf(log, sizeof log, "%sFJLOG.TXT", save_dir);
+    if (card && freopen(log, "w", stderr))
+        setvbuf(stderr, NULL, _IONBF, 0);
+    else
+        SYS_STDIO_Report(true);
+    fprintf(stderr, "Frankie Jones 3D: files from %s, saves in %s\n", base_dir, card ? save_dir : "nowhere (no SD card)");
 }
 
 bool plat_init(const char *title)
@@ -100,8 +139,10 @@ bool plat_init(const char *title)
     (void)title;
     VIDEO_Init();
     PAD_Init();
+#ifdef __wii__
     WPAD_Init();
     WPAD_SetDataFormat(WPAD_CHAN_0, WPAD_FMT_BTNS_ACC);
+#endif
     mode = VIDEO_GetPreferredMode(NULL);
     for (int i = 0; i < 2; i++) {
         xfb[i] = MEM_K0_TO_K1(SYS_AllocateFramebuffer(mode));
@@ -117,8 +158,10 @@ bool plat_init(const char *title)
     if (mode->viTVMode & VI_NON_INTERLACE)
         VIDEO_WaitVSync();
     SYS_SetResetCallback((resetcallback)quit_button);
+#ifdef __wii__
     SYS_SetPowerCallback(quit_button);
     WPAD_SetPowerButtonCallback(remote_quit_button);
+#endif
     fprintf(stderr, "plat_init: video %dx%d\n", mode->fbWidth, mode->xfbHeight);
     return true;
 }
@@ -126,7 +169,9 @@ bool plat_init(const char *title)
 void plat_shutdown(void)
 {
     plat_rumble(0, 0, 0);
+#ifdef __wii__
     WPAD_Shutdown();
+#endif
     VIDEO_SetBlack(true);
     VIDEO_Flush();
     VIDEO_WaitVSync();
@@ -134,7 +179,9 @@ void plat_shutdown(void)
 
 void plat_error(const char *message)
 {
-    FILE *f = fopen(BASE_DIR "error.txt", "w");
+    char path[64];
+    snprintf(path, sizeof path, "%serror.txt", save_dir);
+    FILE *f = fopen(path, "w");
     if (f) {
         fprintf(f, "%s\n", message);
         fclose(f);
@@ -160,7 +207,11 @@ void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
     if (used_kb)
         *used_kb = (unsigned long)mi.uordblks / 1024;
     if (free_kb) /* the two arenas not yet handed to the heap, and the heap's own holes */
+#ifdef __wii__
         *free_kb = ((unsigned long)SYS_GetArena1Size() + SYS_GetArena2Size() + (unsigned long)mi.fordblks) / 1024;
+#else
+        *free_kb = ((unsigned long)SYS_GetArena1Size() + (unsigned long)mi.fordblks) / 1024;
+#endif
 }
 
 /* --- the picture ----------------------------------------------------------------------------------- */
@@ -239,7 +290,9 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
 void plat_poll(void)
 {
     PAD_ScanPads();
+#ifdef __wii__
     WPAD_ScanPads();
+#endif
     if (rumbling && (int32_t)(plat_ticks_ms() - rumble_until) >= 0)
         plat_rumble(0, 0, 0);
 }
@@ -255,6 +308,7 @@ static int axis(int v, int full)
     return a > PAD_AXIS_MAX ? PAD_AXIS_MAX : a < -PAD_AXIS_MAX ? -PAD_AXIS_MAX : a;
 }
 
+#ifdef __wii__
 /* A stick as the Wii's library gives it: how far (0 to 1) and which way (degrees, clockwise from up). */
 static void stick(const joystick_t *js, int *x, int *y)
 {
@@ -268,6 +322,8 @@ static void stick(const joystick_t *js, int *x, int *y)
     if (py)
         *y = py;
 }
+
+#endif
 
 struct button {
     int pad;
@@ -307,6 +363,7 @@ static void gamecube_pad(plat_pad_t *p)
     buttons(p, held, map, COUNT(map));
 }
 
+#ifdef __wii__
 /* The remote, with whatever is plugged into it. */
 static void remote(plat_pad_t *p)
 {
@@ -351,11 +408,15 @@ static void remote(plat_pad_t *p)
         want_quit = true;
 }
 
+#endif
+
 bool plat_pad(plat_pad_t *p)
 {
     memset(p, 0, sizeof *p);
     gamecube_pad(p);
+#ifdef __wii__
     remote(p);
+#endif
     p->real = true;
     return true;
 }
@@ -365,14 +426,20 @@ void plat_rumble(unsigned heavy, unsigned light, unsigned ms)
 {
     bool on = heavy > 8000 || light > 16000;
     PAD_ControlMotor(0, on ? PAD_MOTOR_RUMBLE : PAD_MOTOR_STOP);
+#ifdef __wii__
     WPAD_Rumble(WPAD_CHAN_0, on);
+#endif
     rumbling = on;
     rumble_until = plat_ticks_ms() + ms;
 }
 
 int plat_pad_style(void)
 {
+#ifdef __wii__
     return PAD_STYLE_NINTENDO;
+#else
+    return PAD_STYLE_XBOX; /* its A, B, X and Y are named as these are */
+#endif
 }
 
 void plat_touch_layout(int layout)

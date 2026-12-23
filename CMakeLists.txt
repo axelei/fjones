@@ -33,7 +33,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
     set(FJ_SWITCH ON)
 endif()
 set(FJ_OGC OFF)
-if(CMAKE_SYSTEM_NAME STREQUAL "NintendoWii")
+if(CMAKE_SYSTEM_NAME STREQUAL "NintendoWii" OR CMAKE_SYSTEM_NAME STREQUAL "NintendoGameCube")
     set(FJ_OGC ON)
 endif()
 if(DJGPP)
@@ -286,18 +286,30 @@ elseif(FJ_OGC)
     target_sources(fjones PRIVATE ${fj_chips})
     set_source_files_properties(${fj_chips} PROPERTIES COMPILE_OPTIONS "-w")
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_OGC)
-    target_link_libraries(fjones PRIVATE wiiuse bte fat ogc m)
+    if(CMAKE_SYSTEM_NAME STREQUAL "NintendoGameCube")
+        # 24 MB of memory: no SoundFont, which would take half of it.
+        target_compile_definitions(fjones PRIVATE FJ_NO_SOUNDFONT)
+        target_sources(fjones PRIVATE src/platform/gc_disc.c)
+        target_link_libraries(fjones PRIVATE fat ogc m)
+    else()
+        target_link_libraries(fjones PRIVATE wiiuse bte fat ogc m)
+    endif()
     set(FJ_TEST_DIR "" CACHE STRING "Console test build: the folder for its files")
     if(FJ_TEST_DIR)
         target_compile_definitions(fjones PRIVATE "FJ_TEST_DIR=\"${FJ_TEST_DIR}\"")
     endif()
-    fj_data_dir(fjones data_dest)
-    add_custom_command(TARGET fjones POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2" "${data_dest}/TIMGM6MB.SF2"
-        VERBATIM)
-    include(FjWii)
-    fj_wii(fjones)
+    if(CMAKE_SYSTEM_NAME STREQUAL "NintendoGameCube")
+        include(FjGameCube)
+        fj_gamecube(fjones)
+    else()
+        fj_data_dir(fjones data_dest)
+        add_custom_command(TARGET fjones POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2" "${data_dest}/TIMGM6MB.SF2"
+            VERBATIM)
+        include(FjWii)
+        fj_wii(fjones)
+    endif()
 else()
     # The emulated FM chips (see mus_sdl3.c): other people's code, built
     # without warnings of its own.
