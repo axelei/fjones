@@ -18,9 +18,9 @@ whole figure out, so those use the recoil frame instead); seven of the death, sk
 reference pose and one odd frame.  Every frame is cut to one box, symmetrical about the feet and
 ending at the lowest foot, so the figure does not jump about as it turns; death frames are dropped
 to the floor.  The colours are fitted to the game palette here (nearest colour, no dithering), so
-the player-colour swaps in src/r_main.c act on exactly the shirt's blues.
+the player-colour swaps (data/translations/players.shirts) act on exactly the shirt's blues.
 
---swatch OUT.png draws the figure in the 16 colours of r_make_player_colors (a port of it here), to
+--swatch OUT.png draws the figure in the 16 colours of data/translations/players.shirts, to
 see them side by side.
 
 The backpack a dead player drops is tools/gen_player_art.py.
@@ -28,7 +28,6 @@ The backpack a dead player drops is tools/gen_player_art.py.
 
 import argparse
 import colorsys
-import re
 import sys
 from pathlib import Path
 
@@ -54,18 +53,7 @@ FRAMES = {
 }
 DEATH = [1, 2, 3, 5, 6, 7, 8]
 
-def player_colors():
-    """The 16 player colours, read from src/r_main.c (hue turn, saturation and brightness factors)."""
-    text = (ROOT / "src" / "r_main.c").read_text(encoding="utf-8")
-    body = text[text.index("player_colors[NUM_PLAYER_COLORS] = {"):]
-    body = body[:body.index("};")]
-    found = re.findall(r"\{\s*(\d+),\s*([0-9.]+),\s*([0-9.]+)\s*\}", body)
-    colors = [(int(a), float(b), float(c)) for a, b, c in found]
-    assert len(colors) == 16, colors
-    return colors
-
-
-PLAYER_COLORS = player_colors()
+PLAYER_COLORS = mkpak.read_shirts(ROOT / "data" / "translations" / "players.shirts")
 
 
 def load(anim, direction, index):
@@ -85,29 +73,8 @@ def opaque_box(rgba):
 
 
 def turned(index, c, k):
-    """What r_make_player_colors does to palette entry `index` (rgb c) for player colour k: its new rgb target."""
-    r, g, b = (v / 255.0 for v in c)
-    mx, mn = max(r, g, b), min(r, g, b)
-    d = mx - mn
-    h = 0.0
-    s = d / mx if mx > 0 else 0.0
-    if d > 0:
-        if mx == r:
-            h = 60.0 * ((g - b) / d)
-        elif mx == g:
-            h = 60.0 * (2 + (b - r) / d)
-        else:
-            h = 60.0 * (4 + (r - g) / d)
-        if h < 0:
-            h += 360
-    if k == 0 or s < 0.25 or h < 170 or h > 270:
-        return None
-    shift, sat, val = PLAYER_COLORS[k]
-    h = (h + shift) % 360
-    s = min(1.0, s * sat)
-    mx *= val
-    r2, g2, b2 = colorsys.hsv_to_rgb(h / 360.0, s, mx)
-    return int(r2 * 255), int(g2 * 255), int(b2 * 255)
+    """What player colour k does to palette entry `index` (rgb c): its new rgb target, None if kept."""
+    return mkpak.shirt_color(c, *PLAYER_COLORS[k]) if k else None
 
 
 def main():

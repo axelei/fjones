@@ -1128,7 +1128,6 @@ const char *game_init(const char *lang)
         (err = load_palette("palette.pal", game_palette)) ||
         (memcpy(gfx_base_palette, game_palette, sizeof gfx_base_palette), false) ||
         (err = loading_screen()) ||
-        (r_make_player_colors(game_palette), false) ||
         (err = font_init(game_palette)) ||
         (plat_boot_line(T(TXT_BOOT_FONTS), "OK"), false) ||
         (err = load_ending()) ||

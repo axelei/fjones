@@ -46,6 +46,10 @@ onto black.
                               of the "from" hues to the color of the same
                               brightness among the "strong" (or, for a
                               greyer one, "weak") hues; the rest kept as is
+    *.shirts        -> .lmp   the players' shirt colours: a line "turn sat
+                              val" each; 256 bytes a line mapping each color
+                              to itself, or for the shirt's blues to the
+                              nearest of the turned color
     maps/*.json     -> .map   see tools/mapbuild.py
     sounds/vo_*.wav -> .snd   as below, but at 11025 (spoken lines)
     sounds/*.wav    -> .snd   u16 sample rate (22050), u16 0, u32 length,
@@ -476,6 +480,57 @@ def convert_trans(path, ctx):
     return bytes(out)
 
 
+def shirt_color(rgb, turn, sat, val):
+    """The colour a player's shirt colour turns `rgb` into, or None where it is left as it is (only blues turn)."""
+    r, g, b = (c / 255 for c in rgb)
+    mx, mn = max(r, g, b), min(r, g, b)
+    d = mx - mn
+    if d <= 0 or d / mx < 0.25:
+        return None
+    if mx == r:
+        h = 60.0 * ((g - b) / d)
+    elif mx == g:
+        h = 60.0 * (2 + (b - r) / d)
+    else:
+        h = 60.0 * (4 + (r - g) / d)
+    if h < 0:
+        h += 360
+    if h < 170 or h > 270:
+        return None
+    h = (h + turn) % 360
+    s, v = min(1.0, d / mx * sat), mx * val
+    # not colorsys.hsv_to_rgb: it rounds another way, one off in places
+    f = h / 60.0 - int(h / 60.0)
+    p, q, t = v * (1 - s), v * (1 - s * f), v * (1 - s * (1 - f))
+    turned = ((v, t, p), (q, v, p), (p, v, t), (p, q, v), (t, p, v), (v, p, q))[int(h / 60.0) % 6]
+    return tuple(int(c * 255) for c in turned)
+
+
+def read_shirts(path):
+    colors = []
+    for line in path.read_text().splitlines():
+        line = line.split("#", 1)[0].split()
+        if line:
+            colors.append((int(line[0]), float(line[1]), float(line[2])))
+    if len(colors) != 16:  # NUM_PLAYER_COLORS in src/render.h
+        fail(f"{path}: {len(colors)} colours, 16 are needed")
+    return colors
+
+
+def convert_shirts(path, ctx):
+    pal = ctx.palette
+    out = bytearray()
+    for k, color in enumerate(read_shirts(path)):
+        table = bytearray(range(256))
+        for c in range(256):
+            want = shirt_color(pal[c], *color) if k else None
+            if want:
+                table[c] = min(range(256), key=lambda i: 3 * (want[0] - pal[i][0]) ** 2
+                               + 4 * (want[1] - pal[i][1]) ** 2 + 2 * (want[2] - pal[i][2]) ** 2)
+        out += table
+    return bytes(out)
+
+
 # Tint names in the order of tint_id in src/font.h.
 FONT_TINTS = ["chrome", "red", "gold", "green", "blue", "gray"]
 FONT_HEADER = struct.Struct("<4sBBBbBBH")
@@ -663,6 +718,8 @@ def converter_for(rel):
         return (".lmp", convert_cmap)
     if ext == ".trans":
         return (".lmp", convert_trans)
+    if ext == ".shirts":
+        return (".lmp", convert_shirts)
     if ext == ".json" and top == "maps":
         return (".map", convert_map)
     if ext == ".wav" and top == "sounds":

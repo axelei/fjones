@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Picks the 16 player colours (the table in src/r_main.c) for the shirt of the player sprites.
+"""Picks the 16 player colours (data/translations/players.shirts) for the shirt of the player sprites.
 
     python tools/pick_player_colors.py [--min-val 0.7]
 
-r_make_player_colors turns the blues of the player sprites (hue 170-270, saturation 0.25 or more):
+mkpak.py turns the blues of the player sprites (hue 170-270, saturation 0.25 or more):
 for each colour, how far the hue turns and what saturation and brightness are multiplied by.  This
 tries 324 such turns on the shirt's actual colours (the palette entries the pl_* sprites use for it,
 weighted by how many pixels), takes the first (the shirt as drawn) and then, one at a time, the one
 farthest from all those already taken (CIE Lab), and only among those that stay well away from the
-trousers and the skin, so no shirt melts into the person.  Prints the table to paste into
-src/r_main.c and the smallest distance between two of the colours.
+trousers and the skin, so no shirt melts into the person.  Prints the lines for
+data/translations/players.shirts and the smallest distance between two of the colours.
 
 Run tools/build_player_art.py first (it makes the sprites this reads).
 """
@@ -112,14 +112,12 @@ def main():
         usable.remove(best)
     low = min(dist(a[1], b[1]) for i, a in enumerate(chosen) for b in chosen[:i])
     print(f"smallest distance between two shirts: {low:.1f}")
-    print("static const struct { ... } player_colors[NUM_PLAYER_COLORS] = {")
-    for i in range(0, 16, 4):
-        print("    " + " ".join("{ %d, %.2g, %.2g }," % c[0] for c in chosen[i:i + 4]))
-    print("};")
+    for c in chosen:
+        print("%d %g %g" % c[0])
 
 
 def mkpak_nearest(ctx, rgb):
-    """The nearest entry the way src/r_main.c measures it (3, 4, 2 on red, green, blue)."""
+    """The nearest entry the way mkpak.py's convert_shirts measures it (3, 4, 2 on red, green, blue)."""
     best, best_d = 0, 1 << 30
     for i, c in enumerate(ctx.palette):
         d = 3 * (rgb[0] - c[0]) ** 2 + 4 * (rgb[1] - c[1]) ** 2 + 2 * (rgb[2] - c[2]) ** 2

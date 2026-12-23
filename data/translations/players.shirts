@@ -1,0 +1,26 @@
+# The multiplayer shirt colours, built by mkpak.py into 16 tables of 256
+# bytes (players.lmp). Only the shirt's blues (hue 170-270, saturation 0.25
+# or more) turn. One line a colour: degrees the hue turns, then what
+# saturation and brightness are multiplied by. The first is the sprite's own.
+#
+# Each is as far from the others as the palette allows, and well away from the
+# trousers and the skin (tools/pick_player_colors.py --min-val 0.7: a search
+# for the largest least distance in Lab, over turning the hue and scaling the
+# saturation and the brightness, on the shirt of the player sprites; none is
+# darker than 0.7, so none reads as black in a dim level).
+0 1 1
+270 1 1
+150 1 0.7
+320 1 1
+90 1 1
+180 0.3 0.7
+250 1 0.7
+40 1 0.7
+100 0.6 1
+30 0.6 0.7
+340 1 1
+290 1 0.7
+310 0.3 1
+120 1 0.7
+330 1 0.7
+30 1 1
