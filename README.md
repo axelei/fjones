@@ -39,6 +39,7 @@ the game:
 | MS-DOS, 386 (best effort, no guarantees, atrociously slow: see [The 386 build](docs/BUILDING.md#the-386-build)) | `fjones-<ver>-dos-386.zip` | `FJONES` |
 | Android | `fjones-<ver>-android.apk` (signed with a debug key: sideload it) | touch controls |
 | PS Vita | `fjones-<ver>-vita.vpk` | install with VitaShell |
+| Nintendo Wii | `fjones-<ver>-wii.zip` | unzip onto the SD card (it makes `apps/fjones/`), start from the Homebrew Channel |
 | PSP | `fjones-<ver>-psp.zip` | unzip in `ms0:/PSP/GAME/` |
 | Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/`, start from the Homebrew Launcher |
 | Nintendo 3DS, installable | `fjones-<ver>-3ds-cia.zip` | install `fjones.cia` with FBI; it appears on the HOME menu |

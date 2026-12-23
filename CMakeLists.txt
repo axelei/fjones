@@ -285,14 +285,19 @@ elseif(FJ_OGC)
     set(fj_chips src/third_party/emu8950.c src/third_party/emuadpcm.c)
     target_sources(fjones PRIVATE ${fj_chips})
     set_source_files_properties(${fj_chips} PROPERTIES COMPILE_OPTIONS "-w")
-    # FM music only: the SoundFont synth doesn't read its file on a big-endian processor.
-    target_compile_definitions(fjones PRIVATE FJ_PLATFORM_OGC FJ_NO_SOUNDFONT)
+    target_compile_definitions(fjones PRIVATE FJ_PLATFORM_OGC)
     target_link_libraries(fjones PRIVATE wiiuse bte fat ogc m)
     set(FJ_TEST_DIR "" CACHE STRING "Console test build: the folder for its files")
     if(FJ_TEST_DIR)
         target_compile_definitions(fjones PRIVATE "FJ_TEST_DIR=\"${FJ_TEST_DIR}\"")
     endif()
-    ogc_create_dol(fjones)
+    fj_data_dir(fjones data_dest)
+    add_custom_command(TARGET fjones POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2" "${data_dest}/TIMGM6MB.SF2"
+        VERBATIM)
+    include(FjWii)
+    fj_wii(fjones)
 else()
     # The emulated FM chips (see mus_sdl3.c): other people's code, built
     # without warnings of its own.

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+  <name>Frankie Jones 3D</name>
+  <coder>Krusher</coder>
+  <version>@fj_version@</version>
+  <short_description>A first person shooter against the dead</short_description>
+  <long_description>Frankie Jones 3D, free software under the GNU GPL v3.
+Plays with a GameCube pad, a Classic Controller, or the Wii Remote with its Nunchuk.
+Saves and settings are kept in apps/fjones/ on the SD card.
+https://github.com/axelei/fjones</long_description>
+</app>

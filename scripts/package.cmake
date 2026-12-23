@@ -1,14 +1,14 @@
 # Builds release packages into dist/.
 #
 #   cmake -P scripts/package.cmake [dos-486dx|dos-pentium|dos-386|windows|linux|macos|
-#                                   web|psp|vita|3ds|switch|android|all]...
+#                                   web|psp|vita|3ds|switch|wii|android|all]...
 #
 # (or scripts/package.cmd / scripts/package.sh, which call this). With no
 # target, or "all", it packages everything this machine can build: the host
 # platform, the DOS builds if the DJGPP cross-compiler is installed, and
-# the web, PSP, Vita, 3DS, Switch and Android packages if their toolchains are (see
+# the web, PSP, Vita, 3DS, Switch, Wii and Android packages if their toolchains are (see
 # "Cross toolchains" below). On Windows, Linux and the toolchains that only
-# exist for Linux (web, PSP, Vita, 3DS, Switch) are built in WSL, through
+# exist for Linux (web, PSP, Vita, 3DS, Switch, Wii) are built in WSL, through
 # scripts/package-wsl.sh, if there is a WSL distribution with them; so is
 # Android when Windows itself has no SDK with an NDK.
 #
@@ -30,6 +30,7 @@
 #   dist/fjones-<version>-vita.vpk        install with VitaShell
 #   dist/fjones-<version>-3ds.zip         fjones/fjones.3dsx, DATA.PAK: unzip in sdmc:/3ds/
 #   dist/fjones-<version>-switch.zip      fjones/fjones.nro, DATA.PAK, TIMGM6MB.SF2: unzip in sdmc:/switch/
+#   dist/fjones-<version>-wii.zip         apps/fjones/boot.dol, DATA.PAK, ...: unzip onto the SD card
 #   dist/fjones-<version>-android.apk     signed with a debug key (sideload)
 # ($FJ_DIST, if set, is the output folder instead of dist/.)
 
@@ -75,12 +76,13 @@ find_program(djgpp_gcc i586-pc-msdosdjgpp-gcc
 # Found from the environment (EMSDK, PSPDEV, VITASDK, DEVKITPRO, ANDROID_HOME)
 # or in ~/fj-toolchains (Android: or where its SDK is usually installed). Each sets its variables for the commands run below.
 set(tc_home "$ENV{HOME}/fj-toolchains")
-set(cross_targets web psp vita 3ds switch android)
+set(cross_targets web psp vita 3ds switch wii android)
 set(have_web OFF)
 set(have_psp OFF)
 set(have_vita OFF)
 set(have_3ds OFF)
 set(have_switch OFF)
+set(have_wii OFF)
 set(have_android OFF)
 
 find_program(emcmake emcmake
@@ -117,6 +119,15 @@ foreach(var_dir "PSPDEV;pspdev;psp;psp/share/pspdev.cmake"
         if(name STREQUAL "switch")
             set(ENV{PATH} "${base}/devkitA64/bin:$ENV{PATH}")
         endif()
+    endif()
+endforeach()
+
+# The Wii's part of devkitPro (libogc) is often a separate, system-wide install (dkp-pacman -S wii-dev).
+foreach(base "$ENV{DEVKITPRO}" /opt/devkitpro "${tc_home}/devkitpro")
+    if(NOT have_wii AND EXISTS "${base}/cmake/Wii.cmake" AND IS_DIRECTORY "${base}/libogc")
+        set(have_wii ON)
+        set(wii_devkitpro "${base}")
+        set(wii_toolchain "${base}/cmake/Wii.cmake")
     endif()
 endforeach()
 
@@ -172,15 +183,15 @@ foreach(t IN LISTS requested)
         endforeach()
         if(CMAKE_HOST_WIN32)
             if(wsl_ready)
-                list(APPEND wsl_targets linux web psp vita 3ds switch)
+                list(APPEND wsl_targets linux web psp vita 3ds switch wii)
                 if(NOT have_android)
                     list(APPEND wsl_targets android)
                 endif()
             else()
-                message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita, 3ds and switch packages.")
+                message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita, 3ds, switch and wii packages.")
             endif()
         endif()
-    elseif(t MATCHES "^(web|psp|vita|3ds|switch|android)$")
+    elseif(t MATCHES "^(web|psp|vita|3ds|switch|wii|android)$")
         if(have_${t})
             list(APPEND targets ${t})
         elseif(CMAKE_HOST_WIN32 AND wsl_ready)
@@ -201,7 +212,7 @@ foreach(t IN LISTS requested)
         endif()
         list(APPEND targets ${t})
     else()
-        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, linux, macos, freebsd, openbsd, netbsd, web, psp, vita, 3ds, switch, android or all.")
+        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, linux, macos, freebsd, openbsd, netbsd, web, psp, vita, 3ds, switch, wii, android or all.")
     endif()
 endforeach()
 list(REMOVE_DUPLICATES targets)
@@ -395,7 +406,7 @@ function(package_3ds_cia build out_var)
     set(${out_var} "${cia_name}" PARENT_SCOPE)
 endfunction()
 
-# The packages built with a cross toolchain: web, psp, vita, 3ds, switch and android.
+# The packages built with a cross toolchain: web, psp, vita, 3ds, switch, wii and android.
 function(package_cross target)
     set(cia_archive)
     set(build "${root}/build/${target}")
@@ -418,6 +429,9 @@ function(package_cross target)
         if(target STREQUAL "web")
             run("${emcmake}" "${CMAKE_COMMAND}" -S "${root}" -B "${build}" -G Ninja -DCMAKE_BUILD_TYPE=Release)
         else()
+            if(target STREQUAL "wii")
+                set(ENV{DEVKITPRO} "${wii_devkitpro}")
+            endif()
             run("${CMAKE_COMMAND}" -S "${root}" -B "${build}" -G Ninja -DCMAKE_BUILD_TYPE=Release
                 "-DCMAKE_TOOLCHAIN_FILE=${${target}_toolchain}")
         endif()
@@ -435,6 +449,11 @@ function(package_cross target)
             set(files EBOOT.PBP DATA.PAK)
             set(where "Unzip this folder into ms0:/PSP/GAME/ on the memory stick.")
             set(extra "")
+        elseif(target STREQUAL "wii")
+            set(folder apps/fjones)
+            set(files boot.dol meta.xml icon.png DATA.PAK TIMGM6MB.SF2)
+            set(where "Unzip onto the SD card (it makes apps/fjones/) and start it from the Homebrew Channel. Saves and settings go in apps/fjones/. Tested only in an emulator so far, not on a console.")
+            set(extra "The SoundFont (TIMGM6MB.SF2) is TimGM6mb (GPL v2).")
         elseif(target STREQUAL "switch")
             set(folder fjones)
             set(files fjones.nro DATA.PAK TIMGM6MB.SF2)
@@ -453,10 +472,10 @@ function(package_cross target)
         endforeach()
         file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE.txt")
         copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.txt" LF)
-        if(target STREQUAL "web" OR target STREQUAL "switch")
+        if(target STREQUAL "web" OR target STREQUAL "switch" OR target STREQUAL "wii")
             copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/TIMGM6MB-LICENSE.txt" LF)
         endif()
-        if(target STREQUAL "switch")
+        if(target STREQUAL "switch" OR target STREQUAL "wii")
             set(uses "Uses emu8950 (MIT) and fonts from Freedoom (see CREDITS.txt).")
         else()
             set(uses "Uses SDL3 (zlib license), emu8950 (MIT) and fonts from Freedoom (see CREDITS.txt).")
@@ -472,7 +491,8 @@ function(package_cross target)
             "${uses}"
         )
         set(archive "fjones-${version}-${target}.zip")
-        make_archive("${archive}" zip "${stage_root}" "${folder}")
+        string(REGEX REPLACE "/.*" "" top "${folder}")
+        make_archive("${archive}" zip "${stage_root}" "${top}")
         if(target STREQUAL "3ds")
             package_3ds_cia("${build}" cia_archive)
         endif()
