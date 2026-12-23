@@ -300,6 +300,78 @@ static int level_weather(int n)
    (or a fresh kit for a new game). */
 static void drop_pictures(scene_id id);
 
+/* --- messages ------------------------------------------------------------------------------------
+   The game's own (red: pickups, doors, the level) and the chat (white) are one list at the top left:
+   each new one goes under those still there, and each stays at least MSG_SHOWN. */
+
+#define MSG_LINES 5
+#define MSG_SHOWN (5 * GAME_TICK_HZ)
+#define MSG_LEN   160
+static struct {
+    char text[MSG_LEN];
+    int tics;
+    tint_id tint;
+} msgs[MSG_LINES]; /* the newest last */
+
+static void message_add(const char *text, tint_id tint, int tics)
+{
+    int last = MSG_LINES - 1;
+    if (tics < MSG_SHOWN)
+        tics = MSG_SHOWN;
+    /* The same again while it is still up (a locked door tried again, ammunition box after box): kept up,
+       not repeated. */
+    if (msgs[last].tics > 0 && msgs[last].tint == tint && strncmp(msgs[last].text, text, MSG_LEN - 1) == 0) {
+        if (msgs[last].tics < tics)
+            msgs[last].tics = tics;
+        return;
+    }
+    memmove(msgs, msgs + 1, last * sizeof msgs[0]);
+    snprintf(msgs[last].text, MSG_LEN, "%s", text);
+    msgs[last].tics = tics;
+    msgs[last].tint = tint;
+}
+
+/* Is it up now? */
+static bool message_shown(const char *text)
+{
+    for (int i = 0; i < MSG_LINES; i++)
+        if (msgs[i].tics > 0 && strcmp(msgs[i].text, text) == 0)
+            return true;
+    return false;
+}
+
+/* Once a tic of play: what the game has told this player joins the list, and what has had its time goes. */
+static void messages_tick(void)
+{
+    for (int i = 0; i < MSG_LINES; i++)
+        if (msgs[i].tics > 0)
+            msgs[i].tics--;
+    if (CONPLAYER->message && CONPLAYER->message_tics > 0) {
+        message_add(CONPLAYER->message, TINT_DEFAULT, CONPLAYER->message_tics);
+        CONPLAYER->message = NULL;
+        CONPLAYER->message_tics = 0;
+    }
+}
+
+/* A level starts: what was said about the last one goes; `all`, the chat too. */
+static void messages_clear(bool all)
+{
+    for (int i = 0; i < MSG_LINES; i++)
+        if (all || msgs[i].tint == TINT_DEFAULT)
+            msgs[i].tics = 0, msgs[i].text[0] = '\0';
+}
+
+static void chat_add(int slot, const char *text)
+{
+    char line[MSG_LEN];
+    if (slot == NET_SAY_SYSTEM) /* the game's own: who killed whom */
+        snprintf(line, sizeof line, "%s", text);
+    else
+        snprintf(line, sizeof line, "%s: %s",
+                 slot >= 0 && slot < MAXPLAYERS && players[slot].name[0] ? players[slot].name : "?", text);
+    message_add(line, TINT_CHROME, MSG_SHOWN);
+}
+
 static const char *start_level(void)
 {
     drop_pictures(SCENE_PLAY);
@@ -318,6 +390,7 @@ static const char *start_level(void)
     p_set_weather(level_weather(level));
     new_game = false;
     carried = CONPLAYER->stats; /* what a restart after dying starts with */
+    messages_clear(false);
     if (dm_map) { /* (a deathmatch has no hidden save, and its title is the map's own) */
         snprintf(msg, sizeof msg, "%s", level_name);
         CONPLAYER->message = msg;
@@ -369,6 +442,7 @@ static bool load_level(void)
     carried = entered;
     new_game = false;
     exit_timer = 0;
+    messages_clear(false);
     if (slot == AUTO_SLOT) {
         snprintf(msg, sizeof msg, T(TXT_LEVEL_START), level, level_names[level - 1]);
         CONPLAYER->message = msg;
@@ -484,6 +558,8 @@ static bool load_comic(int n)
 static void enter_scene(scene_id id)
 {
     am_close();
+    if (id == SCENE_TITLE)
+        messages_clear(true);
     if (id == SCENE_COMIC && !load_comic(level))
         id = SCENE_PLAY; /* no page to show: on with the game */
     else if (id != SCENE_COMIC)
@@ -1577,30 +1653,13 @@ static void update_guest(bool idle)
 
 /* --- chat: T, a line, Enter --- */
 
-#define CHAT_LINES 5
-#define CHAT_SHOWN (8 * GAME_TICK_HZ)
 #define KEY_CHAT   0x14
-static struct { char text[NET_SAY_LEN + PLAYER_NAME_LEN + 4]; int tics; } chat[CHAT_LINES];
 static char chat_buf[NET_SAY_LEN + 1];
 static textpad_t chat_pad; /* without a keyboard */
-
-static void chat_add(int slot, const char *text)
-{
-    memmove(chat, chat + 1, (CHAT_LINES - 1) * sizeof chat[0]);
-    if (slot == NET_SAY_SYSTEM) /* the game's own: who killed whom */
-        snprintf(chat[CHAT_LINES - 1].text, sizeof chat[0].text, "%s", text);
-    else
-        snprintf(chat[CHAT_LINES - 1].text, sizeof chat[0].text, "%s: %s",
-                 slot >= 0 && slot < MAXPLAYERS && players[slot].name[0] ? players[slot].name : "?", text);
-    chat[CHAT_LINES - 1].tics = CHAT_SHOWN;
-}
 
 /* Runs each tic of a network game; true while a line is being typed (the player stands still). */
 static bool update_chat(void)
 {
-    for (int i = 0; i < CHAT_LINES; i++)
-        if (chat[i].tics > 0)
-            chat[i].tics--;
     int slot;
     char said[NET_SAY_LEN + 1];
     while (net_role == NET_GUEST && guest_take_say(&slot, said, sizeof said))
@@ -1659,15 +1718,14 @@ static bool update_chat(void)
     return true;
 }
 
-static void draw_chat(void)
+static void draw_messages(void)
 {
-    int y = 2, line = font_line_height(FONT_SMALL);
-    for (int i = 0; i < CHAT_LINES; i++)
-        if (chat[i].tics > 0 || chat_typing) {
-            if (chat[i].text[0])
-                font_draw(FONT_SMALL, 4, y, chat[i].text, TINT_CHROME);
-            y += line;
-        }
+    int y = 4, line = font_line_height(FONT_SMALL);
+    gfx_ui_anchor(0, 0); /* top left */
+    for (int i = 0; i < MSG_LINES; i++)
+        if ((msgs[i].tics > 0 || chat_typing) && msgs[i].text[0]) /* (typing shows what was said before too) */
+            y += line * font_draw_wrapped(FONT_SMALL, 2, y, R_VIEW_W - 60, msgs[i].text, msgs[i].tint);
+    gfx_ui_anchor(1, 1);
     if (chat_typing) {
         char buf[NET_SAY_LEN + 8];
         if (plat_has_keyboard())
@@ -1866,8 +1924,7 @@ static int shot_note_wait;
 static void take_screenshot(void)
 {
     /* One the note of a shot still shows would be in this one. */
-    if (shot_note || (CONPLAYER->message && CONPLAYER->message_tics > 0 &&
-                      (CONPLAYER->message == T(TXT_SHOT_SAVED) || CONPLAYER->message == T(TXT_SHOT_FAILED))))
+    if (shot_note || message_shown(T(TXT_SHOT_SAVED)) || message_shown(T(TXT_SHOT_FAILED)))
         return;
     char path[512];
     for (int n = 1; n < 10000; n++) {
@@ -1978,6 +2035,8 @@ bool game_update(void)
     }
     if (net_role == NET_HOST && scene != SCENE_PLAY)
         sv_idle();
+    if (scene == SCENE_PLAY && !am_active())
+        messages_tick();
     switch (scene) {
     case SCENE_TITLE:
         if (keys_pressed[KEY_ESCAPE] || confirm_pressed())
@@ -4227,8 +4286,7 @@ static void draw_play(void)
     }
     hud_draw(VIEWPLAYER, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
     light_glows(false);
-    if (net_role != NET_OFF)
-        draw_chat();
+    draw_messages();
     if (net_role != NET_OFF && net_time_left() >= 0) {
         char t[16];
         int secs = net_time_left() / GAME_TICK_HZ;

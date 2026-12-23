@@ -343,8 +343,6 @@ void hud_draw(const player_t *pl, int fps)
     draw_weapon(pl);
     draw_status_icons(pl);
     gfx_ui_anchor(0, 0); /* top left */
-    if (pl->message)
-        font_draw_wrapped(FONT_SMALL, 2, 4, R_VIEW_W - 60, pl->message, TINT_DEFAULT);
     if (fps >= 0) {
         /* Debug output keeps the plain 8x8 font. */
         gfx_ui_anchor(2, 0); /* top right */
