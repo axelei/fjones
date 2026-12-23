@@ -305,12 +305,11 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 
 ### Releases
 
-CI (`.github/workflows/ci.yml`) builds every platform on each push to `main` and each pull
-request, so that a broken one is seen at once, and checks on Linux that every map loads;
-nothing is published then. When a tag is pushed it also publishes. It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
+CI (`.github/workflows/ci.yml`) runs only when a tag is pushed (a push to `main` does
+nothing). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
 macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita, 3DS and Switch
 builds (in the toolchains' own containers; the 3DS comes twice, as a `.3dsx` and as a CIA), and publishes them as a GitHub Release named
-after the tag. A platform whose build fails in a tag's run is left out and the release notes say which. The web
+after the tag. A platform whose build fails is left out and the release notes say which. The web
 build goes in the release as a zip and is also published as a GitHub Pages site (the page of
 the latest tag, at `https://<owner>.github.io/fjones/`); that needs **Settings > Pages > Source:
 GitHub Actions** in the repository, and the `github-pages` environment (Settings > Environments)
