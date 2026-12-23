@@ -744,13 +744,21 @@ static mobj_t *spawn_player(int i, fixed_t x, fixed_t y, angle_t angle)
     return mo;
 }
 
-/* Puts a player's thing on a free spot near a start, in sight of the first player if possible. */
-static void place_near(mobj_t *mo, const start_t *st)
+/* A player among the first `count`, other than `mo`, whose box would overlap one centred on (x, y);
+   NULL: none. */
+static mobj_t *player_at(const mobj_t *mo, fixed_t x, fixed_t y, int count)
 {
-    mobj_t *first = NULL;
-    for (int k = 0; k < MAXPLAYERS && !first; k++)
-        if (playeringame[k] && players[k].mo && players[k].mo != mo)
-            first = players[k].mo;
+    for (int k = 0; k < count; k++) {
+        mobj_t *other = playeringame[k] ? players[k].mo : NULL;
+        if (other && other != mo && abs(other->x - x) < 32 * FRACUNIT && abs(other->y - y) < 32 * FRACUNIT)
+            return other;
+    }
+    return NULL;
+}
+
+/* Stands `mo`, which is at `st`, on a free spot close by that `from` can see (NULL: any). */
+static bool place_beside(mobj_t *mo, const start_t *st, mobj_t *from)
+{
     p_stand(mo);
     bool placed = false;
     /* (no free spot in sight within two steps: a start too tight for them all: they stand on it together and walk
@@ -763,7 +771,9 @@ static void place_near(mobj_t *mo, const start_t *st)
                 fixed_t x = st->x + fixed_mul(36 * ring * FRACUNIT, finecosine[fine]);
                 fixed_t y = st->y + fixed_mul(36 * ring * FRACUNIT, finesine[fine]);
                 /* (not p_try_move: nothing is to be picked up or set off yet) */
-                if (!p_check_position(mo, x, y) || tmceilingz - tmfloorz < mo->height ||
+                /* (players asked after first: p_check_position lets one already overlapped be walked out of,
+                   which a spot still half inside them would pass as) */
+                if (player_at(mo, x, y, MAXPLAYERS) || !p_check_position(mo, x, y) || tmceilingz - tmfloorz < mo->height ||
                     (pass == 0 && tmfloorz - mo->z > 24 * FRACUNIT))
                     continue;
                 p_unset_thing_position(mo);
@@ -773,7 +783,7 @@ static void place_near(mobj_t *mo, const start_t *st)
                 mo->floorz = tmfloorz;
                 mo->ceilingz = tmceilingz;
                 mo->z = tmfloorz;
-                placed = !first || p_check_sight(first, mo);
+                placed = !from || p_check_sight(from, mo);
                 if (!placed) { /* through a wall: back to the start, for the next try */
                     p_unset_thing_position(mo);
                     mo->x = st->x;
@@ -782,6 +792,17 @@ static void place_near(mobj_t *mo, const start_t *st)
                     p_stand(mo);
                 }
             }
+    return placed;
+}
+
+/* Puts a player's thing on a free spot near a start, in sight of the first player if possible. */
+static void place_near(mobj_t *mo, const start_t *st)
+{
+    mobj_t *first = NULL;
+    for (int k = 0; k < MAXPLAYERS && !first; k++)
+        if (playeringame[k] && players[k].mo && players[k].mo != mo)
+            first = players[k].mo;
+    place_beside(mo, st, first);
 }
 
 p_rules_t p_rules = { .respawn_tics = 5 * 35 };
@@ -827,6 +848,7 @@ static bool map_static(const mobjinfo_t *info)
 }
 
 static const start_t *pick_dm_start(int me, bool level_start);
+static void start_deathmatch(int i);
 static void move_to_start(mobj_t *mo, const start_t *st);
 
 const char *p_setup_level(const char *map, const player_stats_t *carry)
@@ -946,7 +968,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     if (p_rules.deathmatch && num_dm_starts > 0 && !p_guest_level)
         for (int i = 0; i < MAXPLAYERS; i++)
             if (playeringame[i] && players[i].mo)
-                move_to_start(players[i].mo, pick_dm_start(i, true));
+                start_deathmatch(i);
 
     /* Settle floor and ceiling heights against nearby lines. */
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
@@ -1082,6 +1104,22 @@ void p_telefrag(mobj_t *mover, fixed_t x, fixed_t y)
 }
 
 /* --- deathmatch: where to start, what comes back, when it ends ------------------------------------------------ */
+
+/* A deathmatch level begins: player `i` to a start of their own. With more players than starts, to a free
+   spot beside a taken one (the one picked, or else any other that has room), not inside its owner. */
+static void start_deathmatch(int i)
+{
+    mobj_t *mo = players[i].mo;
+    const start_t *picked = pick_dm_start(i, true);
+    for (int k = -1; k < num_dm_starts; k++) {
+        const start_t *st = k < 0 ? picked : &dm_start[k];
+        move_to_start(mo, st);
+        mobj_t *owner = player_at(mo, st->x, st->y, i);
+        if (!owner || place_beside(mo, st, owner))
+            return;
+    }
+    move_to_start(mo, picked); /* no room anywhere: they walk apart, which p_map.c lets them do */
+}
 
 /* The start farthest from the others (a little chance in it, so that two who die together do not always
    return to the same two places). `others`: those placed already (a level beginning) or all the living. */
