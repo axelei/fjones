@@ -947,6 +947,15 @@ bool p_player_looks(void)
     return player_looks;
 }
 
+/* The frame after a player's `frame`. Of the attack's four (raise, shot, recoil, lower) only the shot and the
+   recoil repeat: the gun stays up for as long as the firing lasts, and comes down with the next animation. */
+static int player_next_frame(const anim_t *a, int frame)
+{
+    if (a == &player_look_info.attack)
+        return frame == 1 ? 2 : 1;
+    return frame + 1 < a->frames ? frame + 1 : 0;
+}
+
 void p_player_look(player_t *pl)
 {
     mobj_t *mo = pl->mo;
@@ -960,12 +969,10 @@ void p_player_look(player_t *pl)
     if (mo->anim != want) {
         set_anim(mo, want);
     } else if (mo->tics > 0 && --mo->tics == 0) {
-        if (mo->frame + 1 < want->frames)
-            mo->frame++;
-        else if (want == &m->death)
+        if (want == &m->death && mo->frame + 1 >= want->frames)
             mo->tics = -1; /* lies there */
         else
-            mo->frame = 0;
+            mo->frame = player_next_frame(want, mo->frame);
         if (mo->tics == 0)
             mo->tics = want->tics > 0 ? want->tics : 1;
         show_frame(mo);
@@ -1021,12 +1028,10 @@ void p_animate_remote(mobj_t *mo)
         return;
     }
     /* a player */
-    if (mo->frame + 1 < mo->anim->frames)
-        mo->frame++;
-    else if (mo->anim == &player_look_info.death)
+    if (mo->anim == &player_look_info.death && mo->frame + 1 >= mo->anim->frames)
         mo->tics = -1;
     else
-        mo->frame = 0;
+        mo->frame = player_next_frame(mo->anim, mo->frame);
     if (mo->tics == 0)
         mo->tics = mo->anim->tics > 0 ? mo->anim->tics : 1;
     show_frame(mo);
