@@ -420,6 +420,66 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
+  # The Dreamcast's compiler takes too long to build at every release: it is kept, with the rest of
+  # the tools, as an image in this repository's container registry, built the first time and again
+  # when its recipe changes.
+  dreamcast-tools:
+    name: dreamcast-tools
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Build the image, if there isn't one yet
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/fjones-dreamcast-tools:${{ hashFiles('scripts/docker/dreamcast.Dockerfile') }}
+        run: |
+          image=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if ! docker manifest inspect "$image" > /dev/null 2>&1; then
+            docker build -t "$image" --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              -f scripts/docker/dreamcast.Dockerfile scripts/docker
+            docker push "$image"
+          fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+  dreamcast:
+    name: dreamcast
+    needs: [pak, dreamcast-tools]
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ needs.dreamcast-tools.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: data-pak
+          path: pak
+
+      - name: Package
+        run: cmake -P scripts/package.cmake dreamcast
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: package-dreamcast
+          path: dist/*.zip
+          if-no-files-found: error
+
   n3ds:
     name: 3ds
     needs: pak
@@ -577,7 +637,7 @@ jobs:
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
   release:
-    needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, switch, wii, gamecube, web]
+    needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, switch, wii, gamecube, dreamcast, web]
     if: ${{ !cancelled() && needs.pak.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
@@ -609,7 +669,7 @@ jobs:
           for p in windows:'*-windows.zip' linux:'*-linux.AppImage' linux-arm64:'*-linux-arm64.AppImage' \
                    macos:'*-macos*.tar.gz' freebsd:'*-freebsd.tar.gz' \
                    dos-486dx:'*-dos-486dx.zip' dos-pentium:'*-dos-pentium.zip' dos-386:'*-dos-386.zip' \
-                   android:'*-android.apk' vita:'*-vita.vpk' psp:'*-psp.zip' 3ds:'*-3ds.zip' 3ds-cia:'*-3ds-cia.zip' switch:'*-switch.zip' wii:'*-wii.zip' gamecube:'*-gamecube.zip' web:'*-web.zip'; do
+                   android:'*-android.apk' vita:'*-vita.vpk' psp:'*-psp.zip' 3ds:'*-3ds.zip' 3ds-cia:'*-3ds-cia.zip' switch:'*-switch.zip' wii:'*-wii.zip' gamecube:'*-gamecube.zip' dreamcast:'*-dreamcast.zip' web:'*-web.zip'; do
             name=${p%%:*}; pattern=${p#*:}
             if ! compgen -G "dist/$pattern" >/dev/null; then
               missing="$missing $name"
