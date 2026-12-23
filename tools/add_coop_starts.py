@@ -11,6 +11,8 @@ import glob
 import json
 import os
 import sys
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[0]))
+import mapfmt  # noqa: E402
 
 
 def within(ring, x, y):
@@ -87,7 +89,7 @@ def main():
         n = patch(level)
         if n:
             with open(p, "w", newline="\n", encoding="utf-8") as f:
-                json.dump(level, f, separators=(",", ":"))
+                f.write(mapfmt.dumps(level))
         print("%s: %s" % (os.path.basename(p), "%d starts added" % n if n else "left alone"))
 
 

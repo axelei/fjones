@@ -25,6 +25,8 @@ sys.path.insert(0, HERE)
 
 import check  # noqa: E402
 import reach  # noqa: E402
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+import mapfmt  # noqa: E402
 
 MAPS = os.path.join(HERE, "..", "..", "data", "maps")
 EDGE = 24         # clear of the walls
@@ -116,7 +118,7 @@ def main():
             n, had, wanted, added, "  !! " + "; ".join(problems) if problems else ""))
         if added and not args.dry and not problems:
             with open(path, "w", newline="\n") as f:
-                json.dump(level, f, separators=(",", ":"))
+                f.write(mapfmt.dumps(level))
     return 0
 
 

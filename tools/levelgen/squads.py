@@ -18,6 +18,8 @@ import json
 import os
 import random
 import sys
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+import mapfmt  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -80,7 +82,7 @@ def main():
             n, zs, len(gs), sum(1 for g in gs if g >= MIN_GROUP), MIN_GROUP, k))
         if k and not args.dry_run:
             with open(path, "w", newline="\n", encoding="utf-8") as f:
-                json.dump(level, f, separators=(",", ":"))
+                f.write(mapfmt.dumps(level))
 
 
 if __name__ == "__main__":

@@ -1,1 +1,745 @@
-{"name":"Doomkid: Compact Duel","sky":"sky1","defaults":{"floortex":"floor1","ceiltex":"ceil1","wall":"concrete1","light":160},"sectors":[{"floor":0,"ceil":128,"floortex":"concflr","light":176,"ceiltex":"ceil1","poly":[[-192,-192],[-192,-64,{"tex":"neon1"}],[-64,-64,{"tex":"neon1"}],[-64,64,{"tex":"neon1"}],[64,64,{"tex":"neon1"}],[64,0,{"tex":"neon1","xoff":-64}],[192,0,{"tex":"neon1","xoff":-64}],[192,64,{"tex":"neon1"}],[320,64,{"tex":"neon1"}],[320,-64,{"tex":"neon1"}],[448,-64,{"lower":"neon1","button":1,"action":"lift_fast","decal":null}],[448,-192,{"tex":"neon1"}],[384,-192,{"tex":"neon1","xoff":64}],[384,-320,{"tex":"neon1","xoff":64}],[424,-320,{"tex":"doortrak"}],[432,-320,{"upper":"door1"}],[432,-448,{"tex":"doortrak"}],[424,-448,{"tex":"neon1"}],[424,-552,{"tex":"neon1","xoff":104}],[320,-552,{"tex":"doortrak"}],[320,-560,{"upper":"door1"}],[192,-560,{"tex":"doortrak"}],[192,-552,{"tex":"neon1","xoff":-104}],[192,-512,{"tex":"neon1","xoff":-64}],[64,-512,{"tex":"neon1","xoff":-64}],[64,-576,{"lower":"neon1","button":2,"action":"lift_fast","decal":null}],[-64,-576,{"tex":"neon1"}],[-64,-448,{"tex":"neon1"}],[-192,-448],[-192,-320,{"tex":"neon1"}],[-128,-320,{"tex":"neon1","xoff":-64}],[-128,-192,{"tex":"neon1","xoff":-64}]],"holes":[[[80,-208],[80,-304],[176,-304],[176,-208]]]},{"floor":0,"ceil":128,"floortex":"floor2","light":144,"ceiltex":"ceil2","poly":[[192,-576,{"upper":"door1"}],[320,-576,{"tex":"doortrak"}],[328,-576,{"tex":"brick1"}],[448,-576,{"tex":"brick1","xoff":120}],[448,-456,{"tex":"doortrak"}],[448,-448,{"upper":"door1"}],[448,-320,{"tex":"doortrak"}],[448,-312,{"tex":"brick1","xoff":-56}],[448,-256,{"tex":"brick1"}],[512,-256,{"lower":"brick1","button":1,"action":"lift_fast","decal":null}],[640,-256,{"tex":"brick1","xoff":-64}],[640,-384,{"xoff":64}],[640,-448,{"tex":"brick1"}],[640,-576,{"tex":"brick1"}],[760,-576,{"tex":"doortrak"}],[768,-576,{"upper":"tech1","unpeg_upper":true}],[832,-576,{"tex":"doortrak"}],[840,-576,{"tex":"brick1"}],[960,-576,{"tex":"brick1","xoff":120}],[960,-640,{"upper":"pipes1","lower":"pipes1","teleport":4}],[960,-704,{"tex":"brick1","xoff":-64}],[960,-768,{"tex":"brick1"}],[640,-768,{"tex":"brick1","xoff":-64}],[640,-808,{"tex":"pipes1","xoff":-64}],[640,-832,{"xoff":-64}],[640,-1024,{"tex":"pipes1","xoff":-64}],[640,-1048,{"tex":"brick1","xoff":-72}],[640,-1088,{"tex":"brick1","xoff":-32}],[608,-1088,{"lower":"tech1","button":3,"action":"lift_fast","decal":null}],[480,-1088,{"tex":"brick1"}],[448,-1088,{"tex":"brick1","xoff":32}],[448,-1048,{"tex":"pipes1","xoff":-64}],[448,-1024,{"xoff":-64}],[448,-832,{"tex":"pipes1","xoff":-64}],[448,-808,{"tex":"brick1","xoff":-64}],[448,-768,{"tex":"brick1"}],[128,-768,{"lower":"brick1","button":2,"action":"lift_fast","decal":null}],[128,-640,{"tex":"brick1","xoff":64}],[128,-576,{"tex":"brick1"}],[184,-576,{"tex":"doortrak"}]],"holes":[[[496,-624],[496,-720],[592,-720],[592,-624]]]},{"floor":0,"ceil":128,"floortex":"concflr","light":160,"ceiltex":"ceil1","type":"door","poly":[[448,-448,{"tex":"doortrak","unpeg_lower":true}],[432,-448],[432,-320,{"tex":"doortrak","unpeg_lower":true}],[448,-320]]},{"floor":0,"ceil":128,"floortex":"concflr","light":160,"ceiltex":"ceil1","type":"door","poly":[[192,-576,{"tex":"doortrak","unpeg_lower":true}],[192,-560],[320,-560,{"tex":"doortrak","unpeg_lower":true}],[320,-576]]},{"floor":0,"ceil":128,"floortex":"concflr","light":192,"ceiltex":"ceil1","poly":[[80,-304],[80,-208],[176,-208],[176,-304]],"holes":[[[168,-216],[88,-216],[88,-296],[168,-296]]]},{"floor":0,"ceil":128,"floortex":"concflr","light":208,"ceiltex":"ceil1","poly":[[88,-216],[168,-216],[168,-296],[88,-296]],"holes":[[[160,-224,{"upper":"brick1","unpeg_upper":true}],[96,-224,{"upper":"brick1","unpeg_upper":true}],[96,-288,{"upper":"brick1","unpeg_upper":true}],[160,-288,{"upper":"brick1","unpeg_upper":true}]]]},{"floor":0,"ceil":130,"floortex":"concflr","light":240,"ceiltex":"lightpnl","poly":[[96,-224,{"upper":"neon1","unpeg_upper":true}],[160,-224,{"upper":"neon1","unpeg_upper":true}],[160,-288,{"upper":"neon1","unpeg_upper":true}],[96,-288,{"upper":"neon1","unpeg_upper":true}]],"holes":[[[128,-240,{"lower":"pipes1"}],[112,-256,{"lower":"pipes1"}],[128,-272,{"lower":"pipes1"}],[144,-256,{"lower":"pipes1"}]]]},{"floor":0,"ceil":128,"floortex":"floor2","light":160,"ceiltex":"ceil2","poly":[[496,-720],[496,-624],[592,-624],[592,-720]],"holes":[[[584,-632],[504,-632],[504,-712],[584,-712]]]},{"floor":0,"ceil":128,"floortex":"floor2","light":176,"ceiltex":"ceil2","poly":[[504,-632],[584,-632],[584,-712],[504,-712]],"holes":[[[576,-640],[512,-640],[512,-704],[576,-704]]]},{"floor":0,"ceil":128,"floortex":"floor2","light":192,"ceiltex":"lightpnl","poly":[[512,-640],[576,-640],[576,-704],[512,-704]]},{"floor":0,"ceil":128,"floortex":"floor2","light":144,"ceiltex":"ceil2","secret":true,"poly":[[-64,-768,{"tex":"brick1"}],[-64,-640,{"lower":"pipes1","button":2,"action":"lift_fast","decal":null}],[64,-640,{"lower":"pipes1","button":2,"action":"lift_fast","decal":null}],[64,-768,{"tex":"brick1"}]]},{"floor":128,"ceil":128,"floortex":"floor2","light":144,"ceiltex":"ceil2","type":"lift","tag":2,"poly":[[-64,-576],[64,-576,{"tex":"pipes1"}],[64,-640],[-64,-640,{"tex":"pipes1"}]]},{"floor":128,"ceil":128,"floortex":"floor2","light":144,"ceiltex":"ceil2","type":"lift","tag":2,"poly":[[128,-640],[128,-768,{"tex":"pipes1"}],[64,-768],[64,-640,{"tex":"pipes1"}]]},{"floor":0,"ceil":128,"floortex":"concflr","light":176,"ceiltex":"ceil1","secret":true,"poly":[[640,-64,{"tex":"neon1"}],[640,-192,{"lower":"pipes1","button":1,"action":"lift_fast","decal":null}],[512,-192,{"lower":"pipes1","button":1,"action":"lift_fast","decal":null}],[512,-64,{"tex":"neon1"}]]},{"floor":128,"ceil":128,"floortex":"floor2","light":176,"ceiltex":"ceil2","type":"lift","tag":1,"poly":[[448,-192],[448,-64,{"tex":"pipes1"}],[512,-64],[512,-192,{"tex":"pipes1"}]]},{"floor":128,"ceil":128,"floortex":"floor2","light":176,"ceiltex":"ceil2","type":"lift","tag":1,"poly":[[512,-256,{"tex":"pipes1"}],[512,-192],[640,-192,{"tex":"pipes1"}],[640,-256]]},{"floor":0,"ceil":248,"floortex":"floor2","light":176,"ceiltex":"sky","sound":17,"poly":[[704,-1024,{"tex":"neon1","xoff":96}],[664,-1024],[664,-832,{"tex":"neon1","xoff":-104}],[896,-832,{"tex":"neon1"}],[896,-1024,{"lower":"stone1"}]]},{"floor":0,"ceil":248,"floortex":"floor2","light":176,"ceiltex":"sky","sound":17,"poly":[[256,-832,{"tex":"neon1"}],[424,-832],[424,-1024,{"tex":"neon1","xoff":-8}],[384,-1024,{"lower":"stone1"}],[256,-1024,{"upper":"neon1"}],[256,-896,{"tex":"neon1"}]]},{"floor":120,"ceil":248,"floortex":"floor2","light":224,"ceiltex":"sky","poly":[[384,-1152,{"tex":"neon1","xoff":-96}],[480,-1152,{"upper":"neon1","lower":"pipes1","unpeg_upper":true,"rewalk":3,"action":"lift_fast"}],[608,-1152,{"tex":"neon1"}],[704,-1152],[896,-1152,{"tex":"neon1","xoff":64}],[896,-1280,{"tex":"neon1","xoff":64}],[704,-1280,{"tex":"neon1"}],[704,-1472,{"tex":"neon1","xoff":64}],[576,-1472,{"upper":"pipes1","lower":"pipes1","teleport":5}],[512,-1472,{"tex":"neon1"}],[384,-1472,{"tex":"neon1","xoff":64}],[384,-1280,{"tex":"neon1"}],[256,-1280,{"tex":"neon1"}],[256,-1152]]},{"floor":96,"ceil":248,"floortex":"floor2","light":208,"ceiltex":"sky","poly":[[256,-1152,{"tex":"neon1"}],[256,-1120],[384,-1120,{"tex":"neon1"}],[384,-1152,{"lower":"stone1"}]]},{"floor":72,"ceil":248,"floortex":"floor2","light":192,"ceiltex":"sky","poly":[[256,-1120,{"tex":"neon1","xoff":32}],[256,-1088],[384,-1088,{"tex":"neon1","xoff":-32}],[384,-1120,{"lower":"stone1"}]]},{"floor":48,"ceil":248,"floortex":"floor2","light":176,"ceiltex":"sky","poly":[[256,-1088,{"tex":"neon1","xoff":64}],[256,-1056],[384,-1056,{"tex":"neon1","xoff":-64}],[384,-1088,{"lower":"stone1"}]]},{"floor":24,"ceil":248,"floortex":"floor2","light":176,"ceiltex":"sky","poly":[[384,-1024,{"tex":"neon1","xoff":-96}],[384,-1056,{"lower":"stone1"}],[256,-1056,{"tex":"neon1","xoff":96}],[256,-1024]]},{"floor":96,"ceil":248,"floortex":"floor2","light":208,"ceiltex":"sky","poly":[[704,-1152,{"tex":"neon1","xoff":96}],[704,-1120],[896,-1120,{"tex":"neon1","xoff":32}],[896,-1152,{"lower":"stone1"}]]},{"floor":72,"ceil":248,"floortex":"floor2","light":192,"ceiltex":"sky","poly":[[896,-1120,{"lower":"stone1"}],[704,-1120,{"tex":"neon1"}],[704,-1088],[896,-1088,{"tex":"neon1"}]]},{"floor":48,"ceil":248,"floortex":"floor2","light":176,"ceiltex":"sky","poly":[[896,-1088,{"lower":"stone1"}],[704,-1088,{"tex":"neon1","xoff":32}],[704,-1056],[896,-1056,{"tex":"neon1","xoff":96}]]},{"floor":24,"ceil":248,"floortex":"floor2","light":176,"ceiltex":"sky","poly":[[896,-1024,{"tex":"neon1","xoff":64}],[896,-1056,{"lower":"stone1"}],[704,-1056,{"tex":"neon1","xoff":64}],[704,-1024]]},{"floor":128,"ceil":192,"floortex":"concflr","light":192,"ceiltex":"ceil1","type":"lift","tag":3,"poly":[[608,-1152,{"lower":"stone1","unpeg_upper":true}],[480,-1152,{"tex":"pipes1"}],[480,-1088,{"upper":"stone1"}],[608,-1088,{"tex":"pipes1"}]]},{"floor":128,"ceil":240,"floortex":"grate1","light":224,"ceiltex":"grate1","tag":4,"poly":[[576,-1536,{"tex":"pipes1"}],[512,-1536,{"tex":"pipes1"}],[512,-1472],[576,-1472,{"tex":"pipes1"}]]},{"floor":8,"ceil":120,"floortex":"grate1","light":192,"ceiltex":"grate1","effect":"blink","tag":5,"poly":[[1024,-640,{"tex":"pipes1"}],[1024,-704,{"tex":"pipes1"}],[960,-704],[960,-640,{"tex":"pipes1"}]]},{"floor":0,"ceil":248,"floortex":"floor2","light":160,"ceiltex":"sky","poly":[[448,-832,{"upper":"neon1"}],[448,-1024,{"tex":"pipes1"}],[424,-1024],[424,-832,{"tex":"pipes1"}]]},{"floor":0,"ceil":248,"floortex":"floor2","light":160,"ceiltex":"sky","poly":[[640,-1024,{"upper":"neon1"}],[640,-832,{"tex":"pipes1"}],[664,-832],[664,-1024,{"tex":"pipes1"}]]},{"floor":106,"ceil":130,"floortex":"floor2","light":240,"ceiltex":"lightpnl","type":"lift","tag":6,"poly":[[112,-256,{"teleport":7}],[128,-240,{"teleport":7}],[144,-256,{"teleport":7}],[128,-272,{"teleport":7}]]},{"floor":-1,"ceil":128,"floortex":"concflr","light":0,"ceiltex":"ceil1","secret":true,"poly":[[-192,-64,{"lower":"stone1","mid":"mid_grate","block":true}],[-192,-192,{"tex":"brick1"}],[-192,-224,{"upper":"brick1","lower":"pipes1","xoff":32,"unpeg_upper":true}],[-192,-288,{"tex":"brick1","xoff":32}],[-192,-320,{"lower":"stone1","mid":"mid_grate","block":true}],[-192,-448,{"tex":"neon1","xoff":64}],[-384,-448,{"tex":"neon1"}],[-384,-320,{"tex":"brick1"}],[-384,-192,{"tex":"neon1","xoff":-64}],[-384,-64,{"tex":"neon1","xoff":-64}]]},{"floor":0,"ceil":80,"floortex":"floor2","light":128,"ceiltex":"ceil2","pulse":24,"poly":[[-168,-224,{"tex":"tech1","unpeg_lower":true,"button":6,"action":"lift_fast"}],[-168,-288,{"tex":"pipes1"}],[-192,-288,{"unpeg_upper":true}],[-192,-224,{"tex":"pipes1"}]]},{"floor":0,"ceil":78,"floortex":"floor2","light":128,"ceiltex":"ceil1","poly":[[768,-512,{"tex":"tech1","unpeg_lower":true}],[832,-512,{"tex":"tech1","unpeg_lower":true}],[832,-568,{"tex":"doortrak"}],[832,-576,{"unpeg_upper":true}],[768,-576,{"tex":"doortrak"}],[768,-568,{"tex":"tech1","unpeg_lower":true}]],"holes":[[[784,-560,{"upper":"neon1"}],[816,-560,{"upper":"doortrak"}],[816,-552,{"upper":"neon1"}],[784,-552,{"upper":"doortrak"}]]]},{"floor":0,"ceil":62,"floortex":"floor2","light":128,"ceiltex":"ceil2","poly":[[816,-560],[784,-560],[784,-552],[816,-552]]},{"floor":-8,"ceil":120,"floortex":"lava1","light":144,"ceiltex":"ceil1","damage":20,"tag":7,"poly":[[256,-896,{"lower":"step1"}],[256,-1024,{"tex":"neon1"}],[128,-1024,{"mid":"mid_grate","block":true}],[64,-1024,{"tex":"neon1"}],[-128,-1024,{"tex":"neon1"}],[-128,-896,{"tex":"neon1"}],[64,-896,{"mid":"mid_grate","block":true}],[128,-896,{"tex":"neon1"}]]},{"floor":-1,"ceil":128,"floortex":"floor2","light":144,"ceiltex":"ceil2","poly":[[896,-384,{"tex":"brick1","xoff":64,"nomap":true}],[896,-448,{"tex":"brick1","nomap":true}],[640,-448,{"lower":"stone1"}],[640,-384,{"tex":"brick1","xoff":64,"nomap":true}]]},{"floor":-8,"ceil":248,"floortex":"lava1","light":176,"ceiltex":"slime1","damage":10,"effect":"strobe_fast","tag":7,"poly":[[128,-1024,{"tex":"pipes1"}],[128,-1048,{"tex":"tech1"}],[64,-1048,{"tex":"pipes1"}],[64,-1024,{"upper":"neon1","mid":"mid_grate","block":true}]]},{"floor":-8,"ceil":248,"floortex":"lava1","light":176,"ceiltex":"slime1","damage":10,"effect":"strobe_fast","tag":7,"poly":[[64,-896,{"tex":"pipes1"}],[64,-872,{"tex":"tech1"}],[128,-872,{"tex":"pipes1"}],[128,-896,{"upper":"neon1","mid":"mid_grate","block":true}]]}],"things":[{"type":"player","x":864,"y":-672,"angle":180},{"type":"shotgun","x":0,"y":-704},{"type":"plasmagun","x":576,"y":-128},{"type":"smg","x":0,"y":32},{"type":"smg","x":0,"y":-544},{"type":"shotgun","x":256,"y":32},{"type":"turkey","x":832,"y":-848},{"type":"column","x":944,"y":-752},{"type":"turkey","x":-128,"y":-96},{"type":"clip","x":464,"y":-272},{"type":"clip","x":144,"y":-752},{"type":"smg","x":160,"y":-608},{"type":"smg","x":608,"y":-288},{"type":"shells","x":-48,"y":-752},{"type":"megaarmor","x":608,"y":-96},{"type":"glauncher","x":544,"y":-1120},{"type":"grenades","x":576,"y":-1120},{"type":"grenades","x":512,"y":-1120},{"type":"shotgun","x":672,"y":-1376},{"type":"shotgun","x":416,"y":-1376},{"type":"shells","x":336,"y":-1264},{"type":"shells","x":816,"y":-1264},{"type":"turkey","x":912,"y":-592},{"type":"turkey","x":480,"y":-1456},{"type":"teleportdest","x":544,"y":-1504,"angle":90},{"type":"teleportdest","x":992,"y":-672,"angle":180},{"type":"plasmapack","x":-128,"y":-160},{"type":"berserker","x":-128,"y":-384},{"type":"crate","x":640,"y":-640},{"type":"crate","x":160,"y":-160},{"type":"cooler","x":352,"y":-864},{"type":"cooler","x":688,"y":-1456},{"type":"cooler","x":400,"y":-1456},{"type":"cooler","x":880,"y":-848},{"type":"cooler","x":272,"y":-848},{"type":"column","x":944,"y":-592},{"type":"clip","x":48,"y":48},{"type":"clip","x":-48,"y":48},{"type":"clip","x":48,"y":-544},{"type":"clip","x":-48,"y":-544},{"type":"shells","x":208,"y":48},{"type":"shells","x":304,"y":48},{"type":"dmstart","x":672,"y":-1392,"angle":135},{"type":"dmstart","x":416,"y":-1392,"angle":45},{"type":"dmstart","x":608,"y":-288,"angle":225},{"type":"dmstart","x":160,"y":-608,"angle":315},{"type":"dmstart","x":0,"y":-544,"angle":90},{"type":"dmstart","x":0,"y":32,"angle":270},{"type":"dmstart","x":256,"y":32,"angle":270},{"type":"dmstart","x":544,"y":-1120,"angle":270},{"type":"plasmagun","x":128,"y":-256},{"type":"column","x":-368,"y":-80},{"type":"column","x":-368,"y":-432},{"type":"barrel","x":-208,"y":-336},{"type":"cooler","x":-208,"y":-432},{"type":"barrel","x":-208,"y":-176},{"type":"cooler","x":-208,"y":-80},{"type":"column","x":-368,"y":-176},{"type":"column","x":-368,"y":-336},{"type":"barrel","x":-208,"y":-368},{"type":"barrel","x":-208,"y":-400},{"type":"barrel","x":-208,"y":-112},{"type":"barrel","x":-208,"y":-144},{"type":"barrel","x":304,"y":-1264},{"type":"barrel","x":272,"y":-1264},{"type":"barrel","x":848,"y":-1264},{"type":"barrel","x":880,"y":-1264},{"type":"barrel","x":272,"y":-880},{"type":"barrel","x":272,"y":-912},{"type":"barrel","x":880,"y":-880},{"type":"barrel","x":880,"y":-912},{"type":"barrel","x":624,"y":-1072},{"type":"barrel","x":464,"y":-1072},{"type":"teleportdest","x":-96,"y":-960,"angle":0},{"type":"crate","x":224,"y":-992},{"type":"barrel","x":16,"y":-912},{"type":"barrel","x":0,"y":-960},{"type":"barrel","x":-16,"y":-1008},{"type":"plant","x":-112,"y":-912},{"type":"plant","x":-112,"y":-1008},{"type":"boots","x":880,"y":-416},{"type":"column","x":-368,"y":-368},{"type":"column","x":-368,"y":-400},{"type":"column","x":-368,"y":-144},{"type":"column","x":-368,"y":-112},{"type":"shells","x":24,"y":-704},{"type":"plasmapack","x":600,"y":-128},{"type":"clip","x":24,"y":32},{"type":"clip","x":24,"y":-544},{"type":"shells","x":280,"y":32},{"type":"clip","x":184,"y":-608},{"type":"clip","x":632,"y":-288},{"type":"grenades","x":568,"y":-1120},{"type":"shells","x":696,"y":-1376},{"type":"shells","x":440,"y":-1376}]}
+{
+ "name": "Doomkid: Compact Duel",
+ "sky": "sky1",
+ "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concrete1", "light": 160},
+ "sectors": [
+  {
+   "floor": 0,
+   "ceil": 128,
+   "floortex": "concflr",
+   "light": 176,
+   "ceiltex": "ceil1",
+   "poly": [
+    [-192, -192],
+    [-192, -64, {"tex": "neon1"}],
+    [-64, -64, {"tex": "neon1"}],
+    [-64, 64, {"tex": "neon1"}],
+    [64, 64, {"tex": "neon1"}],
+    [64, 0, {"tex": "neon1", "xoff": -64}],
+    [192, 0, {"tex": "neon1", "xoff": -64}],
+    [192, 64, {"tex": "neon1"}],
+    [320, 64, {"tex": "neon1"}],
+    [320, -64, {"tex": "neon1"}],
+    [448, -64, {"lower": "neon1", "button": 1, "action": "lift_fast", "decal": null}],
+    [448, -192, {"tex": "neon1"}],
+    [384, -192, {"tex": "neon1", "xoff": 64}],
+    [384, -320, {"tex": "neon1", "xoff": 64}],
+    [424, -320, {"tex": "doortrak"}],
+    [432, -320, {"upper": "door1"}],
+    [432, -448, {"tex": "doortrak"}],
+    [424, -448, {"tex": "neon1"}],
+    [424, -552, {"tex": "neon1", "xoff": 104}],
+    [320, -552, {"tex": "doortrak"}],
+    [320, -560, {"upper": "door1"}],
+    [192, -560, {"tex": "doortrak"}],
+    [192, -552, {"tex": "neon1", "xoff": -104}],
+    [192, -512, {"tex": "neon1", "xoff": -64}],
+    [64, -512, {"tex": "neon1", "xoff": -64}],
+    [64, -576, {"lower": "neon1", "button": 2, "action": "lift_fast", "decal": null}],
+    [-64, -576, {"tex": "neon1"}],
+    [-64, -448, {"tex": "neon1"}],
+    [-192, -448],
+    [-192, -320, {"tex": "neon1"}],
+    [-128, -320, {"tex": "neon1", "xoff": -64}],
+    [-128, -192, {"tex": "neon1", "xoff": -64}]
+   ],
+   "holes": [[[80, -208], [80, -304], [176, -304], [176, -208]]]
+  },
+  {
+   "floor": 0,
+   "ceil": 128,
+   "floortex": "floor2",
+   "light": 144,
+   "ceiltex": "ceil2",
+   "poly": [
+    [192, -576, {"upper": "door1"}],
+    [320, -576, {"tex": "doortrak"}],
+    [328, -576, {"tex": "brick1"}],
+    [448, -576, {"tex": "brick1", "xoff": 120}],
+    [448, -456, {"tex": "doortrak"}],
+    [448, -448, {"upper": "door1"}],
+    [448, -320, {"tex": "doortrak"}],
+    [448, -312, {"tex": "brick1", "xoff": -56}],
+    [448, -256, {"tex": "brick1"}],
+    [512, -256, {"lower": "brick1", "button": 1, "action": "lift_fast", "decal": null}],
+    [640, -256, {"tex": "brick1", "xoff": -64}],
+    [640, -384, {"xoff": 64}],
+    [640, -448, {"tex": "brick1"}],
+    [640, -576, {"tex": "brick1"}],
+    [760, -576, {"tex": "doortrak"}],
+    [768, -576, {"upper": "tech1", "unpeg_upper": true}],
+    [832, -576, {"tex": "doortrak"}],
+    [840, -576, {"tex": "brick1"}],
+    [960, -576, {"tex": "brick1", "xoff": 120}],
+    [960, -640, {"upper": "pipes1", "lower": "pipes1", "teleport": 4}],
+    [960, -704, {"tex": "brick1", "xoff": -64}],
+    [960, -768, {"tex": "brick1"}],
+    [640, -768, {"tex": "brick1", "xoff": -64}],
+    [640, -808, {"tex": "pipes1", "xoff": -64}],
+    [640, -832, {"xoff": -64}],
+    [640, -1024, {"tex": "pipes1", "xoff": -64}],
+    [640, -1048, {"tex": "brick1", "xoff": -72}],
+    [640, -1088, {"tex": "brick1", "xoff": -32}],
+    [608, -1088, {"lower": "tech1", "button": 3, "action": "lift_fast", "decal": null}],
+    [480, -1088, {"tex": "brick1"}],
+    [448, -1088, {"tex": "brick1", "xoff": 32}],
+    [448, -1048, {"tex": "pipes1", "xoff": -64}],
+    [448, -1024, {"xoff": -64}],
+    [448, -832, {"tex": "pipes1", "xoff": -64}],
+    [448, -808, {"tex": "brick1", "xoff": -64}],
+    [448, -768, {"tex": "brick1"}],
+    [128, -768, {"lower": "brick1", "button": 2, "action": "lift_fast", "decal": null}],
+    [128, -640, {"tex": "brick1", "xoff": 64}],
+    [128, -576, {"tex": "brick1"}],
+    [184, -576, {"tex": "doortrak"}]
+   ],
+   "holes": [[[496, -624], [496, -720], [592, -720], [592, -624]]]
+  },
+  {
+   "floor": 0,
+   "ceil": 128,
+   "floortex": "concflr",
+   "light": 160,
+   "ceiltex": "ceil1",
+   "type": "door",
+   "poly": [
+    [448, -448, {"tex": "doortrak", "unpeg_lower": true}],
+    [432, -448],
+    [432, -320, {"tex": "doortrak", "unpeg_lower": true}],
+    [448, -320]
+   ]
+  },
+  {
+   "floor": 0,
+   "ceil": 128,
+   "floortex": "concflr",
+   "light": 160,
+   "ceiltex": "ceil1",
+   "type": "door",
+   "poly": [
+    [192, -576, {"tex": "doortrak", "unpeg_lower": true}],
+    [192, -560],
+    [320, -560, {"tex": "doortrak", "unpeg_lower": true}],
+    [320, -576]
+   ]
+  },
+  {
+   "floor": 0,
+   "ceil": 128,
+   "floortex": "concflr",
+   "light": 192,
+   "ceiltex": "ceil1",
+   "poly": [[80, -304], [80, -208], [176, -208], [176, -304]],
+   "holes": [[[168, -216], [88, -216], [88, -296], [168, -296]]]
+  },
+  {
+   "floor": 0,
+   "ceil": 128,
+   "floortex": "concflr",
+   "light": 208,
+   "ceiltex": "ceil1",
+   "poly": [[88, -216], [168, -216], [168, -296], [88, -296]],
+   "holes": [
+    [
+     [160, -224, {"upper": "brick1", "unpeg_upper": true}],
+     [96, -224, {"upper": "brick1", "unpeg_upper": true}],
+     [96, -288, {"upper": "brick1", "unpeg_upper": true}],
+     [160, -288, {"upper": "brick1", "unpeg_upper": true}]
+    ]
+   ]
+  },
+  {
+   "floor": 0,
+   "ceil": 130,
+   "floortex": "concflr",
+   "light": 240,
+   "ceiltex": "lightpnl",
+   "poly": [
+    [96, -224, {"upper": "neon1", "unpeg_upper": true}],
+    [160, -224, {"upper": "neon1", "unpeg_upper": true}],
+    [160, -288, {"upper": "neon1", "unpeg_upper": true}],
+    [96, -288, {"upper": "neon1", "unpeg_upper": true}]
+   ],
+   "holes": [
+    [
+     [128, -240, {"lower": "pipes1"}],
+     [112, -256, {"lower": "pipes1"}],
+     [128, -272, {"lower": "pipes1"}],
+     [144, -256, {"lower": "pipes1"}]
+    ]
+   ]
+  },
+  {
+   "floor": 0,
+   "ceil": 128,
+   "floortex": "floor2",
+   "light": 160,
+   "ceiltex": "ceil2",
+   "poly": [[496, -720], [496, -624], [592, -624], [592, -720]],
+   "holes": [[[584, -632], [504, -632], [504, -712], [584, -712]]]
+  },
+  {
+   "floor": 0,
+   "ceil": 128,
+   "floortex": "floor2",
+   "light": 176,
+   "ceiltex": "ceil2",
+   "poly": [[504, -632], [584, -632], [584, -712], [504, -712]],
+   "holes": [[[576, -640], [512, -640], [512, -704], [576, -704]]]
+  },
+  {
+   "floor": 0,
+   "ceil": 128,
+   "floortex": "floor2",
+   "light": 192,
+   "ceiltex": "lightpnl",
+   "poly": [[512, -640], [576, -640], [576, -704], [512, -704]]
+  },
+  {
+   "floor": 0,
+   "ceil": 128,
+   "floortex": "floor2",
+   "light": 144,
+   "ceiltex": "ceil2",
+   "secret": true,
+   "poly": [
+    [-64, -768, {"tex": "brick1"}],
+    [-64, -640, {"lower": "pipes1", "button": 2, "action": "lift_fast", "decal": null}],
+    [64, -640, {"lower": "pipes1", "button": 2, "action": "lift_fast", "decal": null}],
+    [64, -768, {"tex": "brick1"}]
+   ]
+  },
+  {
+   "floor": 128,
+   "ceil": 128,
+   "floortex": "floor2",
+   "light": 144,
+   "ceiltex": "ceil2",
+   "type": "lift",
+   "tag": 2,
+   "poly": [[-64, -576], [64, -576, {"tex": "pipes1"}], [64, -640], [-64, -640, {"tex": "pipes1"}]]
+  },
+  {
+   "floor": 128,
+   "ceil": 128,
+   "floortex": "floor2",
+   "light": 144,
+   "ceiltex": "ceil2",
+   "type": "lift",
+   "tag": 2,
+   "poly": [[128, -640], [128, -768, {"tex": "pipes1"}], [64, -768], [64, -640, {"tex": "pipes1"}]]
+  },
+  {
+   "floor": 0,
+   "ceil": 128,
+   "floortex": "concflr",
+   "light": 176,
+   "ceiltex": "ceil1",
+   "secret": true,
+   "poly": [
+    [640, -64, {"tex": "neon1"}],
+    [640, -192, {"lower": "pipes1", "button": 1, "action": "lift_fast", "decal": null}],
+    [512, -192, {"lower": "pipes1", "button": 1, "action": "lift_fast", "decal": null}],
+    [512, -64, {"tex": "neon1"}]
+   ]
+  },
+  {
+   "floor": 128,
+   "ceil": 128,
+   "floortex": "floor2",
+   "light": 176,
+   "ceiltex": "ceil2",
+   "type": "lift",
+   "tag": 1,
+   "poly": [[448, -192], [448, -64, {"tex": "pipes1"}], [512, -64], [512, -192, {"tex": "pipes1"}]]
+  },
+  {
+   "floor": 128,
+   "ceil": 128,
+   "floortex": "floor2",
+   "light": 176,
+   "ceiltex": "ceil2",
+   "type": "lift",
+   "tag": 1,
+   "poly": [
+    [512, -256, {"tex": "pipes1"}],
+    [512, -192],
+    [640, -192, {"tex": "pipes1"}],
+    [640, -256]
+   ]
+  },
+  {
+   "floor": 0,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 176,
+   "ceiltex": "sky",
+   "sound": 17,
+   "poly": [
+    [704, -1024, {"tex": "neon1", "xoff": 96}],
+    [664, -1024],
+    [664, -832, {"tex": "neon1", "xoff": -104}],
+    [896, -832, {"tex": "neon1"}],
+    [896, -1024, {"lower": "stone1"}]
+   ]
+  },
+  {
+   "floor": 0,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 176,
+   "ceiltex": "sky",
+   "sound": 17,
+   "poly": [
+    [256, -832, {"tex": "neon1"}],
+    [424, -832],
+    [424, -1024, {"tex": "neon1", "xoff": -8}],
+    [384, -1024, {"lower": "stone1"}],
+    [256, -1024, {"upper": "neon1"}],
+    [256, -896, {"tex": "neon1"}]
+   ]
+  },
+  {
+   "floor": 120,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 224,
+   "ceiltex": "sky",
+   "poly": [
+    [384, -1152, {"tex": "neon1", "xoff": -96}],
+    [
+     480,
+     -1152,
+     {"upper": "neon1", "lower": "pipes1", "unpeg_upper": true, "rewalk": 3, "action": "lift_fast"}
+    ],
+    [608, -1152, {"tex": "neon1"}],
+    [704, -1152],
+    [896, -1152, {"tex": "neon1", "xoff": 64}],
+    [896, -1280, {"tex": "neon1", "xoff": 64}],
+    [704, -1280, {"tex": "neon1"}],
+    [704, -1472, {"tex": "neon1", "xoff": 64}],
+    [576, -1472, {"upper": "pipes1", "lower": "pipes1", "teleport": 5}],
+    [512, -1472, {"tex": "neon1"}],
+    [384, -1472, {"tex": "neon1", "xoff": 64}],
+    [384, -1280, {"tex": "neon1"}],
+    [256, -1280, {"tex": "neon1"}],
+    [256, -1152]
+   ]
+  },
+  {
+   "floor": 96,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 208,
+   "ceiltex": "sky",
+   "poly": [
+    [256, -1152, {"tex": "neon1"}],
+    [256, -1120],
+    [384, -1120, {"tex": "neon1"}],
+    [384, -1152, {"lower": "stone1"}]
+   ]
+  },
+  {
+   "floor": 72,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 192,
+   "ceiltex": "sky",
+   "poly": [
+    [256, -1120, {"tex": "neon1", "xoff": 32}],
+    [256, -1088],
+    [384, -1088, {"tex": "neon1", "xoff": -32}],
+    [384, -1120, {"lower": "stone1"}]
+   ]
+  },
+  {
+   "floor": 48,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 176,
+   "ceiltex": "sky",
+   "poly": [
+    [256, -1088, {"tex": "neon1", "xoff": 64}],
+    [256, -1056],
+    [384, -1056, {"tex": "neon1", "xoff": -64}],
+    [384, -1088, {"lower": "stone1"}]
+   ]
+  },
+  {
+   "floor": 24,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 176,
+   "ceiltex": "sky",
+   "poly": [
+    [384, -1024, {"tex": "neon1", "xoff": -96}],
+    [384, -1056, {"lower": "stone1"}],
+    [256, -1056, {"tex": "neon1", "xoff": 96}],
+    [256, -1024]
+   ]
+  },
+  {
+   "floor": 96,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 208,
+   "ceiltex": "sky",
+   "poly": [
+    [704, -1152, {"tex": "neon1", "xoff": 96}],
+    [704, -1120],
+    [896, -1120, {"tex": "neon1", "xoff": 32}],
+    [896, -1152, {"lower": "stone1"}]
+   ]
+  },
+  {
+   "floor": 72,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 192,
+   "ceiltex": "sky",
+   "poly": [
+    [896, -1120, {"lower": "stone1"}],
+    [704, -1120, {"tex": "neon1"}],
+    [704, -1088],
+    [896, -1088, {"tex": "neon1"}]
+   ]
+  },
+  {
+   "floor": 48,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 176,
+   "ceiltex": "sky",
+   "poly": [
+    [896, -1088, {"lower": "stone1"}],
+    [704, -1088, {"tex": "neon1", "xoff": 32}],
+    [704, -1056],
+    [896, -1056, {"tex": "neon1", "xoff": 96}]
+   ]
+  },
+  {
+   "floor": 24,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 176,
+   "ceiltex": "sky",
+   "poly": [
+    [896, -1024, {"tex": "neon1", "xoff": 64}],
+    [896, -1056, {"lower": "stone1"}],
+    [704, -1056, {"tex": "neon1", "xoff": 64}],
+    [704, -1024]
+   ]
+  },
+  {
+   "floor": 128,
+   "ceil": 192,
+   "floortex": "concflr",
+   "light": 192,
+   "ceiltex": "ceil1",
+   "type": "lift",
+   "tag": 3,
+   "poly": [
+    [608, -1152, {"lower": "stone1", "unpeg_upper": true}],
+    [480, -1152, {"tex": "pipes1"}],
+    [480, -1088, {"upper": "stone1"}],
+    [608, -1088, {"tex": "pipes1"}]
+   ]
+  },
+  {
+   "floor": 128,
+   "ceil": 240,
+   "floortex": "grate1",
+   "light": 224,
+   "ceiltex": "grate1",
+   "tag": 4,
+   "poly": [
+    [576, -1536, {"tex": "pipes1"}],
+    [512, -1536, {"tex": "pipes1"}],
+    [512, -1472],
+    [576, -1472, {"tex": "pipes1"}]
+   ]
+  },
+  {
+   "floor": 8,
+   "ceil": 120,
+   "floortex": "grate1",
+   "light": 192,
+   "ceiltex": "grate1",
+   "effect": "blink",
+   "tag": 5,
+   "poly": [
+    [1024, -640, {"tex": "pipes1"}],
+    [1024, -704, {"tex": "pipes1"}],
+    [960, -704],
+    [960, -640, {"tex": "pipes1"}]
+   ]
+  },
+  {
+   "floor": 0,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 160,
+   "ceiltex": "sky",
+   "poly": [
+    [448, -832, {"upper": "neon1"}],
+    [448, -1024, {"tex": "pipes1"}],
+    [424, -1024],
+    [424, -832, {"tex": "pipes1"}]
+   ]
+  },
+  {
+   "floor": 0,
+   "ceil": 248,
+   "floortex": "floor2",
+   "light": 160,
+   "ceiltex": "sky",
+   "poly": [
+    [640, -1024, {"upper": "neon1"}],
+    [640, -832, {"tex": "pipes1"}],
+    [664, -832],
+    [664, -1024, {"tex": "pipes1"}]
+   ]
+  },
+  {
+   "floor": 106,
+   "ceil": 130,
+   "floortex": "floor2",
+   "light": 240,
+   "ceiltex": "lightpnl",
+   "type": "lift",
+   "tag": 6,
+   "poly": [
+    [112, -256, {"teleport": 7}],
+    [128, -240, {"teleport": 7}],
+    [144, -256, {"teleport": 7}],
+    [128, -272, {"teleport": 7}]
+   ]
+  },
+  {
+   "floor": -1,
+   "ceil": 128,
+   "floortex": "concflr",
+   "light": 0,
+   "ceiltex": "ceil1",
+   "secret": true,
+   "poly": [
+    [-192, -64, {"lower": "stone1", "mid": "mid_grate", "block": true}],
+    [-192, -192, {"tex": "brick1"}],
+    [-192, -224, {"upper": "brick1", "lower": "pipes1", "xoff": 32, "unpeg_upper": true}],
+    [-192, -288, {"tex": "brick1", "xoff": 32}],
+    [-192, -320, {"lower": "stone1", "mid": "mid_grate", "block": true}],
+    [-192, -448, {"tex": "neon1", "xoff": 64}],
+    [-384, -448, {"tex": "neon1"}],
+    [-384, -320, {"tex": "brick1"}],
+    [-384, -192, {"tex": "neon1", "xoff": -64}],
+    [-384, -64, {"tex": "neon1", "xoff": -64}]
+   ]
+  },
+  {
+   "floor": 0,
+   "ceil": 80,
+   "floortex": "floor2",
+   "light": 128,
+   "ceiltex": "ceil2",
+   "pulse": 24,
+   "poly": [
+    [-168, -224, {"tex": "tech1", "unpeg_lower": true, "button": 6, "action": "lift_fast"}],
+    [-168, -288, {"tex": "pipes1"}],
+    [-192, -288, {"unpeg_upper": true}],
+    [-192, -224, {"tex": "pipes1"}]
+   ]
+  },
+  {
+   "floor": 0,
+   "ceil": 78,
+   "floortex": "floor2",
+   "light": 128,
+   "ceiltex": "ceil1",
+   "poly": [
+    [768, -512, {"tex": "tech1", "unpeg_lower": true}],
+    [832, -512, {"tex": "tech1", "unpeg_lower": true}],
+    [832, -568, {"tex": "doortrak"}],
+    [832, -576, {"unpeg_upper": true}],
+    [768, -576, {"tex": "doortrak"}],
+    [768, -568, {"tex": "tech1", "unpeg_lower": true}]
+   ],
+   "holes": [
+    [
+     [784, -560, {"upper": "neon1"}],
+     [816, -560, {"upper": "doortrak"}],
+     [816, -552, {"upper": "neon1"}],
+     [784, -552, {"upper": "doortrak"}]
+    ]
+   ]
+  },
+  {
+   "floor": 0,
+   "ceil": 62,
+   "floortex": "floor2",
+   "light": 128,
+   "ceiltex": "ceil2",
+   "poly": [[816, -560], [784, -560], [784, -552], [816, -552]]
+  },
+  {
+   "floor": -8,
+   "ceil": 120,
+   "floortex": "lava1",
+   "light": 144,
+   "ceiltex": "ceil1",
+   "damage": 20,
+   "tag": 7,
+   "poly": [
+    [256, -896, {"lower": "step1"}],
+    [256, -1024, {"tex": "neon1"}],
+    [128, -1024, {"mid": "mid_grate", "block": true}],
+    [64, -1024, {"tex": "neon1"}],
+    [-128, -1024, {"tex": "neon1"}],
+    [-128, -896, {"tex": "neon1"}],
+    [64, -896, {"mid": "mid_grate", "block": true}],
+    [128, -896, {"tex": "neon1"}]
+   ]
+  },
+  {
+   "floor": -1,
+   "ceil": 128,
+   "floortex": "floor2",
+   "light": 144,
+   "ceiltex": "ceil2",
+   "poly": [
+    [896, -384, {"tex": "brick1", "xoff": 64, "nomap": true}],
+    [896, -448, {"tex": "brick1", "nomap": true}],
+    [640, -448, {"lower": "stone1"}],
+    [640, -384, {"tex": "brick1", "xoff": 64, "nomap": true}]
+   ]
+  },
+  {
+   "floor": -8,
+   "ceil": 248,
+   "floortex": "lava1",
+   "light": 176,
+   "ceiltex": "slime1",
+   "damage": 10,
+   "effect": "strobe_fast",
+   "tag": 7,
+   "poly": [
+    [128, -1024, {"tex": "pipes1"}],
+    [128, -1048, {"tex": "tech1"}],
+    [64, -1048, {"tex": "pipes1"}],
+    [64, -1024, {"upper": "neon1", "mid": "mid_grate", "block": true}]
+   ]
+  },
+  {
+   "floor": -8,
+   "ceil": 248,
+   "floortex": "lava1",
+   "light": 176,
+   "ceiltex": "slime1",
+   "damage": 10,
+   "effect": "strobe_fast",
+   "tag": 7,
+   "poly": [
+    [64, -896, {"tex": "pipes1"}],
+    [64, -872, {"tex": "tech1"}],
+    [128, -872, {"tex": "pipes1"}],
+    [128, -896, {"upper": "neon1", "mid": "mid_grate", "block": true}]
+   ]
+  }
+ ],
+ "things": [
+  {"type": "player", "x": 864, "y": -672, "angle": 180},
+  {"type": "shotgun", "x": 0, "y": -704},
+  {"type": "plasmagun", "x": 576, "y": -128},
+  {"type": "smg", "x": 0, "y": 32},
+  {"type": "smg", "x": 0, "y": -544},
+  {"type": "shotgun", "x": 256, "y": 32},
+  {"type": "turkey", "x": 832, "y": -848},
+  {"type": "column", "x": 944, "y": -752},
+  {"type": "turkey", "x": -128, "y": -96},
+  {"type": "clip", "x": 464, "y": -272},
+  {"type": "clip", "x": 144, "y": -752},
+  {"type": "smg", "x": 160, "y": -608},
+  {"type": "smg", "x": 608, "y": -288},
+  {"type": "shells", "x": -48, "y": -752},
+  {"type": "megaarmor", "x": 608, "y": -96},
+  {"type": "glauncher", "x": 544, "y": -1120},
+  {"type": "grenades", "x": 576, "y": -1120},
+  {"type": "grenades", "x": 512, "y": -1120},
+  {"type": "shotgun", "x": 672, "y": -1376},
+  {"type": "shotgun", "x": 416, "y": -1376},
+  {"type": "shells", "x": 336, "y": -1264},
+  {"type": "shells", "x": 816, "y": -1264},
+  {"type": "turkey", "x": 912, "y": -592},
+  {"type": "turkey", "x": 480, "y": -1456},
+  {"type": "teleportdest", "x": 544, "y": -1504, "angle": 90},
+  {"type": "teleportdest", "x": 992, "y": -672, "angle": 180},
+  {"type": "plasmapack", "x": -128, "y": -160},
+  {"type": "berserker", "x": -128, "y": -384},
+  {"type": "crate", "x": 640, "y": -640},
+  {"type": "crate", "x": 160, "y": -160},
+  {"type": "cooler", "x": 352, "y": -864},
+  {"type": "cooler", "x": 688, "y": -1456},
+  {"type": "cooler", "x": 400, "y": -1456},
+  {"type": "cooler", "x": 880, "y": -848},
+  {"type": "cooler", "x": 272, "y": -848},
+  {"type": "column", "x": 944, "y": -592},
+  {"type": "clip", "x": 48, "y": 48},
+  {"type": "clip", "x": -48, "y": 48},
+  {"type": "clip", "x": 48, "y": -544},
+  {"type": "clip", "x": -48, "y": -544},
+  {"type": "shells", "x": 208, "y": 48},
+  {"type": "shells", "x": 304, "y": 48},
+  {"type": "dmstart", "x": 672, "y": -1392, "angle": 135},
+  {"type": "dmstart", "x": 416, "y": -1392, "angle": 45},
+  {"type": "dmstart", "x": 608, "y": -288, "angle": 225},
+  {"type": "dmstart", "x": 160, "y": -608, "angle": 315},
+  {"type": "dmstart", "x": 0, "y": -544, "angle": 90},
+  {"type": "dmstart", "x": 0, "y": 32, "angle": 270},
+  {"type": "dmstart", "x": 256, "y": 32, "angle": 270},
+  {"type": "dmstart", "x": 544, "y": -1120, "angle": 270},
+  {"type": "plasmagun", "x": 128, "y": -256},
+  {"type": "column", "x": -368, "y": -80},
+  {"type": "column", "x": -368, "y": -432},
+  {"type": "barrel", "x": -208, "y": -336},
+  {"type": "cooler", "x": -208, "y": -432},
+  {"type": "barrel", "x": -208, "y": -176},
+  {"type": "cooler", "x": -208, "y": -80},
+  {"type": "column", "x": -368, "y": -176},
+  {"type": "column", "x": -368, "y": -336},
+  {"type": "barrel", "x": -208, "y": -368},
+  {"type": "barrel", "x": -208, "y": -400},
+  {"type": "barrel", "x": -208, "y": -112},
+  {"type": "barrel", "x": -208, "y": -144},
+  {"type": "barrel", "x": 304, "y": -1264},
+  {"type": "barrel", "x": 272, "y": -1264},
+  {"type": "barrel", "x": 848, "y": -1264},
+  {"type": "barrel", "x": 880, "y": -1264},
+  {"type": "barrel", "x": 272, "y": -880},
+  {"type": "barrel", "x": 272, "y": -912},
+  {"type": "barrel", "x": 880, "y": -880},
+  {"type": "barrel", "x": 880, "y": -912},
+  {"type": "barrel", "x": 624, "y": -1072},
+  {"type": "barrel", "x": 464, "y": -1072},
+  {"type": "teleportdest", "x": -96, "y": -960, "angle": 0},
+  {"type": "crate", "x": 224, "y": -992},
+  {"type": "barrel", "x": 16, "y": -912},
+  {"type": "barrel", "x": 0, "y": -960},
+  {"type": "barrel", "x": -16, "y": -1008},
+  {"type": "plant", "x": -112, "y": -912},
+  {"type": "plant", "x": -112, "y": -1008},
+  {"type": "boots", "x": 880, "y": -416},
+  {"type": "column", "x": -368, "y": -368},
+  {"type": "column", "x": -368, "y": -400},
+  {"type": "column", "x": -368, "y": -144},
+  {"type": "column", "x": -368, "y": -112},
+  {"type": "shells", "x": 24, "y": -704},
+  {"type": "plasmapack", "x": 600, "y": -128},
+  {"type": "clip", "x": 24, "y": 32},
+  {"type": "clip", "x": 24, "y": -544},
+  {"type": "shells", "x": 280, "y": 32},
+  {"type": "clip", "x": 184, "y": -608},
+  {"type": "clip", "x": 632, "y": -288},
+  {"type": "grenades", "x": 568, "y": -1120},
+  {"type": "shells", "x": 696, "y": -1376},
+  {"type": "shells", "x": 440, "y": -1376}
+ ]
+}

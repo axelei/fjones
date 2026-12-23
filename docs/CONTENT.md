@@ -266,6 +266,10 @@ between levels. At startup only each level's name is read (from the
 map's header); `-checkmaps` loads every level to report a missing or broken
 map.
 
+The tools write these files with `tools/mapfmt.py`, one point or thing to a line,
+so that a change shows as such in a diff; `python tools/mapfmt.py FILES` puts a
+hand-edited file in the same shape.
+
 They climb in size from level 1 to level 31, and level 32 is the finale: it
 has the only boss, the demon, and killing it ends the game. They come in eight
 themed wings of four (a strip

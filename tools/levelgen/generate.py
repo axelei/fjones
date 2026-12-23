@@ -25,6 +25,8 @@ import build  # noqa: E402
 import check  # noqa: E402
 import decorate  # noqa: E402
 import squads  # noqa: E402
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+import mapfmt  # noqa: E402
 
 
 def main():
@@ -55,7 +57,7 @@ def main():
             bad += 1
         path = os.path.join(args.out, "level%02d.json" % n)
         with open(path, "w", newline="\n") as f:
-            json.dump(level, f, separators=(",", ":"))
+            f.write(mapfmt.dumps(level))
         print("level%02d %-18s %4d sectors %4d things %3d monsters  health %5d / ammo %5d  %s  (%.1fs)" % (
             n, level["name"], len(level["sectors"]), len(level["things"]), mons, req, sup, status,
             time.time() - t0))

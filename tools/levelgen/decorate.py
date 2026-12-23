@@ -26,6 +26,8 @@ sys.path.insert(0, str(HERE))
 import passable  # noqa: E402
 import reach  # noqa: E402
 import themes  # noqa: E402
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+import mapfmt  # noqa: E402
 
 # Wall pictures: name -> (width, height).
 DECALS = {"arrow1": (26, 37), "blood1": (34, 35), "blood2": (23, 37), "bullets1": (32, 32),
@@ -452,7 +454,7 @@ def main():
         name = "level%02d.json" % n
         level = json.loads((Path(args.maps) / name).read_text())
         added, changed, extra = decorate(level, n)
-        (out / name).write_text(json.dumps(level, separators=(",", ":")), newline="\n")
+        mapfmt.write(out / name, level)
         kinds = {t["type"] for t in level["things"]
                  if t["type"] in PROPS or t["type"] in LIGHTS or t["type"] in PULSING.values()}
         print("level%02d: %3d decals, %3d objects changed, %3d added, %2d kinds of object"
