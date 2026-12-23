@@ -9,8 +9,11 @@ Sources:
                       better that small); its flat background is removed
 
 Writes res/fjones.ico (Windows, linked into the executable through
-res/fjones.rc) and res/fjones.icns (the macOS app bundle). Large sizes are
+res/fjones.rc), res/fjones.icns (the macOS app bundle), res/ps4/icon0.png and
+src/platform/gc_icon.h (the GameCube's memory card screen). Large sizes are
 whole-number pixel enlargements, so the pixels stay sharp.
+
+Every icon of the game is made from art/icon/icon.png, never from another icon.
 
 Needs Pillow.
 """
@@ -49,6 +52,31 @@ def sized(big, small, n):
     return big.resize((n, n), Image.BOX if n < big.width else Image.NEAREST)
 
 
+def on(colour, img):
+    """The picture over a flat background."""
+    back = Image.new("RGBA", img.size, colour)
+    back.alpha_composite(img)
+    return back.convert("RGB")
+
+
+def gamecube(big, path):
+    """32x32 in the console's RGB5A3 (opaque here), in its tiles of 4x4."""
+    im = on((34, 22, 26, 255), big).resize((32, 32), Image.LANCZOS)
+    words = []
+    for ty in range(0, 32, 4):
+        for tx in range(0, 32, 4):
+            for y in range(ty, ty + 4):
+                for x in range(tx, tx + 4):
+                    r, g, b = im.getpixel((x, y))
+                    words.append(0x8000 | (r >> 3) << 10 | (g >> 3) << 5 | b >> 3)
+    with open(path, "w", newline="\n") as f:
+        f.write("/* Made by tools/build_icon.py from art/icon/icon.png. */\n\n"
+                "static const uint16_t gc_icon[32 * 32] = {\n")
+        for i in range(0, len(words), 12):
+            f.write("    " + " ".join("0x%04x," % w for w in words[i:i + 12]) + "\n")
+        f.write("};\n")
+
+
 def main():
     big = Image.open(ROOT / "art/icon/icon.png").convert("RGBA")
     small = without_background(Image.open(ROOT / "art/faces/base.png"))
@@ -63,7 +91,10 @@ def main():
     icns_sizes = [16, 32, 64, 128, 256, 512, 1024]
     icns = [sized(big, small, n) for n in icns_sizes]
     icns[-1].save(out / "fjones.icns", format="ICNS", append_images=icns[:-1])
-    print("wrote", out / "fjones.ico", "and", out / "fjones.icns")
+    (out / "ps4").mkdir(exist_ok=True)
+    on((34, 22, 26, 255), big).resize((512, 512), Image.NEAREST).save(out / "ps4" / "icon0.png")
+    gamecube(big, ROOT / "src" / "platform" / "gc_icon.h")
+    print("wrote the Windows, macOS, PS4 and GameCube icons")
 
 
 if __name__ == "__main__":
