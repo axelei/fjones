@@ -42,10 +42,10 @@ static const weaponframe_t plasma_frames[] = {
     { "w_plas2", 2, true, 0 }, { "w_plas3", 1, false, 0 },
 };
 
-/* Fires, kicks, breaks open to take the next grenade (0.6 s, as Quake's). */
+/* Fires, kicks, breaks open to take the next grenade: 53 tics, a second and a half from shot to shot. */
 static const weaponframe_t launcher_frames[] = {
-    { "w_gl4", 2, false, 0 }, { "w_gl2", 6, true, 0 }, { "w_gl3", 9, false, SFX_GLAUNCHER_LOAD },
-    { "w_gl", 4, false, 0 },
+    { "w_gl4", 2, false, 0 }, { "w_gl2", 12, true, 0 }, { "w_gl3", 24, false, SFX_GLAUNCHER_LOAD },
+    { "w_gl", 15, false, 0 },
 };
 
 #define FRAMES(f) f, (int)(sizeof f / sizeof f[0])

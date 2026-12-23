@@ -687,7 +687,7 @@ small blast like a barrel's, 32 points at its centre and gone at 32 units,
 which can hurt the player too. Plasma packs give 20; gazers drop one.
 
 The grenade launcher throws a grenade on an arc, as in Quake (in map
-units: 600 a second forward, 200 up, gravity 800), one every 0.6 s; it lands
+units: 600 a second forward, 200 up, gravity 800), one every 1.5 s; it lands
 about 390 units ahead on level ground. Auto-aim tilts the throw towards a
 target in line. The grenade (`src/p_enemy.c`, moved by `p_grenade_move` in
 `src/p_map.c`) bounces off walls, ledges, ceilings and solid things,
