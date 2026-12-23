@@ -1,5 +1,6 @@
 /* Movement and collision against lines and things. */
 
+#include "bots.h"
 #include "fx.h"
 #include "play.h"
 #include "sound.h"
@@ -117,9 +118,13 @@ static void touch_special(mobj_t *toucher, mobj_t *special)
     const mobjinfo_t *info = special->info;
     player_t *pl = toucher->player;
     if (info->pickup == PICKUP_BACKPACK) {
+        if (pl->bot)
+            return;
         p_pick_up_backpack(pl, special);
         return;
     }
+    if (pl->bot && !bots_may_take(pl, info))
+        return;
     if (!p_give_pickup(pl, info))
         return; /* not needed now: leave it for later */
     pl->stats.score += info->score;
@@ -206,7 +211,9 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
 
     if (p_predicting) /* (nothing is set off, nobody is teleported: the host says so) */
         return true;
-    if (mo->player)
+    if (mo->player && mo->player->bot) /* (a bot opens doors and calls lifts, as a monster; no one-time trap or exit) */
+        p_monster_triggers(mo, oldx, oldy);
+    else if (mo->player)
         p_cross_triggers(mo, oldx, oldy);
     if ((mo->player || mo->info->monster) && p_cross_teleporter(mo, oldx, oldy))
         return true;

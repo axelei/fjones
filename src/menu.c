@@ -1,4 +1,5 @@
 #include "game.h"
+#include "bots.h"
 #include "scores.h"
 #include "menu.h"
 #include "net_proto.h"
@@ -58,7 +59,7 @@ typedef enum {
     OPT_PAD_DEADZONE, OPT_FLOORS, OPT_RENDERER, OPT_GPU_API, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS,
     OPT_MOTION, OPT_3D,
     OPT_NET_NAME, OPT_NET_COLOR, OPT_NET_LINK, OPT_NET_FIND, OPT_NET_ADDRESS, OPT_NET_PASSWORD, OPT_NET_JOIN, OPT_NET_HOST, OPT_NET_MODE, OPT_NET_PLAYERS, OPT_NET_SKILL,
-    OPT_NET_RESPAWN, OPT_NET_DELAY, OPT_NET_TIME, OPT_NET_FRAGS, OPT_NET_MAP, OPT_NET_FF, OPT_NET_START,
+    OPT_NET_RESPAWN, OPT_NET_DELAY, OPT_NET_TIME, OPT_NET_FRAGS, OPT_NET_MAP, OPT_NET_FF, OPT_NET_BOTS, OPT_NET_BOT_SKILL, OPT_NET_START,
     NUM_OPTIONS
 } option_id;
 
@@ -1002,8 +1003,8 @@ static void change_option(int dir)
 
 static struct {
     bool deathmatch, friendly_fire;
-    int players, skill, respawn, delay, time, frags, map;
-} host = { false, false, 4, SKILL_NORMAL, RESPAWN_KEY, 1, 2, 2, 1 };
+    int players, skill, respawn, delay, time, frags, map, bots, bot_skill;
+} host = { false, false, 4, SKILL_NORMAL, RESPAWN_KEY, 1, 2, 2, 1, 0, BOT_NORMAL };
 static const int host_delays[] = { 3, 5, 10, 15, 30 };
 static const int host_times[] = { 0, 5, 10, 15, 20, 30 };
 static const int host_frags[] = { 0, 10, 20, 30, 50, 100 };
@@ -1066,6 +1067,9 @@ static void host_page(void)
         options[numoptions++] = OPT_NET_MAP;
     } else {
         options[numoptions++] = OPT_NET_FF;
+        options[numoptions++] = OPT_NET_BOTS;
+        if (host.bots)
+            options[numoptions++] = OPT_NET_BOT_SKILL;
     }
     options[numoptions++] = OPT_NET_START;
     option = 0;
@@ -1231,6 +1235,8 @@ static void change_net_option(int dir)
         if (settings.net_com)
             max = 2; /* a cable has two ends */
         host.players = 2 + (host.players - 2 + (max - 1) + dir) % (max - 1);
+        if (host.bots > host.players - 1 && !settings.net_com)
+            host.bots = host.players - 1;
         break;
     }
     case OPT_NET_SKILL:
@@ -1257,7 +1263,17 @@ static void change_net_option(int dir)
     case OPT_NET_FF:
         host.friendly_fire = !host.friendly_fire;
         break;
+    case OPT_NET_BOTS: {
+        int most = settings.net_com ? 3 : host.players - 1; /* (over a cable only two people: bots fill the rest) */
+        host.bots = (host.bots + most + 1 + dir) % (most + 1);
+        host_page();
+        break;
+    }
+    case OPT_NET_BOT_SKILL:
+        host.bot_skill = (host.bot_skill + NUM_BOT_SKILLS + dir) % NUM_BOT_SKILLS;
+        break;
     case OPT_NET_START:
+        bots_configure(host.deathmatch ? 0 : host.bots, (bot_skill_t)host.bot_skill);
         if (game_net_host(NET_DEFAULT_PORT, host.players, host.skill, host.respawn, host_delays[host.delay], host.deathmatch,
                           host_times[host.time], host_frags[host.frags], host.friendly_fire, host.map)) {
             menu_close();
@@ -2173,6 +2189,13 @@ static const char *option_value(option_id id)
             return T(TXT_OPT_OFF);
         snprintf(buf, sizeof buf, "%d", host_frags[host.frags]);
         return buf;
+    case OPT_NET_BOTS:
+        snprintf(buf, sizeof buf, "%d", host.bots);
+        return buf;
+    case OPT_NET_BOT_SKILL: {
+        static const text_id names[] = { TXT_OPT_NET_BOT_EASY, TXT_OPT_NET_BOT_NORMAL, TXT_OPT_NET_BOT_HARD };
+        return T(names[host.bot_skill]);
+    }
     case OPT_NET_MAP:
         snprintf(buf, sizeof buf, "%d", host.map);
         return buf;
@@ -2202,7 +2225,7 @@ static void draw_options(void)
         TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION, TXT_OPT_3D,
         TXT_OPT_NET_NAME, TXT_OPT_NET_COLOR, TXT_OPT_NET_LINK, TXT_OPT_NET_FIND, TXT_OPT_NET_ADDRESS, TXT_OPT_NET_PASSWORD, TXT_OPT_NET_JOIN, TXT_OPT_NET_HOST, TXT_OPT_NET_MODE,
         TXT_OPT_NET_PLAYERS, TXT_MENU_SKILL, TXT_OPT_NET_RESPAWN, TXT_OPT_NET_DELAY, TXT_OPT_NET_TIME,
-        TXT_OPT_NET_FRAGS, TXT_OPT_NET_MAP, TXT_OPT_NET_FF, TXT_OPT_NET_START
+        TXT_OPT_NET_FRAGS, TXT_OPT_NET_MAP, TXT_OPT_NET_FF, TXT_OPT_NET_BOTS, TXT_OPT_NET_BOT_SKILL, TXT_OPT_NET_START
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;

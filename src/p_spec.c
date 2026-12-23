@@ -1203,6 +1203,28 @@ static void damage_wall(sector_t *sec, int damage)
     }
 }
 
+/* A bot's use: only a door or a lift just ahead, and never to shut it again. */
+void p_open_door(player_t *pl)
+{
+    const mobj_t *mo = pl->mo;
+    unsigned fine = mo->angle >> ANGLETOFINESHIFT;
+    fixed_t dx = USERANGE * finecosine[fine], dy = USERANGE * finesine[fine];
+    sector_t *door = NULL;
+    lineiter_t li;
+    lineiter_segment(&li, mo->x, mo->y, mo->x + dx, mo->y + dy);
+    for (line_t *ld; !door && (ld = lineiter_next(&li));) {
+        fixed_t t, u;
+        if (!ld->backsector || !fixed_ray_line(dx, dy, ld->v1->x - mo->x, ld->v1->y - mo->y, ld->dx, ld->dy, &t, &u) ||
+            t < 0 || t > FRACUNIT || u < 0 || u > FRACUNIT)
+            continue;
+        sector_t *next = point_on_line_side(mo->x, mo->y, ld) == 0 ? ld->backsector : ld->frontsector;
+        if (usable(next))
+            door = next;
+    }
+    if (door && (!door->mover || (door->mover->kind == MV_DOOR && door->mover->state == MOVE_CLOSING)))
+        activate(pl, door);
+}
+
 /* Uses the nearest usable thing in front of the player, if any. */
 static bool use_things(fixed_t px, fixed_t py, fixed_t cosa, fixed_t sina)
 {

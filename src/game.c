@@ -1,4 +1,5 @@
 #include "scores.h"
+#include "bots.h"
 #include "frankie.h"
 #include "game.h"
 #include "net_test.h"
@@ -143,6 +144,27 @@ static int dm_theme_level(void)
 static int dm_map;
 static enum { NET_OFF, NET_HOST, NET_GUEST } net_role;
 static net_transport_t *net_tr;
+
+/* What a host with no network at all plays over (a DOS PC with neither IPX nor a cable): nobody but bots. */
+static bool nobody_send(net_transport_t *t, const net_addr_t *to, const void *data, int len)
+{
+    (void)t, (void)to, (void)data, (void)len;
+    return true;
+}
+
+static int nobody_recv(net_transport_t *t, net_addr_t *from, void *buf, int size)
+{
+    (void)t, (void)from, (void)buf, (void)size;
+    return 0;
+}
+
+static net_transport_t nobody = { "bots", 1400, 100000, MAXPLAYERS, nobody_send, nobody_recv, NULL, NULL };
+
+static void close_link(void)
+{
+    if (net_tr != &nobody)
+        net_link_close(net_tr);
+}
 static const char *test_guest_load(const char *map);
 static const char *title_note;      /* shown on the title for a while */
 
@@ -987,10 +1009,13 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     game_keep_net_player();
     dm_map = deathmatch ? (dm_start_map >= 1 && dm_start_map <= NUM_DM_MAPS ? dm_start_map : 1) : 0;
     net_tr = net_link_open(port, getenv("FJ_NET_LOCAL") != NULL);
-    if (!net_tr)
+    const bool bots = !deathmatch && bots_configured() > 0;
+    if (!net_tr && !bots)
         return false;
+    if (!net_tr)
+        net_tr = &nobody;
 #ifndef FJ_PLATFORM_DOS
-    { /* browsers join through a WebSocket (net_ws.h); if its port is taken, the game goes on without */
+    if (net_tr != &nobody) { /* browsers join through a WebSocket (net_ws.h); if its port is taken, the game goes on without */
         net_transport_t *both = net_ws_wrap(net_tr, NET_WS_PORT, getenv("FJ_NET_LOCAL") != NULL);
         if (both)
             net_tr = both;
@@ -1008,7 +1033,7 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     info.update_tics = NET_UPDATE_TICS;
     info.skill = skill;
     if (!sv_start(net_tr, &info)) { /* (out of memory) */
-        net_link_close(net_tr);
+        close_link();
         net_tr = NULL;
         dm_map = 0;
         return false;
@@ -1024,6 +1049,10 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     net_role = NET_HOST;
     snprintf(players[consoleplayer].name, sizeof players[consoleplayer].name, "%s", settings.net_name);
     players[consoleplayer].color = settings.net_color;
+    if (bots) { /* (up to the players asked for, even on a cable: a person joining takes a bot's place) */
+        playeringame[consoleplayer] = true;
+        bots_add(max_players > 1 && max_players < 4 ? max_players : 4);
+    }
     game_new_game(skill);
     return true;
 }
@@ -1048,13 +1077,13 @@ bool game_net_join(const char *host)
     if (!net_tr)
         return false;
     if (!net_link_resolve(host, NET_DEFAULT_PORT, &addr)) {
-        net_link_close(net_tr);
+        close_link();
         net_tr = NULL;
         return false;
     }
     guest_set_password(settings.net_password);
     if (!guest_start(net_tr, &addr, settings.net_name, settings.net_color, test_guest_load)) {
-        net_link_close(net_tr);
+        close_link();
         net_tr = NULL;
         return false;
     }
@@ -1203,7 +1232,7 @@ void game_shutdown(void)
 {
     guest_stop();
     sv_stop();
-    net_link_close(net_tr);
+    close_link();
     net_tr = NULL;
     net_role = NET_OFF;
     z_free(half_logo);
@@ -1534,7 +1563,7 @@ static void net_lost(const char *why)
         fprintf(stderr, "NETRESULT lost: %s\n", why ? why : "-");
     guest_stop();
     sv_stop();
-    net_link_close(net_tr);
+    close_link();
     net_tr = NULL;
     net_role = NET_OFF; /* (the level goes when the screen has faded out) */
     dm_map = 0;

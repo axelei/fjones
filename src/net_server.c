@@ -1,4 +1,5 @@
 #include "net_server.h"
+#include "bots.h"
 #include "render.h"
 #include "net_events.h"
 #include "net_world.h"
@@ -159,6 +160,7 @@ void sv_stop(void)
     p_rules.deathmatch = false;
     if (!sv)
         return;
+    bots_remove_all();
     for (int i = 0; i < MAXPLAYERS; i++)
         if (sv->clients[i].state != CS_FREE) {
             uint8_t b[8];
@@ -474,6 +476,8 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         for (int i = 0; i < sv->info.max_players && slot < 0; i++)
             if (sv->clients[i].state == CS_FREE && !playeringame[i])
                 slot = i;
+        if (slot < 0)
+            slot = bots_give_way(sv->info.max_players);
         if (slot < 0) {
             reject(from, "game is full");
             return;
@@ -500,7 +504,7 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         msg_write_string(&m, players[consoleplayer].name[0] ? players[consoleplayer].name : "Frankie Jones");
         int n = 0;
         for (int i = 0; i < MAXPLAYERS; i++)
-            n += playeringame[i];
+            n += playeringame[i] && !players[i].bot; /* (a bot makes room) */
         msg_write_u8(&m, (unsigned)n);
         msg_write_u8(&m, (unsigned)sv->info.max_players);
         msg_write_u8(&m, (unsigned)sv->info.mode);
