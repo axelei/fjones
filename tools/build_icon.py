@@ -10,7 +10,8 @@ Sources:
 
 Writes res/fjones.ico (Windows, linked into the executable through
 res/fjones.rc), res/fjones.icns (the macOS app bundle), res/ps4/icon0.png and
-src/platform/gc_icon.h (the GameCube's memory card screen). Large sizes are
+src/platform/gc_icon.h and dc_icon.h (the GameCube's memory card screen
+and the Dreamcast's memory unit). Large sizes are
 whole-number pixel enlargements, so the pixels stay sharp.
 
 Every icon of the game is made from art/icon/icon.png, never from another icon.
@@ -77,6 +78,25 @@ def gamecube(big, path):
         f.write("};\n")
 
 
+def dreamcast(big, path):
+    """The memory unit's file icon: 32x32 in 16 colours, two pixels a byte, the palette in ARGB4444."""
+    im = on((34, 22, 26, 255), big).resize((32, 32), Image.LANCZOS)
+    im = im.quantize(16, method=Image.MEDIANCUT, dither=Image.Dither.NONE)
+    pal = (im.getpalette() + [0] * 48)[:48]
+    words = [0xf000 | (pal[i] >> 4) << 8 | (pal[i + 1] >> 4) << 4 | pal[i + 2] >> 4 for i in range(0, 48, 3)]
+    px = list(im.tobytes())
+    data = [px[i] << 4 | px[i + 1] for i in range(0, len(px), 2)]
+    with open(path, "w", newline="\n") as f:
+        f.write("/* Made by tools/build_icon.py from art/icon/icon.png. */\n\n"
+                "static const uint16_t dc_icon_palette[16] = {\n")
+        for i in range(0, 16, 8):
+            f.write("    " + " ".join("0x%04x," % w for w in words[i:i + 8]) + "\n")
+        f.write("};\n\nstatic const uint8_t dc_icon[32 * 32 / 2] = {\n")
+        for i in range(0, len(data), 16):
+            f.write("    " + " ".join("0x%02x," % b for b in data[i:i + 16]) + "\n")
+        f.write("};\n")
+
+
 def main():
     big = Image.open(ROOT / "art/icon/icon.png").convert("RGBA")
     small = without_background(Image.open(ROOT / "art/faces/base.png"))
@@ -94,7 +114,8 @@ def main():
     (out / "ps4").mkdir(exist_ok=True)
     on((34, 22, 26, 255), big).resize((512, 512), Image.NEAREST).save(out / "ps4" / "icon0.png")
     gamecube(big, ROOT / "src" / "platform" / "gc_icon.h")
-    print("wrote the Windows, macOS, PS4 and GameCube icons")
+    dreamcast(big, ROOT / "src" / "platform" / "dc_icon.h")
+    print("wrote the Windows, macOS, PS4, GameCube and Dreamcast icons")
 
 
 if __name__ == "__main__":

@@ -214,6 +214,15 @@ void input_default_bindings(void)
         binds[ACT_RUN][BIND_PAD] = (unsigned char)(IN_PAD + left);
         binds[ACT_NEXT_WEAPON][BIND_PAD] = (unsigned char)(IN_PAD + top);
         binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_BACK;
+#if FJ_PAD_NO_BACK
+        /* The stick alone walks and turns: the d-pad has the map and the weapons. */
+        binds[ACT_FORWARD][BIND_PAD] = binds[ACT_BACK][BIND_PAD] = 0;
+        binds[ACT_TURN_LEFT][BIND_PAD] = binds[ACT_TURN_RIGHT][BIND_PAD] = 0;
+        binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_UP;
+        binds[ACT_LOOK_AHEAD][BIND_PAD] = IN_PAD + PAD_DOWN;
+        binds[ACT_PREV_WEAPON][BIND_PAD] = IN_PAD + PAD_LEFT;
+        binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_RIGHT;
+#endif
     } else if (FJ_PAD_ONE_STICK) {
         /* The New 3DS: two sticks and ZL, ZR, so as on any pad; it has no stick
            to click, and the d-pad is free. */

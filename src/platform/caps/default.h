@@ -33,6 +33,9 @@
 #ifndef FJ_SHOULDERS_UNNUMBERED /* L and R, with no 1 after them */
 #define FJ_SHOULDERS_UNNUMBERED 0
 #endif
+#ifndef FJ_PAD_NO_BACK /* one stick and no SELECT: the d-pad has what SELECT and the free buttons would */
+#define FJ_PAD_NO_BACK 0
+#endif
 #ifndef FJ_PAD_BACK_IS_TOUCHPAD /* a DualShock whose SHARE the game never gets */
 #define FJ_PAD_BACK_IS_TOUCHPAD 0
 #endif

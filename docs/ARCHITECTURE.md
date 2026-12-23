@@ -61,12 +61,13 @@ src/
     plat_sdl3.c   Windows, Linux, the BSDs, macOS, web, Android, PSP, Vita, 3DS (SDL3)
     plat_dos.c    MS-DOS (DJGPP): VGA mode 13h, INT 9 keyboard, uclock timer
     plat_switch.c Nintendo Switch (libnx)
+    plat_dc.c     Sega Dreamcast (KallistiOS); dc_vmu.c is its memory unit (card_files.h)
     plat_ogc.c    Nintendo Wii and GameCube (libogc)
     plat_ps4.c    PS4 (OpenOrbis)
     gc_card.c     the GameCube memory card as a small file system (lz.c packs it)
     gc_disc.c     the GameCube disc's files (tools/make_gcm.py writes the image,
                   gc_apploader/ starts the program from it)
-    audio_*.c     the Switch's, Wii's, GameCube's and PS4's sound output, under audio_mixed.c,
+    audio_*.c     the Switch's, Wii's, GameCube's, PS4's and Dreamcast's sound output, under audio_mixed.c,
                   which mixes snd_mixed.c's effects and mus_mixed.c's music
     crash_*.c     crash reports, one per system (Windows, POSIX, DOS, PSP, 3DS)
     mus_*.c       music devices (SoundFont, Windows MIDI; AWE32, OPL, MPU-401)

@@ -19,6 +19,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "card_files.h"
 #include "gc_card.h"
 #include "gc_icon.h"
 #include "lz.h"
@@ -36,13 +37,7 @@ typedef struct {
     bool refused; /* the last write did not reach the card: it still has what it had */
 } card_t;
 
-static card_t files[] = {
-    { .name = "FJONES.CFG", .title = "Settings" }, { .name = "FJSCORES.DAT", .title = "Best times" },
-    { .name = "FJAUTO.SAV", .title = "Autosave" }, { .name = "FJSAVE0.SAV", .title = "Saved game 1" },
-    { .name = "FJSAVE1.SAV", .title = "Saved game 2" }, { .name = "FJSAVE2.SAV", .title = "Saved game 3" },
-    { .name = "FJSAVE3.SAV", .title = "Saved game 4" }, { .name = "FJSAVE4.SAV", .title = "Saved game 5" },
-    { .name = "FJSAVE5.SAV", .title = "Saved game 6" },
-};
+static card_t files[] = { CARD_FILE_LIST };
 #define FILES ((int)(sizeof files / sizeof files[0]))
 
 typedef struct {

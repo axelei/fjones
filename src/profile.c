@@ -80,6 +80,16 @@ void profile_apply(settings_t *s)
     s->rumble = false; /* nothing in them shakes */
     s->hardware = true; /* their own graphics chips draw the 3D view */
     default_player(s);
+#elif defined(FJ_PLATFORM_DC)
+    /* A 200 MHz processor: the picture at the size the screen shows cheaply, and less sound. */
+    s->resolution = RES_ADAPTIVE;
+    s->detail = DETAIL_HIGH;
+    s->marks = MARKS_HIGH;
+    s->hud_scale = UI_SCALE_EXACT;
+    s->sound_rate = 22050;
+    s->sound_channels = 8;
+    s->hardware = false;
+    default_player(s);
 #elif defined(__SWITCH__) || defined(GEKKO) || defined(FJ_PLATFORM_PS4)
     /* As the desktops, but the hardware renderer (deko3d) is off until someone has seen it work on a
        console: it is one switch in the options. */

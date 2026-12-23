@@ -117,6 +117,14 @@ same steps work on a Linux machine, with the commands below.
   SoundFont does not fit in 24 MB beside the game. Saves and settings go to a
   memory card (`gc_card.c`, packed: a save takes one or two blocks), or without one to `fjones/` on an SD
   card; no network. So far only run in the Dolphin emulator.
+- **Dreamcast (homebrew):** [KallistiOS](https://github.com/KallistiOS/KallistiOS) with the SH-4 compiler
+  its `utils/kos-chain` builds, and [mkdcdisc](https://gitlab.com/simulant/mkdcdisc) (`MKDCDISC=` its
+  program, or on the PATH). With KallistiOS's `environ.sh` read, `cmake -S . -B build/dreamcast -G Ninja
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$KOS_CMAKE_TOOLCHAIN` and
+  `cmake --build build/dreamcast` make `fjones.cdi`, a self-booting disc image. Saves go to the memory
+  unit (`dc_vmu.c`, packed). Music is FM synthesis on one chip; the controller's one stick walks and
+  turns, L and R strafe, the d-pad has the map and the weapons. Only tried in an emulator so far; no
+  network, and no release package yet.
 - **PS4 (homebrew):** the [OpenOrbis toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases)
   (v0.5.4) unpacked somewhere, `export OO_PS4_TOOLCHAIN=` its folder, and `clang` and `lld`. Then
   `cmake -S . -B build/ps4 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/PS4.cmake`

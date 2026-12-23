@@ -116,7 +116,7 @@ int main(int argc, char *argv[])
 #ifdef __DJGPP__
     plat_stack_paint();
 #endif
-#ifdef FJ_PLATFORM_PS4
+#if defined(FJ_PLATFORM_PS4) || defined(FJ_PLATFORM_DC)
     argc = 1; /* no command line, and nothing promises that the toolchain's start-up passes a sound one */
 #endif
 #ifdef _WIN32
