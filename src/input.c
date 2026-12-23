@@ -196,10 +196,24 @@ void input_default_bindings(void)
     binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_B;
     binds[ACT_PREV_WEAPON][BIND_PAD] = IN_PAD + PAD_X;
     binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_Y;
+#elif FJ_PAD_ONE_STICK
+    /* As Doom on the SNES: the stick or the d-pad walks and turns, L and R
+       strafe, the face buttons do the rest (A the bottom one, B right, X left,
+       Y top). In a network game the scores and the chat are on the map. */
+    binds[ACT_FORWARD][BIND_PAD] = IN_PAD + PAD_UP;
+    binds[ACT_BACK][BIND_PAD] = IN_PAD + PAD_DOWN;
+    binds[ACT_TURN_LEFT][BIND_PAD] = IN_PAD + PAD_LEFT;
+    binds[ACT_TURN_RIGHT][BIND_PAD] = IN_PAD + PAD_RIGHT;
+    binds[ACT_STRAFE_LEFT][BIND_PAD] = IN_PAD + PAD_LB;
+    binds[ACT_STRAFE_RIGHT][BIND_PAD] = IN_PAD + PAD_RB;
+    binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_A;
+    binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_B;
+    binds[ACT_RUN][BIND_PAD] = IN_PAD + PAD_X;
+    binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_Y;
+    binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_BACK;
 #elif FJ_PAD_HANDHELD
-    /* A handheld has shoulder buttons but no triggers (and the PSP and the 3DS
-       one stick, which moves and turns): fire with R, run with L, and the
-       face buttons for the rest. The d-pad strafes. */
+    /* A handheld with two sticks and no triggers: fire with R, run with L, and
+       the face buttons for the rest. The d-pad strafes. */
     binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_RB;
     binds[ACT_RUN][BIND_PAD] = IN_PAD + PAD_LB;
     binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_A;

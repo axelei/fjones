@@ -142,6 +142,10 @@ game port works once *Gamepad* is turned on: its stick moves and turns, and
 buttons 1-4 are fire, use, previous and next weapon; holding 1 and 2
 together for a moment opens the menu.
 
+**PSP and 3DS** (one stick) are played as Doom was on the SNES: the stick or the d-pad walks and
+turns, L and R strafe, and the face buttons are fire (bottom), use (right), run (left) and next weapon
+(top). Select shows the map. Anyone with saved settings keeps the controls they had.
+
 The mouse is held by the window only while playing; the menus and the map
 let it go. On DOS it needs a mouse driver loaded (DOSBox has one built in).
 
@@ -178,7 +182,9 @@ hosted or joined; the PSP uses its first saved Wi-Fi connection, and only dotted
 up). **They have never run on a device**: the 3DS network code was played between two emulator instances, the Vita and the PSP are compile-checked only (PPSSPP cannot stand in for the PSP's network). With no keyboard, names,
 addresses and chat are typed with the d-pad: up and down pick a character (shown in brackets), right adds it, left
 takes the last one away, A is done, B gives up. In a network game the scoreboard is the d-pad's up
-(held) on handhelds, and chat opens with its down; on a touch screen the buttons are on the top row.
+(held) on the Vita, and chat opens with its down; on the PSP and 3DS, whose d-pad walks, both are on
+the map: hold the bottom button for the scoreboard, press the left one to chat. On a touch screen the
+buttons are on the top row.
 
 #### Playing from a browser
 

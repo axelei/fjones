@@ -591,11 +591,7 @@ bool plat_pad(plat_pad_t *p)
         return touch;
     }
     p->real = true;
-#if defined(__PSP__) || defined(__3DS__)
-    p->two_sticks = false; /* one stick, which moves and turns */
-#else
-    p->two_sticks = true;
-#endif
+    p->two_sticks = !FJ_PAD_ONE_STICK;
     p->lx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
     p->ly = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY);
     p->rx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);

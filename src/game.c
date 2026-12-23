@@ -1524,8 +1524,8 @@ static void apply_cheat(int which)
 
 /* On a pad the same cheats are button sequences, as on Doom's consoles: the
    d-pad (U D L R) and the face buttons (A B X Y). Each starts with Down, which
-   nothing does while playing (Up and Down are bound to nothing on any pad), so
-   ordinary play can't start one by accident; then 8 presses. The level
+   nothing does while playing on most pads (with one stick it walks back), then
+   8 presses: ordinary play all but never types one by accident. The level
    cheat opens a list of the levels. Only on platforms with no keyboard. */
 static void check_pad_cheats(void)
 {
@@ -1689,8 +1689,11 @@ static bool update_chat(void)
         chat_add(slot, said);
     if (!chat_typing) {
         /* T; with no keyboard, the d-pad's down (a button on a touch screen) */
-        if ((keys_pressed[KEY_CHAT] && plat_has_keyboard()) ||
-            (!plat_has_keyboard() && input_pressed(IN_PAD + PAD_DOWN))) {
+        /* (with one stick the d-pad walks: the chat is the left button, on the map) */
+        bool pad_chat = FJ_PAD_ONE_STICK ? am_active() && input_pressed(IN_PAD + PAD_X) : input_pressed(IN_PAD + PAD_DOWN);
+        if ((keys_pressed[KEY_CHAT] && plat_has_keyboard()) || (!plat_has_keyboard() && pad_chat)) {
+            if (FJ_PAD_ONE_STICK && am_active())
+                am_close();
             chat_typing = true;
             chat_buf[0] = '\0';
             textpad_start(&chat_pad);
@@ -2734,9 +2737,11 @@ void game_draw(void)
     case SCENE_PLAY:
         if (net_role == NET_GUEST && !guest_playing())
             gfx_clear(black); /* (waiting for the host) */
-        else if (am_active())
+        else if (am_active()) {
             am_draw(game_palette, level, dm_map ? level_name : level_names[level - 1]);
-        else
+            if (FJ_PAD_ONE_STICK && net_role != NET_OFF && input_down(IN_PAD + PAD_A))
+                draw_scoreboard();
+        } else
             draw_play();
         break;
     case SCENE_INTERMISSION:

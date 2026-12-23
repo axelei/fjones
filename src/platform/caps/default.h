@@ -21,6 +21,9 @@
 #ifndef FJ_PAD_JOYSTICK /* a game port joystick: two to four buttons */
 #define FJ_PAD_JOYSTICK 0
 #endif
+#ifndef FJ_PAD_ONE_STICK /* one stick, which moves and turns; the shoulders strafe, as on the SNES */
+#define FJ_PAD_ONE_STICK 0
+#endif
 #ifndef FJ_PAD_HANDHELD /* shoulder buttons and no triggers */
 #define FJ_PAD_HANDHELD 0
 #endif
