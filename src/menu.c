@@ -1067,10 +1067,10 @@ static void host_page(void)
         options[numoptions++] = OPT_NET_MAP;
     } else {
         options[numoptions++] = OPT_NET_FF;
-        options[numoptions++] = OPT_NET_BOTS;
-        if (host.bots)
-            options[numoptions++] = OPT_NET_BOT_SKILL;
     }
+    options[numoptions++] = OPT_NET_BOTS;
+    if (host.bots)
+        options[numoptions++] = OPT_NET_BOT_SKILL;
     options[numoptions++] = OPT_NET_START;
     option = 0;
     for (int i = 0; i < numoptions; i++)
@@ -1228,6 +1228,8 @@ static void change_net_option(int dir)
             host.respawn = RESPAWN_KEY;
         if (!host.deathmatch && host.players > 4)
             host.players = 4;
+        if (host.bots > host.players - 1 && !settings.net_com)
+            host.bots = host.players - 1;
         host_page();
         break;
     case OPT_NET_PLAYERS: {
@@ -1264,7 +1266,7 @@ static void change_net_option(int dir)
         host.friendly_fire = !host.friendly_fire;
         break;
     case OPT_NET_BOTS: {
-        int most = settings.net_com ? 3 : host.players - 1; /* (over a cable only two people: bots fill the rest) */
+        int most = settings.net_com ? (host.deathmatch ? MAXPLAYERS : 4) - 1 : host.players - 1; /* (over a cable only two people: bots fill the rest) */
         host.bots = (host.bots + most + 1 + dir) % (most + 1);
         host_page();
         break;
@@ -1273,7 +1275,7 @@ static void change_net_option(int dir)
         host.bot_skill = (host.bot_skill + NUM_BOT_SKILLS + dir) % NUM_BOT_SKILLS;
         break;
     case OPT_NET_START:
-        bots_configure(host.deathmatch ? 0 : host.bots, (bot_skill_t)host.bot_skill);
+        bots_configure(host.bots, (bot_skill_t)host.bot_skill);
         if (game_net_host(NET_DEFAULT_PORT, host.players, host.skill, host.respawn, host_delays[host.delay], host.deathmatch,
                           host_times[host.time], host_frags[host.frags], host.friendly_fire, host.map)) {
             menu_close();

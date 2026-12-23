@@ -217,7 +217,7 @@ int main(int argc, char *argv[])
             host_dmmap = atoi(next);
         else if (strcmp(argv[i], "-players") == 0 && next)
             host_players = atoi(next);
-        else if (strcmp(argv[i], "-bots") == 0 && next) /* co-op: that many computer companions */
+        else if (strcmp(argv[i], "-bots") == 0 && next) /* that many computer players */
             host_bots = atoi(next);
         else if (strcmp(argv[i], "-friendlyfire") == 0)
             host_ff = 1;

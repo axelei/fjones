@@ -1009,7 +1009,7 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     game_keep_net_player();
     dm_map = deathmatch ? (dm_start_map >= 1 && dm_start_map <= NUM_DM_MAPS ? dm_start_map : 1) : 0;
     net_tr = net_link_open(port, getenv("FJ_NET_LOCAL") != NULL);
-    const bool bots = !deathmatch && bots_configured() > 0;
+    const bool bots = bots_configured() > 0;
     if (!net_tr && !bots)
         return false;
     if (!net_tr)
@@ -1051,7 +1051,11 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     players[consoleplayer].color = settings.net_color;
     if (bots) { /* (up to the players asked for, even on a cable: a person joining takes a bot's place) */
         playeringame[consoleplayer] = true;
-        bots_add(max_players > 1 && max_players < 4 ? max_players : 4);
+        int most = deathmatch ? MAXPLAYERS : 4;
+        int limit = max_players > 1 ? max_players : deathmatch ? 8 : 4;
+        if (net_tr != &nobody && settings.net_com)
+            limit = most; /* (the cable's two ends are people: bots are not on it) */
+        bots_add(limit < most ? limit : most);
     }
     game_new_game(skill);
     return true;
@@ -3532,9 +3536,77 @@ static uint32_t dm_run(int tics, int *deaths)
 }
 
 #ifndef FJ_NO_NET_TESTS
+/* -testdm with FJ_TEST_BOTS set (its value: their skill, 0 to 2): the players are bots, left to
+   themselves in every arena. Logs what they did: a test of the bots, not of the arenas. */
+static int test_dm_bots(int count, int tics, int level, const char *path)
+{
+    int failures = 0;
+    test_log(path, "testdm: %d bots of skill %d, %d tics an arena\n", count, level, tics);
+    for (int n = 1; n <= NUM_DM_MAPS; n++) {
+        p_free_level();
+        bots_remove_all();
+        memset(playeringame, 0, sizeof playeringame);
+        for (int i = 0; i < MAXPLAYERS; i++)
+            players[i].frags = players[i].deaths = 0;
+        consoleplayer = displayplayer = 0;
+        scene = SCENE_PLAY;
+        leaving = false;
+        fade = FADE_TICKS;
+        dm_map = n;
+        new_game = true;
+        p_rules.net = true;
+        p_rules.deathmatch = true;
+        p_rules.friendly_fire = true;
+        p_rules.antilag = false;
+        p_rules.respawn = RESPAWN_KEY;
+        bots_configure(count - 1, (bot_skill_t)level);
+        playeringame[0] = true;
+        bots_add(count);
+        players[0].bot = true;
+        const char *problem = start_level();
+        if (problem) {
+            test_log(path, "dm%02d: FAIL loading: %s\n", n, problem);
+            failures++;
+            continue;
+        }
+        ticcmd_t idle[MAXPLAYERS];
+        for (int i = 0; i < MAXPLAYERS; i++)
+            idle[i] = (ticcmd_t){ .weapon = WP_NONE };
+        int still = 0, alive = 0, guns = 0;
+        fixed_t x[MAXPLAYERS] = { 0 }, y[MAXPLAYERS] = { 0 };
+        for (int t = 0; t < tics; t++) {
+            p_ticker(idle);
+            if (t % 70 == 0)
+                for (int i = 0; i < count; i++) {
+                    if (!players[i].mo || players[i].dead)
+                        continue;
+                    alive++;
+                    still += approx_distance(players[i].mo->x - x[i], players[i].mo->y - y[i]) < 32 * FRACUNIT;
+                    x[i] = players[i].mo->x;
+                    y[i] = players[i].mo->y;
+                    for (int w = WP_SHOTGUN; w < NUMWEAPONS; w++)
+                        guns += players[i].stats.weaponowned[w];
+                }
+        }
+        int frags = 0, deaths = 0;
+        for (int i = 0; i < count; i++) {
+            frags += players[i].frags;
+            deaths += players[i].deaths;
+        }
+        test_log(path, "dm%02d: %d route points, frags %d, deaths %d, standing still %d%%, guns carried %d.%d\n", n,
+                 numroutepoints, frags, deaths, alive ? 100 * still / alive : 0, alive ? guns / alive : 0,
+                 alive ? 10 * guns / alive % 10 : 0);
+    }
+    bots_remove_all();
+    test_log(path, "testdm: %s\n", failures ? "FAIL" : "PASS");
+    return failures != 0;
+}
+
 int game_test_dm(int res, int detail, int skill, int count, int tics, const char *path)
 {
     net_test_settings(res, detail, skill);
+    if (getenv("FJ_TEST_BOTS"))
+        return test_dm_bots(count, tics, atoi(getenv("FJ_TEST_BOTS")), path);
     int failures = 0;
     test_log(path, "testdm: start, %d players, %d tics\n", count, tics);
     for (int n = 1; n <= NUM_DM_MAPS; n++) {

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "bots.h"
 #include "pak.h"
 #include "zone.h"
 #include "render.h"
@@ -24,6 +25,9 @@ int sky_flash;
 mapthing_t *mapthings;
 int numdecals;
 decal_t *decals;
+int numroutepoints, numroutelinks;
+route_point_t *route_points;
+route_link_t *route_links;
 int skytexture;
 char level_name[32];
 int validcount = 1;
@@ -310,6 +314,37 @@ const char *level_peek_name(const char *map, char name[32])
     return NULL;
 }
 
+/* The optional block at a map's end. A damaged one is left out: the map is good without it. */
+static void load_routes(reader *r)
+{
+    const uint8_t *tag = take(r, 4);
+    if (!tag || memcmp(tag, "BOTS", 4) != 0)
+        return;
+    int points = rd_u16(r), links = rd_u16(r);
+    if (r->bad || points < 2 || points > MAX_ROUTE_POINTS || links > 8192)
+        return;
+    route_points = z_malloc((size_t)points * sizeof *route_points);
+    route_links = z_malloc((size_t)links * sizeof *route_links + 1);
+    if (!route_points || !route_links)
+        return;
+    for (int i = 0; i < points; i++) {
+        route_points[i].x = rd_i16(r);
+        route_points[i].y = rd_i16(r);
+    }
+    int n = 0;
+    for (int i = 0; i < links; i++) {
+        route_link_t l = { (uint16_t)rd_u16(r), (uint16_t)rd_u16(r), 0 };
+        const uint8_t *k = take(r, 2);
+        if (!k)
+            return;
+        l.kind = k[0];
+        if (l.from < points && l.to < points)
+            route_links[n++] = l;
+    }
+    numroutepoints = points;
+    numroutelinks = n;
+}
+
 const char *level_load(const char *name)
 {
     level_free();
@@ -588,6 +623,8 @@ const char *level_load(const char *name)
     z_free(names);
     if (bad || r.bad)
         return fail("%s is damaged", name);
+    if (p_rules.net && p_rules.deathmatch && bots_count()) /* (only they use them) */
+        load_routes(&r);
     if (!link_sector_lines() || !build_blockmap())
         return fail("out of memory loading %s", name);
     if (r_gpu_level)
@@ -606,6 +643,11 @@ void level_free(void)
     z_free(nodes);
     z_free(mapthings);
     z_free(decals);
+    z_free(route_points);
+    z_free(route_links);
+    route_points = NULL;
+    route_links = NULL;
+    numroutepoints = numroutelinks = 0;
     z_free(sector_line_buf);
     z_free(block_lines);
     z_free(block_start);

@@ -1,12 +1,14 @@
 /*
- * The co-op companions (see bots.h).
+ * The computer players (see bots.h).
  */
 
 #include "bots.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+#include "level.h"
 #include "platform.h"
 #include "render.h"
 #include "tables.h"
@@ -21,6 +23,7 @@
 #define SIGHT_RANGE   (1000 * FRACUNIT)
 #define HEAR_RANGE    (384 * FRACUNIT)  /* a monster not yet awake is left alone beyond this */
 #define NEEDED_KB     192               /* free memory to keep a bot in a level */
+#define MAX_PATH      96                /* waypoints of a way kept ahead */
 
 typedef struct {
     int reaction;    /* tics from seeing to turning to it */
@@ -37,7 +40,8 @@ static const skill_info_t skills[NUM_BOT_SKILLS] = {
     { 4, DEG(20), DEG(2), 0 },
 };
 
-static const char *const names[] = { "RICO", "DUTCH", "TEX" };
+static const char *const names[] = { "RICO", "DUTCH", "TEX", "MAVERICK", "SLY", "BUCK", "NITRO", "HAWK",
+                                     "DIESEL", "VIPER", "ACE", "BRICK", "COBRA", "DUKE", "ROCKY" };
 
 typedef struct {
     fixed_t x, y;
@@ -60,10 +64,29 @@ typedef struct {
     int stuck, unstick;
     fixed_t lastx, lasty;
     int check_tics, lost_tics, dead_tics;
+    /* deathmatch */
+    uint16_t path[MAX_PATH];
+    uint8_t kind[MAX_PATH];   /* how each is got to */
+    int path_len, path_at, step_tics;
+    int goal_tics;
+    fixed_t goal_x, goal_y;   /* what it is after, and the last bit of the way to it */
+    bool has_goal;
+    int avoid_from, avoid_to, avoid_tics; /* a link that did not work out */
+    fixed_t seen_x, seen_y;   /* where an opponent was last */
+    int seen_tics;
 } bot_t;
 
-static bot_t bots[MAXPLAYERS];
-static trail_t trails[MAXPLAYERS];
+/* All the bots remember and work with: only there while there are bots (memory is short). */
+typedef struct {
+    bot_t bot[MAXPLAYERS];
+    trail_t trail[MAXPLAYERS];
+    uint32_t left[MAX_ROUTE_POINTS]; /* (find_path's) */
+    uint16_t next[MAX_ROUTE_POINTS];
+    uint8_t by[MAX_ROUTE_POINTS];
+} work_t;
+static work_t *work;
+#define bots   (work->bot)
+#define trails (work->trail)
 static int wanted_count;
 static bot_skill_t wanted_skill = BOT_NORMAL;
 static uint32_t rng = 1; /* its own: the game's numbers are not disturbed */
@@ -101,6 +124,8 @@ static int free_colour(int slot)
 void bots_add(int max_players)
 {
     int added = 0;
+    if (!wanted_count || (!work && !(work = calloc(1, sizeof *work))))
+        return;
     for (int i = 1; i < max_players && i < MAXPLAYERS && added < wanted_count; i++) {
         if (playeringame[i])
             continue;
@@ -118,7 +143,7 @@ void bots_add(int max_players)
 int bots_count(void)
 {
     int n = 0;
-    for (int i = 0; i < MAXPLAYERS; i++)
+    for (int i = 0; i < MAXPLAYERS && work; i++) /* (a guest is told of bots, and runs none) */
         n += playeringame[i] && players[i].bot;
     return n;
 }
@@ -146,15 +171,21 @@ void bots_remove_all(void)
     for (int i = 0; i < MAXPLAYERS; i++)
         if (players[i].bot)
             take_out(i);
+    free(work);
+    work = NULL;
 }
 
 void bots_level_start(void)
 {
+    if (!work)
+        return;
     memset(trails, 0, sizeof trails);
     for (int i = 0; i < MAXPLAYERS; i++) {
         bots[i].target = NULL;
         bots[i].next = 0;
         bots[i].stuck = bots[i].unstick = bots[i].lost_tics = bots[i].check_tics = 0;
+        bots[i].path_len = bots[i].goal_tics = bots[i].seen_tics = bots[i].avoid_tics = 0;
+        bots[i].has_goal = false;
     }
     if (bots_count() && plat_free_kb() < NEEDED_KB) {
         printf("bots: left out, %u KB free\n", (unsigned)plat_free_kb());
@@ -162,9 +193,45 @@ void bots_level_start(void)
     }
 }
 
+/* Ammunition is a bot's to take when no person misses out: each either has no gun for it, or has more of
+   it than the bot. */
+static bool spare_ammo(const player_t *pl, ammotype_t a)
+{
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        const player_t *p = &players[i];
+        if (!playeringame[i] || p->bot || p->dead)
+            continue;
+        bool uses = false;
+        for (int w = 0; w < NUMWEAPONS; w++)
+            uses |= p->stats.weaponowned[w] && weaponinfo[w].ammo == a;
+        if (uses && p->stats.ammo[a] <= pl->stats.ammo[a])
+            return false;
+    }
+    return true;
+}
+
+/* A gun lying about is a bot's only once every person has one; a second one is ammunition. */
+static bool spare_gun(const player_t *pl, weapontype_t w)
+{
+    for (int i = 0; i < MAXPLAYERS; i++)
+        if (playeringame[i] && !players[i].bot && !players[i].stats.weaponowned[w])
+            return false;
+    return !pl->stats.weaponowned[w] || spare_ammo(pl, weaponinfo[w].ammo);
+}
+
 bool bots_may_take(const player_t *pl, const mobjinfo_t *info)
 {
+    if (p_rules.deathmatch)
+        return true;
     switch (info->pickup) {
+    case PICKUP_SHOTGUN: return spare_gun(pl, WP_SHOTGUN);
+    case PICKUP_SMG: return spare_gun(pl, WP_SMG);
+    case PICKUP_LAUNCHER: return spare_gun(pl, WP_LAUNCHER);
+    case PICKUP_PLASMAGUN: return spare_gun(pl, WP_PLASMA);
+    case PICKUP_BULLETS: return spare_ammo(pl, AM_BULLETS);
+    case PICKUP_SHELLS: return spare_ammo(pl, AM_SHELLS);
+    case PICKUP_GRENADES: return spare_ammo(pl, AM_GRENADES);
+    case PICKUP_PLASMA: return spare_ammo(pl, AM_PLASMA);
     case PICKUP_REDCARD:
     case PICKUP_YELLOWCARD:
     case PICKUP_BLUECARD:
@@ -320,6 +387,23 @@ static bool person_in_the_way(const mobj_t *mo, const mobj_t *target)
     return false;
 }
 
+static weapontype_t pick_weapon(const player_t *pl, fixed_t d, bool rockets)
+{
+    const player_stats_t *s = &pl->stats;
+    bool launcher = rockets && s->weaponowned[WP_LAUNCHER] && s->ammo[AM_GRENADES] > 0;
+    if (launcher && d > 320 * FRACUNIT)
+        return WP_LAUNCHER;
+    if (s->weaponowned[WP_SHOTGUN] && s->ammo[AM_SHELLS] > 0 && d < 300 * FRACUNIT)
+        return WP_SHOTGUN;
+    if (s->weaponowned[WP_PLASMA] && s->ammo[AM_PLASMA] > 0)
+        return WP_PLASMA;
+    if (s->weaponowned[WP_SMG] && s->ammo[AM_BULLETS] > 0)
+        return WP_SMG;
+    if (s->ammo[AM_BULLETS] > 0)
+        return WP_PISTOL;
+    return s->weaponowned[WP_SHOTGUN] && s->ammo[AM_SHELLS] > 0 ? WP_SHOTGUN : WP_MELEE;
+}
+
 /* --- a tic ------------------------------------------------------------------------------------ */
 
 /* Turns it towards `want`; how far off it still is. */
@@ -409,7 +493,17 @@ static bool follow(bot_t *b, mobj_t *mo, angle_t *dir)
     return true;
 }
 
-static void think(int i, ticcmd_t *cmd)
+static const mobj_t *ammo_near(mobj_t *mo, const player_t *pl)
+{
+    for (const mobj_t *m = mobjs; m; m = m->next)
+        if ((m->flags & MF_SPECIAL) && (m->info->pickup == PICKUP_BULLETS || m->info->pickup == PICKUP_SHELLS) &&
+            dist_between(mo, m) < 240 * FRACUNIT && dist_between(mo, m) > 16 * FRACUNIT && bots_may_take(pl, m->info) &&
+            walk_clear(mo, m->x, m->y))
+            return m;
+    return NULL;
+}
+
+static void think_coop(int i, ticcmd_t *cmd)
 {
     player_t *pl = &players[i];
     bot_t *b = &bots[i];
@@ -422,11 +516,6 @@ static void think(int i, ticcmd_t *cmd)
         return;
     }
     b->dead_tics = 0;
-    /* It does not run short: what there is to pick up is the people's. */
-    pl->stats.weaponowned[WP_SHOTGUN] = true;
-    pl->stats.ammo[AM_BULLETS] = maxammo[AM_BULLETS];
-    pl->stats.ammo[AM_SHELLS] = maxammo[AM_SHELLS];
-
     b->leader = choose_leader(i, b->leader);
     if (b->leader < 0) {
         b->leader = 0;
@@ -464,7 +553,7 @@ static void think(int i, ticcmd_t *cmd)
             b->aim_tics = 12;
             b->aim_off = rnd(2 * sk->error + 1) - sk->error;
         }
-        weapontype_t want = d < 260 * FRACUNIT ? WP_SHOTGUN : WP_PISTOL;
+        weapontype_t want = pick_weapon(pl, d, false); /* (no rockets beside the people) */
         if (pl->stats.readyweapon != want && pl->pendingweapon != want)
             cmd->weapon = want;
         angle_t aim = vector_to_angle(t->x - mo->x, t->y - mo->y) + ((angle_t)b->aim_off << 16);
@@ -472,7 +561,7 @@ static void think(int i, ticcmd_t *cmd)
         bool blocked = person_in_the_way(mo, t);
         if (b->hold > 0)
             b->hold--;
-        else if (abs(off) < DEG(4) && !blocked) {
+        else if (abs(off) < DEG(4) && !blocked && (pl->stats.readyweapon != WP_MELEE || d < 80 * FRACUNIT)) {
             cmd->attack = true;
             if (pl->psp.phase == PSP_FIRE)
                 b->hold = sk->refire;
@@ -481,13 +570,22 @@ static void think(int i, ticcmd_t *cmd)
             b->strafe = rnd(2) ? 30 : -30;
             b->strafe_tics = 20 + rnd(25);
         }
-        if (lead_d < LEASH) { /* near the leader: stand and fight, keeping out of reach */
+        if (lead_d < LEASH && want != WP_MELEE) { /* near the leader: stand and fight, keeping out of reach */
             moving = false;
             cmd->side = b->strafe;
             if (!t->info->monster->ranged && d < 160 * FRACUNIT)
                 cmd->forward = -40;
             if (blocked)
                 cmd->side = b->strafe > 0 ? 40 : -40;
+        }
+    }
+
+    /* Running low and nothing to shoot at: fetch some it may have, if it is close by. */
+    if (!fighting && pl->stats.ammo[AM_BULLETS] < 20 && lead_d < LEASH) {
+        const mobj_t *box = ammo_near(mo, pl);
+        if (box) {
+            go = vector_to_angle(box->x - mo->x, box->y - mo->y);
+            moving = true;
         }
     }
 
@@ -523,15 +621,369 @@ static void think(int i, ticcmd_t *cmd)
         reappear(mo, b);
 }
 
+/* --- deathmatch ------------------------------------------------------------------------------ */
+
+static fixed_t point_dist(const mobj_t *mo, int p)
+{
+    return approx_distance(route_points[p].x * FRACUNIT - mo->x, route_points[p].y * FRACUNIT - mo->y);
+}
+
+/* The waypoint to start from: the nearest few, the first of them it can walk straight to. */
+static int nearest_point(mobj_t *mo, fixed_t x, fixed_t y, bool walk_there)
+{
+    int near[6], n = 0;
+    fixed_t d[6];
+    for (int p = 0; p < numroutepoints; p++) {
+        fixed_t k = approx_distance(route_points[p].x * FRACUNIT - x, route_points[p].y * FRACUNIT - y);
+        int at = n < 6 ? n++ : 5;
+        if (at == 5 && n == 6 && k >= d[5] && p >= 6)
+            continue;
+        while (at > 0 && d[at - 1] > k) {
+            d[at] = d[at - 1];
+            near[at] = near[at - 1];
+            at--;
+        }
+        d[at] = k;
+        near[at] = p;
+    }
+    if (walk_there)
+        for (int i = 0; i < n; i++)
+            if (walk_clear(mo, route_points[near[i]].x * FRACUNIT, route_points[near[i]].y * FRACUNIT))
+                return near[i];
+    return n ? near[0] : -1;
+}
+
+/* A way from one waypoint to another over the links: the lengths are spread back from the goal
+   until nothing shortens, then followed from the start. False if there is none. */
+static bool find_path(bot_t *b, int from, int to)
+{
+    uint32_t *left = work->left;
+    uint16_t *next = work->next;
+    uint8_t *by = work->by;
+    for (int p = 0; p < numroutepoints; p++)
+        left[p] = UINT32_MAX;
+    left[to] = 0;
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (int k = numroutelinks - 1; k >= 0; k--) {
+            const route_link_t *l = &route_links[k];
+            if (left[l->to] == UINT32_MAX || (b->avoid_tics && l->from == b->avoid_from && l->to == b->avoid_to))
+                continue;
+            int dx = route_points[l->to].x - route_points[l->from].x, dy = route_points[l->to].y - route_points[l->from].y;
+            uint32_t cost = l->kind == ROUTE_TELE ? 32 : (uint32_t)(abs(dx) > abs(dy) ? abs(dx) + abs(dy) / 2 : abs(dy) + abs(dx) / 2);
+            cost += l->kind == ROUTE_LIFT ? 160 : 1;
+            if (left[l->to] + cost < left[l->from]) {
+                left[l->from] = left[l->to] + cost;
+                next[l->from] = l->to;
+                by[l->from] = l->kind;
+                changed = true;
+            }
+        }
+    }
+    b->path_len = b->path_at = b->step_tics = 0;
+    if (left[from] == UINT32_MAX)
+        return false;
+    b->path[0] = (uint16_t)from;
+    b->kind[0] = ROUTE_WALK;
+    b->path_len = 1;
+    for (int p = from; p != to && b->path_len < MAX_PATH; p = next[p]) {
+        b->path[b->path_len] = next[p];
+        b->kind[b->path_len] = by[p];
+        b->path_len++;
+    }
+    return true;
+}
+
+/* How much a thing lying there is worth going for. */
+static int want_of(const player_t *pl, const mobjinfo_t *info)
+{
+    const player_stats_t *s = &pl->stats;
+    static const struct {
+        pickup_t pickup;
+        weapontype_t weapon;
+    } guns[] = { { PICKUP_SHOTGUN, WP_SHOTGUN }, { PICKUP_SMG, WP_SMG }, { PICKUP_LAUNCHER, WP_LAUNCHER },
+                 { PICKUP_PLASMAGUN, WP_PLASMA } };
+    static const struct {
+        pickup_t pickup;
+        ammotype_t ammo;
+        weapontype_t weapon;
+    } boxes[] = { { PICKUP_BULLETS, AM_BULLETS, WP_PISTOL }, { PICKUP_SHELLS, AM_SHELLS, WP_SHOTGUN },
+                  { PICKUP_GRENADES, AM_GRENADES, WP_LAUNCHER }, { PICKUP_PLASMA, AM_PLASMA, WP_PLASMA } };
+    for (int k = 0; k < 4; k++) {
+        if (info->pickup == guns[k].pickup)
+            return s->weaponowned[guns[k].weapon] ? 10 : 90;
+        if (info->pickup == boxes[k].pickup)
+            return s->weaponowned[boxes[k].weapon] && s->ammo[boxes[k].ammo] < maxammo[boxes[k].ammo] / 3 ? 45 : 0;
+    }
+    switch (info->pickup) {
+    case PICKUP_HEALTH: return s->health < 100 ? 100 - s->health + (s->health < 40 ? 60 : 0) : 0;
+    case PICKUP_LIFEFORCE: return s->health < 160 ? 90 : 0;
+    case PICKUP_ARMOR: return s->armor < 50 ? 60 : 0;
+    case PICKUP_BERSERK: return 40;
+    case PICKUP_BACKPACK: return 40;
+    default: return 0;
+    }
+}
+
+static bool armed(const player_t *pl)
+{
+    const player_stats_t *s = &pl->stats;
+    return (s->weaponowned[WP_SHOTGUN] && s->ammo[AM_SHELLS] > 4) || (s->weaponowned[WP_SMG] && s->ammo[AM_BULLETS] > 30) ||
+           (s->weaponowned[WP_PLASMA] && s->ammo[AM_PLASMA] > 20) ||
+           (s->weaponowned[WP_LAUNCHER] && s->ammo[AM_GRENADES] > 1);
+}
+
+/* Something to go for: what lies about, an opponent, or anywhere at all. */
+static void choose_goal(int i, mobj_t *mo, bot_t *b)
+{
+    const player_t *pl = &players[i];
+    int best = 0;
+    fixed_t gx = 0, gy = 0;
+    for (const mobj_t *m = mobjs; m; m = m->next) {
+        if (!(m->flags & MF_SPECIAL))
+            continue;
+        int want = want_of(pl, m->info);
+        if (!want || dist_between(mo, m) < 24 * FRACUNIT) /* (standing on it and it was not taken) */
+            continue;
+        if (b->has_goal && m->x == b->goal_x && m->y == b->goal_y && b->stuck >= 2)
+            continue; /* it could not get to that one */
+        int score = want * 1000 / (300 + (dist_between(mo, m) >> FRACBITS)) + rnd(20);
+        if (score > best) {
+            best = score;
+            gx = m->x;
+            gy = m->y;
+        }
+    }
+    if (armed(pl) && pl->stats.health > 40) { /* go and look for someone */
+        int score = 60 + rnd(30);
+        if (b->seen_tics > 0 && score > best) {
+            best = score;
+            gx = b->seen_x;
+            gy = b->seen_y;
+        } else if (wanted_skill == BOT_HARD && score > best) {
+            for (int tries = 0; tries < 8; tries++) {
+                int k = rnd(MAXPLAYERS);
+                if (k != i && playeringame[k] && players[k].mo && !players[k].dead) {
+                    best = score;
+                    gx = players[k].mo->x;
+                    gy = players[k].mo->y;
+                    break;
+                }
+            }
+        }
+    }
+    if (!best && numroutepoints) {
+        int p = rnd(numroutepoints);
+        gx = route_points[p].x * FRACUNIT;
+        gy = route_points[p].y * FRACUNIT;
+    } else if (!best) {
+        unsigned a = (unsigned)rnd(FINEANGLES);
+        gx = mo->x + 256 * finecosine[a];
+        gy = mo->y + 256 * finesine[a];
+    }
+    b->goal_x = gx;
+    b->goal_y = gy;
+    b->has_goal = true;
+    b->goal_tics = 3 * 35;
+    b->stuck = 0;
+    b->path_len = 0;
+    int from = numroutepoints ? nearest_point(mo, mo->x, mo->y, true) : -1;
+    int to = numroutepoints ? nearest_point(mo, gx, gy, false) : -1;
+    if (from >= 0 && to >= 0)
+        find_path(b, from, to);
+}
+
+/* Where to walk now, and how this stretch is got over. */
+static bool go_on(mobj_t *mo, bot_t *b, angle_t *dir, int *kind)
+{
+    *kind = ROUTE_WALK;
+    while (b->path_at < b->path_len) {
+        int p = b->path[b->path_at];
+        *kind = b->kind[b->path_at];
+        fixed_t d = point_dist(mo, p);
+        if (d >= (*kind == ROUTE_TELE ? 96 : 24) * FRACUNIT)
+            break;
+        b->path_at++;
+        b->step_tics = 0;
+    }
+    fixed_t x = b->goal_x, y = b->goal_y;
+    if (b->path_at < b->path_len) {
+        int p = b->path[b->path_at];
+        x = route_points[p].x * FRACUNIT;
+        y = route_points[p].y * FRACUNIT;
+        /* too long on one stretch: not that way again for a while */
+        if (++b->step_tics > (*kind == ROUTE_LIFT ? 10 : 4) * 35 && b->path_at > 0) {
+            b->avoid_from = b->path[b->path_at - 1];
+            b->avoid_to = p;
+            b->avoid_tics = 20 * 35;
+            b->goal_tics = 0;
+        }
+    } else if (approx_distance(x - mo->x, y - mo->y) < 20 * FRACUNIT) {
+        b->goal_tics = 0; /* there */
+        b->has_goal = false;
+        return false;
+    }
+    *dir = vector_to_angle(x - mo->x, y - mo->y);
+    return true;
+}
+
+/* May it step that way without falling or getting hurt? */
+static bool safe_step(mobj_t *mo, angle_t dir)
+{
+    unsigned fine = dir >> ANGLETOFINESHIFT;
+    fixed_t x = mo->x + 48 * finecosine[fine], y = mo->y + 48 * finesine[fine];
+    return p_check_position(mo, x, y) && tmfloorz - mo->floorz <= 24 * FRACUNIT && mo->floorz - tmfloorz <= 24 * FRACUNIT &&
+           tmceilingz - tmfloorz >= mo->height;
+}
+
+static mobj_t *look_for_opponent(int self, const mobj_t *mo)
+{
+    mobj_t *best = NULL;
+    fixed_t best_d = SIGHT_RANGE * 2;
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        const player_t *pl = &players[i];
+        if (i == self || !playeringame[i] || pl->dead || !pl->mo)
+            continue;
+        fixed_t d = dist_between(mo, pl->mo);
+        if (d < best_d && p_check_sight(mo, pl->mo)) {
+            best = pl->mo;
+            best_d = d;
+        }
+    }
+    return best;
+}
+
+static void think_dm(int i, ticcmd_t *cmd)
+{
+    player_t *pl = &players[i];
+    bot_t *b = &bots[i];
+    mobj_t *mo = pl->mo;
+    const skill_info_t *sk = &skills[wanted_skill];
+
+    if (pl->dead) {
+        b->target = NULL;
+        b->has_goal = false;
+        b->path_len = b->seen_tics = 0;
+        cmd->use = cmd->attack = ++b->dead_tics > 2 * 35;
+        return;
+    }
+    b->dead_tics = 0;
+    b->check_tics++;
+    if (b->seen_tics > 0)
+        b->seen_tics--;
+    if (b->avoid_tics > 0)
+        b->avoid_tics--;
+
+    if (b->target && (!b->target->player || b->target->player->dead || (b->check_tics % 12 == 0 && !p_check_sight(mo, b->target))))
+        b->target = NULL;
+    if (b->check_tics % 6 == i % 6) {
+        mobj_t *seen = look_for_opponent(i, mo);
+        if (seen && seen != b->target) {
+            b->react = sk->reaction + rnd(4);
+            b->aim_tics = 0;
+        }
+        b->target = seen;
+    }
+    if (b->target) {
+        b->seen_x = b->target->x;
+        b->seen_y = b->target->y;
+        b->seen_tics = 8 * 35;
+    }
+
+    if (--b->goal_tics <= 0 || !b->has_goal)
+        choose_goal(i, mo, b);
+    angle_t go = 0;
+    int kind = ROUTE_WALK;
+    bool moving = b->has_goal && go_on(mo, b, &go, &kind);
+
+    bool fighting = false;
+    if (b->react > 0) {
+        b->react--;
+    } else if (b->target) {
+        mobj_t *t = b->target;
+        fixed_t d = dist_between(mo, t);
+        fighting = true;
+        if (--b->aim_tics <= 0) {
+            b->aim_tics = 12;
+            b->aim_off = rnd(2 * sk->error + 1) - sk->error;
+        }
+        weapontype_t want = pick_weapon(pl, d, true);
+        if (pl->stats.readyweapon != want && pl->pendingweapon != want)
+            cmd->weapon = want;
+        angle_t aim = vector_to_angle(t->x - mo->x, t->y - mo->y) + ((angle_t)b->aim_off << 16);
+        int off = turn_to(cmd, mo, aim, sk->turn);
+        if (b->hold > 0)
+            b->hold--;
+        else if (abs(off) < DEG(5) && (pl->stats.readyweapon != WP_LAUNCHER || d > 160 * FRACUNIT) &&
+                 (pl->stats.readyweapon != WP_MELEE || d < 80 * FRACUNIT)) {
+            cmd->attack = true;
+            if (pl->psp.phase == PSP_FIRE)
+                b->hold = sk->refire;
+        }
+        /* Well enough and armed: dance round them. Else keep on to what it was after. */
+        if ((pl->stats.health > 35 && armed(pl)) || !moving) {
+            if (--b->strafe_tics <= 0) {
+                b->strafe = rnd(2) ? 40 : -40;
+                b->strafe_tics = 12 + rnd(24);
+            }
+            angle_t side = mo->angle + (b->strafe > 0 ? 0u - ANG90 : ANG90);
+            if (!safe_step(mo, side)) {
+                b->strafe = -b->strafe;
+                side += ANG180;
+            }
+            cmd->side = safe_step(mo, side) ? b->strafe : 0;
+            fixed_t keep = want == WP_SHOTGUN ? 140 * FRACUNIT : want == WP_MELEE ? 0 : 320 * FRACUNIT;
+            if (d > keep + 80 * FRACUNIT && safe_step(mo, mo->angle))
+                cmd->forward = 40;
+            else if (d < keep - 80 * FRACUNIT && safe_step(mo, mo->angle + ANG180))
+                cmd->forward = -40;
+            moving = false;
+            b->step_tics = 0;
+            b->path_len = 0;
+        }
+    }
+
+    if (moving) {
+        if (!fighting)
+            turn_to(cmd, mo, go, DEG(16));
+        walk(cmd, mo, go);
+        /* a door or a lift: face it and use it, now and then */
+        if ((kind == ROUTE_LIFT || kind == ROUTE_DOOR) && !fighting && b->check_tics % 20 == 0)
+            cmd->use = true;
+    }
+
+    if (b->check_tics % 35 == 0) {
+        if (moving && approx_distance(mo->x - b->lastx, mo->y - b->lasty) < 24 * FRACUNIT)
+            b->stuck++;
+        else
+            b->stuck = 0;
+        b->lastx = mo->x;
+        b->lasty = mo->y;
+        if (b->stuck) {
+            cmd->use = true;
+            b->unstick = 10;
+            b->strafe = rnd(2) ? 40 : -40;
+            if (b->stuck >= 3 && kind != ROUTE_LIFT)
+                b->goal_tics = 0;
+        }
+    }
+    if (b->unstick > 0 && kind != ROUTE_LIFT) {
+        b->unstick--;
+        cmd->side = b->strafe;
+    }
+}
+
 void bots_think(ticcmd_t *cmds)
 {
-    bool any = false;
-    for (int i = 0; i < MAXPLAYERS; i++)
-        any |= playeringame[i] && players[i].bot;
-    if (!any)
+    if (!bots_count())
         return;
-    leave_trails();
+    if (!p_rules.deathmatch)
+        leave_trails();
     for (int i = 0; i < MAXPLAYERS; i++)
-        if (playeringame[i] && players[i].bot && players[i].mo)
-            think(i, &cmds[i]);
+        if (playeringame[i] && players[i].bot && players[i].mo) {
+            if (p_rules.deathmatch)
+                think_dm(i, &cmds[i]);
+            else
+                think_coop(i, &cmds[i]);
+        }
 }

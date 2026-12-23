@@ -243,7 +243,8 @@ static void roster_write(netmsg_t *m, int i)
 {
     msg_write_u8(m, SVC_PLAYER);
     msg_write_u8(m, (unsigned)i);
-    msg_write_u8(m, playeringame[i]);
+    /* (2: a co-op companion, which nobody is stopped by; in a deathmatch a bot is as anyone else) */
+    msg_write_u8(m, playeringame[i] ? players[i].bot && !p_rules.deathmatch ? 2 : 1 : 0);
     msg_write_string(m, players[i].name);
     msg_write_u8(m, (unsigned)players[i].color);
 }
@@ -490,7 +491,8 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         netchan_init(&c->chan, sv->tr, from, false, qport);
         c->instance = 0;
         snprintf(players[slot].name, sizeof players[slot].name, "%s", name[0] ? name : "Player");
-        players[slot].color = free_color(slot, (int)(color % 16));
+        players[slot].bot = false;
+    players[slot].color = free_color(slot, (int)(color % 16));
         if (!sv->map[0] || !p_join_player(slot))
             playeringame[slot] = true; /* (no level now: it is put in the next one) */
         c->last_packet = now;

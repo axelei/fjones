@@ -264,6 +264,20 @@ extern mapthing_t *mapthings;
 extern int numdecals;
 extern decal_t *decals;
 extern int skytexture;
+
+/* The waypoints and links the deathmatch bots go by, where the map has them (tools/botroutes.py). */
+#define MAX_ROUTE_POINTS 1024
+enum { ROUTE_WALK, ROUTE_LIFT, ROUTE_DOOR, ROUTE_TELE };
+typedef struct {
+    int16_t x, y;
+} route_point_t;
+typedef struct {
+    uint16_t from, to;
+    uint8_t kind;
+} route_link_t;
+extern int numroutepoints, numroutelinks;
+extern route_point_t *route_points;
+extern route_link_t *route_links;
 extern char level_name[32];
 
 /* Incremented to mark sectors/lines as visited in the current pass. */

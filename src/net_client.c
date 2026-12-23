@@ -224,6 +224,7 @@ static void parse_server(net_client_t *c, netmsg_t *m)
                 return;
             c->roster[i].id = (int)i;
             c->roster[i].present = present != 0;
+            c->roster[i].bot = present == 2;
             snprintf(c->roster[i].name, sizeof c->roster[i].name, "%s", name);
             c->roster[i].color = (int)color;
             break;

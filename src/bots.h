@@ -2,13 +2,14 @@
 #define FJ_BOTS_H
 
 /*
- * Computer companions of a hosted co-op game. A bot fills a player's slot and each tic makes
+ * Computer players of a hosted game: co-op companions and deathmatch opponents. A bot fills a player's slot and each tic makes
  * the ticcmd_t a person would: the rest of the game treats it as any other player, except that
- * it presses no switch or exit, sets off no one-time trigger, finds no secret and leaves the
- * pickups to the people (p_spec.c, p_map.c, p_user.c ask players[i].bot).
+ * it presses no switch or exit, sets off no one-time trigger, finds no secret, is shoved out of
+ * people's way and takes only what they do not miss (p_spec.c, p_map.c, p_user.c ask players[i].bot).
  *
- * It does not find its way about a level: it walks where a person has walked, and when that
- * fails it reappears out of their sight.
+ * It does not work out ways about a level. In co-op it walks where a person has walked, and
+ * when that fails it reappears out of their sight. In deathmatch it goes by the map's waypoints
+ * (tools/botroutes.py); on a map without them it only wanders and fights what it sees.
  */
 
 #include "play.h"

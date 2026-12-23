@@ -270,6 +270,12 @@ The tools write these files with `tools/mapfmt.py`, one point or thing to a line
 so that a change shows as such in a diff; `python tools/mapfmt.py FILES` puts a
 hand-edited file in the same shape.
 
+A deathmatch arena may carry the ways its bots go by, in an optional `bots`
+section: `points` (`[x, y]`) and one-way `links` (`[from, to]`, or with
+`"lift"`, `"door"` or `"tele"` after them). `python tools/botroutes.py FILES`
+writes it from the level's geometry; it can also be edited by hand. Without it
+the bots only wander and fight what they see.
+
 They climb in size from level 1 to level 31, and level 32 is the finale: it
 has the only boss, the demon, and killing it ends the game. They come in eight
 themed wings of four (a strip

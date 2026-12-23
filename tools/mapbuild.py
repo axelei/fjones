@@ -841,6 +841,28 @@ class Builder:
             out += struct.pack("<hhHHH", *t)
         for d in decals:
             out += struct.pack("<HHHHhh", *d)
+        out += self.routes()
+        return bytes(out)
+
+    def routes(self):
+        """The optional block of waypoints and links the deathmatch bots go by ("bots" in the
+        map; see tools/botroutes.py): "BOTS", two counts, the points, the links."""
+        section = self.src.get("bots")
+        if not section:
+            return b""
+        points, links = section.get("points", []), section.get("links", [])
+        kinds = {None: 0, "lift": 1, "door": 2, "tele": 3}
+        if len(points) > 1024 or len(links) > 8192:
+            raise MapError("bots: at most 1024 points and 8192 links")
+        out = bytearray(struct.pack("<4sHH", b"BOTS", len(points), len(links)))
+        for x, y in points:
+            out += struct.pack("<hh", x, y)
+        for link in links:
+            a, b = link[0], link[1]
+            kind = link[2] if len(link) > 2 else None
+            if not (0 <= a < len(points) and 0 <= b < len(points)) or kind not in kinds:
+                raise MapError(f"bots: bad link {link}")
+            out += struct.pack("<HHBx", a, b, kinds[kind])
         return bytes(out)
 
 
