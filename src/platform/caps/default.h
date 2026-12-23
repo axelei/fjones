@@ -24,6 +24,9 @@
 #ifndef FJ_PAD_ONE_STICK /* one stick, which moves and turns; the shoulders strafe, as on the SNES */
 #define FJ_PAD_ONE_STICK 0
 #endif
+#ifndef FJ_PAD_A_ON_RIGHT /* the pad's A is the right button and B the bottom one, X the top and Y the left */
+#define FJ_PAD_A_ON_RIGHT 0
+#endif
 #ifndef FJ_PAD_HANDHELD /* shoulder buttons and no triggers */
 #define FJ_PAD_HANDHELD 0
 #endif

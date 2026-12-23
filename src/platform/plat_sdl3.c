@@ -569,6 +569,22 @@ void plat_rumble(unsigned heavy, unsigned light, unsigned ms)
         SDL_RumbleGamepad(gamepad, (Uint16)heavy, (Uint16)light, ms);
 }
 
+#ifdef __3DS__
+/* The New 3DS has the C-stick, ZL and ZR (libctru and SDL read them with no more ado). */
+/* (libctru's header can't be included here: its KEY_* are ours' namesakes) */
+int32_t APT_CheckNew3DS(bool *out);
+bool plat_pad_one_stick(void)
+{
+    static int new_model = -1;
+    if (new_model < 0) {
+        bool is_new = false;
+        APT_CheckNew3DS(&is_new);
+        new_model = is_new;
+    }
+    return !new_model;
+}
+#endif
+
 bool plat_pad(plat_pad_t *p)
 {
     static const SDL_GamepadButton buttons[] = {
@@ -591,7 +607,7 @@ bool plat_pad(plat_pad_t *p)
         return touch;
     }
     p->real = true;
-    p->two_sticks = !FJ_PAD_ONE_STICK;
+    p->two_sticks = !plat_pad_one_stick();
     p->lx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
     p->ly = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY);
     p->rx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);

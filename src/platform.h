@@ -198,6 +198,12 @@ bool plat_pad(plat_pad_t *p);
    one, 0..65535 each. Replaces any shaking going on. Does nothing without a
    pad that can (never on DOS). */
 void plat_rumble(unsigned heavy, unsigned light, unsigned ms);
+/* Has the pad one stick only (FJ_PAD_ONE_STICK)? Asked while running for the 3DS, as the New one has two. */
+#ifdef __3DS__
+bool plat_pad_one_stick(void);
+#else
+static inline bool plat_pad_one_stick(void) { return FJ_PAD_ONE_STICK; }
+#endif
 /* Whose shapes and letters its buttons carry, to show them as pictures;
    NONE where they are only named (DOS). Xbox's when there is no telling. */
 enum { PAD_STYLE_NONE, PAD_STYLE_XBOX, PAD_STYLE_PLAYSTATION, PAD_STYLE_NINTENDO };

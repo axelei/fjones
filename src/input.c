@@ -196,34 +196,51 @@ void input_default_bindings(void)
     binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_B;
     binds[ACT_PREV_WEAPON][BIND_PAD] = IN_PAD + PAD_X;
     binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_Y;
-#elif FJ_PAD_ONE_STICK
-    /* As Doom on the SNES: the stick or the d-pad walks and turns, L and R
-       strafe, the face buttons do the rest (A the bottom one, B right, X left,
-       Y top). In a network game the scores and the chat are on the map. */
-    binds[ACT_FORWARD][BIND_PAD] = IN_PAD + PAD_UP;
-    binds[ACT_BACK][BIND_PAD] = IN_PAD + PAD_DOWN;
-    binds[ACT_TURN_LEFT][BIND_PAD] = IN_PAD + PAD_LEFT;
-    binds[ACT_TURN_RIGHT][BIND_PAD] = IN_PAD + PAD_RIGHT;
-    binds[ACT_STRAFE_LEFT][BIND_PAD] = IN_PAD + PAD_LB;
-    binds[ACT_STRAFE_RIGHT][BIND_PAD] = IN_PAD + PAD_RB;
-    binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_A;
-    binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_B;
-    binds[ACT_RUN][BIND_PAD] = IN_PAD + PAD_X;
-    binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_Y;
-    binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_BACK;
 #elif FJ_PAD_HANDHELD
-    /* A handheld with two sticks and no triggers: fire with R, run with L, and
-       the face buttons for the rest. The d-pad strafes. */
-    binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_RB;
-    binds[ACT_RUN][BIND_PAD] = IN_PAD + PAD_LB;
-    binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_A;
-    binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_X;
-    binds[ACT_PREV_WEAPON][BIND_PAD] = IN_PAD + PAD_Y;
-    binds[ACT_LOOK_AHEAD][BIND_PAD] = IN_PAD + PAD_B;
-    binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_BACK;
-    binds[ACT_STRAFE_LEFT][BIND_PAD] = IN_PAD + PAD_LEFT;
-    binds[ACT_STRAFE_RIGHT][BIND_PAD] = IN_PAD + PAD_RIGHT;
-    binds[ACT_SCORES][BIND_PAD] = IN_PAD + PAD_UP; /* (held, in a network game; chat is on the d-pad's down) */
+    if (plat_pad_one_stick()) {
+        /* As Doom on the SNES: the stick or the d-pad walks and turns, L and R
+           strafe, the face buttons do the rest, each by where it is. In a
+           network game the scores and the chat are on the map. */
+        int bottom = FJ_PAD_A_ON_RIGHT ? PAD_B : PAD_A, right = FJ_PAD_A_ON_RIGHT ? PAD_A : PAD_B;
+        int left = FJ_PAD_A_ON_RIGHT ? PAD_Y : PAD_X, top = FJ_PAD_A_ON_RIGHT ? PAD_X : PAD_Y;
+        binds[ACT_FORWARD][BIND_PAD] = IN_PAD + PAD_UP;
+        binds[ACT_BACK][BIND_PAD] = IN_PAD + PAD_DOWN;
+        binds[ACT_TURN_LEFT][BIND_PAD] = IN_PAD + PAD_LEFT;
+        binds[ACT_TURN_RIGHT][BIND_PAD] = IN_PAD + PAD_RIGHT;
+        binds[ACT_STRAFE_LEFT][BIND_PAD] = IN_PAD + PAD_LB;
+        binds[ACT_STRAFE_RIGHT][BIND_PAD] = IN_PAD + PAD_RB;
+        binds[ACT_FIRE][BIND_PAD] = (unsigned char)(IN_PAD + bottom);
+        binds[ACT_USE][BIND_PAD] = (unsigned char)(IN_PAD + right);
+        binds[ACT_RUN][BIND_PAD] = (unsigned char)(IN_PAD + left);
+        binds[ACT_NEXT_WEAPON][BIND_PAD] = (unsigned char)(IN_PAD + top);
+        binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_BACK;
+    } else if (FJ_PAD_ONE_STICK) {
+        /* The New 3DS: two sticks and ZL, ZR, so as on any pad; it has no stick
+           to click, and the d-pad is free. */
+        binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_RT;
+        binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_A;
+        binds[ACT_RUN][BIND_PAD] = IN_PAD + PAD_LT;
+        binds[ACT_PREV_WEAPON][BIND_PAD] = IN_PAD + PAD_LB;
+        binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_RB;
+        binds[ACT_LOOK_AHEAD][BIND_PAD] = IN_PAD + PAD_B;
+        binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_BACK;
+        binds[ACT_STRAFE_LEFT][BIND_PAD] = IN_PAD + PAD_LEFT;
+        binds[ACT_STRAFE_RIGHT][BIND_PAD] = IN_PAD + PAD_RIGHT;
+        binds[ACT_SCORES][BIND_PAD] = IN_PAD + PAD_UP;
+    } else {
+        /* A handheld with two sticks and no triggers: fire with R, run with L, and
+           the face buttons for the rest. The d-pad strafes. */
+        binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_RB;
+        binds[ACT_RUN][BIND_PAD] = IN_PAD + PAD_LB;
+        binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_A;
+        binds[ACT_NEXT_WEAPON][BIND_PAD] = IN_PAD + PAD_X;
+        binds[ACT_PREV_WEAPON][BIND_PAD] = IN_PAD + PAD_Y;
+        binds[ACT_LOOK_AHEAD][BIND_PAD] = IN_PAD + PAD_B;
+        binds[ACT_MAP][BIND_PAD] = IN_PAD + PAD_BACK;
+        binds[ACT_STRAFE_LEFT][BIND_PAD] = IN_PAD + PAD_LEFT;
+        binds[ACT_STRAFE_RIGHT][BIND_PAD] = IN_PAD + PAD_RIGHT;
+        binds[ACT_SCORES][BIND_PAD] = IN_PAD + PAD_UP; /* (held, in a network game; chat is on the d-pad's down) */
+    }
 #else
     binds[ACT_FIRE][BIND_PAD] = IN_PAD + PAD_RT;
     binds[ACT_USE][BIND_PAD] = IN_PAD + PAD_A;

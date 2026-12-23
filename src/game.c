@@ -1689,10 +1689,11 @@ static bool update_chat(void)
         chat_add(slot, said);
     if (!chat_typing) {
         /* T; with no keyboard, the d-pad's down (a button on a touch screen) */
-        /* (with one stick the d-pad walks: the chat is the left button, on the map) */
-        bool pad_chat = FJ_PAD_ONE_STICK ? am_active() && input_pressed(IN_PAD + PAD_X) : input_pressed(IN_PAD + PAD_DOWN);
+        /* (with one stick the d-pad walks: the chat is on the map, the left button) */
+        bool pad_chat = plat_pad_one_stick() ? am_active() && input_pressed(IN_PAD + (FJ_PAD_A_ON_RIGHT ? PAD_Y : PAD_X))
+                                             : input_pressed(IN_PAD + PAD_DOWN);
         if ((keys_pressed[KEY_CHAT] && plat_has_keyboard()) || (!plat_has_keyboard() && pad_chat)) {
-            if (FJ_PAD_ONE_STICK && am_active())
+            if (plat_pad_one_stick() && am_active())
                 am_close();
             chat_typing = true;
             chat_buf[0] = '\0';
@@ -2739,7 +2740,7 @@ void game_draw(void)
             gfx_clear(black); /* (waiting for the host) */
         else if (am_active()) {
             am_draw(game_palette, level, dm_map ? level_name : level_names[level - 1]);
-            if (FJ_PAD_ONE_STICK && net_role != NET_OFF && input_down(IN_PAD + PAD_A))
+            if (plat_pad_one_stick() && net_role != NET_OFF && input_down(IN_PAD + PAD_A))
                 draw_scoreboard();
         } else
             draw_play();
