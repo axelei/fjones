@@ -124,7 +124,7 @@ same steps work on a Linux machine, with the commands below.
   `cmake --build build/dreamcast` make `fjones.cdi`, a self-booting disc image. Saves go to the memory
   unit (`dc_vmu.c`, packed). Music is FM synthesis on one chip; the controller's one stick walks and
   turns, L and R strafe, the d-pad has the map and the weapons. Only tried in an emulator so far; no
-  network, and no release package yet.
+  network. `scripts/package.sh dreamcast` zips it.
 - **PS4 (homebrew):** the [OpenOrbis toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases)
   (v0.5.4) unpacked somewhere, `export OO_PS4_TOOLCHAIN=` its folder, and `clang` and `lld`. Then
   `cmake -S . -B build/ps4 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/PS4.cmake`
@@ -294,11 +294,11 @@ The package scripts do a Release build and create distributable archives in
 `dist/`:
 
 ```bat
-scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|switch|wii|gamecube|android|all]
+scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|android|all]
 ```
 
 ```sh
-scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|switch|wii|gamecube|android|all]
+scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|android|all]
 ```
 
 Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they
@@ -325,6 +325,7 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 | Switch  | `fjones-<ver>-switch.zip`       | `fjones/fjones.nro`, `DATA.PAK`, `TIMGM6MB.SF2` |
 | Wii     | `fjones-<ver>-wii.zip`          | `apps/fjones/boot.dol`, `meta.xml`, `icon.png`, `DATA.PAK`, `TIMGM6MB.SF2` |
 | GameCube | `fjones-<ver>-gamecube.zip`    | `fjones/fjones.iso` (`DATA.PAK` is inside it) |
+| Dreamcast | `fjones-<ver>-dreamcast.zip`  | `fjones/fjones.cdi` (`DATA.PAK` is inside it) |
 
 `<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
 

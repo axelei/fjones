@@ -41,6 +41,7 @@ the game:
 | PS Vita | `fjones-<ver>-vita.vpk` | install with VitaShell |
 | Nintendo Wii | `fjones-<ver>-wii.zip` | unzip onto the SD card (it makes `apps/fjones/`), start from the Homebrew Channel |
 | Nintendo GameCube | `fjones-<ver>-gamecube.zip` | `fjones.iso`, a disc image (Swiss, or the Dolphin emulator); saves to a memory card (or an SD card); only tried in an emulator so far |
+| Sega Dreamcast | `fjones-<ver>-dreamcast.zip` | `fjones.cdi`, a self-booting disc image (CD-R, a disc drive emulator, or the Flycast emulator); saves to the memory unit; only tried in an emulator so far |
 | PSP | `fjones-<ver>-psp.zip` | unzip in `ms0:/PSP/GAME/` |
 | Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/`, start from the Homebrew Launcher |
 | Nintendo 3DS, installable | `fjones-<ver>-3ds-cia.zip` | install `fjones.cia` with FBI; it appears on the HOME menu |

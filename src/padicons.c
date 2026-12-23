@@ -171,6 +171,20 @@ static int gamecube(int x, int y, int button)
     return put(x, y, PADICON_H);
 }
 
+/* A Dreamcast pad's: the Xbox letters in the same places, each button in its own colour. */
+static int dreamcast_face(int x, int y, int button)
+{
+    static const char *const a[] = { " ### ", "#   #", "#####", "#   #", "#   #" };
+    static const char *const b[] = { "#### ", "#   #", "#### ", "#   #", "#### " };
+    static const char *const xx[] = { "#   #", " # # ", "  #  ", " # # ", "#   #" };
+    static const char *const yy[] = { "#   #", " # # ", "  #  ", "  #  ", "  #  " };
+    static const char *const *const letters[] = { a, b, xx, yy };
+    static const int color[] = { C_RED, C_BLUE, C_YELLOW, C_GREEN };
+    disc(color[button]);
+    shape(3, 3, letters[button], 5, C_DARK);
+    return put(x, y, PADICON_H);
+}
+
 /* Whether a GameCube pad's button is drawn by gamecube(); the rest are as a Nintendo pad's. */
 static bool gamecube_own(int button)
 {
@@ -241,6 +255,11 @@ int padicon_button(int x, int y, int style, int button)
         if (gamecube_own(button))
             return gamecube(x, y, button);
         style = PAD_STYLE_NINTENDO;
+    }
+    if (style == PAD_STYLE_DREAMCAST) {
+        if (button >= PAD_A && button <= PAD_Y)
+            return dreamcast_face(x, y, button - PAD_A);
+        style = PAD_STYLE_XBOX; /* (the rest as there, or as padicon_name() has it) */
     }
     int s = style - PAD_STYLE_XBOX;
     switch (button) {
@@ -321,7 +340,7 @@ const char *padicon_name(int style, int button)
 #endif
 #define NX_BACK  FJ_NINTENDO_BACK
 #define NX_START FJ_NINTENDO_START
-    static const char *const names[4][PAD_BUTTONS] = {
+    static const char *const names[5][PAD_BUTTONS] = {
         { "A", "B", "X", "Y", "BACK", "START", "LS", "RS", "LB", "RB",
           "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "LT", "RT" },
         { "CROSS", "CIRCLE", "SQUARE", "TRIANGLE", PS_BACK, PS_START, "L3", "R3", L1, R1,
@@ -330,8 +349,10 @@ const char *padicon_name(int style, int button)
           "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "ZL", "ZR" },
         { "A", "B", "X", "Y", "Y", "START", "LS", "RS", "X", "Z",
           "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "L", "R" },
+        { "A", "B", "X", "Y", "BACK", "START", "LS", "RS", "L", "R",
+          "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT", "L", "R" },
     };
-    if (style < PAD_STYLE_XBOX || style > PAD_STYLE_GAMECUBE || button < 0 || button >= PAD_BUTTONS)
+    if (style < PAD_STYLE_XBOX || style > PAD_STYLE_DREAMCAST || button < 0 || button >= PAD_BUTTONS)
         return "?";
     return names[style - PAD_STYLE_XBOX][button];
 }

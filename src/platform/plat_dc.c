@@ -269,7 +269,7 @@ void plat_rumble(unsigned heavy, unsigned light, unsigned ms)
 
 int plat_pad_style(void)
 {
-    return PAD_STYLE_XBOX; /* (the same letters in the same places) */
+    return PAD_STYLE_DREAMCAST;
 }
 
 void plat_touch_layout(int layout)
