@@ -24,7 +24,9 @@
 #endif
 
 #include "gfx.h"
+#include "hw.h"
 #include "platform.h"
+#include "render.h"
 
 #ifdef __wii__
 #define SD_DIR "sd:/apps/fjones/"
@@ -40,6 +42,8 @@ static const char *save_dir = SD_DIR;
 static GXRModeObj *mode;
 static void *xfb[2];
 static int back;
+static gfx_color palette[256]; /* the hardware renderer's side of the palette */
+static bool using_gpu;
 static uint8_t pal_y[256], pal_u[256], pal_v[256];
 static int current_res = RES_ADAPTIVE;
 static volatile bool want_quit;
@@ -66,7 +70,6 @@ static void remote_quit_button(s32 chan)
 
 /* --- what there is nothing of --------------------------------------------------------------------- */
 
-#define PLAT_NONE_GPU
 #define PLAT_NONE_GPU_APIS
 #define PLAT_NONE_STEREO
 #define PLAT_NONE_SECOND_SCREEN
@@ -79,6 +82,44 @@ static void remote_quit_button(s32 chan)
 
 bool plat_res_needs_confirm(void) { return false; }
 uint32_t plat_free_kb(void) { return UINT32_MAX; }
+
+/* --- the hardware renderer (hw.h, hw_ogc.c) ------------------------------------------------------- */
+
+void plat_request_gpu(int m) { (void)m; }
+int plat_gpu_mode(void) { return 0; }
+bool plat_gpu_active(void) { return using_gpu; }
+bool plat_gpu_available(void) { return mode != NULL; }
+bool plat_gpu_has_options(void) { return false; }
+bool plat_gpu_has_filtering(void) { return false; }
+void plat_gpu_motion_blur(bool on) { (void)on; }
+bool plat_shot_next(const char *path) { (void)path; return false; }
+
+bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
+{
+    (void)texmode, (void)mipmaps, (void)effects, (void)antialias;
+    if (on)
+        using_gpu = hw_start();
+    else {
+        hw_stop();
+        using_gpu = false;
+    }
+    return using_gpu;
+}
+
+bool plat_gpu_shot(const char *path)
+{
+#ifdef FJ_TEST_DIR
+    return using_gpu && hwb_shot(path);
+#else
+    (void)path;
+    return false;
+#endif
+}
+
+void *ogc_back_buffer(void)
+{
+    return xfb[back ^ 1];
+}
 
 /* --- start and stop ------------------------------------------------------------------------------- */
 
@@ -179,6 +220,8 @@ bool plat_init(const char *title)
 
 void plat_shutdown(void)
 {
+    hw_stop();
+    using_gpu = false;
     plat_rumble(0, 0, 0);
 #ifdef __wii__
     WPAD_Shutdown();
@@ -257,6 +300,7 @@ void plat_set_vsync(bool on)
 
 void plat_set_palette(const gfx_color pal[256])
 {
+    memcpy(palette, pal, sizeof palette);
     for (int i = 0; i < 256; i++) { /* BT.601, video levels */
         int r = pal[i].r, g = pal[i].g, b = pal[i].b;
         pal_y[i] = (uint8_t)(16 + ((66 * r + 129 * g + 25 * b + 128) >> 8));
@@ -281,6 +325,15 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
         map_dw = dw;
     }
     back ^= 1;
+    if (using_gpu) { /* the graphics chip puts the picture over its 3D view */
+        ogc_present(framebuffer, w, h, palette, r_view_h < h ? r_view_h : h, gfx_dimmed ? gfx_dim_plane : NULL,
+                    GPU_KEY_COLOR, xfb[back]);
+        VIDEO_SetNextFramebuffer(xfb[back]);
+        VIDEO_Flush();
+        if (vsync)
+            VIDEO_WaitVSync();
+        return;
+    }
     u32 *out = xfb[back];
     for (int y = 0; y < dh; y++) {
         const uint8_t *src = framebuffer + (y * h / dh) * w;

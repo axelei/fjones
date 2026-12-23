@@ -296,6 +296,9 @@ elseif(FJ_OGC)
     target_sources(fjones PRIVATE ${fj_chips})
     set_source_files_properties(${fj_chips} PROPERTIES COMPILE_OPTIONS "-w")
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_OGC)
+    # The hardware renderer (GX; see src/platform/hw.h): off until the option turns it on.
+    target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_ogc.c)
+    target_compile_definitions(fjones PRIVATE FJ_HW)
     if(CMAKE_SYSTEM_NAME STREQUAL "NintendoGameCube")
         # 24 MB of memory: no SoundFont, which would take half of it.
         target_compile_definitions(fjones PRIVATE FJ_NO_SOUNDFONT)

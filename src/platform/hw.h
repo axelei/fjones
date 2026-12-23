@@ -122,6 +122,14 @@ void switch_present(const uint8_t *framebuffer, int w, int h, const gfx_color pa
                     const uint8_t *dim, uint8_t key, bool vsync);
 #endif
 
+#ifdef GEKKO
+/* As n3ds_present, on the Wii's or GameCube's screen (hw_ogc.c): the picture's palette is pal, and both go
+   to the frame buffer xfb. ogc_back_buffer (plat_ogc.c) is one that is not on the screen. */
+void ogc_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
+                 const uint8_t *dim, uint8_t key, void *xfb);
+void *ogc_back_buffer(void);
+#endif
+
 #ifdef __PSP__
 /* The PSP's screen is drawn here too, hardware renderer or not (hw_psp.c). */
 void psp_screen_init(void);

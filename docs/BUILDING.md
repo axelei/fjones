@@ -108,13 +108,13 @@ same steps work on a Linux machine, with the commands below.
   layer of its own on libogc (`src/platform/plat_ogc.c`, `audio_ogc.c`):
   `cmake -S . -B build/wii -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Wii.cmake`,
   then `cmake --build build/wii`; `scripts/package.sh wii` makes the zip (`apps/fjones/` for the SD
-  card). Software renderer, no network yet. So far only run in the Dolphin emulator. The music
+  card). Software renderer, or the graphics chip's (`hw_ogc.c`, an option, off until turned on); no network yet. So far only run in the Dolphin emulator. The music
   library (`src/third_party/tsf.h`) is patched here to read the SoundFont on a big-endian processor.
 - **GameCube (homebrew):** `sudo dkp-pacman -S gamecube-dev`, then as the Wii but with
   `$DEVKITPRO/cmake/GameCube.cmake`. The build makes `fjones.iso`, a disc image with its own boot
   loader (`src/platform/gc_apploader`, so nothing of Nintendo's is in it) and `DATA.PAK`;
   `scripts/package.sh gamecube` zips it. Music is FM synthesis, as on an OPL sound card: the
-  SoundFont does not fit in 24 MB beside the game. Saves and settings go to a
+  SoundFont does not fit in 24 MB beside the game. The hardware renderer is the Wii's. Saves and settings go to a
   memory card (`gc_card.c`, packed: a save takes one or two blocks), or without one to `fjones/` on an SD
   card; no network. So far only run in the Dolphin emulator.
 - **Dreamcast (homebrew):** [KallistiOS](https://github.com/KallistiOS/KallistiOS) with the SH-4 compiler
