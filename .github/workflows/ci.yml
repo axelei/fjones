@@ -405,8 +405,8 @@ jobs:
           Frankie Jones 3D ${FJ_VERSION} for the Nintendo GameCube (homebrew)
 
           fjones.iso is a disc image: start it with Swiss (or another loader) or in the Dolphin
-          emulator. Saves and settings need an SD card (fjones/ on it). Tested only in an emulator
-          so far, not on a console.
+          emulator. Saves and settings go to a memory card (or fjones/ on an SD card). Tested only in
+          an emulator so far, not on a console.
 
           Free software under the GNU GPL v3 (see LICENSE.txt).
           Source code: https://github.com/${GITHUB_REPOSITORY}

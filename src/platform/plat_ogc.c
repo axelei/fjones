@@ -19,6 +19,7 @@
 #include <ogc/conf.h>
 #include <wiiuse/wpad.h>
 #else
+#include "gc_card.h"
 #include "gc_disc.h"
 #endif
 
@@ -31,8 +32,8 @@
 #define SD_DIR "sd:/fjones/"
 #endif
 
-/* Where DATA.PAK is read from and where the saves go: the SD card, but a GameCube disc for the first
-   (and for both, to no avail, if there is no card to save on). */
+/* Where DATA.PAK is read from and where the saves go: the SD card, but a GameCube disc for the first, and
+   for the saves the GameCube's memory card if one is in (with neither card, the disc: to no avail). */
 static const char *base_dir = SD_DIR;
 static const char *save_dir = SD_DIR;
 
@@ -128,13 +129,20 @@ __attribute__((constructor)) static void mount_storage(void)
         }
     }
 #endif
-    static char log[64];
-    snprintf(log, sizeof log, "%sFJLOG.TXT", save_dir);
+    static char log[64]; /* (on the SD card: a memory card has no room for it) */
+    snprintf(log, sizeof log, "%sFJLOG.TXT", SD_DIR);
     if (card && freopen(log, "w", stderr))
         setvbuf(stderr, NULL, _IONBF, 0);
     else
         SYS_STDIO_Report(true);
-    fprintf(stderr, "Frankie Jones 3D: files from %s, saves in %s\n", base_dir, card ? save_dir : "nowhere (no SD card)");
+    bool saves = card;
+#ifndef __wii__
+    if (gc_card_mount()) {
+        save_dir = "card:/";
+        saves = true;
+    }
+#endif
+    fprintf(stderr, "Frankie Jones 3D: files from %s, saves in %s\n", base_dir, saves ? save_dir : "nowhere (no card)");
 }
 
 bool plat_init(const char *title)

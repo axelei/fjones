@@ -291,7 +291,7 @@ elseif(FJ_OGC)
     if(CMAKE_SYSTEM_NAME STREQUAL "NintendoGameCube")
         # 24 MB of memory: no SoundFont, which would take half of it.
         target_compile_definitions(fjones PRIVATE FJ_NO_SOUNDFONT)
-        target_sources(fjones PRIVATE src/platform/gc_disc.c)
+        target_sources(fjones PRIVATE src/platform/gc_disc.c src/platform/gc_card.c src/platform/lz.c)
         target_link_libraries(fjones PRIVATE fat ogc m)
     else()
         target_link_libraries(fjones PRIVATE wiiuse bte fat ogc m)

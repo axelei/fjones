@@ -114,8 +114,9 @@ same steps work on a Linux machine, with the commands below.
   `$DEVKITPRO/cmake/GameCube.cmake`. The build makes `fjones.iso`, a disc image with its own boot
   loader (`src/platform/gc_apploader`, so nothing of Nintendo's is in it) and `DATA.PAK`;
   `scripts/package.sh gamecube` zips it. Music is FM synthesis, as on an OPL sound card: the
-  SoundFont does not fit in 24 MB beside the game. Saves go to `fjones/` on an SD card (no memory
-  card yet); no network. So far only run in the Dolphin emulator.
+  SoundFont does not fit in 24 MB beside the game. Saves and settings go to a
+  memory card (`gc_card.c`, packed: a save takes one or two blocks), or without one to `fjones/` on an SD
+  card; no network. So far only run in the Dolphin emulator.
 - **PS4 (homebrew):** the [OpenOrbis toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases)
   (v0.5.4) unpacked somewhere, `export OO_PS4_TOOLCHAIN=` its folder, and `clang` and `lld`. Then
   `cmake -S . -B build/ps4 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/PS4.cmake`

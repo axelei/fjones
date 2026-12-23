@@ -63,6 +63,7 @@ src/
     plat_switch.c Nintendo Switch (libnx)
     plat_ogc.c    Nintendo Wii and GameCube (libogc)
     plat_ps4.c    PS4 (OpenOrbis)
+    gc_card.c     the GameCube memory card as a small file system (lz.c packs it)
     gc_disc.c     the GameCube disc's files (tools/make_gcm.py writes the image,
                   gc_apploader/ starts the program from it)
     audio_*.c     the Switch's, Wii's, GameCube's and PS4's sound output, under audio_mixed.c,
