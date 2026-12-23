@@ -24,7 +24,7 @@ typedef struct {
     int id;
     char name[PLAYER_NAME_LEN];
     int color;
-    bool present;
+    bool present, bot;
 } cl_player_t;
 
 typedef struct net_client_s {

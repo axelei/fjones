@@ -1,5 +1,8 @@
 /* Player movement and the per-tic update. */
 
+#include <string.h>
+
+#include "bots.h"
 #include "input.h"
 #include "frankie.h"
 #include "play.h"
@@ -46,7 +49,7 @@ static void check_hazard(player_t *pl)
             int hit = pl->stats.health - 1 < sec->damage ? pl->stats.health - 1 : sec->damage;
             if (hit > 0)
                 p_damage_mobj(mo, NULL, hit);
-            if (pl->stats.health <= 10)
+            if (pl->stats.health <= 10 && !pl->bot)
                 level_exited = true;
             return;
         }
@@ -219,9 +222,12 @@ static void player_think(player_t *pl, const ticcmd_t *cmd)
     z_movement(pl);
     calc_height(pl);
 
-    p_check_secret(pl);
+    if (!pl->bot)
+        p_check_secret(pl);
     check_hazard(pl);
-    if (cmd->use)
+    if (cmd->use && pl->bot)
+        p_open_door(pl);
+    else if (cmd->use)
         p_use_lines(pl);
     p_tick_weapon(pl, cmd);
 }
@@ -287,8 +293,11 @@ void p_predict_move(player_t *pl, const ticcmd_t *cmd)
 
 #define DEAD_WAIT 35 /* dead this long before starting again */
 
-void p_ticker(const ticcmd_t *cmds)
+void p_ticker(const ticcmd_t *in)
 {
+    ticcmd_t cmds[MAXPLAYERS];
+    memcpy(cmds, in, sizeof cmds);
+    bots_think(cmds);
     static const ticcmd_t nothing = { .weapon = WP_NONE };
     leveltime++;
 

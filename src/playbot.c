@@ -11,6 +11,8 @@
 
 #include "playbot.h"
 
+#include "bots.h"
+
 #include "game.h"
 #include "botnav.h"
 #include "menu.h"
@@ -1950,6 +1952,15 @@ static result_t play_level(int n, int try_no, const player_stats_t *entry, unsig
     result_t res = { 0 };
     char map[32];
     snprintf(map, sizeof map, "maps/level%02d.map", n);
+    /* FJ_BOT_COMPANIONS=N: co-op companions (bots.h) come along, and how they keep up is logged. */
+    const char *friends = getenv("FJ_BOT_COMPANIONS");
+    if (friends) {
+        bots_remove_all();
+        memset(playeringame, 0, sizeof playeringame);
+        playeringame[0] = true;
+        bots_configure(atoi(friends), BOT_NORMAL);
+        bots_add(4);
+    }
     const char *err = p_setup_level(map, entry);
     if (err) {
         res.outcome = OUT_LOAD;
@@ -1998,6 +2009,12 @@ static result_t play_level(int n, int try_no, const player_stats_t *entry, unsig
             think_explore(&cmd, t);
         else
             think(&cmd, t);
+        if (friends && t % 35 == 0 && players[1].bot && players[1].mo) {
+            mobj_t *f = players[1].mo;
+            bot_log(trace_path, "F level=%d sec=%d dist=%d health=%d dead=%d kills=%d sees=%d\n", n, t / 35,
+                    approx_distance(f->x - CONPLAYER->mo->x, f->y - CONPLAYER->mo->y) >> 16, players[1].stats.health,
+                    players[1].dead, players[1].kills, (int)p_check_sight(CONPLAYER->mo, f));
+        }
         if (trace && t % trace == 0) {
             const wp_t *tw = bot.wp < bot.route->n ? &bot.route->w[bot.wp] : NULL;
             bot_log(trace_path, "  t=%d at %d,%d wp %d/%d %c %d,%d health %d stuck %d target %s\n", t, CONPLAYER->mo->x >> 16,

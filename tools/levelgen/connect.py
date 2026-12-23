@@ -16,6 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import reach  # noqa: E402
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+import mapfmt  # noqa: E402
 
 DEFAULT_EXE = os.path.join(REPO, "build", "playbot", "Release", "fjones.exe")
 
@@ -341,7 +343,7 @@ def survey(exe, n, with_pads=True):
 
 def save(n, level):
     path = os.path.join(REPO, "data", "maps", "level%02d.json" % n)
-    open(path, "w").write(json.dumps(level, separators=(",", ":")))
+    mapfmt.write(path, level)
 
 
 def rebuild():

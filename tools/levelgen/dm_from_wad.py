@@ -26,6 +26,8 @@ import reach  # noqa: E402
 import themes  # noqa: E402
 import wad2json  # noqa: E402
 import mapbuild  # noqa: E402
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+import mapfmt  # noqa: E402
 
 WEAPONS = ("shotgun", "smg", "glauncher", "plasmagun")
 PICKUPS = set(wad2json.ITEMS.values())
@@ -124,7 +126,7 @@ def main():
             level, _ = convert(wad, mapname, args.wing, "%s %s" % (stem, mapname))
             problems, lost = check(level)
             path = out / ("%s_%s.json" % (stem, mapname.lower()))
-            path.write_text(json.dumps(level, separators=(",", ":")), newline="\n")
+            mapfmt.write(path, level)
             try:
                 size = len(mapbuild.build(path, data))
             except mapbuild.MapError as e:

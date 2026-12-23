@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "bots.h"
 #include "crash.h"
 #include "game.h"
 #include "gfx.h"
@@ -141,6 +142,7 @@ int main(int argc, char *argv[])
     int dm_players = 16, dm_tics = 700;
     const char *testhost = NULL, *testguest = NULL; /* -testhost PORT [guests [tics [level]]], -testguest HOST:PORT [tics] */
     const char *host_port = NULL, *connect_to = NULL; /* -host [port], -connect host[:port] */
+    int host_bots = 0;
     int host_dmmap = 0, host_players = 0; /* -dmmap N, -players N */
     int host_dm = 0, host_time = 0, host_frags = 0, host_ff = 0; /* -deathmatch [minutes [frags]], -friendlyfire */
     int host_respawn = 0, host_respawn_secs = 5; /* -respawn key|delay [secs]|level */
@@ -215,6 +217,8 @@ int main(int argc, char *argv[])
             host_dmmap = atoi(next);
         else if (strcmp(argv[i], "-players") == 0 && next)
             host_players = atoi(next);
+        else if (strcmp(argv[i], "-bots") == 0 && next) /* that many computer players */
+            host_bots = atoi(next);
         else if (strcmp(argv[i], "-friendlyfire") == 0)
             host_ff = 1;
         else if (strcmp(argv[i], "-respawn") == 0 && next) {
@@ -335,6 +339,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    bots_configure(host_bots, BOT_NORMAL);
     if (host_port && !game_net_host((unsigned)atoi(host_port), host_players, skill >= 0 ? skill : 1, host_respawn, host_respawn_secs, host_dm,
                       host_time, host_frags, host_ff, host_dmmap))
         fprintf(stderr, "Cannot host a game on port %s\n", host_port);

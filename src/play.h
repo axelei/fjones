@@ -284,6 +284,7 @@ typedef struct player_s {
     char name[PLAYER_NAME_LEN];
     int color;        /* which of the player colours (translations) it is drawn in */
     int frags, deaths, kills; /* the scoreboard's */
+    bool bot;         /* a computer companion plays it (bots.h) */
     int ping;         /* the round trip to the host, ms (what the scoreboard says; 0 for the host itself) */
     int lag_tics;     /* (the host) how far back its shots are judged: what it was seeing (see p_antilag.c) */
 } player_t;
@@ -317,7 +318,7 @@ extern int consoleplayer, displayplayer;
 /* How many are in the game; the one nearest to a thing that is alive (NULL if none is). */
 int p_num_players(void);
 player_t *p_nearest_player(const mobj_t *mo);
-/* Is any player alive? */
+/* Is any player alive? (A bot does not count: a level does not go on for it.) */
 bool p_any_player_alive(void);
 extern mobj_t *mobjs;     /* list of all things */
 extern unsigned leveltime;
@@ -494,6 +495,7 @@ bool p_set_monster_anim(mobj_t *mo, int which, int frame, int tics);
 
 /* p_spec.c */
 void p_use_lines(player_t *pl);
+void p_open_door(player_t *pl); /* (a bot: doors and lifts only) */
 void p_run_movers(void);
 /* Teleporter lines (SPECIAL_TELEPORT): if the move from (oldx, oldy) crossed
    one, sends mo to the teleportdest in the sector with the line's tag. */

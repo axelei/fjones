@@ -26,6 +26,8 @@ import sys
 import zlib
 from collections import Counter, defaultdict
 from pathlib import Path
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[0]))
+import mapfmt  # noqa: E402
 
 # --- WAD reading -------------------------------------------------------------
 
@@ -936,7 +938,7 @@ def main():
     report = Counter()
     level = convert(wad, args.map.upper(), palette, args.name or args.map.upper(), report, args.bare)
     out = Path(args.out) if args.out else Path(args.map.lower() + ".json")
-    out.write_text(json.dumps(level, separators=(",", ":")))
+    mapfmt.write(out, level)
     print(f"{out}: {len(level['sectors'])} sectors, {len(level['things'])} things")
     for k, v in report.items():
         if v:

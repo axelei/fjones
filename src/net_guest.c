@@ -508,6 +508,7 @@ static void roster_to_game(void)
     for (int i = 0; i < MAXPLAYERS; i++) {
         const cl_player_t *r = &g.cl->roster[i];
         playeringame[i] = r->present;
+        players[i].bot = r->bot;
         if (r->present) {
             snprintf(players[i].name, sizeof players[i].name, "%s", r->name);
             players[i].color = r->color;

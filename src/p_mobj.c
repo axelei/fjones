@@ -1,5 +1,6 @@
 /* Things ("map objects"): spawning, sector links and level setup. */
 
+#include "bots.h"
 #include "frankie.h"
 #include "fx.h"
 #include "marks.h"
@@ -285,7 +286,7 @@ int p_num_players(void)
 bool p_any_player_alive(void)
 {
     for (int i = 0; i < MAXPLAYERS; i++)
-        if (playeringame[i] && players[i].mo && !players[i].dead)
+        if (playeringame[i] && players[i].mo && !players[i].dead && !players[i].bot)
             return true;
     return false;
 }
@@ -601,6 +602,7 @@ void p_free_level(void)
         memset(&players[i], 0, sizeof players[i]);
         memcpy(players[i].name, keep.name, sizeof keep.name);
         players[i].color = keep.color;
+        players[i].bot = keep.bot;
         players[i].frags = keep.frags;
         players[i].deaths = keep.deaths;
         players[i].kills = keep.kills;
@@ -1022,6 +1024,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
         pl->viewheight = VIEWHEIGHT;
         pl->viewz = pl->mo ? pl->mo->z + VIEWHEIGHT : 0;
     }
+    bots_level_start();
     return NULL;
 }
 
@@ -1278,6 +1281,7 @@ void p_leave_player(int i)
         players[i].mo = NULL;
     }
     playeringame[i] = false;
+    players[i].bot = false;
     if (displayplayer == i)
         displayplayer = consoleplayer;
 }

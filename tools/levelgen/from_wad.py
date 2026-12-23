@@ -25,6 +25,8 @@ import decorate  # noqa: E402
 import populate  # noqa: E402
 import themes  # noqa: E402
 import wad2json  # noqa: E402
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+import mapfmt  # noqa: E402
 sys.path.insert(0, str(HERE.parent))
 
 
@@ -65,7 +67,7 @@ def run_one(level, n, mapname, out, pop=None):
     probs = check.geometry_check(level) + pop.problems + check.playability_check(level)
     mons = sum(1 for t in level["things"] if t["type"] in populate.MONSTERS)
     path = Path(out) / ("level%02d.json" % n)
-    path.write_text(json.dumps(level, separators=(",", ":")), newline="\n")
+    mapfmt.write(path, level)
     print("level%02d <- %-14s %4d sectors %4d things %3d monsters  health %5d / ammo %5d  %s" % (
         n, mapname, len(level["sectors"]), len(level["things"]), mons, req, sup,
         "ok" if not probs else "; ".join(probs[:3])))
@@ -110,7 +112,7 @@ def auto(wads, first, count, out, max_sectors):
             level, report = convert_one(wad, mapname, n, NAMES[n - 1])
             tmp = Path(out) / ("level%02d.json" % n)
             pop = populate.populate(level, n)
-            tmp.write_text(json.dumps(level, separators=(",", ":")), newline="\n")
+            mapfmt.write(tmp, level)
             try:
                 mapbuild.build(tmp, HERE.parent.parent / "data")
             except mapbuild.MapError as e:

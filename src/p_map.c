@@ -1,5 +1,6 @@
 /* Movement and collision against lines and things. */
 
+#include "bots.h"
 #include "fx.h"
 #include "play.h"
 #include "sound.h"
@@ -84,6 +85,10 @@ static bool check_thing(mobj_t *thing)
     if (tmthing->player && thing->player && abs(thing->x - tmthing->x) < blockdist &&
         abs(thing->y - tmthing->y) < blockdist)
         return true;
+    /* A person is never stopped by a co-op companion: it is shoved aside (below), and where there is no room
+       for it they pass through it. */
+    if (tmthing->player && thing->player && thing->player->bot && !tmthing->player->bot && !p_rules.deathmatch)
+        return true;
     if (thing->flags & MF_SPECIAL) {
         if (tmthing->player && numspecials < MAX_SPECIAL)
             tmspecials[numspecials++] = thing;
@@ -117,9 +122,13 @@ static void touch_special(mobj_t *toucher, mobj_t *special)
     const mobjinfo_t *info = special->info;
     player_t *pl = toucher->player;
     if (info->pickup == PICKUP_BACKPACK) {
+        if (pl->bot && !p_rules.deathmatch)
+            return;
         p_pick_up_backpack(pl, special);
         return;
     }
+    if (pl->bot && !bots_may_take(pl, info))
+        return;
     if (!p_give_pickup(pl, info))
         return; /* not needed now: leave it for later */
     pl->stats.score += info->score;
@@ -169,6 +178,22 @@ void p_stand(mobj_t *mo)
     mo->z = mo->floorz;
 }
 
+/* Moves the companions a person has walked into out of the way: along with the step taken, and apart. */
+static void shove_bots(const mobj_t *mo, fixed_t dx, fixed_t dy)
+{
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        mobj_t *b = playeringame[i] && players[i].bot && !players[i].dead ? players[i].mo : NULL;
+        if (!b || abs(b->x - mo->x) >= b->radius + mo->radius || abs(b->y - mo->y) >= b->radius + mo->radius ||
+            abs(b->z - mo->z) >= mo->height)
+            continue;
+        fixed_t ax = b->x > mo->x ? 4 * FRACUNIT : -4 * FRACUNIT, ay = b->y > mo->y ? 4 * FRACUNIT : -4 * FRACUNIT;
+        /* on and away; failing that to either side of the step */
+        if (!p_try_move(b, b->x + dx + ax, b->y + dy + ay) && !p_try_move(b, b->x - dy + ax, b->y + dx + ay) &&
+            !p_try_move(b, b->x + dy + ax, b->y - dx + ay))
+            continue;
+    }
+}
+
 bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
 {
     /* No-clip: the player goes through walls and things, standing on the
@@ -206,7 +231,9 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
 
     if (p_predicting) /* (nothing is set off, nobody is teleported: the host says so) */
         return true;
-    if (mo->player)
+    if (mo->player && mo->player->bot) /* (a bot opens doors and calls lifts, as a monster; no one-time trap or exit) */
+        p_monster_triggers(mo, oldx, oldy);
+    else if (mo->player)
         p_cross_triggers(mo, oldx, oldy);
     if ((mo->player || mo->info->monster) && p_cross_teleporter(mo, oldx, oldy))
         return true;
@@ -217,6 +244,8 @@ bool p_try_move(mobj_t *mo, fixed_t x, fixed_t y)
         touched[i] = tmspecials[i];
     for (int i = 0; i < n; i++)
         touch_special(mo, touched[i]);
+    if (mo->player && !mo->player->bot && !p_rules.deathmatch)
+        shove_bots(mo, x - oldx, y - oldy);
     return true;
 }
 

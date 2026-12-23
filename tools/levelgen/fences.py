@@ -37,6 +37,8 @@ import tempfile
 import zipfile
 from collections import Counter
 from pathlib import Path
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+import mapfmt  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -187,7 +189,7 @@ def do_level(n, archive, cache, src, dry):
     path = ROOT / "data" / "maps" / ("level%02d.json" % n)
     raw = path.read_text(encoding="utf-8")
     level = json.loads(raw)
-    if json.dumps(level, separators=(",", ":"), ensure_ascii=False) != raw.rstrip("\r\n"):
+    if mapfmt.dumps(level) != raw:
         return ["level %d: its file does not round-trip, left alone" % n]
     edges = fences(level)
     if not edges:
@@ -233,8 +235,7 @@ def do_level(n, archive, cache, src, dry):
     for s in stuck:
         report.append("  PROBLEM: " + s)
     if not dry and any(v != "keep" for v in verdict.values()):
-        path.write_bytes(json.dumps(trial, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-                         + (b"\r\n" if raw.endswith("\r\n") else b""))
+        mapfmt.write(path, trial)
     return report
 
 

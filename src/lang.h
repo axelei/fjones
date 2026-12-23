@@ -56,6 +56,11 @@
     X(TXT_OPT_NET_MAP, "options.net_map", "") \
     X(TXT_OPT_NET_FF, "options.net_ff", "") \
     X(TXT_OPT_NET_START, "options.net_start", "") \
+    X(TXT_OPT_NET_BOTS, "options.net_bots", "") \
+    X(TXT_OPT_NET_BOT_SKILL, "options.net_bot_skill", "") \
+    X(TXT_OPT_NET_BOT_EASY, "options.net_bot_easy", "") \
+    X(TXT_OPT_NET_BOT_NORMAL, "options.net_bot_normal", "") \
+    X(TXT_OPT_NET_BOT_HARD, "options.net_bot_hard", "") \
     X(TXT_ACT_SCORES, "action.scores", "") \
     X(TXT_SCORE_FRAGS, "score.frags", "") \
     X(TXT_SCORE_DEATHS, "score.deaths", "") \

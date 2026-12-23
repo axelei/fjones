@@ -20,6 +20,8 @@ sys.path.insert(0, str(HERE.parent))
 import dm_from_wad  # noqa: E402
 import mapbuild  # noqa: E402
 import wad2json  # noqa: E402
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+import mapfmt  # noqa: E402
 
 # number, folder, WAD, map, wing (1-8), name shown in the game
 MAPS = [
@@ -45,7 +47,7 @@ def main():
         level, _ = dm_from_wad.convert(wad, mapname, wing, name)
         problems, lost = dm_from_wad.check(level)
         path = Path(args.out) / ("dm%02d.json" % n)
-        path.write_text(json.dumps(level, separators=(",", ":")), newline="\n")
+        mapfmt.write(path, level)
         try:
             mapbuild.build(path, HERE.parent.parent / "data")
         except mapbuild.MapError as e:

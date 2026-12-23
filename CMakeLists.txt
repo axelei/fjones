@@ -94,6 +94,7 @@ set(fj_sources
     src/net_world.c
     src/net_events.c
     src/net_server.c
+    src/bots.c
     src/net_client.c
     src/net_guest.c
     src/net_udp.c
@@ -181,7 +182,7 @@ endif()
 if(FJ_PLATFORM STREQUAL "dos")
     set_source_files_properties(
         src/net_msg.c src/net_chan.c src/net_proto.c src/net_frame.c src/net_world.c src/net_events.c
-        src/net_server.c src/net_client.c src/net_guest.c src/net_browse.c src/textpad.c src/p_antilag.c
+        src/net_server.c src/bots.c src/net_client.c src/net_guest.c src/net_browse.c src/textpad.c src/p_antilag.c
         src/platform/net_ipx.c src/platform/net_serial.c src/platform/net_link_dos.c
         PROPERTIES COMPILE_OPTIONS "-Os")
 endif()
