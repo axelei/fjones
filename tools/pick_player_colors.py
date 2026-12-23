@@ -3,7 +3,7 @@
 
     python tools/pick_player_colors.py [--min-val 0.7]
 
-mkpak.py turns the blues of the player sprites (hue 170-270, saturation 0.25 or more):
+mkpak.py turns the reds of the player sprites' shirt (hue 350-4, saturation 0.5 or more):
 for each colour, how far the hue turns and what saturation and brightness are multiplied by.  This
 tries 324 such turns on the shirt's actual colours (the palette entries the pl_* sprites use for it,
 weighted by how many pixels), takes the first (the shirt as drawn) and then, one at a time, the one
@@ -75,9 +75,9 @@ def main():
                     continue
                 h, s, v = hsv(p[:3])
                 i = ctx.nearest(p[:3])
-                if s >= 0.25 and 170 <= h <= 270:
+                if s >= 0.5 and (h >= 350 or h <= 4):
                     shirt[i] = shirt.get(i, 0) + 1
-                elif 25 <= h <= 65 and 0.2 <= s <= 0.7 and 0.3 <= v <= 0.8 and y > im.height * 0.55:
+                elif s >= 0.25 and 170 <= h <= 270 and y > im.height * 0.55:
                     trousers[i] = trousers.get(i, 0) + 1
     if not shirt:
         sys.exit("no shirt pixels found: run tools/build_player_art.py first")

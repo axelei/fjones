@@ -48,7 +48,7 @@ onto black.
                               greyer one, "weak") hues; the rest kept as is
     *.shirts        -> .lmp   the players' shirt colours: a line "turn sat
                               val" each; 256 bytes a line mapping each color
-                              to itself, or for the shirt's blues to the
+                              to itself, or for the shirt's reds to the
                               nearest of the turned color
     maps/*.json     -> .map   see tools/mapbuild.py
     sounds/vo_*.wav -> .snd   as below, but at 11025 (spoken lines)
@@ -481,11 +481,11 @@ def convert_trans(path, ctx):
 
 
 def shirt_color(rgb, turn, sat, val):
-    """The colour a player's shirt colour turns `rgb` into, or None where it is left as it is (only blues turn)."""
+    """The colour a player's shirt colour turns `rgb` into, or None where it is left as it is (only the shirt's pure reds turn)."""
     r, g, b = (c / 255 for c in rgb)
     mx, mn = max(r, g, b), min(r, g, b)
     d = mx - mn
-    if d <= 0 or d / mx < 0.25:
+    if d <= 0 or d / mx < 0.5:
         return None
     if mx == r:
         h = 60.0 * ((g - b) / d)
@@ -495,7 +495,7 @@ def shirt_color(rgb, turn, sat, val):
         h = 60.0 * (4 + (r - g) / d)
     if h < 0:
         h += 360
-    if h < 170 or h > 270:
+    if 4 < h < 350:  # the skin and the shoes are from 10 up
         return None
     h = (h + turn) % 360
     s, v = min(1.0, d / mx * sat), mx * val

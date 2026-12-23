@@ -48,10 +48,11 @@ SAME = [0, 2, 4, 6]
 FRAMES = {
     "idle": {d: SAME for d, _ in ROTATIONS},
     "walk": {d: SAME for d, _ in ROTATIONS},
-    "attack": {"south": [2, 3, 5, 7], "south-east": [2, 3, 5, 7], "east": [3, 4, 5, 7],
-               "north-east": [3, 5, 6, 8], "north": [3, 4, 5, 7]},
+    # the second of the four is the shot (the south one's flash washes the whole figure out: the frame after it)
+    "attack": {"south": [3, 5, 6, 7], "south-east": [3, 4, 5, 7], "east": [2, 3, 4, 7],
+               "north-east": [3, 4, 5, 7], "north": [3, 5, 6, 7]},
 }
-DEATH = [1, 2, 3, 5, 6, 7, 8]
+DEATH = [2, 3, 4, 5, 6, 7, 8]
 
 PLAYER_COLORS = mkpak.read_shirts(ROOT / "data" / "translations" / "players.shirts")
 

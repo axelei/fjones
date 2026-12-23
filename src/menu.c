@@ -2235,9 +2235,9 @@ static void draw_options(void)
         font_draw(FONT_MEDIUM, x, iy, T(labels[options[i]]), i == option ? TINT_GOLD : TINT_CHROME);
         font_draw(FONT_MEDIUM, right - font_width(FONT_MEDIUM, value), iy, value, TINT_RED);
         if (options[i] == OPT_NET_COLOR) { /* a swatch of the uniform */
-            /* The colour tables are the game palette's (the uniform's blues turn): find the blue there, turn it,
+            /* The colour tables are the game palette's (the uniform's reds turn): find the red there, turn it,
                and show what comes out in whatever palette the menu is drawn in (the title's is another). */
-            int sw = nearest(gfx_base_palette, 60, 90, 200);
+            int sw = nearest(gfx_base_palette, 211, 31, 31);
             const gfx_color *c = &gfx_base_palette[r_player_color(settings.net_color, sw) & 255];
             fill_box(right - font_width(FONT_MEDIUM, value) - 16, iy + cap / 2 - 4, 12, 8,
                      (uint8_t)nearest(mapped_palette, c->r, c->g, c->b));

@@ -136,7 +136,7 @@ extern fixed_t r_look;
    mkpak.py, loaded by r_init), read with one more lookup per pixel by a
    drawer of their own. */
 enum { TR_NONE, TR_RED, TR_GREY, TR_GOBRED, TR_TURRETRED, TR_TURRETGREEN, NUMTRANSLATIONS };
-/* The players' uniforms, in as many colours as there can be players: the blues of the sprite turned round the
+/* The players' uniforms, in as many colours as there can be players: the reds of the sprite's shirt turned round the
    colour wheel (data/translations/players.shirts, built into the pak). */
 #define NUM_PLAYER_COLORS 16
 #define TR_PLAYER0        NUMTRANSLATIONS
