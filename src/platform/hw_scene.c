@@ -842,7 +842,7 @@ static void hw_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look
     float half = (float)r_fov_degrees() * (3.14159265f / 360.0f);
     float focal = (float)r_view_w / 2 / tanf(half);
     frame = (hw_frame_t){ gfx_width, gfx_height, r_view_h, (float)r_view_w / 2 / focal, (float)r_view_h / 2 / focal,
-                          NEAR_Z, FAR_Z, 0, CONVERGE };
+                          NEAR_Z, FAR_Z, 0, CONVERGE, 0, 0 };
     {
         static angle_t last_angle;
         static float last_pitch;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Routes for the play-test bot (src/playbot.c, built with -DFJ_PLAYBOT=ON).
+"""Routes for the play-test bot (src/test/playbot.c, built with -DFJ_PLAYBOT=ON).
 
 For every level this plays the level out on paper, with the same model
 tools/levelgen/reach.py uses to check a level can be finished: from the start it

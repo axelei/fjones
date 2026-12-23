@@ -17,6 +17,7 @@
 #include <dlfcn.h>
 #include <dpmi.h>
 #include <go32.h>
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>

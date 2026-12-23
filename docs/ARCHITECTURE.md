@@ -6,13 +6,14 @@
 
 ```
 src/
-  main.c          fixed-timestep loop
+  main.c          the command line and the fixed-timestep loop
   zone.c          memory for the level, in one block
   music.c         plays the MIDI songs
   sound.c         mixes the sound effects
   frankie.c       when Frankie speaks, and which line
   game.c          title, levels, intermission and win screens, input,
                   settings, the saves behind the menu
+  game_local.h    what game.c shares with the tests, and nobody else
   menu.c          main menu, load/save slots, options, help and story pages,
                   high scores
   input.c         keys, mouse, gamepad and what they are bound to
@@ -47,6 +48,11 @@ src/
   automap.c       the map (Tab): seen walls from above, stats, inventory
   hud.c           status bar (ammo, health, face, weapon slots, score),
                   first-person weapon, messages
+  test/           code that only tests and measures (docs/TESTING.md)
+    test_main.c   the tests' command line options and what each runs
+    game_tests.c  the tests that drive the game, and the benchmark
+    net_test.c      tests of the network code (net_sim.c: a simulated network)
+    playbot.c       the play-test bot (botnav.c: its paths), developer builds
   platform.h      the host interface: input, timing, palette, present
   platform/
     plat_sdl3.c   Windows, Linux, the BSDs, macOS, web, Android, PSP, Vita, 3DS (SDL3)

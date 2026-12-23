@@ -462,7 +462,7 @@ static bool osk_run(char *out, size_t size, bool *given_up)
     }
     *given_up = s == PLAT_OSK_CANCELLED;
     if (*given_up)
-        snprintf(out, size, "%s", osk_was);
+        snprintf(out, size, "%.*s", (int)size - 1, osk_was);
     else
         osk_take(out, size);
     if (s != PLAT_OSK_OPEN)
@@ -572,8 +572,8 @@ static void default_desc(char *out)
     const char *name = game_level_name();
     size_t n = strlen(name);
     for (;;) {
-        snprintf(out, SAVE_DESC_LEN, "%s%.*s%s", head, (int)n, name, tail);
-        if ((strlen(out) == strlen(head) + n + strlen(tail) && font_width(FONT_SMALL, out) <= 170) || n == 0)
+        int len = snprintf(out, SAVE_DESC_LEN, "%s%.*s%s", head, (int)n, name, tail);
+        if ((len < SAVE_DESC_LEN && font_width(FONT_SMALL, out) <= 170) || n == 0)
             break;
         /* One character less, not half of a UTF-8 one. */
         do
@@ -2531,7 +2531,7 @@ static void draw_levels(void)
         char buf[8];
         if (sel)
             fill_box(BOX_X, y - 2, BOX_W, ROW_H, col_bar);
-        snprintf(buf, sizeof buf, "%02d", n);
+        snprintf(buf, sizeof buf, "%02u", (unsigned char)n);
         font_draw(FONT_SMALL, BOX_X + 6, y, buf, sel ? TINT_GOLD : TINT_GRAY);
         font_draw(FONT_SMALL, BOX_X + 30, y, game_level_title(n), sel ? TINT_GOLD : TINT_CHROME);
     }

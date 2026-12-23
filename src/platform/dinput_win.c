@@ -47,7 +47,9 @@ int dinput_win_ok(unsigned ms, const char *verdict)
     if (!GetModuleFileNameA(NULL, exe, sizeof exe))
         return 1;
     snprintf(cmd, sizeof cmd, "\"%s\" -dinputprobe", exe);
-    STARTUPINFOA si = { sizeof si };
+    STARTUPINFOA si;
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
     PROCESS_INFORMATION pi;
     if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi))
         return 1;

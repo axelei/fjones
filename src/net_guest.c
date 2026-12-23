@@ -495,7 +495,8 @@ static void apply_own(const frame_t *f)
     if (err > 2 * FRACUNIT) {
         g.corrections++;
         if (getenv("FJ_PREDDBG"))
-            fprintf(stderr, "ERR tic %u err %d.%02d replay %u mom %d,%d\n", f->tic, err >> 16, (err & 0xFFFF) * 100 >> 16, g.cl->cmd_seq - applied, mo->momx >> 12, mo->momy >> 12);
+            fprintf(stderr, "ERR tic %u err %d.%02d replay %u mom %d,%d\n", (unsigned)f->tic, (int)(err >> 16), (int)((err & 0xFFFF) * 100 >> 16),
+                    (unsigned)(g.cl->cmd_seq - applied), (int)(mo->momx >> 12), (int)(mo->momy >> 12));
     }
     if (err > g.worst_error)
         g.worst_error = err;

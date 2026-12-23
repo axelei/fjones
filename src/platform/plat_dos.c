@@ -746,7 +746,7 @@ extern unsigned __djgpp_stack_limit, __djgpp_stack_top;
 void plat_stack_paint(void)
 {
     char here;
-    unsigned char *lo = (unsigned char *)__djgpp_stack_limit, *hi = (unsigned char *)&here - 1024;
+    unsigned char *lo = (unsigned char *)__djgpp_stack_limit, *hi = (unsigned char *)((uintptr_t)&here - 1024);
     if (lo < hi)
         memset(lo, 0xA5, (size_t)(hi - lo));
 }

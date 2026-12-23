@@ -33,24 +33,24 @@ static const char *const orb_anim[] = { "tporb1", "tporb2", "tporb3", "tporb4" }
 
 static const mobjinfo_t mobjinfo[] = {
     /* name      sprite      r   h   flags                    pickup          amount score message   anim */
-    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW | MF_SHOOTABLE, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW | MF_SHOOTABLE, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
     /* Starting places for a network game: not spawned (see p_setup_level). */
     { .name = "player2", .flags = MF_NODRAW, .message = TXT_NONE },
     { .name = "player3", .flags = MF_NODRAW, .message = TXT_NONE },
     { .name = "player4", .flags = MF_NODRAW, .message = TXT_NONE },
     { .name = "dmstart", .flags = MF_NODRAW, .message = TXT_NONE },
-    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 4, 0 , false, false },
-    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
-    { "barrel",  "barrel",   10, 32, MF_SOLID | MF_SHOOTABLE | MF_EXPLODES, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 20, 0, NULL, 0, 0, 0, 0 , false, false },
-    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
-    { "turkey",  "turkey",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  TXT_PICKUP_TURKEY, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
-    { "beer",    "beer",     8,  12, MF_SPECIAL,               PICKUP_HEALTH,  1,  1,   TXT_PICKUP_BEER, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
-    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  TXT_PICKUP_CLIP, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
-    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  TXT_PICKUP_SHELLS, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
-    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
-    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
-    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
-    { "bluecard", "p_blucard", 12, 12, MF_SPECIAL,           PICKUP_BLUECARD, 0, 50, TXT_PICKUP_BLUECARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false },
+    { "lamp",    "lamp",     12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 4, 0 , false, false, 0, 0 },
+    { "column",  "column",   12, 64, MF_SOLID,                 PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
+    { "barrel",  "barrel",   10, 32, MF_SOLID | MF_SHOOTABLE | MF_EXPLODES, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 20, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
+    { "exit",    "exit",     16, 48, MF_SOLID | MF_EXIT,       PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
+    { "turkey",  "turkey",   16, 16, MF_SPECIAL,               PICKUP_HEALTH,  25, 10,  TXT_PICKUP_TURKEY, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
+    { "beer",    "beer",     8,  12, MF_SPECIAL,               PICKUP_HEALTH,  1,  1,   TXT_PICKUP_BEER, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
+    { "clip",    "p_clip",   12, 12, MF_SPECIAL,               PICKUP_BULLETS, 10, 10,  TXT_PICKUP_CLIP, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
+    { "shells",  "p_shells", 12, 12, MF_SPECIAL,               PICKUP_SHELLS,  4,  20,  TXT_PICKUP_SHELLS, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
+    { "shotgun", "p_sgun",   16, 12, MF_SPECIAL,               PICKUP_SHOTGUN, 8,  100, TXT_PICKUP_SHOTGUN, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
+    { "redcard", "p_redcard", 12, 12, MF_SPECIAL,              PICKUP_REDCARD, 0,  50,  TXT_PICKUP_REDCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
+    { "yellowcard", "p_yelcard", 12, 12, MF_SPECIAL,           PICKUP_YELLOWCARD, 0, 50, TXT_PICKUP_YELLOWCARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
+    { "bluecard", "p_blucard", 12, 12, MF_SPECIAL,           PICKUP_BLUECARD, 0, 50, TXT_PICKUP_BLUECARD, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
     { .name = "grenades", .sprite = "p_grenades", .radius = 12, .height = 16, .flags = MF_SPECIAL,
       .pickup = PICKUP_GRENADES, .amount = 5, .score = 20, .message = TXT_PICKUP_GRENADES },
     { .name = "smg", .sprite = "p_smg", .radius = 16, .height = 12, .flags = MF_SPECIAL,
@@ -65,7 +65,7 @@ static const mobjinfo_t mobjinfo[] = {
       .flags = MF_SPECIAL | MF_FULLBRIGHT, .pickup = PICKUP_BERSERK, .score = 50, .glow = 3, .pulse = true,
       .message = TXT_PICKUP_BERSERK },
     /* The same lights, with a throbbing glow. */
-    { "lamppulse", "lamp", 12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 4, 0, true, false },
+    { "lamppulse", "lamp", 12, 56, MF_SOLID | MF_FULLBRIGHT, PICKUP_NONE, 0, 0, TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 4, 0, true, false, 0, 0 },
     { .name = "firebarrelpulse", .sprite = "firebarrel", .radius = 9, .height = 44, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 4, .pulse = true },
     { .name = "candlespulse", .sprite = "candles", .radius = 11, .height = 52, .flags = MF_SOLID | MF_FULLBRIGHT, .message = TXT_NONE, .glow = 3, .pulse = true },
     { .name = "armor", .sprite = "p_armor", .radius = 14, .height = 20, .flags = MF_SPECIAL,
@@ -737,7 +737,7 @@ static mobj_t *spawn_player(int i, fixed_t x, fixed_t y, angle_t angle)
     mo->player = &players[i];
     players[i].mo = mo;
     if (!players[i].name[0]) { /* a first level for this player: a name and colour to begin with */
-        snprintf(players[i].name, sizeof players[i].name, "Player %d", i + 1);
+        snprintf(players[i].name, sizeof players[i].name, "Player %u", (unsigned char)(i + 1));
         players[i].color = i % NUM_PLAYER_COLORS;
     }
     mo->translation = TR_PLAYER0 + players[i].color % NUM_PLAYER_COLORS;

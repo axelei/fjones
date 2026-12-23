@@ -494,8 +494,8 @@ net_transport_t *net_ws_wrap(net_transport_t *udp, unsigned tcp_port, bool local
     sock_t s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (s == SOCK_BAD)
         return NULL;
-    int on = 1;
 #ifndef _WIN32
+    int on = 1;
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (const char *)&on, sizeof on);
 #endif
     struct sockaddr_in sa;

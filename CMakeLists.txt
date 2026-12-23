@@ -103,6 +103,9 @@ set(fj_sources
     src/net_ws.c
     src/net_browse.c
     src/platform/plat_${FJ_PLATFORM}.c
+    # The tests and the benchmark: in every build, as the test tools run the release ones.
+    src/test/test_main.c
+    src/test/game_tests.c
 )
 if(FJ_PLATFORM STREQUAL "dos")
     list(APPEND fj_sources src/platform/snd_sb.c src/platform/snd_isa.c src/platform/snd_wss.c src/platform/snd_pas.c src/platform/snd_gus.c
@@ -135,10 +138,10 @@ endif()
 message(STATUS "Frankie Jones 3D version ${fj_version}")
 target_compile_definitions(fjones PRIVATE FJ_VERSION="${fj_version}")
 
-# The play-test bot (src/playbot.c, tools/playbot_routes.py): a developer tool, never in a release.
+# The play-test bot (src/test/playbot.c, tools/playbot_routes.py): a developer tool, never in a release.
 option(FJ_PLAYBOT "Build the play-test bot, started with -playbot (developer builds only)" OFF)
 if(FJ_PLAYBOT)
-    target_sources(fjones PRIVATE src/playbot.c src/botnav.c)
+    target_sources(fjones PRIVATE src/test/playbot.c src/test/botnav.c)
     target_compile_definitions(fjones PRIVATE FJ_PLAYBOT)
 endif()
 
@@ -190,7 +193,7 @@ option(FJ_DOS_NET_TESTS "DOS: build the network tests in" OFF)
 if(FJ_PLATFORM STREQUAL "dos" AND NOT FJ_DOS_NET_TESTS)
     target_compile_definitions(fjones PRIVATE FJ_NO_NET_TESTS)
 else()
-    target_sources(fjones PRIVATE src/net_sim.c src/net_test.c)
+    target_sources(fjones PRIVATE src/test/net_sim.c src/test/net_test.c)
 endif()
 
 if(FJ_PLATFORM STREQUAL "dos")

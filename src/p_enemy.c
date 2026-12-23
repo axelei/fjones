@@ -45,7 +45,7 @@
 #include "render.h"
 
 #ifdef FJ_PLAYBOT
-#include "playbot.h"
+#include "test/playbot.h"
 #include "net_hooks.h"
 #endif
 

@@ -9,14 +9,11 @@
 #include "lang.h"
 #include "menu.h"
 #include "music.h"
-#include "net_test.h"
 #include "pak.h"
 #include "platform.h"
 #include "play.h"
-#ifdef FJ_PLAYBOT
-#include "playbot.h"
-#endif
 #include "render.h"
+#include "test/test_main.h"
 
 #ifdef FJ_PLATFORM_SDL3
 /* Lets SDL provide the real entry point where needed (WinMain on Windows). */
@@ -128,37 +125,12 @@ int main(int argc, char *argv[])
 #endif
     /* -lang CODE picks the language; otherwise the system's is used. */
     const char *lang = NULL;
-    /* Developer options: -bench [frames] times the drawing; -res N and
-       -detail N set the resolution (as in the options, from 0) and detail
-       for it; -skill N the difficulty (0 easy, 1 normal, 2 hard). */
-    int bench = 0, res = -1, detail = -1, skill = 1;
-    bool checkmaps = false;
-    int testlevels = 0, positions = 40, tics = 350; /* -testlevels [places [tics]] */
-    bool testlang = false;
-    int testmulti = 0; /* -testmulti [players] */
-    bool testnet = false;
-    bool testcoop = false, testdm = false, testbrowse = false;
-    const char *testlink = NULL;
-    int dm_players = 16, dm_tics = 700;
-    const char *testhost = NULL, *testguest = NULL; /* -testhost PORT [guests [tics [level]]], -testguest HOST:PORT [tics] */
+    int skill = 1; /* -skill N: 0 easy, 1 normal, 2 hard (hosting, and the tests) */
     const char *host_port = NULL, *connect_to = NULL; /* -host [port], -connect host[:port] */
     int host_bots = 0;
     int host_dmmap = 0, host_players = 0; /* -dmmap N, -players N */
     int host_dm = 0, host_time = 0, host_frags = 0, host_ff = 0; /* -deathmatch [minutes [frags]], -friendlyfire */
     int host_respawn = 0, host_respawn_secs = 5; /* -respawn key|delay [secs]|level */
-    int host_guests = 1, host_level = 1, host_tics = 350;
-    int net_guests = 3, net_loss = 0, net_latency = 0; /* -testnet [guests [loss% [ms]]] */
-#ifdef FJ_PLAYBOT
-    /* -playbot ROUTES [seed [maxtics]] (tools/playbot_routes.py): a bot plays all the levels. */
-    const char *botroutes = NULL;
-    unsigned botseed = 1;
-    int botmax = 35 * 60 * 15;
-#endif
-#ifdef FJ_ASM
-    /* -noasm draws with the C loops; -drawtest compares them with the
-       assembly ones and quits. */
-    bool drawtest = false;
-#endif
     for (int i = 1; i < argc; i++) {
         const char *next = i + 1 < argc ? argv[i + 1] : NULL;
         if (strcmp(argv[i], "-gpu") == 0)
@@ -176,8 +148,6 @@ int main(int argc, char *argv[])
             settings.net_baud = atoi(next) >= 1200 && atoi(next) <= 115200 ? atoi(next) : 0;
         else if ((strcmp(argv[i], "-lang") == 0 || strcmp(argv[i], "--lang") == 0) && next)
             lang = next;
-        else if (strcmp(argv[i], "-checkmaps") == 0)
-            checkmaps = true;
 #ifdef FJ_PLATFORM_DOS
         else if (strcmp(argv[i], "-nodetect") == 0)
             plat_detect_mode(1);
@@ -187,24 +157,7 @@ int main(int argc, char *argv[])
 #ifdef FJ_ASM
         else if (strcmp(argv[i], "-noasm") == 0)
             r_set_asm(false);
-        else if (strcmp(argv[i], "-drawtest") == 0)
-            drawtest = true;
 #endif
-        else if (strcmp(argv[i], "-testlang") == 0)
-            testlang = true;
-        else if (strcmp(argv[i], "-testcoop") == 0)
-            testcoop = true;
-        else if (strcmp(argv[i], "-testlink") == 0 && next)
-            testlink = next;
-        else if (strcmp(argv[i], "-testbrowse") == 0)
-            testbrowse = true;
-        else if (strcmp(argv[i], "-testdm") == 0) {
-            testdm = true;
-            if (next && next[0] >= '0' && next[0] <= '9')
-                dm_players = atoi(next);
-            if (i + 2 < argc && argv[i + 2][0] >= '0' && argv[i + 2][0] <= '9')
-                dm_tics = atoi(argv[i + 2]);
-        }
         else if (strcmp(argv[i], "-host") == 0)
             host_port = next && next[0] >= '0' && next[0] <= '9' ? next : "24700";
         else if (strcmp(argv[i], "-deathmatch") == 0) {
@@ -227,89 +180,13 @@ int main(int argc, char *argv[])
                 host_respawn_secs = atoi(argv[i + 2]);
         } else if (strcmp(argv[i], "-connect") == 0 && next)
             connect_to = next;
-        else if (strcmp(argv[i], "-testhost") == 0 && next) {
-            testhost = next;
-            if (i + 2 < argc)
-                host_guests = atoi(argv[i + 2]);
-            if (i + 3 < argc)
-                host_tics = atoi(argv[i + 3]);
-            if (i + 4 < argc)
-                host_level = atoi(argv[i + 4]);
-        } else if (strcmp(argv[i], "-testguest") == 0 && next) {
-            testguest = next;
-            if (i + 2 < argc)
-                host_tics = atoi(argv[i + 2]);
-        } else if (strcmp(argv[i], "-testnet") == 0) {
-            testnet = true;
-            if (next && atoi(next) >= 0 && next[0] >= '0' && next[0] <= '9') {
-                net_guests = atoi(next) < MAXPLAYERS ? atoi(next) : MAXPLAYERS - 1;
-                if (i + 2 < argc)
-                    net_loss = atoi(argv[i + 2]);
-                if (i + 3 < argc)
-                    net_latency = atoi(argv[i + 3]);
-            }
-        }
-        else if (strcmp(argv[i], "-testmulti") == 0) { /* -testmulti [players [tics]] */
-            testmulti = next && atoi(next) >= 1 && atoi(next) <= MAXPLAYERS ? atoi(next) : 4;
-            if (next && i + 2 < argc && atoi(argv[i + 2]) > 0)
-                tics = atoi(argv[i + 2]);
-        }
-#ifdef FJ_PLAYBOT
-        else if (strcmp(argv[i], "-playbot") == 0 && next) {
-            botroutes = next;
-            if (i + 2 < argc && atoi(argv[i + 2]) > 0)
-                botseed = (unsigned)atoi(argv[i + 2]);
-            if (i + 3 < argc && atoi(argv[i + 3]) > 0)
-                botmax = atoi(argv[i + 3]);
-        }
-#endif
-        else if (strcmp(argv[i], "-testlevels") == 0) {
-            testlevels = 1;
-            if (next && atoi(next) > 0)
-                positions = atoi(next);
-            if (next && i + 2 < argc && atoi(argv[i + 2]) > 0)
-                tics = atoi(argv[i + 2]);
-        } else if (strcmp(argv[i], "-bench") == 0)
-            bench = next && atoi(next) > 0 ? atoi(next) : 140;
-        else if (strcmp(argv[i], "-res") == 0 && next)
-            res = atoi(next);
-        else if (strcmp(argv[i], "-detail") == 0 && next)
-            detail = atoi(next);
         else if (strcmp(argv[i], "-skill") == 0 && next)
             skill = atoi(next);
+        else
+            test_option(argc, argv, i);
     }
 
-#ifdef FJ_TEST_DIR
-    /* A console's test build (tools/test_hardware.py): no command line. */
-    int setenv(const char *, const char *, int); /* not in strict C */
-    setenv("FJ_TEST", "1", 1);
-    setenv("FJ_SHOTS", FJ_TEST_DIR "shots", 1);
-    testlevels = 1;
-    positions = 8;
-    tics = 1;
-    detail = 0;
-    /* tools/test_net_hh.py: with NETTEST.TXT ("HOST[:PORT] TICS") beside it the
-       console joins that test host (as -testguest) instead of playing the levels,
-       and stays until the host ends the game. */
-    {
-        FILE *nf = fopen(FJ_TEST_DIR "NETTEST.TXT", "r");
-        static char nethost[64];
-        int nettics = 0;
-        char netpass[16] = "-"; /* (the game's password; "-": none) */
-        if (nf) {
-            if (fscanf(nf, "%63s %d %15s", nethost, &nettics, netpass) >= 2 && nettics > 0) {
-                if (strcmp(netpass, "-") != 0)
-                    setenv("FJ_NET_PASSWORD", netpass, 1);
-                testguest = nethost;
-                host_tics = nettics;
-                testlevels = 0;
-                setenv("FJ_GUEST_UNTIL_END", "1", 1);
-                setenv("FJ_NET_ANY", "1", 1); /* (a console has no loopback of its own to bind to) */
-            }
-            fclose(nf);
-        }
-    }
-#endif
+    test_console_build();
 
     /* The data file is opened before the screen, so a missing one is
        reported in text mode / a plain message box; the rest loads with the
@@ -350,167 +227,17 @@ int main(int argc, char *argv[])
     /* The developer runs play their music with TinySoundFont, never the
        system's MIDI synth: it goes through SDL's audio, so a test that sets
        SDL_AUDIO_DRIVER=dummy is silent. Not saved to the settings. */
-    bool developer_run = bench || checkmaps || testlevels || testlang || testmulti || testnet || testhost || testguest || testcoop || testdm || testbrowse || testlink ||
-                         getenv("FJ_NET_QUIT") != NULL;
-#ifdef FJ_PLAYBOT
-    developer_run = developer_run || botroutes;
-#endif
-#ifdef FJ_ASM
-    developer_run = developer_run || drawtest;
-#endif
+    bool developer_run = test_wanted() || getenv("FJ_NET_QUIT") != NULL;
     if (developer_run)
         settings.music_device = MUS_SOUNDFONT;
 #endif
 
-#ifdef FJ_ASM
-    if (drawtest) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJBENCH.TXT", plat_save_dir());
-        const char *bad = r_draw_selftest();
-        FILE *f = fopen(path, "a");
-        if (f) {
-            fprintf(f, "drawtest: %s\n", bad ? bad : "assembly and C draw the same");
-            fclose(f);
-        }
+    int tested = test_run(skill);
+    if (tested >= 0) { /* a test or the benchmark was asked for: it ran, and that was all */
         plat_shutdown();
         game_shutdown();
         pak_close();
-        return bad ? 1 : 0;
-    }
-#endif
-
-    if (checkmaps) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJBENCH.TXT", plat_save_dir());
-        const char *bad = game_check_maps();
-        FILE *f = fopen(path, "a");
-        if (f) {
-            fprintf(f, "checkmaps: %s\n", bad ? bad : "every level loads");
-            fclose(f);
-        }
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return bad ? 1 : 0;
-    }
-
-    if (testlang) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJTEST.TXT", plat_save_dir());
-        int bad = game_test_languages(res, detail, skill, path);
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return bad;
-    }
-
-#ifdef FJ_PLAYBOT
-    if (botroutes) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJBOT.TXT", plat_save_dir());
-        int bad = playbot_run(res, detail, skill, botroutes, botseed, botmax, path);
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return bad;
-    }
-#endif
-
-    if (testlink) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJLINK.TXT", plat_save_dir());
-        int bad = game_test_link(testlink, path);
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return bad;
-    }
-
-    if (testbrowse) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJBROWSE.TXT", plat_save_dir());
-        int bad = game_test_browse(path);
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return bad;
-    }
-
-    if (testdm) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJDM.TXT", plat_save_dir());
-        if (dm_players < 2)
-            dm_players = 2;
-        if (dm_players > MAXPLAYERS)
-            dm_players = MAXPLAYERS;
-        int bad = game_test_dm(res, detail, skill, dm_players, dm_tics, path);
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return bad;
-    }
-
-    if (testcoop) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJCOOP.TXT", plat_save_dir());
-        int bad = game_test_coop(res, detail, skill, path);
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return bad;
-    }
-
-    if (testhost || testguest) {
-        char path[512];
-        snprintf(path, sizeof path, "%s%s", plat_save_dir(), testhost ? "FJHOST.TXT" : "FJGUEST.TXT");
-        int bad = testhost ? game_test_host(res, detail, skill, (unsigned)atoi(testhost), host_guests, host_tics, host_level, path)
-                           : game_test_guest(res, detail, skill, testguest, host_tics, path);
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return bad;
-    }
-
-    if (testnet) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJTEST.TXT", plat_save_dir());
-        int bad = net_test(path);
-        if (net_guests > 0)
-            bad |= game_test_net(res, detail, skill, net_guests, tics, net_loss, net_latency, path);
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return bad;
-    }
-
-    if (testmulti) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJTEST.TXT", plat_save_dir());
-        int bad = game_test_multi(res, detail, skill, testmulti, tics, path);
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return bad;
-    }
-
-    if (testlevels) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJTEST.TXT", plat_save_dir());
-        int bad = game_test_levels(res, detail, skill, positions, tics, path);
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return bad;
-    }
-
-    if (bench) {
-        char path[512];
-        snprintf(path, sizeof path, "%sFJBENCH.TXT", plat_save_dir());
-        game_bench(res, detail, skill, bench, path);
-        plat_shutdown();
-        game_shutdown();
-        pak_close();
-        return 0;
+        return tested;
     }
 
 #ifdef __EMSCRIPTEN__
