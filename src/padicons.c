@@ -228,7 +228,11 @@ int padicon_button(int x, int y, int style, int button)
     /* View, Share and Minus; Menu, Options and Plus. */
     static const char *const view[] = { "####   ", "#  #   ", "# #####", "###   #", "  #   #",
                                         "  #####" };
+#if FJ_PAD_BACK_IS_TOUCHPAD
+    static const char *const touchpad[] = { "#######", "#     #", "#     #", "#  #  #", "#######" };
+#else
     static const char *const share[] = { "#  #  #", " # # # ", "       ", "  ###  ", "  ###  " };
+#endif
     static const char *const minus[] = { "#####", "#####" };
     static const char *const menu[] = { "#######", "       ", "#######", "       ", "#######" };
     static const char *const plus[] = { "  #  ", "  #  ", "#####", "  #  ", "  #  " };
@@ -265,7 +269,11 @@ int padicon_button(int x, int y, int style, int button)
     case PAD_BACK:
         pill(13, C_LIGHT);
         if (style == PAD_STYLE_PLAYSTATION)
+#if FJ_PAD_BACK_IS_TOUCHPAD
+            shape(3, 3, touchpad, 5, C_DARK);
+#else
             shape(3, 3, share, 5, C_DARK);
+#endif
         else if (style == PAD_STYLE_NINTENDO)
             shape(4, 4, minus, 2, C_DARK);
         else
@@ -304,7 +312,11 @@ const char *padicon_name(int style, int button)
 #else
 #define L1 "L1"
 #define R1 "R1"
+#if FJ_PAD_BACK_IS_TOUCHPAD
+#define PS_BACK "TOUCH PAD"
+#else
 #define PS_BACK "SHARE"
+#endif
 #define PS_START "OPTIONS"
 #endif
 #define NX_BACK  FJ_NINTENDO_BACK

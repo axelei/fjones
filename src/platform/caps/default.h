@@ -33,6 +33,9 @@
 #ifndef FJ_SHOULDERS_UNNUMBERED /* L and R, with no 1 after them */
 #define FJ_SHOULDERS_UNNUMBERED 0
 #endif
+#ifndef FJ_PAD_BACK_IS_TOUCHPAD /* a DualShock whose SHARE the game never gets */
+#define FJ_PAD_BACK_IS_TOUCHPAD 0
+#endif
 #ifndef FJ_NINTENDO_BACK /* what the two small buttons of a Nintendo pad are called */
 #define FJ_NINTENDO_BACK  "SELECT"
 #define FJ_NINTENDO_START "START"

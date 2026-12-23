@@ -116,6 +116,9 @@ int main(int argc, char *argv[])
 #ifdef __DJGPP__
     plat_stack_paint();
 #endif
+#ifdef FJ_PLATFORM_PS4
+    argc = 1; /* no command line, and nothing promises that the toolchain's start-up passes a sound one */
+#endif
 #ifdef _WIN32
     /* The child that asks DirectInput if it hangs (see platform/dinput_win.c): nothing else. */
     if (argc > 1 && strcmp(argv[1], "-dinputprobe") == 0) {
