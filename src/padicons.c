@@ -338,6 +338,12 @@ const char *padicon_name(int style, int button)
 #endif
 #define PS_START "OPTIONS"
 #endif
+#if FJ_PAD_SELECT_START
+#undef PS_BACK
+#undef PS_START
+#define PS_BACK "SELECT"
+#define PS_START "START"
+#endif
 #define NX_BACK  FJ_NINTENDO_BACK
 #define NX_START FJ_NINTENDO_START
     static const char *const names[5][PAD_BUTTONS] = {

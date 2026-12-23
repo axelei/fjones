@@ -19,7 +19,7 @@ typedef SOCKET sock_t;
 #define sock_close closesocket
 #define SEND_FLAGS 0
 #elif (defined(__unix__) || defined(__APPLE__)) && !defined(FJ_PLATFORM_DOS) && !defined(__EMSCRIPTEN__) && \
-    !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__) && !defined(__SWITCH__) && !defined(FJ_PLATFORM_PS4) && !defined(FJ_PLATFORM_DC)
+    !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__) && !defined(__SWITCH__) && !defined(FJ_PLATFORM_PS3) && !defined(FJ_PLATFORM_PS4) && !defined(FJ_PLATFORM_DC)
 #define FJ_HAVE_WS 1
 #include <arpa/inet.h>
 #include <errno.h>

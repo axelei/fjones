@@ -19,6 +19,8 @@
 #include "caps/switch.h"
 #elif defined(FJ_PLATFORM_DC)
 #include "caps/dreamcast.h"
+#elif defined(FJ_PLATFORM_PS3)
+#include "caps/ps3.h"
 #elif defined(FJ_PLATFORM_PS4)
 #include "caps/ps4.h"
 #elif defined(FJ_PLATFORM_OGC) && defined(__gamecube__)

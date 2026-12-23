@@ -9,7 +9,7 @@ Sources:
                       better that small); its flat background is removed
 
 Writes res/fjones.ico (Windows, linked into the executable through
-res/fjones.rc), res/fjones.icns (the macOS app bundle), res/ps4/icon0.png and
+res/fjones.rc), res/fjones.icns (the macOS app bundle), res/ps4/icon0.png, res/ps3/ICON0.PNG and
 src/platform/gc_icon.h and dc_icon.h (the GameCube's memory card screen
 and the Dreamcast's memory unit). Large sizes are
 whole-number pixel enlargements, so the pixels stay sharp.
@@ -113,9 +113,13 @@ def main():
     icns[-1].save(out / "fjones.icns", format="ICNS", append_images=icns[:-1])
     (out / "ps4").mkdir(exist_ok=True)
     on((34, 22, 26, 255), big).resize((512, 512), Image.NEAREST).save(out / "ps4" / "icon0.png")
+    (out / "ps3").mkdir(exist_ok=True)
+    wide = Image.new("RGBA", (320, 176), (34, 22, 26, 255))
+    wide.alpha_composite(big.resize((176, 176), Image.LANCZOS), (72, 0))
+    wide.convert("RGB").save(out / "ps3" / "ICON0.PNG")
     gamecube(big, ROOT / "src" / "platform" / "gc_icon.h")
     dreamcast(big, ROOT / "src" / "platform" / "dc_icon.h")
-    print("wrote the Windows, macOS, PS4, GameCube and Dreamcast icons")
+    print("wrote the Windows, macOS, PS3, PS4, GameCube and Dreamcast icons")
 
 
 if __name__ == "__main__":

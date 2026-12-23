@@ -126,6 +126,13 @@ same steps work on a Linux machine, with the commands below.
   turns, L and R strafe, the d-pad has the map and the weapons; the memory unit's screen shows Frankie's
   face and the health (`tools/build_vmu_face.py` draws the faces). Only tried in an emulator so far; no
   network. `scripts/package.sh dreamcast` zips it.
+- **PS3 (homebrew):** [ps3toolchain](https://github.com/ps3dev/ps3toolchain)'s compiler and
+  [PSL1GHT](https://github.com/ps3dev/PSL1GHT), both installed under `$PS3DEV`
+  (`scripts/docker/ps3.Dockerfile` has the steps and the versions). `cmake -S . -B build/ps3 -G Ninja
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/PS3.cmake` and `cmake --build build/ps3` make
+  `fjones.pkg`, to install on a console that takes homebrew, and `fjones.fake.self`, which RPCS3 starts
+  with the `DATA.PAK` and SoundFont beside it. Saves and settings are kept beside the program. No network
+  yet. So far only run in the RPCS3 emulator. `scripts/package.sh ps3` zips the package.
 - **PS4 (homebrew):** the [OpenOrbis toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases)
   (v0.5.4) unpacked somewhere, `export OO_PS4_TOOLCHAIN=` its folder, and `clang` and `lld`. Then
   `cmake -S . -B build/ps4 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/PS4.cmake`
@@ -327,6 +334,7 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 | Wii     | `fjones-<ver>-wii.zip`          | `apps/fjones/boot.dol`, `meta.xml`, `icon.png`, `DATA.PAK`, `TIMGM6MB.SF2` |
 | GameCube | `fjones-<ver>-gamecube.zip`    | `fjones/fjones.iso` (`DATA.PAK` is inside it) |
 | Dreamcast | `fjones-<ver>-dreamcast.zip`  | `fjones/fjones.cdi` (`DATA.PAK` is inside it) |
+| PS3 | `fjones-<ver>-ps3.zip` | `fjones/fjones.pkg` (everything is inside it) |
 
 `<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
 
@@ -336,8 +344,8 @@ CI (`.github/workflows/ci.yml`) runs only when a tag is pushed (a push to `main`
 nothing). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
 macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita, 3DS, Switch, Wii and
 GameCube builds (in the toolchains' own containers; the 3DS comes twice, as a `.3dsx` and as a CIA), the
-Dreamcast (in an image of its own, `scripts/docker/dreamcast.Dockerfile`, which the first run builds and keeps in the
-repository's container registry: its compiler takes long), and publishes them as a GitHub Release named
+Dreamcast and PS3 (each in an image of its own, `scripts/docker/*.Dockerfile`, which the first run builds and keeps in
+the repository's container registry: their compilers take long), and publishes them as a GitHub Release named
 after the tag. A platform whose build fails is left out and the release notes say which. The web
 build goes in the release as a zip and is also published as a GitHub Pages site (the page of
 the latest tag, at `https://<owner>.github.io/fjones/`); that needs **Settings > Pages > Source:

@@ -1,7 +1,7 @@
 # Builds release packages into dist/.
 #
 #   cmake -P scripts/package.cmake [dos-486dx|dos-pentium|dos-386|windows|linux|macos|
-#                                   web|psp|vita|3ds|switch|wii|android|all]...
+#                                   web|psp|vita|3ds|switch|wii|ps3|android|all]...
 #
 # (or scripts/package.cmd / scripts/package.sh, which call this). With no
 # target, or "all", it packages everything this machine can build: the host
@@ -33,6 +33,7 @@
 #   dist/fjones-<version>-wii.zip         apps/fjones/boot.dol, DATA.PAK, ...: unzip onto the SD card
 #   dist/fjones-<version>-gamecube.zip    fjones/fjones.iso, a bootable disc image
 #   dist/fjones-<version>-dreamcast.zip   fjones/fjones.cdi, a self-booting disc image
+#   dist/fjones-<version>-ps3.zip         fjones/fjones.pkg, to install on a PS3 that takes homebrew
 #   dist/fjones-<version>-android.apk     signed with a debug key (sideload)
 # ($FJ_DIST, if set, is the output folder instead of dist/.)
 
@@ -78,7 +79,7 @@ find_program(djgpp_gcc i586-pc-msdosdjgpp-gcc
 # Found from the environment (EMSDK, PSPDEV, VITASDK, DEVKITPRO, ANDROID_HOME)
 # or in ~/fj-toolchains (Android: or where its SDK is usually installed). Each sets its variables for the commands run below.
 set(tc_home "$ENV{HOME}/fj-toolchains")
-set(cross_targets web psp vita 3ds switch wii gamecube dreamcast android)
+set(cross_targets web psp vita 3ds switch wii gamecube dreamcast ps3 android)
 set(have_web OFF)
 set(have_psp OFF)
 set(have_vita OFF)
@@ -88,6 +89,7 @@ set(have_wii OFF)
 set(have_gamecube OFF)
 set(have_android OFF)
 set(have_dreamcast OFF)
+set(have_ps3 OFF)
 
 find_program(emcmake emcmake
     HINTS "$ENV{EMSDK}/upstream/emscripten" "${tc_home}/emsdk/upstream/emscripten"
@@ -155,6 +157,19 @@ if(EXISTS "${kos}/environ.sh" AND EXISTS "${kos}/lib/dreamcast/libkallisti.a")
     endif()
 endif()
 
+# The PS3: ps3toolchain's compiler and PSL1GHT, both under $PS3DEV.
+set(ps3dev "$ENV{PS3DEV}")
+if(ps3dev STREQUAL "")
+    set(ps3dev "${tc_home}/ps3/ps3dev")
+endif()
+if(EXISTS "${ps3dev}/ppu/bin/ppu-gcc" AND EXISTS "${ps3dev}/ppu/lib/librsx.a")
+    set(have_ps3 ON)
+    set(ENV{PS3DEV} "${ps3dev}")
+    set(ENV{PSL1GHT} "${ps3dev}")
+    set(ENV{PATH} "${ps3dev}/bin:${ps3dev}/ppu/bin:$ENV{PATH}")
+    set(ps3_toolchain "${root}/cmake/PS3.cmake")
+endif()
+
 set(sdk "$ENV{ANDROID_HOME}")
 if(sdk STREQUAL "")
     set(sdk "$ENV{ANDROID_SDK_ROOT}")
@@ -207,15 +222,15 @@ foreach(t IN LISTS requested)
         endforeach()
         if(CMAKE_HOST_WIN32)
             if(wsl_ready)
-                list(APPEND wsl_targets linux web psp vita 3ds switch wii gamecube dreamcast)
+                list(APPEND wsl_targets linux web psp vita 3ds switch wii gamecube dreamcast ps3)
                 if(NOT have_android)
                     list(APPEND wsl_targets android)
                 endif()
             else()
-                message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita, 3ds, switch, wii, gamecube and dreamcast packages.")
+                message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita, 3ds, switch, wii, gamecube, dreamcast and ps3 packages.")
             endif()
         endif()
-    elseif(t MATCHES "^(web|psp|vita|3ds|switch|wii|gamecube|dreamcast|android)$")
+    elseif(t MATCHES "^(web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps3|android)$")
         if(have_${t})
             list(APPEND targets ${t})
         elseif(CMAKE_HOST_WIN32 AND wsl_ready)
@@ -236,7 +251,7 @@ foreach(t IN LISTS requested)
         endif()
         list(APPEND targets ${t})
     else()
-        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, linux, macos, freebsd, openbsd, netbsd, web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, android or all.")
+        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, linux, macos, freebsd, openbsd, netbsd, web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps3, android or all.")
     endif()
 endforeach()
 list(REMOVE_DUPLICATES targets)
@@ -430,7 +445,7 @@ function(package_3ds_cia build out_var)
     set(${out_var} "${cia_name}" PARENT_SCOPE)
 endfunction()
 
-# The packages built with a cross toolchain: web, psp, vita, 3ds, switch, wii, gamecube, dreamcast and android.
+# The packages built with a cross toolchain: web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps3 and android.
 function(package_cross target)
     set(cia_archive)
     set(build "${root}/build/${target}")
@@ -494,6 +509,11 @@ function(package_cross target)
             set(files fjones.cdi)
             set(where "fjones.cdi is a self-booting disc image: burn it to a CD-R, or start it from a disc drive emulator or in an emulator such as Flycast. Saves and settings go to the memory unit (VMU). Tested only in an emulator so far, not on a console.")
             set(extra "Built with KallistiOS (see its licence: https://github.com/KallistiOS/KallistiOS).")
+        elseif(target STREQUAL "ps3")
+            set(folder fjones)
+            set(files fjones.pkg)
+            set(where "Install fjones.pkg on a PS3 that takes homebrew (from a USB stick, with the package installer). Saves and settings are kept in the game's folder, so deleting the game deletes them. Tested only in an emulator so far, not on a console.")
+            set(extra "The SoundFont inside the package is TimGM6mb (GPL v2).")
         elseif(target STREQUAL "switch")
             set(folder fjones)
             set(files fjones.nro DATA.PAK TIMGM6MB.SF2)
@@ -512,10 +532,10 @@ function(package_cross target)
         endforeach()
         file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE.txt")
         copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.txt" LF)
-        if(target STREQUAL "web" OR target STREQUAL "switch" OR target STREQUAL "wii")
+        if(target STREQUAL "web" OR target STREQUAL "switch" OR target STREQUAL "wii" OR target STREQUAL "ps3")
             copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/TIMGM6MB-LICENSE.txt" LF)
         endif()
-        if(target STREQUAL "switch" OR target STREQUAL "wii" OR target STREQUAL "gamecube" OR target STREQUAL "dreamcast")
+        if(target STREQUAL "switch" OR target STREQUAL "wii" OR target STREQUAL "gamecube" OR target STREQUAL "dreamcast" OR target STREQUAL "ps3")
             set(uses "Uses emu8950 (MIT) and fonts from Freedoom (see CREDITS.txt).")
         else()
             set(uses "Uses SDL3 (zlib license), emu8950 (MIT) and fonts from Freedoom (see CREDITS.txt).")

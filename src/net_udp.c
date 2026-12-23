@@ -17,7 +17,7 @@ typedef SOCKET sock_t;
 #define sock_close closesocket
 #elif (defined(__unix__) || defined(__APPLE__) || defined(__ANDROID__) || defined(__vita__) || defined(__PSP__) || \
        defined(__3DS__) || defined(__SWITCH__)) && !defined(FJ_PLATFORM_DOS) && !defined(__EMSCRIPTEN__) && \
-    !defined(FJ_PLATFORM_PS4) && !defined(FJ_PLATFORM_DC)
+    !defined(FJ_PLATFORM_PS3) && !defined(FJ_PLATFORM_PS4) && !defined(FJ_PLATFORM_DC)
 #define FJ_HAVE_UDP 1
 #if defined(__vita__) || defined(__PSP__) || defined(__3DS__) || defined(__SWITCH__)
 #define FJ_HANDHELD 1
