@@ -11,6 +11,7 @@
 #include <dc/maple.h>
 #include <dc/maple/controller.h>
 #include <dc/maple/purupuru.h>
+#include <dc/maple/vmu.h>
 #include <dc/video.h>
 #include <kos/thread.h>
 #include <malloc.h>
@@ -19,6 +20,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "dc_face.h"
 #include "dc_vmu.h"
 #include "gfx.h"
 #include "platform.h"
@@ -30,7 +32,6 @@ static uint16_t palette16[256];
 static int current_res = RES_ADAPTIVE;
 static int screen_w, screen_h;
 static bool vsync = true;
-static int back;
 static uint32_t rumble_until;
 static bool rumbling;
 
@@ -49,6 +50,46 @@ static bool rumbling;
 
 bool plat_res_needs_confirm(void) { return false; }
 uint32_t plat_free_kb(void) { return UINT32_MAX; }
+
+/* --- the memory unit's screen --------------------------------------------------------------------- */
+
+#define LCD_W 48
+#define LCD_H 32
+
+static void lcd_dot(uint8_t *lcd, int x, int y)
+{
+    lcd[y * (LCD_W / 8) + x / 8] |= (uint8_t)(0x80 >> x % 8);
+}
+
+/* The face, with the health in digits to its left (or alone, in the middle). */
+void plat_show_status(int face, int health)
+{
+    static const uint16_t digits[10] = { 075557, 026227, 071747, 071717, 055711,
+                                         074717, 074757, 071111, 075757, 075717 }; /* 3x5, a row each three bits */
+    static int shown = -1;
+    if (health > 999)
+        health = 999;
+    int now = face << 11 | (health + 1);
+    if (now == shown || face < 0 || face >= (int)(sizeof dc_face / sizeof dc_face[0]))
+        return;
+    maple_device_t *dev = maple_enum_type(0, MAPLE_FUNC_LCD);
+    if (!dev)
+        return;
+    static uint8_t lcd[LCD_W * LCD_H / 8] __attribute__((aligned(4)));
+    memset(lcd, 0, sizeof lcd);
+    int left = health < 0 ? (LCD_W - DC_FACE_W) / 2 : LCD_W - DC_FACE_W - 1;
+    for (int y = 0; y < DC_FACE_H; y++)
+        for (int x = 0; x < DC_FACE_W; x++)
+            if (dc_face[face][y] >> (DC_FACE_W - 1 - x) & 1)
+                lcd_dot(lcd, left + x, y + 1);
+    for (int n = health, x = 16; n >= 0; n = n / 10 ? n / 10 : -1, x -= 8) /* twice the size, from the right */
+        for (int j = 0; j < 10; j++)
+            for (int i = 0; i < 6; i++)
+                if (digits[n % 10] >> ((4 - j / 2) * 3 + 2 - i / 2) & 1)
+                    lcd_dot(lcd, x + i, 11 + j);
+    if (vmu_draw_lcd_rotated(dev, lcd) == MAPLE_EOK) /* (busy: the next call will do) */
+        shown = now;
+}
 
 /* --- start and stop ------------------------------------------------------------------------------- */
 
@@ -79,8 +120,9 @@ const char *plat_language(void)
     return cfg.language >= 0 && cfg.language < (int)(sizeof codes / sizeof codes[0]) ? codes[cfg.language] : "en";
 }
 
-/* A picture of 320 wide gets the 320x240 screen, a bigger one 640x480. Two buffers, drawn in turn (at the
-   start of the video memory: KallistiOS's own multi-buffer mode sets up dozens, and showed none). */
+/* A picture of 320 wide gets the 320x240 screen, a bigger one 640x480. One buffer: drawing into a hidden
+   one and then pointing the screen at it showed nothing new in Flycast, which looks for writes to the
+   memory being shown (KallistiOS's multi-buffer mode did the same). */
 static void set_screen(int w)
 {
     int sw = w > 320 ? 640 : 320;
@@ -90,13 +132,13 @@ static void set_screen(int w)
     screen_h = sw == 640 ? 480 : 240;
     vid_set_mode(sw == 640 ? DM_640x480 : DM_320x240, PM_RGB565);
     vid_empty();
-    back = 0;
 }
 
 bool plat_init(const char *title)
 {
     (void)title;
     set_screen(320);
+    plat_show_status(0, -1);
     fprintf(stderr, "plat_init: video %dx%d, cable %d\n", screen_w, screen_h, vid_check_cable());
     return true;
 }
@@ -183,7 +225,8 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
         map_w = w;
         map_dw = dw;
     }
-    uint16_t *out = vram_s + back * dw * dh;
+    if (vsync) /* (the copy, begun now, stays ahead of the beam) */
+        vid_waitvbl();
     int made = -1;
     for (int y = 0; y < dh; y++) {
         int sy = y * h / dh;
@@ -193,13 +236,8 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
                 line[x] = palette16[src[xmap[x]]];
             made = sy;
         }
-        memcpy(out + y * dw, line, (size_t)dw * 2);
+        memcpy(vram_s + y * dw, line, (size_t)dw * 2);
     }
-    /* Shown from the next retrace (at once, with vsync off); the other one is drawn on meanwhile. */
-    if (vsync)
-        vid_waitvbl();
-    vid_set_start((uint32_t)(back * dw * dh) * 2);
-    back ^= 1;
 }
 
 /* --- input ------------------------------------------------------------------------------------------ */

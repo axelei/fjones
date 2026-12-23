@@ -33,6 +33,9 @@
 #ifndef FJ_SHOULDERS_UNNUMBERED /* L and R, with no 1 after them */
 #define FJ_SHOULDERS_UNNUMBERED 0
 #endif
+#ifndef FJ_STATUS_SCREEN /* a little screen apart, for the face and the health: the Dreamcast's VMU */
+#define FJ_STATUS_SCREEN 0
+#endif
 #ifndef FJ_PAD_NO_BACK /* one stick and no SELECT: the d-pad has what SELECT and the free buttons would */
 #define FJ_PAD_NO_BACK 0
 #endif

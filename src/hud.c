@@ -4,6 +4,7 @@
  */
 
 #include "hud.h"
+#include "platform.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -101,6 +102,10 @@ void hud_free(void)
     stbar.data = faces.data = arms.data = cards.data = NULL;
 }
 
+#if FJ_STATUS_SCREEN
+static int face_frame(const player_t *pl);
+#endif
+
 void hud_tick(const player_t *pl)
 {
     /* Idle: glance around now and then. */
@@ -109,7 +114,11 @@ void hud_tick(const player_t *pl)
         face_look = (int)((rng >> 16) % 3); /* straight, left or right */
         face_count = LOOK_TICS;
     }
+#if FJ_STATUS_SCREEN
+    plat_show_status(face_frame(pl), pl->stats.health > 0 ? pl->stats.health : 0);
+#else
     (void)pl;
+#endif
 }
 
 static int face_frame(const player_t *pl)

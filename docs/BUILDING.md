@@ -123,7 +123,8 @@ same steps work on a Linux machine, with the commands below.
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$KOS_CMAKE_TOOLCHAIN` and
   `cmake --build build/dreamcast` make `fjones.cdi`, a self-booting disc image. Saves go to the memory
   unit (`dc_vmu.c`, packed). Music is FM synthesis on one chip; the controller's one stick walks and
-  turns, L and R strafe, the d-pad has the map and the weapons. Only tried in an emulator so far; no
+  turns, L and R strafe, the d-pad has the map and the weapons; the memory unit's screen shows Frankie's
+  face and the health (`tools/build_vmu_face.py` draws the faces). Only tried in an emulator so far; no
   network. `scripts/package.sh dreamcast` zips it.
 - **PS4 (homebrew):** the [OpenOrbis toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases)
   (v0.5.4) unpacked somewhere, `export OO_PS4_TOOLCHAIN=` its folder, and `clang` and `lld`. Then
