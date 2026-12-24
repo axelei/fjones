@@ -4,7 +4,7 @@
 
 **Frankie Jones 3D** is a first-person 3D game in 320x200 and 256 colors for MS-DOS, Windows, Linux
 (x86-64 and ARM64), macOS, FreeBSD, the web browser, Android, the PSP, PS Vita and PS3, the
-Nintendo GameCube, Wii, 3DS and Switch and the Sega Dreamcast (a PS4 build exists, not yet released),
+Nintendo GameCube, Wii, 3DS and Switch and the Sega Dreamcast and, untested, the PS4,
 with a Doom-style BSP software renderer. The target machine is a
 486DX with 8 MB of RAM and VLB graphics. In the code, files and executables
 it goes by the short name `fjones` (`FJONES.EXE` on DOS).
@@ -45,6 +45,7 @@ the game:
 | Nintendo GameCube | `fjones-<ver>-gamecube.zip` | `fjones.iso`, a disc image (Swiss, or the Dolphin emulator); saves to a memory card (or an SD card); only tried in an emulator so far |
 | Sega Dreamcast | `fjones-<ver>-dreamcast.zip` | `fjones.cdi`, a self-booting disc image (CD-R, a disc drive emulator, or the Flycast emulator); saves to the memory unit; only tried in an emulator so far |
 | Sony PlayStation 3 (homebrew) | `fjones-<ver>-ps3.zip` | `fjones.pkg`, to install on a console that takes homebrew; only tried in an emulator so far |
+| Sony PlayStation 4 (homebrew), **untested** | `fjones-<ver>-ps4.pkg` | to install on a console that takes homebrew; it has never run |
 | PSP | `fjones-<ver>-psp.zip` | unzip in `ms0:/PSP/GAME/` |
 | Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/`, start from the Homebrew Launcher |
 | Nintendo 3DS, installable | `fjones-<ver>-3ds-cia.zip` | install `fjones.cia` with FBI; it appears on the HOME menu |

@@ -149,7 +149,7 @@ same steps work on a Linux machine, with the commands below.
   compiled (`ps4_shaders/`; `tools/ps4_shaders.py` makes them again). While it starts, `HWTRY.TXT` is kept
   with the saves: if it is still there at the next start the game falls back to software. On a PS4 Pro with
   a 4K television there is a 3840x2160 resolution. **Never run yet**, on a console or an emulator. Saves and the log (`FJLOG.TXT`) go to `/data/fjones/`. `scripts/package.sh ps4`
-  copies the package to `dist/`; CI builds it but leaves it out of the releases until it has run.
+  copies the package to `dist/`; CI releases it, noted as untested.
 - **Switch (homebrew):** devkitPro as above, with `sudo dkp-pacman -S switch-dev`
   (devkitA64 and libnx). SDL's Switch port is under NDA, so the game has a platform
   layer of its own on libnx (`src/platform/plat_switch.c`, `audio_switch.c`,
@@ -366,7 +366,7 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 | GameCube | `fjones-<ver>-gamecube.zip`    | `fjones/fjones.iso` (`DATA.PAK` is inside it) |
 | Dreamcast | `fjones-<ver>-dreamcast.zip`  | `fjones/fjones.cdi` (`DATA.PAK` is inside it) |
 | PS3 | `fjones-<ver>-ps3.zip` | `fjones/fjones.pkg` (everything is inside it) |
-| PS4 | `fjones-<ver>-ps4.pkg` | not put in releases yet |
+| PS4 | `fjones-<ver>-ps4.pkg` | released as untested |
 
 `<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
 
@@ -381,8 +381,8 @@ Dreamcast and PS3 (each in an image of its own, `scripts/docker/*.Dockerfile`, w
 the repository's container registry: their compilers take long), and publishes them as a GitHub Release named
 after the tag. A platform whose build fails is left out and the release notes say which. The web
 build goes in the release as a zip and is also published as a GitHub Pages site (the page of
-the latest tag, at `https://<owner>.github.io/fjones/`). The PS4 package is built too but left out of the
-release. The page needs **Settings > Pages > Source:
+the latest tag, at `https://<owner>.github.io/fjones/`). The PS4 package goes in the release too, noted as
+untested. The page needs **Settings > Pages > Source:
 GitHub Actions** in the repository, and the `github-pages` environment (Settings > Environments)
 to allow deployments from tags, once:
 
