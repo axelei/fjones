@@ -360,11 +360,16 @@ static void messages_tick(void)
     for (int i = 0; i < MSG_LINES; i++)
         if (msgs[i].tics > 0)
             msgs[i].tics--;
-    for (int a; (a = ach_pop()) >= 0;) {
+    /* Achievements wait for a line of their own (a level's end can bring more than there are), and
+       are announced with the sound of a secret found. */
+    bool told = false;
+    for (int a; msgs[0].tics == 0 && (a = ach_pop()) >= 0; told = true) {
         char line[MSG_LEN];
         snprintf(line, sizeof line, T(TXT_ACH_UNLOCKED), T((text_id)(TXT_ACH_LEVEL1_NAME + 2 * a)));
         message_add(line, TINT_GOLD, 5 * GAME_TICK_HZ);
     }
+    if (told)
+        sound_start(NULL, SFX_SECRET);
     if (CONPLAYER->message && CONPLAYER->message_tics > 0) {
         message_add(CONPLAYER->message, TINT_DEFAULT, CONPLAYER->message_tics);
         CONPLAYER->message = NULL;
@@ -389,6 +394,8 @@ void chat_add(int slot, const char *text)
         snprintf(line, sizeof line, "%s: %s",
                  slot >= 0 && slot < MAXPLAYERS && players[slot].name[0] ? players[slot].name : "?", text);
     message_add(line, slot == NET_SAY_SYSTEM ? TINT_CHROME : TINT_GOLD, MSG_SHOWN); /* (what people say: yellow) */
+    if (slot != NET_SAY_SYSTEM && slot != consoleplayer) /* someone else spoke: a blip */
+        sound_start(NULL, SFX_MENU_SELECT);
 }
 
 const char *start_level(void)
@@ -637,8 +644,11 @@ void enter_scene(scene_id id)
     scene = id;
     scene_tick = 0;
     menu_close();
-    if (id == SCENE_INTERMISSION)
+    if (id == SCENE_INTERMISSION) {
         frankie_level_done();
+        if (ach_peek(0) >= 0) /* finishing the level unlocked something */
+            sound_start(NULL, SFX_SECRET);
+    }
     play_scene_music();
     fade = 0;
     leaving = false;
