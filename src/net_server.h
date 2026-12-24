@@ -30,7 +30,9 @@ bool sv_kick(int slot, bool ban);
 /* The guest in this slot: its name, or NULL if there is none (for a list to pick from). */
 const char *sv_guest_name(int slot);
 /* The level has just been set up (or changed): guests are told to load it. */
-void sv_level_changed(const char *map); /* NULL: there is no level for now */
+void sv_level_changed(const char *map);
+/* Between levels: which screen the host is on (a scene_id), for the guests to show too. */
+void sv_screen(int screen, int level, int kills, int treasure, int secrets); /* NULL: there is no level for now */
 /* Between levels (no game running): keeps the guests, lets new ones in. */
 void sv_idle(void);
 /* Chat: a line from a player (the host's own is `consoleplayer`) goes to every guest and to `sv_say_hook`. */

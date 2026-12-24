@@ -443,6 +443,7 @@ const char *start_level(void)
 }
 
 static void resume_with_bots(void); /* (with the other network code) */
+static void follow_host(void);
 
 /* Loads a saved game (pending_load). On failure the level is gone, and the
    title shows what happened. */
@@ -601,8 +602,12 @@ void enter_scene(scene_id id)
     disk_tics = 0;
     if (id == SCENE_PLAY)
         show_loading();
-    if (net_role == NET_HOST && id != SCENE_PLAY)
+    chat_typing = false; /* (a line half typed is not carried into the next screen) */
+    if (net_role == NET_HOST && id != SCENE_PLAY) {
         sv_level_changed(NULL);
+        if (id != SCENE_TITLE)
+            sv_screen((int)id, level, inter_kills, inter_treasure, inter_secrets);
+    }
     if (id == SCENE_PLAY && net_role == NET_GUEST) {
         /* The host says which level: it is loaded when it comes (guest_tick). */
     } else if (id == SCENE_PLAY && pending_load != NO_LOAD) {
@@ -1126,6 +1131,7 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
         info.max_players = net_tr->max_peers + 1; /* (a cable: two) */
     info.update_tics = NET_UPDATE_TICS;
     info.skill = skill;
+    info.respawn = respawn;
     if (!sv_start(net_tr, &info)) { /* (out of memory) */
         close_link();
         net_tr = NULL;
@@ -1193,6 +1199,7 @@ static void resume_with_bots(void)
     info.max_players = b->count + 1 > 4 ? b->count + 1 : 4;
     info.update_tics = NET_UPDATE_TICS;
     info.skill = p_skill;
+    info.respawn = b->respawn;
     net_tr = &nobody;
     if (!sv_start(net_tr, &info)) { /* (out of memory: the game goes on without them) */
         net_tr = NULL;
@@ -1787,6 +1794,39 @@ void game_net_leave(void)
     net_lost(NULL);
 }
 
+/* Why the host's side ended the game, in the player's language (it comes in English). */
+static const char *say_why(const char *why)
+{
+    static const struct { const char *english; text_id id; } known[] = {
+        { "No answer from the host", TXT_JOIN_NO_ANSWER }, { "Lost contact with the host", TXT_JOIN_LOST },
+        { "other version of the game", TXT_JOIN_VERSION }, { "kicked by the host", TXT_JOIN_KICKED },
+        { "wrong password", TXT_JOIN_PASSWORD }, { "game is full", TXT_JOIN_FULL },
+        { "bad challenge", TXT_JOIN_DISCONNECTED },
+    };
+    if (!why[0])
+        return T(TXT_JOIN_DISCONNECTED);
+    for (size_t i = 0; i < sizeof known / sizeof known[0]; i++)
+        if (strcmp(why, known[i].english) == 0)
+            return T(known[i].id);
+    return why; /* (a level that would not load: as it says) */
+}
+
+/* A guest goes where the host is between levels: the level's figures, a page of the story, the ending. */
+static void follow_host(void)
+{
+    const net_client_t *cl = guest_client();
+    if (!cl || !cl->screen || scene == (scene_id)cl->screen || menu_active() || leaving)
+        return;
+    level = cl->screen_level;
+    inter_kills = cl->screen_kills;
+    inter_treasure = cl->screen_treasure;
+    inter_secrets = cl->screen_secrets;
+    inter_record = false;
+    carried = CONPLAYER->stats;
+    guest_level_gone();
+    enter_scene((scene_id)cl->screen);
+}
+
 /* The guest's tic: what the player does goes to the host and is played here at once. */
 static void update_guest(bool idle)
 {
@@ -1799,10 +1839,11 @@ static void update_guest(bool idle)
     }
     if (!guest_tick(&cmd)) {
         const net_client_t *cl = guest_client();
-        const char *why = cl && cl->reject[0] ? cl->reject : "Disconnected";
+        const char *raw = cl ? cl->reject : "";
+        const char *why = say_why(raw);
         static char hint[96];
-        if (net_tr && net_tr->name[0] == 's' && strncmp(why, "No answer", 9) == 0) { /* a cable: the speeds may differ */
-            snprintf(hint, sizeof hint, "%s. Cable: both PCs need the same speed (-baud)", why);
+        if (net_tr && net_tr->name[0] == 's' && strncmp(raw, "No answer", 9) == 0) { /* a cable: the speeds may differ */
+            snprintf(hint, sizeof hint, T(TXT_JOIN_CABLE), why);
             why = hint;
         }
         net_lost(why);
@@ -1810,6 +1851,7 @@ static void update_guest(bool idle)
     }
     if (guest_playing())
         hud_tick(CONPLAYER);
+    follow_host();
 }
 
 /* --- chat: T, a line, Enter --- */
@@ -1819,12 +1861,18 @@ char chat_buf[NET_SAY_LEN + 1];
 static textpad_t chat_pad; /* without a keyboard */
 
 /* Runs each tic of a network game; true while a line is being typed (the player stands still). */
-static bool update_chat(void)
+/* What the host has passed on of what was said. */
+static void take_says(void)
 {
     int slot;
     char said[NET_SAY_LEN + 1];
     while (net_role == NET_GUEST && guest_take_say(&slot, said, sizeof said))
         chat_add(slot, said);
+}
+
+static bool update_chat(void)
+{
+    take_says();
     if (!chat_typing) {
         /* T; with no keyboard, the d-pad's down (a button on a touch screen) */
         /* (with one stick the d-pad walks: the chat is on the map, the left button) */
@@ -1906,6 +1954,8 @@ static void draw_messages(int y)
 static void update_play(bool in_menu)
 {
     spread_cheat_mark();
+    if (in_menu)
+        take_says();
     if (am_active() && CONPLAYER->dead) /* (only with others is there a death with the map up) */
         am_close();
     bool typing = net_role != NET_OFF && !in_menu && update_chat();
@@ -2214,12 +2264,22 @@ bool game_update(void)
             update_play(true);
         } else if (net_role == NET_HOST) {
             sv_idle();
+        } else if (net_role == NET_GUEST && scene != SCENE_TITLE) {
+            update_guest(true);
         }
         menu_update(keys_pressed, keys_down);
         return true;
     }
     if (net_role == NET_HOST && scene != SCENE_PLAY)
         sv_idle();
+    if (net_role == NET_GUEST && scene != SCENE_PLAY && scene != SCENE_TITLE) {
+        /* The host moves on, not the guest. */
+        if (keys_pressed[KEY_ESCAPE])
+            menu_open();
+        else
+            update_guest(true);
+        return true;
+    }
     if (scene == SCENE_PLAY && (!am_active() || game_has_others()))
         messages_tick();
     switch (scene) {
@@ -2311,6 +2371,10 @@ static void draw_heading(int y, const char *text, tint_id tint)
 
 static void draw_prompt(int y)
 {
+    if (net_role == NET_GUEST) { /* (nothing to press: the host moves on) */
+        font_draw_centered(FONT_SMALL, y, T(TXT_NET_WAIT_HOST), TINT_GRAY);
+        return;
+    }
     /* The icons' colours, picked from the palette on screen. */
     static gfx_color seen[256];
     if (memcmp(seen, gfx_palette, sizeof seen) != 0) {
@@ -2773,7 +2837,11 @@ static void draw_play(void)
     if (VIEWPLAYER->dead && VIEWPLAYER->deadtics > DEATH_WAIT) {
         /* Time to start again: said in the middle of the view (the way
            the player died stays at the top). */
-        const char *again = T(TXT_DEATH);
+        /* With others, what brings one back is the host's rule. */
+        int how = net_role == NET_HOST ? (int)p_rules.respawn
+                : net_role == NET_GUEST && guest_client() ? guest_client()->info.respawn : -1;
+        const char *again = T(how == RESPAWN_KEY ? TXT_DEATH_RESPAWN : how == RESPAWN_DELAY ? TXT_DEATH_SOON
+                              : how == RESPAWN_LEVEL ? TXT_DEATH_OTHERS : TXT_DEATH);
         font_id f = padhint_width(FONT_MEDIUM, again) <= R_VIEW_W - 8 ? FONT_MEDIUM : FONT_SMALL;
         padicons_palette(gfx_palette);
         padhint_draw_centered(f, R_VIEW_H / 2 + font_cap_height(f) / 2, again, TINT_DEFAULT);
@@ -2904,7 +2972,8 @@ void game_draw(void)
         draw_title();
         break;
     case SCENE_PLAY:
-        if (net_role == NET_GUEST && !guest_playing())
+        /* (no thing of the player's: a join that has just failed, fading out with no level loaded) */
+        if ((net_role == NET_GUEST && !guest_playing()) || !CONPLAYER->mo)
         {
             gfx_clear(black); /* between levels, or not in yet */
             font_draw_centered(FONT_MEDIUM, 96, T(TXT_NET_WAIT_HOST), TINT_GRAY);

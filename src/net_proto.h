@@ -12,7 +12,7 @@
 #include "net_chan.h"
 #include "play.h"
 
-#define NET_PROTOCOL 2
+#define NET_PROTOCOL 3
 #define NET_PASSWORD_LEN 12 /* the longest game password */
 /* The most a move can ask: what the controls give at a run (game.c: forwardmove[1], sidemove[1]). The host
    takes no more from a guest. */
@@ -43,6 +43,7 @@ enum {
     SVC_PLAYER,      /* (reliable) one player of the roster: u8 slot, u8 present, string name, u8 colour */
     SVC_SCORES,      /* (reliable) u8 slot, then svar frags, deaths, kills: the scoreboard */
     SVC_PRINT,       /* (reliable) a chat line: u8 slot (who said it), string */
+    SVC_SCREEN,      /* (reliable) between levels: u8 screen (scene_id), u8 level, u8 kills, treasure, secrets (%) */
     SVC_FRAME        /* (not reliable) the world as it is: see sv_main.c */
 };
 

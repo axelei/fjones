@@ -52,6 +52,13 @@ const net_client_t *guest_client(void)
     return g.cl;
 }
 
+void guest_level_gone(void)
+{
+    g.loaded = false;
+    g.n = 0;
+    g.have_np = false;
+}
+
 bool guest_waiting(void)
 {
     return guest_playing() && g.frame_at && net_now() - g.frame_at > 1500;

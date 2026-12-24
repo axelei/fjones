@@ -38,6 +38,7 @@ typedef struct {
     uint32_t frame_seq;
     uint32_t last_packet;     /* when we sent last */
     uint32_t instance;        /* the level they have been told of */
+    uint32_t screen_told;     /* and the screen between levels (sv->screen_seq) */
     struct { int slot; char text[NET_SAY_LEN + 1]; } says[8]; /* chat lines waiting for room */
     int num_says;
     unsigned roster_dirty;    /* players whose names they have not been told */
@@ -60,6 +61,8 @@ typedef struct {
     sv_info_t info;
     char map[24];
     uint32_t instance;
+    uint32_t screen_seq; /* the screen between levels, as SVC_SCREEN has it (screen[0] 0: none) */
+    uint8_t screen[5];
     client_t *clients;        /* MAXPLAYERS of them */
     challenge_t challenges[MAX_CHALLENGES];
     char password[NET_PASSWORD_LEN + 1];
@@ -270,6 +273,12 @@ static void send_reliable(client_t *c)
         c->state = CS_LOADING;
         c->roster_dirty = ~0u;
     }
+    if (c->screen_told != sv->screen_seq && sv->screen[0] && netchan_reliable_space(&c->chan) >= 6) {
+        msg_write_u8(m, SVC_SCREEN);
+        for (int i = 0; i < 5; i++)
+            msg_write_u8(m, sv->screen[i]);
+        c->screen_told = sv->screen_seq;
+    }
     while (c->num_says > 0 && netchan_reliable_space(&c->chan) >= (int)strlen(c->says[0].text) + 4) {
         msg_write_u8(m, SVC_PRINT);
         msg_write_u8(m, (unsigned)c->says[0].slot);
@@ -339,10 +348,24 @@ void sv_say(int slot, const char *text)
         sv_say_hook(slot, clean);
 }
 
+void sv_screen(int screen, int level, int kills, int treasure, int secrets)
+{
+    if (!sv)
+        return;
+    sv->screen[0] = (uint8_t)screen;
+    sv->screen[1] = (uint8_t)level;
+    sv->screen[2] = (uint8_t)kills;
+    sv->screen[3] = (uint8_t)treasure;
+    sv->screen[4] = (uint8_t)secrets;
+    sv->screen_seq++;
+}
+
 void sv_level_changed(const char *map)
 {
     if (!sv)
         return;
+    if (map)
+        sv->screen[0] = 0;
     if (!map) { /* no level now (the title, the screens between): guests wait */
         sv->map[0] = 0;
         return;

@@ -204,6 +204,7 @@ static void parse_server(net_client_t *c, netmsg_t *m)
                 snprintf(c->map, sizeof c->map, "%s", map);
                 c->instance = instance;
                 c->level_pending = true;
+                c->screen = 0;
                 c->state = CL_LOADING;
                 world_free(&c->world_init); /* the new level's start is taken when it is loaded */
                 world_free(&c->world);
@@ -242,6 +243,18 @@ static void parse_server(net_client_t *c, netmsg_t *m)
             c->says[c->num_says].slot = (int)slot;
             snprintf(c->says[c->num_says].text, sizeof c->says[0].text, "%s", text);
             c->num_says++;
+            break;
+        }
+        case SVC_SCREEN: {
+            unsigned screen = msg_read_u8(m), level = msg_read_u8(m), kills = msg_read_u8(m), treasure = msg_read_u8(m),
+                     secrets = msg_read_u8(m);
+            if (m->badread || screen < 2 || screen > 4 || level < 1 || level > 32)
+                return;
+            c->screen = (int)screen;
+            c->screen_level = (int)level;
+            c->screen_kills = (int)kills;
+            c->screen_treasure = (int)treasure;
+            c->screen_secrets = (int)secrets;
             break;
         }
         case SVC_FRAME:

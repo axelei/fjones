@@ -40,7 +40,7 @@ enum { COL_PANEL = 13 * 16 + 2 };
 
 typedef enum {
     M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONTROLS, M_CONFIRM_NEW,
-    M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD, M_SCORES,
+    M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD, M_CONFIRM_LOAD, M_CONFIRM_OVER, M_SCORES,
     M_GAME, M_KEYS, M_PAD, M_LEVELS, M_MULTI, M_HOST, M_NETEDIT, M_BROWSE, M_KICK
 } menu_state;
 
@@ -1441,9 +1441,13 @@ static void update_state(const bool *pressed, const bool *down)
         }
         move_cursor(&slot, SAVE_SLOTS);
         if (accept()) {
-            if (state == M_SAVE)
+            if (state == M_SAVE && slot_used[slot])
+                state = M_CONFIRM_OVER;
+            else if (state == M_SAVE)
                 start_edit();
-            else if (slot_used[slot]) {
+            else if (slot_used[slot] && game_in_level()) {
+                state = M_CONFIRM_LOAD; /* (the game being played would be lost) */
+            } else if (slot_used[slot]) {
                 quick_slot = slot;
                 game_load(slot);
             }
@@ -1615,6 +1619,23 @@ static void update_state(const bool *pressed, const bool *down)
                 game_save(quick_slot, slot_desc[quick_slot]);
             else
                 game_load(quick_slot);
+        }
+        break;
+    case M_CONFIRM_LOAD:
+        if (pressed[KEY_ESCAPE]) {
+            state = M_LOAD;
+        } else if (pressed[KEY_ENTER]) {
+            menu_close();
+            quick_slot = slot;
+            game_load(slot);
+        }
+        break;
+    case M_CONFIRM_OVER:
+        if (pressed[KEY_ESCAPE]) {
+            state = M_SAVE;
+        } else if (pressed[KEY_ENTER]) {
+            state = M_SAVE;
+            start_edit();
         }
         break;
     case M_SKILL:
@@ -2359,10 +2380,12 @@ static void draw_confirm(void)
     const char *question = state == M_CONFIRM_NEW ? T(game_networked() ? TXT_MENU_CONFIRM_EXIT : TXT_MENU_CONFIRM_NEW)
                          : state == M_CONFIRM_QSAVE ? T(TXT_MENU_CONFIRM_QSAVE)
                          : state == M_CONFIRM_QLOAD ? T(TXT_MENU_CONFIRM_QLOAD)
+                         : state == M_CONFIRM_LOAD ? T(TXT_MENU_CONFIRM_LOAD)
+                         : state == M_CONFIRM_OVER ? T(TXT_MENU_CONFIRM_OVER)
                          : quit_text();
     /* A quick save or load names the game it is about. */
-    const char *name = state == M_CONFIRM_QSAVE || state == M_CONFIRM_QLOAD
-                           ? slot_desc[quick_slot] : NULL;
+    const char *name = state == M_CONFIRM_QSAVE || state == M_CONFIRM_QLOAD ? slot_desc[quick_slot]
+                       : state == M_CONFIRM_LOAD || state == M_CONFIRM_OVER ? slot_desc[slot] : NULL;
     const char *answer = T(TXT_MENU_YES_NO);
     char lines[QUESTION_LINES][LINE_BYTES];
     int n = wrap(question, SCREEN_W - 40, lines);
@@ -2681,6 +2704,8 @@ void menu_draw(const gfx_color *palette)
     case M_CONFIRM_QUIT:
     case M_CONFIRM_QSAVE:
     case M_CONFIRM_QLOAD:
+    case M_CONFIRM_LOAD:
+    case M_CONFIRM_OVER:
         draw_confirm();
         break;
     case M_SKILL:

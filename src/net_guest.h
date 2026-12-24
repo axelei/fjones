@@ -35,6 +35,8 @@ bool guest_tick(const ticcmd_t *cmd);
 bool guest_playing(void);
 /* Playing, but nothing has come from the host for a while: it is between levels (or stuck). */
 bool guest_waiting(void);
+/* The level is about to be dropped for a screen between levels: it is not to be run until the host sends another. */
+void guest_level_gone(void);
 /* Chat: a line to say, and the lines that came (slot of who said it). */
 bool guest_say(const char *text);
 bool guest_take_say(int *slot, char *text, size_t size);

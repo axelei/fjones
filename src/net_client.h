@@ -49,6 +49,8 @@ typedef struct net_client_s {
     cl_player_t roster[MAXPLAYERS];
     struct { int slot; char text[NET_SAY_LEN + 1]; } says[8]; /* chat lines not taken yet */
     int num_says;
+    /* The screen the host is on between levels (SVC_SCREEN; 0: a level), and what it says of the one done. */
+    int screen, screen_level, screen_kills, screen_treasure, screen_secrets;
     char say_out[4][NET_SAY_LEN + 1]; /* lines to say, waiting for room in the reliable lot */
     int num_out;
 

@@ -79,7 +79,7 @@ void input_update(bool use_pad)
 
 int input_pad_style(void)
 {
-    return pad_last ? plat_pad_style() : PAD_STYLE_NONE;
+    return pad_last || !plat_has_keyboard() ? plat_pad_style() : PAD_STYLE_NONE; /* (no keyboard: never key names) */
 }
 
 const plat_mouse_t *input_mouse(void)

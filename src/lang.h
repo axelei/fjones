@@ -73,6 +73,19 @@
     X(TXT_OPT_NET_FIND, "options.net_find", "") \
     X(TXT_NET_SEARCHING, "menu.net_searching", "") \
     X(TXT_NET_WAIT_HOST, "menu.net_wait_host", "") \
+    X(TXT_MENU_CONFIRM_LOAD, "menu.confirm_load", "") \
+    X(TXT_MENU_CONFIRM_OVER, "menu.confirm_over", "") \
+    X(TXT_DEATH_RESPAWN, "death.respawn", "") \
+    X(TXT_DEATH_SOON, "death.soon", "") \
+    X(TXT_DEATH_OTHERS, "death.others", "") \
+    X(TXT_JOIN_NO_ANSWER, "join.no_answer", "") \
+    X(TXT_JOIN_LOST, "join.lost", "") \
+    X(TXT_JOIN_DISCONNECTED, "join.disconnected", "") \
+    X(TXT_JOIN_VERSION, "join.version", "") \
+    X(TXT_JOIN_KICKED, "join.kicked", "") \
+    X(TXT_JOIN_PASSWORD, "join.password", "") \
+    X(TXT_JOIN_FULL, "join.full", "") \
+    X(TXT_JOIN_CABLE, "join.cable", "s") \
     X(TXT_OPT_NET_LINK, "options.net_link", "") \
     X(TXT_KILL_MELEE, "kill.melee", "ss")    \
     X(TXT_KILL_PISTOL, "kill.pistol", "ss")    \
