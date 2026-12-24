@@ -124,8 +124,9 @@ same steps work on a Linux machine, with the commands below.
   `cmake --build build/dreamcast` make `fjones.cdi`, a self-booting disc image. Saves go to the memory
   unit (`dc_vmu.c`, packed). Music is FM synthesis on one chip; the controller's one stick walks and
   turns, L and R strafe, the d-pad has the map and the weapons; the memory unit's screen shows Frankie's
-  face and the health (`tools/build_vmu_face.py` draws the faces). Only tried in an emulator so far; no
-  network. `scripts/package.sh dreamcast` zips it.
+  face and the health (`tools/build_vmu_face.py` draws the faces). There is a hardware renderer too, on
+  the PowerVR chip (`hw_dc.c`), **off by default** (*Hardware renderer* in the options turns it on). Only
+  tried in an emulator so far; no network. `scripts/package.sh dreamcast` zips it.
 - **PS3 (homebrew):** [ps3toolchain](https://github.com/ps3dev/ps3toolchain)'s compiler and
   [PSL1GHT](https://github.com/ps3dev/PSL1GHT), both installed under `$PS3DEV`
   (`scripts/docker/ps3.Dockerfile` has the steps and the versions). `cmake -S . -B build/ps3 -G Ninja
@@ -139,7 +140,8 @@ same steps work on a Linux machine, with the commands below.
   and `cmake --build build/ps4` make a `.pkg` to install on a console that takes homebrew. The
   toolchain's packer needs OpenSSL 1.1: on a system without it, point `FJ_OPENSSL11` at a folder with
   `libssl.so.1.1` and `libcrypto.so.1.1`. Software renderer, no network yet. **Never run yet**, on a
-  console or an emulator. Saves and the log (`FJLOG.TXT`) go to `/data/fjones/`.
+  console or an emulator. Saves and the log (`FJLOG.TXT`) go to `/data/fjones/`. `scripts/package.sh ps4`
+  copies the package to `dist/`; CI builds it but leaves it out of the releases until it has run.
 - **Switch (homebrew):** devkitPro as above, with `sudo dkp-pacman -S switch-dev`
   (devkitA64 and libnx). SDL's Switch port is under NDA, so the game has a platform
   layer of its own on libnx (`src/platform/plat_switch.c`, `audio_switch.c`,
@@ -302,11 +304,11 @@ The package scripts do a Release build and create distributable archives in
 `dist/`:
 
 ```bat
-scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|android|all]
+scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps3|ps4|android|all]
 ```
 
 ```sh
-scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|android|all]
+scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps3|ps4|android|all]
 ```
 
 Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they

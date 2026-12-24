@@ -75,7 +75,7 @@ src/
     snd_*.c       sound output (SDL; Sound Blaster)
     gpu.c         the desktop and Android hardware renderer (SDL_GPU)
     hw_scene.c    the plainer hardware renderer's triangles, drawn by
-                  hw_psp.c, hw_vita.c, hw_3ds.c, hw_ogc.c (Wii, GameCube) and hw_voodoo.c (DOS)
+                  hw_psp.c, hw_vita.c, hw_3ds.c, hw_ogc.c (Wii, GameCube), hw_dc.c (Dreamcast) and hw_voodoo.c (DOS)
     dos_banner.c  the title's big letters on the DOS exit screen (generated)
 data/             game resources, packed into DATA.PAK at build time
 art/              sources that tools/build_art.py turns into data/ (faces,

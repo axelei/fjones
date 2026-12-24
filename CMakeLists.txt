@@ -326,13 +326,16 @@ elseif(FJ_OGC)
 elseif(FJ_DC)
     set(fj_chips src/third_party/emu8950.c src/third_party/emuadpcm.c)
     target_sources(fjones PRIVATE ${fj_chips} src/platform/dc_vmu.c src/platform/lz.c)
+    # The hardware renderer (the PowerVR chip; see src/platform/hw.h): off until the option turns it on.
+    target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_dc.c)
+    target_compile_definitions(fjones PRIVATE FJ_HW)
     set_source_files_properties(${fj_chips} PROPERTIES COMPILE_OPTIONS "-w")
     # 16 MB of memory: no SoundFont.
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_DC FJ_NO_SOUNDFONT)
     # KallistiOS's headers are written in GNU's C: for the files that include them. (The game's own stay
     # in C99, where the system's names don't meet them.)
     set_source_files_properties(src/platform/plat_dc.c src/platform/audio_dc.c src/platform/dc_vmu.c
-        PROPERTIES COMPILE_OPTIONS "-std=gnu99")
+        src/platform/hw_dc.c PROPERTIES COMPILE_OPTIONS "-std=gnu99")
     # (int32_t is a long here: the game's %d for one is the same size)
     target_compile_options(fjones PRIVATE -Wno-format)
     target_link_libraries(fjones PRIVATE m)
