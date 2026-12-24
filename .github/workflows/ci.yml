@@ -203,6 +203,65 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
+  # The App Bundle, signed with the upload key and sent to Google Play's internal
+  # testing track (docs/BUILDING.md has the setup). Skipped unless the repository
+  # variable PLAY_PUBLISH is "true". The secrets are the "google-play"
+  # environment's: give it required reviewers, so nothing is sent unapproved.
+  play:
+    name: play
+    needs: pak
+    if: vars.PLAY_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    environment: google-play
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: data-pak
+          path: pak
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Get bundletool
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/bundletool.jar" \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $RUNNER_TEMP/bundletool.jar" \
+            | sha256sum -c -
+
+      - name: Build and sign the bundle
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          FJ_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          FJ_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS || 'upload' }}
+        run: |
+          # (without the key the bundle would be signed for debugging, which Play refuses)
+          if [ -z "$KEYSTORE_BASE64" ] || [ "$KEYSTORE_BASE64" = REPLACE_ME ] || [ -z "$FJ_KEYSTORE_PASS" ]; then
+            echo "::error::Set ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASS in the google-play environment"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          FJ_KEYSTORE="$RUNNER_TEMP/upload.jks" FJ_BUNDLETOOL="$RUNNER_TEMP/bundletool.jar" \
+            python3 scripts/build-android.py --aab
+
+      - name: Send to Google Play
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.github.axelei.fjones
+          releaseFiles: dist/*.aab
+          track: internal
+          # "draft" while the app itself is still a draft in the Play Console
+          status: ${{ vars.PLAY_STATUS || 'completed' }}
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+
   # The handhelds are built in the toolchains' own images.
   vita:
     name: vita
