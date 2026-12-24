@@ -62,7 +62,7 @@ and follows the console's depth slider (slider at zero: one picture; the *3D eff
 video menu turns it off).
 
 The web version is `fjones-<ver>-web.zip` (serve its files from any web server), and
-it is also put online as a page, see [Releases](docs/BUILDING.md#releases); see [Building](docs/BUILDING.md#building). The Android, Vita, PSP and 3DS
+it is also put online as a page, see [Releases](docs/BUILDING.md#releases); see [Building](docs/BUILDING.md#building). The Vita, PSP and 3DS
 ports, and macOS and FreeBSD, have not all been run on real hardware: see
 [Building](docs/BUILDING.md#building) for what has been tested.
 

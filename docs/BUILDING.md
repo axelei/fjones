@@ -205,8 +205,7 @@ toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
 86Box, where Print Screen and Pause were also pressed for real) and Linux x86-64 are played and tested level by level (see Testing); the web build was
 driven in headless Chrome, and Linux ARM64 only ran its checks under QEMU. macOS and FreeBSD
 are built by the CI but nobody has run them; PSP, Vita and 3DS compile and link but have not
-run on a console or an emulator; Android's first CI build failed and was fixed, and has not
-been seen to build since. The Switch build runs in the Eden emulator (the title screen, and the 32-level
+run on a console or an emulator; Android builds and has been tried on a phone, where it works. The Switch build runs in the Eden emulator (the title screen, and the 32-level
 test passes) in software; it has never run on a console, the hardware renderer has not run anywhere, and touch input
 and rumble are missing.
 
@@ -238,6 +237,23 @@ to look, and use the buttons for fire, use, weapons, map and menu (they press
 the gamepad's own buttons, so the bindings apply). In menus the screen shows a
 D-pad and OK / Back. The same controls appear on any touch screen, and go
 away when a key or a gamepad is used. The Back button is Esc.
+
+**For Google Play**, `python scripts/build-android.py --aab` also makes the App Bundle it takes, with
+[bundletool](https://github.com/google/bundletool/releases) (its jar at `$FJ_BUNDLETOOL` or in
+`~/fj-toolchains/bundletool/`). It targets API 36, its 64-bit libraries load with 16 KB memory pages,
+and the SDK needs `platforms;android-36` and build-tools 35 or later. Play refuses the debug key, so make
+an upload key once, keep it and its password out of the repository (and keep a copy: later uploads need
+it), and give it to the script:
+
+```sh
+keytool -genkeypair -keystore ~/fjones-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+export FJ_KEYSTORE=~/fjones-upload.jks FJ_KEY_ALIAS=upload
+read -rs FJ_KEYSTORE_PASS && export FJ_KEYSTORE_PASS
+FJ_VERSION=0.6.1 python3 scripts/build-android.py --aab
+```
+
+The version code is made from the version in `CMakeLists.txt` (0.6.1 is 601) and has to be higher at
+every upload; `FJ_VERSION_CODE` sets another. Without an upload key the bundle is named `-debugkey`.
 
 The **handhelds** (PSP, Vita, 3DS) are built from the same sources with their
 toolchains' own SDL3 (the 3DS one is built from source). The Vita plays the
