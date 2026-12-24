@@ -1,7 +1,7 @@
 # Builds release packages into dist/.
 #
 #   cmake -P scripts/package.cmake [dos-486dx|dos-pentium|dos-386|windows|linux|macos|
-#                                   web|psp|vita|3ds|switch|wii|ps3|android|all]...
+#                                   web|psp|vita|3ds|switch|wii|ps3|ps4|android|all]...
 #
 # (or scripts/package.cmd / scripts/package.sh, which call this). With no
 # target, or "all", it packages everything this machine can build: the host
@@ -34,6 +34,7 @@
 #   dist/fjones-<version>-gamecube.zip    fjones/fjones.iso, a bootable disc image
 #   dist/fjones-<version>-dreamcast.zip   fjones/fjones.cdi, a self-booting disc image
 #   dist/fjones-<version>-ps3.zip         fjones/fjones.pkg, to install on a PS3 that takes homebrew
+#   dist/fjones-<version>-ps4.pkg         to install on a PS4 that takes homebrew
 #   dist/fjones-<version>-android.apk     signed with a debug key (sideload)
 # ($FJ_DIST, if set, is the output folder instead of dist/.)
 
@@ -79,7 +80,7 @@ find_program(djgpp_gcc i586-pc-msdosdjgpp-gcc
 # Found from the environment (EMSDK, PSPDEV, VITASDK, DEVKITPRO, ANDROID_HOME)
 # or in ~/fj-toolchains (Android: or where its SDK is usually installed). Each sets its variables for the commands run below.
 set(tc_home "$ENV{HOME}/fj-toolchains")
-set(cross_targets web psp vita 3ds switch wii gamecube dreamcast ps3 android)
+set(cross_targets web psp vita 3ds switch wii gamecube dreamcast ps3 ps4 android)
 set(have_web OFF)
 set(have_psp OFF)
 set(have_vita OFF)
@@ -90,6 +91,7 @@ set(have_gamecube OFF)
 set(have_android OFF)
 set(have_dreamcast OFF)
 set(have_ps3 OFF)
+set(have_ps4 OFF)
 
 find_program(emcmake emcmake
     HINTS "$ENV{EMSDK}/upstream/emscripten" "${tc_home}/emsdk/upstream/emscripten"
@@ -170,6 +172,19 @@ if(EXISTS "${ps3dev}/ppu/bin/ppu-gcc" AND EXISTS "${ps3dev}/ppu/lib/librsx.a")
     set(ps3_toolchain "${root}/cmake/PS3.cmake")
 endif()
 
+# The PS4: the OpenOrbis toolchain ($OO_PS4_TOOLCHAIN), with the system's clang and lld.
+set(oo "$ENV{OO_PS4_TOOLCHAIN}")
+if(oo STREQUAL "")
+    set(oo "${tc_home}/OpenOrbis/PS4Toolchain")
+endif()
+find_program(ps4_clang clang NO_CACHE)
+find_program(ps4_lld ld.lld NO_CACHE)
+if(EXISTS "${oo}/link.x" AND ps4_clang AND ps4_lld)
+    set(have_ps4 ON)
+    set(ENV{OO_PS4_TOOLCHAIN} "${oo}")
+    set(ps4_toolchain "${root}/cmake/PS4.cmake")
+endif()
+
 set(sdk "$ENV{ANDROID_HOME}")
 if(sdk STREQUAL "")
     set(sdk "$ENV{ANDROID_SDK_ROOT}")
@@ -222,15 +237,15 @@ foreach(t IN LISTS requested)
         endforeach()
         if(CMAKE_HOST_WIN32)
             if(wsl_ready)
-                list(APPEND wsl_targets linux web psp vita 3ds switch wii gamecube dreamcast ps3)
+                list(APPEND wsl_targets linux web psp vita 3ds switch wii gamecube dreamcast ps3 ps4)
                 if(NOT have_android)
                     list(APPEND wsl_targets android)
                 endif()
             else()
-                message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita, 3ds, switch, wii, gamecube, dreamcast and ps3 packages.")
+                message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps3 and ps4 packages.")
             endif()
         endif()
-    elseif(t MATCHES "^(web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps3|android)$")
+    elseif(t MATCHES "^(web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps3|ps4|android)$")
         if(have_${t})
             list(APPEND targets ${t})
         elseif(CMAKE_HOST_WIN32 AND wsl_ready)
@@ -251,7 +266,7 @@ foreach(t IN LISTS requested)
         endif()
         list(APPEND targets ${t})
     else()
-        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, linux, macos, freebsd, openbsd, netbsd, web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps3, android or all.")
+        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, linux, macos, freebsd, openbsd, netbsd, web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps3, ps4, android or all.")
     endif()
 endforeach()
 list(REMOVE_DUPLICATES targets)
@@ -445,7 +460,7 @@ function(package_3ds_cia build out_var)
     set(${out_var} "${cia_name}" PARENT_SCOPE)
 endfunction()
 
-# The packages built with a cross toolchain: web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps3 and android.
+# The packages built with a cross toolchain: web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps3, ps4 and android.
 function(package_cross target)
     set(cia_archive)
     set(build "${root}/build/${target}")
@@ -464,6 +479,12 @@ function(package_cross target)
         run("${CMAKE_COMMAND}" --build "${build}")
         set(archive "fjones-${version}-vita.vpk")
         file(COPY_FILE "${build}/fjones.vpk" "${dist}/${archive}")
+    elseif(target STREQUAL "ps4") # (the package installs as it is: nothing to zip)
+        run("${CMAKE_COMMAND}" -S "${root}" -B "${build}" -G Ninja -DCMAKE_BUILD_TYPE=Release
+            "-DCMAKE_TOOLCHAIN_FILE=${ps4_toolchain}")
+        run("${CMAKE_COMMAND}" --build "${build}")
+        set(archive "fjones-${version}-ps4.pkg")
+        file(COPY_FILE "${build}/IV0000-FJNS00001_00-FRANKIEJONES3D00.pkg" "${dist}/${archive}")
     else()
         if(target STREQUAL "dreamcast") # (KallistiOS's settings are a shell script's)
             run(bash -c ". '${kos}/environ.sh' && '${CMAKE_COMMAND}' -S '${root}' -B '${build}' -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$KOS_CMAKE_TOOLCHAIN && '${CMAKE_COMMAND}' --build '${build}'")

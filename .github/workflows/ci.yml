@@ -693,6 +693,44 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
+  # Never run on a console yet: built so it doesn't rot, and left out of the releases.
+  ps4:
+    name: ps4
+    needs: pak
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: data-pak
+          path: pak
+
+      - name: OpenOrbis and what it needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld ninja-build
+          mkdir -p "$HOME/fj-toolchains/libssl1.1" && cd "$HOME/fj-toolchains"
+          curl -fsSLo oo.tar.gz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+          # The toolchain's packer is a .NET program that wants OpenSSL 1.1, which Ubuntu no longer has.
+          curl -fsSLo libssl1.1.deb https://deb.debian.org/debian/pool/main/o/openssl/libssl1.1_1.1.1w-0+deb11u1_amd64.deb
+          sha256sum -c <<'SUMS'
+          3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  oo.tar.gz
+          aadf8b4b197335645b230c2839b4517aa444fd2e8f434e5438c48a18857988f7  libssl1.1.deb
+          SUMS
+          tar -xzf oo.tar.gz
+          dpkg-deb -x libssl1.1.deb libssl1.1/root
+
+      - name: Package
+        run: cmake -P scripts/package.cmake ps4
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: untested-ps4
+          path: dist/*.pkg
+          if-no-files-found: error
+
   release:
     needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, switch, wii, gamecube, dreamcast, ps3, web]
     if: ${{ !cancelled() && needs.pak.result == 'success' }}
