@@ -200,17 +200,28 @@ static int weapon_y(int py)
     return r_view_h + (int)(((int64_t)(py - R_VIEW_H) * gfx_ui_scale) >> FRACBITS);
 }
 
+/* The weapon's walk, a strut: it swings to the side of the foot just put down, drops with each footfall
+   and eases back up. The footfalls are the view's: calc_height's bob is lowest at tic 15 of every 20.
+   (Never above where it rests: the arms must still reach the bottom of the view.) */
+static void weapon_strut(const player_t *pl, int *x, int *y)
+{
+    unsigned stride = (leveltime + 25) % 40;           /* 0 as one foot lands, 20 as the other does */
+    int since = (int)(stride % 20);                    /* tics since the last footfall */
+    int num = since < 17 ? 17 - since : since - 16;    /* settling after it; then falling into the next */
+    int den = since < 17 ? 17 : 4;
+    fixed_t side = fixed_mul(pl->bob, finecosine[stride * FINEANGLES / 40]);
+    *x = (side * 5 / 8) >> FRACBITS;
+    *y = (int)(((int64_t)pl->bob * num * num / (den * den)) * 3 / 4 >> FRACBITS);
+}
+
 static void draw_weapon(const player_t *pl)
 {
     int num = p_weapon_sprite(pl);
     if (num < 0)
         return;
     int bx = 0, by = 0;
-    if (pl->psp.phase == PSP_READY) {
-        unsigned angle = (128 * leveltime) & FINEMASK;
-        bx = fixed_mul(pl->bob, finecosine[angle]) >> FRACBITS;
-        by = fixed_mul(pl->bob, finesine[angle & (FINEANGLES / 2 - 1)]) >> FRACBITS;
-    }
+    if (pl->psp.phase == PSP_READY)
+        weapon_strut(pl, &bx, &by);
     int sy = pl->psp.sy >> FRACBITS;
 
     /* The flash first: it comes out of the muzzle, so the weapon is in front of it. */
