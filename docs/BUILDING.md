@@ -108,7 +108,8 @@ same steps work on a Linux machine, with the commands below.
   layer of its own on libogc (`src/platform/plat_ogc.c`, `audio_ogc.c`):
   `cmake -S . -B build/wii -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Wii.cmake`,
   then `cmake --build build/wii`; `scripts/package.sh wii` makes the zip (`apps/fjones/` for the SD
-  card). Software renderer, or the graphics chip's (`hw_ogc.c`, an option, off until turned on); no network yet. So far only run in the Dolphin emulator. The music
+  card). Software renderer, or the graphics chip's (`hw_ogc.c`, an option, off until turned on). Network games use the console's own sockets: hosting and joining tried
+  in Dolphin, not on a console. So far only run in the Dolphin emulator. The music
   library (`src/third_party/tsf.h`) is patched here to read the SoundFont on a big-endian processor.
 - **GameCube (homebrew):** `sudo dkp-pacman -S gamecube-dev`, then as the Wii but with
   `$DEVKITPRO/cmake/GameCube.cmake`. The build makes `fjones.iso`, a disc image with its own boot
@@ -126,14 +127,15 @@ same steps work on a Linux machine, with the commands below.
   turns, L and R strafe, the d-pad has the map and the weapons; the memory unit's screen shows Frankie's
   face and the health (`tools/build_vmu_face.py` draws the faces). There is a hardware renderer too, on
   the PowerVR chip (`hw_dc.c`), **off by default** (*Hardware renderer* in the options turns it on). Only
-  tried in an emulator so far; no network. `scripts/package.sh dreamcast` zips it.
+  tried in an emulator so far. Network games, over a broadband or LAN adapter, are written but never run.
+  `scripts/package.sh dreamcast` zips it.
 - **PS3 (homebrew):** [ps3toolchain](https://github.com/ps3dev/ps3toolchain)'s compiler and
   [PSL1GHT](https://github.com/ps3dev/PSL1GHT), both installed under `$PS3DEV`
   (`scripts/docker/ps3.Dockerfile` has the steps and the versions). `cmake -S . -B build/ps3 -G Ninja
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/PS3.cmake` and `cmake --build build/ps3` make
   `fjones.pkg`, to install on a console that takes homebrew, and `fjones.fake.self`, which RPCS3 starts
-  with the `DATA.PAK` and SoundFont beside it. Saves and settings are kept beside the program. No network
-  yet. So far only run in the RPCS3 emulator. `scripts/package.sh ps3` zips the package.
+  with the `DATA.PAK` and SoundFont beside it. Saves and settings are kept beside the program. Network games
+  are written but never run. So far only run in the RPCS3 emulator. `scripts/package.sh ps3` zips the package.
 - **PS4 (homebrew):** the [OpenOrbis toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases)
   (v0.5.4) unpacked somewhere, `export OO_PS4_TOOLCHAIN=` its folder, and `clang` and `lld`. Then
   `cmake -S . -B build/ps4 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/PS4.cmake`

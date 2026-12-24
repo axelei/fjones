@@ -1,6 +1,9 @@
-/* Bringing the network up on the handhelds (net_udp.c has the sockets): the console's own steps before the
-   BSD calls work. Written from the SDKs' headers; compile-checked only, never run on a device. */
+/* Bringing the network up on the consoles (net_udp.c has the sockets): each one's own steps before the BSD
+   calls work. Written from the SDKs' headers. */
 
+#ifdef HW_RVL
+#define _DEFAULT_SOURCE 1 /* (usleep: -std=c99 hides it) */
+#endif
 #include "net_udp.h"
 
 #ifdef FJ_TEST_DIR
@@ -101,6 +104,57 @@ bool net_hh_start(void)
             sceKernelDelayThread(50 * 1000);
         }
         ok = false;
+    }
+    return ok;
+}
+
+#elif defined(HW_RVL) /* the Wii */
+#include <errno.h>
+#include <network.h>
+#include <unistd.h>
+
+bool net_hh_start(void)
+{
+    static bool done, ok;
+    if (!done) {
+        done = true;
+        s32 r = -1;
+        for (int i = 0; i < 100 && (r = net_init()) == -EAGAIN; i++)
+            usleep(100 * 1000);
+        hhlog("wii: net_init %d\n", (int)r);
+        ok = r >= 0;
+    }
+    return ok;
+}
+
+#elif defined(FJ_PLATFORM_DC)
+#include <kos/net.h>
+
+bool net_hh_start(void)
+{
+    static bool done, ok;
+    if (!done) {
+        done = true;
+        /* A broadband adapter (or the LAN one), with its address from the console's settings or by DHCP. */
+        int r = net_default_dev ? 0 : net_init(0);
+        hhlog("dc: net_init %d, device %p\n", r, (void *)net_default_dev);
+        ok = r >= 0 && net_default_dev;
+    }
+    return ok;
+}
+
+#elif defined(FJ_PLATFORM_PS3)
+#include <net/net.h>
+#include <sysmodule/sysmodule.h>
+
+bool net_hh_start(void)
+{
+    static bool done, ok;
+    if (!done) {
+        done = true;
+        int a = sysModuleLoad(SYSMODULE_NET), b = netInitialize();
+        hhlog("ps3: module %d, netInitialize %d\n", a, b);
+        ok = b >= 0;
     }
     return ok;
 }

@@ -335,7 +335,7 @@ elseif(FJ_DC)
     # KallistiOS's headers are written in GNU's C: for the files that include them. (The game's own stay
     # in C99, where the system's names don't meet them.)
     set_source_files_properties(src/platform/plat_dc.c src/platform/audio_dc.c src/platform/dc_vmu.c
-        src/platform/hw_dc.c PROPERTIES COMPILE_OPTIONS "-std=gnu99")
+        src/platform/hw_dc.c src/net_udp.c src/platform/net_hh.c PROPERTIES COMPILE_OPTIONS "-std=gnu99")
     # (int32_t is a long here: the game's %d for one is the same size)
     target_compile_options(fjones PRIVATE -Wno-format)
     target_link_libraries(fjones PRIVATE m)
@@ -352,9 +352,9 @@ elseif(PS3)
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_PS3)
     target_include_directories(fjones PRIVATE src/platform/ps3) # (a header its C library lacks)
     # PSL1GHT's headers are written in GNU's C: for the files that include them.
-    set_source_files_properties(src/platform/plat_ps3.c src/platform/audio_ps3.c
+    set_source_files_properties(src/platform/plat_ps3.c src/platform/audio_ps3.c src/net_udp.c src/platform/net_hh.c
         PROPERTIES COMPILE_OPTIONS "-std=gnu99")
-    target_link_libraries(fjones PRIVATE rsx gcm_sys io sysutil audio rt lv2 m)
+    target_link_libraries(fjones PRIVATE rsx gcm_sys io sysutil audio net sysmodule rt lv2 m)
     set(FJ_TEST_DIR "" CACHE STRING "Console test build: the folder for its files")
     if(FJ_TEST_DIR)
         target_compile_definitions(fjones PRIVATE "FJ_TEST_DIR=\"${FJ_TEST_DIR}\"")

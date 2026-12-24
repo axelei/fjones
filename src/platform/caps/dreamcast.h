@@ -7,5 +7,3 @@
 #define FJ_SHOULDERS_UNNUMBERED 1
 #define FJ_FM_ONE_CHIP 1
 #define FJ_STATUS_SCREEN 1           /* the memory unit's, in the controller */
-#define FJ_NETWORK 0               /* (no transport written yet) */
-#define FJ_CAN_HOST 0
