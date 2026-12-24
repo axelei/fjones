@@ -57,7 +57,7 @@ void r_find_floor_marks(void)
     numseen = 0;
     for (int i = 0; i < NUM_MARK_SLOTS; i++) {
         const mark_t *m = &marks[i];
-        if (!m->used || m->side || m->sector->floorheight >= viewz ||
+        if (!m->used || m->side || MARK_STANDS(m->pic) || m->sector->floorheight >= viewz ||
             (r_hide_blood && MARK_IS_BLOOD(m->pic)))
             continue;
         const square_t *s = unpack(m);
@@ -68,7 +68,7 @@ void r_find_floor_marks(void)
         fixed_t depth = fixed_mul(dx, viewcos) + fixed_mul(dy, viewsin);
         fixed_t side = fixed_mul(dx, viewsin) - fixed_mul(dy, viewcos);
         /* Behind, far off to a side, or too far to be more than a dot. */
-        if (depth + radius < MINZ || depth > (i < MAX_MARKS ? 2048 : 512) * FRACUNIT ||
+        if (depth + radius < MINZ || depth > 2048 * FRACUNIT ||
             abs(side) / 2 > depth + radius)
             continue;
         flatmark_t *f = &seen[numseen++];

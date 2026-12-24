@@ -1151,7 +1151,7 @@ static void emit_floor_marks(void)
 {
     for (int i = 0; i < NUM_MARK_SLOTS; i++) {
         const mark_t *m = &marks[i];
-        if (!m->used || m->side || (r_hide_blood && MARK_IS_BLOOD(m->pic)))
+        if (!m->used || m->side || MARK_STANDS(m->pic) || (r_hide_blood && MARK_IS_BLOOD(m->pic)))
             continue;
         const rect_f *r = sprite_slot(m->sprite, 0);
         if (!r)

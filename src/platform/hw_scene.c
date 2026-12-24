@@ -698,7 +698,7 @@ static void floor_marks(void)
 {
     for (int i = 0; i < NUM_MARK_SLOTS; i++) {
         const mark_t *m = &marks[i];
-        if (!m->used || m->side || (r_hide_blood && MARK_IS_BLOOD(m->pic)) ||
+        if (!m->used || m->side || MARK_STANDS(m->pic) || (r_hide_blood && MARK_IS_BLOOD(m->pic)) ||
             sector_seen[m->sector - sectors] != frame_no)
             continue;
         const entry_t *e = sprite_entry(m->sprite, 0, TEX_SPRITE);

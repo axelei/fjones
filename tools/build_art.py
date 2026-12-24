@@ -1010,11 +1010,23 @@ def build_marks():
                     pic.set(x, top + y, colour[c] + (255,))
         return pic
 
-    pics["case1"] = lying("bBBBBB", "bBBBBB", "bbbbbb")
-    pics["case2"] = lying("    BB", "   BBB", "  BBBb", " BBBb ", "bBBb  ", "bbb   ")
-    pics["shell1"] = lying("BBRRRRRR", "BBRRRRRR", "BBRRRRRR", "bbrrrrrr")
-    pics["shell2"] = lying("     RR ", "    RRRR", "   RRRRr", "  RRRRr ", " BRRRr  ",
-                           "BBBRr   ", "bBBb    ", " bb     ")
+    # They are drawn standing on the floor like things, not flat on it: seen
+    # from the side and a little above, lit from over the left, with a shadow.
+    colour.update({"H": (255, 244, 180), "h": (255, 112, 80), "d": (84, 56, 16), "D": (72, 8, 8),
+                   "z": (20, 16, 12)})
+
+    def solid(*rows):
+        pic = Pic(max(map(len, rows)), len(rows))
+        for y, row in enumerate(rows):
+            for x, c in enumerate(row):
+                if c != " ":
+                    pic.set(x, y, colour[c] + (255,))
+        return pic
+
+    pics["case1"] = solid("HHH", "bBd", " zz")
+    pics["case2"] = solid("  H", " Bd", "bz ")
+    pics["shell1"] = solid("HHhhh", "BBRRr", "bbrrD", " zzzz")
+    pics["shell2"] = solid("   h", " HRr", "BRrz", "bzz ")
     # Footprints: a sole, lying east-west, north-east, north-south, north-west.
     colour["x"], colour["X"] = (96, 4, 4), (128, 8, 6)
     pics["print1"] = lying("       ", "xX XXXx", "xXxXXXX", "xX XXXx", "       ")

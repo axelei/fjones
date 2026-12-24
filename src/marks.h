@@ -74,6 +74,10 @@ void p_mark_blood(fixed_t x, fixed_t y, fixed_t z, angle_t angle);
 #define MARK_IS_BLOOD(pic) \
     (((pic) >= MARK_BLOOD1 && (pic) <= MARK_POOL) || ((pic) >= MARK_PRINT1 && (pic) <= MARK_PRINT4))
 
+/* Casings have some volume: they are drawn standing on the floor, as things
+   are, not painted flat on it like the rest. */
+#define MARK_STANDS(pic) ((pic) >= MARK_CASE1 && (pic) <= MARK_SHELL2)
+
 /* A casing (MARK_CASE* or MARK_SHELL*) that has landed at (x, y). */
 void p_mark_casing(fixed_t x, fixed_t y, int pic);
 /* Is there a pool of blood underfoot at (x, y, z)? */

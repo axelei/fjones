@@ -5,6 +5,7 @@
  */
 
 #include "r_local.h"
+#include "marks.h"
 
 #include "ambient.h"
 #include "fx.h"
@@ -129,6 +130,7 @@ static void project_sprite(const mobj_t *thing)
 bool r_hide_clutter;
 bool r_hide_blood;
 #define CLUTTER_REACH (768 * FRACUNIT)
+#define CASING_REACH  (512 * FRACUNIT)
 
 /* Scenery that can be walked over (bones, wreckage), too far off to
    matter. Whatever blocks the way is always drawn. */
@@ -188,6 +190,20 @@ void r_add_particles(void)
         thing.z = p->z;
         thing.sprite = p->sprite;
         thing.flags = p->bright ? MF_FULLBRIGHT : 0;
+        project_sprite(&thing);
+    }
+    /* Spent casings lie in the slots after the other marks. Far off they are
+       less than a pixel: left out. */
+    for (int i = MAX_MARKS; i < NUM_MARK_SLOTS; i++) {
+        const mark_t *m = &marks[i];
+        if (!m->used || abs(m->x - viewx) > CASING_REACH || abs(m->y - viewy) > CASING_REACH)
+            continue;
+        light_for(m->sector);
+        thing.x = m->x;
+        thing.y = m->y;
+        thing.z = m->sector->floorheight;
+        thing.sprite = m->sprite;
+        thing.flags = 0;
         project_sprite(&thing);
     }
     for (int i = 0; i < MAX_CRITTERS; i++) {
@@ -438,6 +454,13 @@ void r_for_each_sprite(void (*fn)(const r_sprite_inst_t *inst, void *user), void
         if (!p->tics)
             continue;
         r_sprite_inst_t in = { p->x, p->y, p->z, p->sprite, 0, p->bright, 0, 0, p->sector };
+        fn(&in, user);
+    }
+    for (int i = MAX_MARKS; i < NUM_MARK_SLOTS; i++) {
+        const mark_t *m = &marks[i];
+        if (!m->used || abs(m->x - viewx) > CASING_REACH || abs(m->y - viewy) > CASING_REACH)
+            continue;
+        r_sprite_inst_t in = { m->x, m->y, m->sector->floorheight, m->sprite, 0, false, 0, 0, m->sector };
         fn(&in, user);
     }
     for (int i = 0; i < MAX_CRITTERS; i++) {
