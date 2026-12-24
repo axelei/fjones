@@ -134,7 +134,9 @@ same steps work on a Linux machine, with the commands below.
   (`scripts/docker/ps3.Dockerfile` has the steps and the versions). `cmake -S . -B build/ps3 -G Ninja
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/PS3.cmake` and `cmake --build build/ps3` make
   `fjones.pkg`, to install on a console that takes homebrew, and `fjones.fake.self`, which RPCS3 starts
-  with the `DATA.PAK` and SoundFont beside it. Saves and settings are kept beside the program. Network games
+  with the `DATA.PAK` and SoundFont beside it. Saves and settings are kept beside the program. There is a
+  hardware renderer too, on the RSX (`hw_ps3.c`, its shaders in `ps3_shaders/`), **off by default**; only
+  tried in RPCS3, where it needs *Write Color Buffers* on to take test pictures. Network games
   are written but never run. So far only run in the RPCS3 emulator. `scripts/package.sh ps3` zips the package.
 - **PS4 (homebrew):** the [OpenOrbis toolchain](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases)
   (v0.5.4) unpacked somewhere, `export OO_PS4_TOOLCHAIN=` its folder, and `clang` and `lld`. Then

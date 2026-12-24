@@ -350,9 +350,26 @@ elseif(PS3)
     target_sources(fjones PRIVATE ${fj_chips})
     set_source_files_properties(${fj_chips} PROPERTIES COMPILE_OPTIONS "-w")
     target_compile_definitions(fjones PRIVATE FJ_PLATFORM_PS3)
+    # The hardware renderer (the RSX; see src/platform/hw.h): off until the option turns it on.
+    set(shader_dir "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/ps3_shaders")
+    set(rsx_cgc "$ENV{PS3DEV}/bin/rsx-cgc")
+    set(vpo "${CMAKE_CURRENT_BINARY_DIR}/view_vp.vpo")
+    set(fpo "${CMAKE_CURRENT_BINARY_DIR}/view_fp.fpo")
+    set(embedded "${CMAKE_CURRENT_BINARY_DIR}/ps3_shaders.c")
+    set(compiled "${vpo}" "${fpo}")
+    add_custom_command(OUTPUT "${embedded}"
+        COMMAND "${rsx_cgc}" -quiet -profile rsx_vp -bin -o "${vpo}" "${shader_dir}/view_vp.vcg"
+        COMMAND "${rsx_cgc}" -quiet -profile rsx_fp -bin -o "${fpo}" "${shader_dir}/view_fp.fcg"
+        COMMAND ${CMAKE_COMMAND} "-DOUT=${embedded}" "-DFILES=${compiled}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShaders.cmake"
+        DEPENDS "${shader_dir}/view_vp.vcg" "${shader_dir}/view_fp.fcg"
+            "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShaders.cmake"
+        VERBATIM)
+    target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_ps3.c "${embedded}")
+    target_compile_definitions(fjones PRIVATE FJ_HW)
     target_include_directories(fjones PRIVATE src/platform/ps3) # (a header its C library lacks)
     # PSL1GHT's headers are written in GNU's C: for the files that include them.
-    set_source_files_properties(src/platform/plat_ps3.c src/platform/audio_ps3.c src/net_udp.c src/platform/net_hh.c
+    set_source_files_properties(src/platform/plat_ps3.c src/platform/audio_ps3.c src/platform/hw_ps3.c src/net_udp.c src/platform/net_hh.c
         PROPERTIES COMPILE_OPTIONS "-std=gnu99")
     target_link_libraries(fjones PRIVATE rsx gcm_sys io sysutil audio net sysmodule rt lv2 m)
     set(FJ_TEST_DIR "" CACHE STRING "Console test build: the folder for its files")

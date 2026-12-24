@@ -1,6 +1,7 @@
 /*
  * The PS3 (homebrew, PSL1GHT: see cmake/PS3.cmake). No SDL: the picture is the software renderer's, made
- * into pixels by the main processor and enlarged to the screen by the graphics chip's copy; the input is the
+ * into pixels by the main processor and enlarged to the screen by the graphics chip's copy (or, with the hardware
+ * renderer on, the chip draws the 3D view: hw_ps3.c); the input is the
  * first pad found; audio_ps3.c is the sound. The game's files, its saves and its
  * log are beside the program (the package's USRDIR).
  */
@@ -19,7 +20,10 @@
 #include <unistd.h>
 
 #include "gfx.h"
+#include "hw.h"
 #include "platform.h"
+#include "ps3_gpu.h"
+#include "render.h"
 
 SYS_PROCESS_PARAM(1001, 0x100000); /* (the main thread's stack: 1 MB) */
 
@@ -35,6 +39,11 @@ static uint32_t *screen[2], *source[2];
 static uint32_t screen_at[2], source_at[2];
 static int back;
 static bool first_flip = true, vsync = true;
+static bool flip_pending; /* one was asked for and not yet waited for */
+static uint32_t bars_for; /* the picture's width on the screen that the sides have been cleared for */
+static int bars;          /* buffers still to clear */
+static gfx_color palette[256]; /* the hardware renderer's side of the palette */
+static bool using_gpu;
 static uint32_t palette32[256];
 static int current_res = RES_ADAPTIVE;
 static volatile bool want_quit;
@@ -45,7 +54,6 @@ static int pad_port = -1;
 
 /* --- what there is nothing of --------------------------------------------------------------------- */
 
-#define PLAT_NONE_GPU
 #define PLAT_NONE_GPU_APIS
 #define PLAT_NONE_STEREO
 #define PLAT_NONE_SECOND_SCREEN
@@ -58,6 +66,40 @@ static int pad_port = -1;
 
 bool plat_res_needs_confirm(void) { return false; }
 uint32_t plat_free_kb(void) { return UINT32_MAX; }
+
+/* --- the hardware renderer (hw.h, hw_ps3.c) ------------------------------------------------------- */
+
+void plat_request_gpu(int m) { (void)m; }
+int plat_gpu_mode(void) { return 0; }
+bool plat_gpu_active(void) { return using_gpu; }
+bool plat_gpu_available(void) { return true; }
+bool plat_gpu_has_options(void) { return false; }
+bool plat_gpu_has_filtering(void) { return false; }
+void plat_gpu_motion_blur(bool on) { (void)on; }
+bool plat_shot_next(const char *path) { (void)path; return false; }
+
+bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
+{
+    (void)texmode, (void)mipmaps, (void)effects, (void)antialias;
+    if (on)
+        using_gpu = hw_start();
+    else {
+        hw_stop();
+        using_gpu = false;
+        bars_for = 0; /* (the chip may have left its view at the sides) */
+    }
+    return using_gpu;
+}
+
+bool plat_gpu_shot(const char *path)
+{
+#ifdef FJ_TEST_DIR
+    return using_gpu && hwb_shot(path);
+#else
+    (void)path;
+    return false;
+#endif
+}
 
 /* --- start and stop ------------------------------------------------------------------------------- */
 
@@ -184,15 +226,56 @@ bool plat_init(const char *title)
 
 static void wait_flip(void)
 {
-    if (!first_flip) {
+    if (flip_pending) {
         while (gcmGetFlipStatus() != 0)
             usleep(200);
         gcmResetFlipStatus();
+        flip_pending = false;
+    }
+}
+
+bool ps3_target(ps3_target_t *t)
+{
+    if (!context)
+        return false;
+    wait_flip(); /* (the buffers about to be written over are free) */
+    t->context = context;
+    t->width = screen_w;
+    t->height = screen_h;
+    t->offset = screen_at[back];
+    t->pixels = screen[back];
+    return true;
+}
+
+void ps3_flip(void)
+{
+    gcmSetFlip(context, (u8)back);
+    rsxFlushBuffer(context);
+    gcmSetWaitFlip(context);
+    back ^= 1;
+    flip_pending = true;
+    if (first_flip) {
+        first_flip = false;
+        fprintf(stderr, "first frame%s\n", using_gpu ? ", drawn by the graphics chip" : "");
+    }
+}
+
+/* The picture fills the screen if it has the screen's shape, else it is 4:3 (the game's 320x200 is a 4:3
+   picture) with a bar at each side. */
+void ps3_fit(int w, int h, uint32_t *x, uint32_t *width)
+{
+    *width = screen_w;
+    *x = 0;
+    if ((uint32_t)w * screen_h != (uint32_t)h * screen_w && screen_w * 3 > screen_h * 4) {
+        *width = screen_h * 4 / 3;
+        *x = (screen_w - *width) / 2;
     }
 }
 
 void plat_shutdown(void)
 {
+    hw_stop();
+    using_gpu = false;
     plat_rumble(0, 0, 0);
     if (context) {
         wait_flip();
@@ -276,6 +359,7 @@ void plat_set_vsync(bool on)
 
 void plat_set_palette(const gfx_color pal[256])
 {
+    memcpy(palette, pal, sizeof palette);
     for (int i = 0; i < 256; i++)
         palette32[i] = (uint32_t)pal[i].r << 16 | (uint32_t)pal[i].g << 8 | pal[i].b;
 }
@@ -284,6 +368,11 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
 {
     if (!context || w * h > SRC_MAX)
         return;
+    if (using_gpu) { /* the graphics chip puts the picture over its 3D view */
+        ps3_present(framebuffer, w, h, palette, r_view_h < h ? r_view_h : h, gfx_dimmed ? gfx_dim_plane : NULL,
+                    GPU_KEY_COLOR);
+        return;
+    }
     wait_flip(); /* (the buffers about to be written over are free) */
     static uint32_t line[1280];
     uint32_t *src = source[back];
@@ -293,17 +382,10 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
             line[x] = palette32[in[x]];
         memcpy(src + y * w, line, (size_t)w * 4); /* (the graphics chip's memory: in whole lines) */
     }
-    /* The picture fills the screen if it has the screen's shape, else it is 4:3 (the game's 320x200 is a
-       4:3 picture) with a bar at each side. */
-    uint32_t dw = screen_w, dx = 0;
-    if ((uint32_t)w * screen_h != (uint32_t)h * screen_w && screen_w * 3 > screen_h * 4) {
-        dw = screen_h * 4 / 3;
-        dx = (screen_w - dw) / 2;
-    }
-    static uint32_t shown_w;
-    static int bars;
-    if (shown_w != dw) {
-        shown_w = dw;
+    uint32_t dw, dx;
+    ps3_fit(w, h, &dx, &dw);
+    if (bars_for != dw) {
+        bars_for = dw;
         bars = 2;
     }
     if (bars) { /* what a wider picture left at the sides, in each buffer in its turn */
@@ -337,14 +419,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
     to.offset = screen_at[back];
     rsxSetTransferScaleMode(context, GCM_TRANSFER_LOCAL_TO_LOCAL, GCM_TRANSFER_SURFACE);
     rsxSetTransferScaleSurface(context, &scale, &to);
-    gcmSetFlip(context, (u8)back);
-    rsxFlushBuffer(context);
-    gcmSetWaitFlip(context);
-    back ^= 1;
-    if (first_flip) {
-        first_flip = false;
-        fprintf(stderr, "first frame, %dx%d\n", w, h);
-    }
+    ps3_flip();
 }
 
 /* --- input ------------------------------------------------------------------------------------------ */

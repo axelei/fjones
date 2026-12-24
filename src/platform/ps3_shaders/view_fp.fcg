@@ -1,0 +1,8 @@
+/* The fragment program: the texture, lit by the vertex colour. */
+void main(float4 color : COLOR0,
+          float2 uv : TEXCOORD0,
+          uniform sampler2D tex,
+          out float4 oColor : COLOR)
+{
+    oColor = tex2D(tex, uv) * color;
+}

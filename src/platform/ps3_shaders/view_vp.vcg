@@ -1,0 +1,14 @@
+/* The PS3 hardware renderer's vertex program (hw_ps3.c). proj is 1/tx, 1/ty and the two numbers that
+   make the depth from z: x to the right, y up, z ahead, as hw.h gives them. */
+void main(float3 position : POSITION,
+          float4 color : COLOR0,
+          float2 uv : TEXCOORD0,
+          uniform float4 proj,
+          out float4 oPosition : POSITION,
+          out float4 oColor : COLOR0,
+          out float2 oUv : TEXCOORD0)
+{
+    oPosition = float4(position.x * proj.x, position.y * proj.y, position.z * proj.z + proj.w, position.z);
+    oColor = color;
+    oUv = uv;
+}

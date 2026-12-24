@@ -130,6 +130,12 @@ void ogc_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[2
 void *ogc_back_buffer(void);
 #endif
 
+#ifdef FJ_PLATFORM_PS3
+/* As n3ds_present, on the PS3's screen (hw_ps3.c): the picture's palette is pal. */
+void ps3_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
+                 const uint8_t *dim, uint8_t key);
+#endif
+
 #ifdef FJ_PLATFORM_DC
 /* As n3ds_present, on the Dreamcast's screen (hw_dc.c): the picture's palette is pal. dc_screen_lost
    (plat_dc.c): the chip's mode has to be set again for the processor's own picture. */
