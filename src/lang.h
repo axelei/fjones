@@ -42,6 +42,7 @@
     X(TXT_OPT_NET_ADDRESS, "options.net_address", "") \
     X(TXT_OPT_NET_JOIN, "options.net_join", "") \
     X(TXT_OPT_NET_HOST, "options.net_host", "") \
+    X(TXT_OPT_NET_SOLO, "options.net_solo", "") \
     X(TXT_OPT_NET_MODE, "options.net_mode", "") \
     X(TXT_OPT_NET_COOP, "options.net_coop", "") \
     X(TXT_OPT_NET_DEATHMATCH, "options.net_deathmatch", "") \

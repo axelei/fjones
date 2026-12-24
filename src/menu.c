@@ -200,7 +200,7 @@ void menu_open(void)
     if (game_in_level())
         items[numitems++] = ITEM_RESUME;
     items[numitems++] = ITEM_NEW;
-    if (FJ_NETWORK && (!game_in_level() || !game_networked()))
+    if (!game_in_level() || !game_networked()) /* (with no network: a game against or beside bots) */
         items[numitems++] = ITEM_MULTI;
     else if (game_net_hosting() && sv_num_guests() > 0)
         items[numitems++] = ITEM_KICK; /* (a host, with someone to put out) */
@@ -1038,6 +1038,9 @@ static void multi_page(void)
 #if FJ_SERIAL_LINK
     options[numoptions++] = OPT_NET_LINK;
 #endif
+#if !FJ_NETWORK /* (nobody to join or be joined by: a game with bots) */
+    options[numoptions++] = OPT_NET_HOST;
+#else
 #if FJ_CAN_HOST /* (a browser can only join: no UDP to host or search with) */
     options[numoptions++] = OPT_NET_HOST;
     options[numoptions++] = OPT_NET_FIND;
@@ -1045,7 +1048,8 @@ static void multi_page(void)
     options[numoptions++] = OPT_NET_ADDRESS;
     options[numoptions++] = OPT_NET_PASSWORD;
     options[numoptions++] = OPT_NET_JOIN;
-    option = 0;
+#endif
+    option = FJ_NETWORK ? 0 : numoptions - 1; /* (with none: on the way in to the game) */
     state = M_MULTI;
 }
 
@@ -1055,7 +1059,14 @@ static void host_page(void)
     int was = state == M_HOST ? (int)options[option] : (int)OPT_NET_MODE;
     numoptions = 0;
     options[numoptions++] = OPT_NET_MODE;
-    options[numoptions++] = OPT_NET_PLAYERS;
+    if (FJ_NETWORK) {
+        options[numoptions++] = OPT_NET_PLAYERS;
+    } else { /* (the players are this one and the bots: at least one of those) */
+        int most = (host.deathmatch ? MAXPLAYERS : 4) - 1;
+        if (host.bots < 1 || host.bots > most)
+            host.bots = host.bots < 1 ? 3 : most;
+        host.players = host.bots + 1;
+    }
     if (!host.deathmatch)
         options[numoptions++] = OPT_NET_SKILL;
     options[numoptions++] = OPT_NET_RESPAWN;
@@ -1266,8 +1277,11 @@ static void change_net_option(int dir)
         host.friendly_fire = !host.friendly_fire;
         break;
     case OPT_NET_BOTS: {
-        int most = settings.net_com ? (host.deathmatch ? MAXPLAYERS : 4) - 1 : host.players - 1; /* (over a cable only two people: bots fill the rest) */
-        host.bots = (host.bots + most + 1 + dir) % (most + 1);
+        int most = settings.net_com || !FJ_NETWORK ? (host.deathmatch ? MAXPLAYERS : 4) - 1 : host.players - 1; /* (over a cable only two people: bots fill the rest) */
+        if (!FJ_NETWORK) /* (never none: alone is what New Game is) */
+            host.bots = 1 + (host.bots - 1 + most + dir) % most;
+        else
+            host.bots = (host.bots + most + 1 + dir) % (most + 1);
         host_page();
         break;
     }
@@ -1471,7 +1485,7 @@ static void update_state(const bool *pressed, const bool *down)
         if (pressed[KEY_ESCAPE]) {
             if (state == M_HOST) {
                 multi_page();
-                option = 1;
+                option = FJ_NETWORK ? 1 : numoptions - 1; /* (with none, back on the way in) */
             } else {
                 state = M_MAIN;
             }
@@ -2243,7 +2257,7 @@ static void draw_options(void)
                      : state == M_PAD ? TXT_MENU_GAMEPAD
                      : state == M_GAME ? TXT_MENU_GAME
                      : state == M_MULTI ? TXT_MENU_MULTI
-                     : state == M_HOST ? TXT_OPT_NET_HOST : TXT_MENU_OPTIONS);
+                     : state == M_HOST ? (FJ_NETWORK ? TXT_OPT_NET_HOST : TXT_OPT_NET_SOLO) : TXT_MENU_OPTIONS);
     dim_box(x - 36, y - 8, right - x + 44, rows * step + 12);
     if (numoptions > rows) {
         int track = rows * step;
@@ -2257,7 +2271,7 @@ static void draw_options(void)
         int i = top + row;
         int iy = y + row * step;
         const char *value = option_value(options[i]);
-        font_draw(FONT_MEDIUM, x, iy, T(labels[options[i]]), i == option ? TINT_GOLD : TINT_CHROME);
+        font_draw(FONT_MEDIUM, x, iy, T(!FJ_NETWORK && options[i] == OPT_NET_HOST ? TXT_OPT_NET_SOLO : labels[options[i]]), i == option ? TINT_GOLD : TINT_CHROME);
         font_draw(FONT_MEDIUM, right - font_width(FONT_MEDIUM, value), iy, value, TINT_RED);
         if (options[i] == OPT_NET_COLOR) { /* a swatch of the uniform */
             /* The colour tables are the game palette's (the uniform's reds turn): find the red there, turn it,
