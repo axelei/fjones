@@ -1,5 +1,5 @@
 #if !defined(_WIN32) && !defined(__APPLE__) && !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__) && !defined(__SWITCH__) && \
-    !defined(HW_RVL) && !defined(FJ_PLATFORM_PS3) && !defined(FJ_PLATFORM_PS4) && !defined(FJ_PLATFORM_DC)
+    !defined(HW_RVL) && !defined(HW_DOL) && !defined(FJ_PLATFORM_PS3) && !defined(FJ_PLATFORM_PS4) && !defined(FJ_PLATFORM_DC)
 #define _POSIX_C_SOURCE 200112L /* (-std=c99 hides the sockets API) */
 #define _DEFAULT_SOURCE 1
 #endif
@@ -18,11 +18,11 @@ typedef SOCKET sock_t;
 #define SOCK_BAD INVALID_SOCKET
 #define sock_close closesocket
 #elif (defined(__unix__) || defined(__APPLE__) || defined(__ANDROID__) || defined(__vita__) || defined(__PSP__) || \
-       defined(__3DS__) || defined(__SWITCH__) || defined(HW_RVL) || defined(FJ_PLATFORM_PS3) || \
+       defined(__3DS__) || defined(__SWITCH__) || defined(HW_RVL) || defined(HW_DOL) || defined(FJ_PLATFORM_PS3) || \
        defined(FJ_PLATFORM_DC) || defined(FJ_PLATFORM_PS4)) && !defined(FJ_PLATFORM_DOS) && !defined(__EMSCRIPTEN__)
 #define FJ_HAVE_UDP 1
 #if defined(__vita__) || defined(__PSP__) || defined(__3DS__) || defined(__SWITCH__) || defined(HW_RVL) || \
-    defined(FJ_PLATFORM_PS3) || defined(FJ_PLATFORM_PS4) || defined(FJ_PLATFORM_DC)
+    defined(HW_DOL) || defined(FJ_PLATFORM_PS3) || defined(FJ_PLATFORM_PS4) || defined(FJ_PLATFORM_DC)
 #define FJ_HANDHELD 1 /* (a console: its network has to be brought up, and it is given addresses as numbers) */
 bool net_hh_start(void); /* platform/net_hh.c */
 #endif
@@ -59,6 +59,18 @@ int closesocket(int s); /* (PSL1GHT's libnet) */
 #define sock_close net_close
 #undef ADDR_SIZE
 #define ADDR_SIZE 8 /* (the system's addresses end before the padding) */
+#define BSD_SIN_LEN 1
+#endif
+#ifdef HW_DOL
+/* The GameCube's broadband adapter: libogc's own TCP/IP stack (libbba), under its own names too. */
+#include <network.h>
+#define socket(domain, type, protocol) net_socket(domain, type, 0)
+#define bind net_bind
+#define sendto net_sendto
+#define recvfrom net_recvfrom
+#define setsockopt net_setsockopt
+#undef sock_close
+#define sock_close net_close
 #define BSD_SIN_LEN 1
 #endif
 #endif
@@ -235,6 +247,8 @@ static int udp_recv_raw(net_transport_t *t, net_addr_t *from, void *buf, int siz
 #endif
 #ifdef __PSP__
     const int flags = MSG_DONTWAIT; /* (on top of the socket's own non-blocking mode: an emulator may not honour that) */
+#elif defined(HW_DOL)
+    const int flags = 0x40; /* MSG_DONTWAIT (the header hides it from -std=c99) */
 #elif defined(FJ_PLATFORM_PS4)
     const int flags = 0x80; /* MSG_DONTWAIT as FreeBSD has it (the toolchain's header gives Linux's number) */
 #else
@@ -277,7 +291,7 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
     }
 #endif
     sock_t s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-#ifdef HW_RVL
+#if defined(HW_RVL) || defined(HW_DOL)
     if (s < 0) { /* (the error, negated: not only -1) */
 #else
     if (s == SOCK_BAD) {
@@ -306,6 +320,8 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
     hh_note("setsockopt non-blocking: %d", sr);
 #elif defined(HW_RVL)
     net_fcntl(s, F_SETFL, 4); /* (the system's own "don't wait", not the C library's) */
+#elif defined(HW_DOL)
+    net_fcntl(s, F_SETFL, 04000); /* (the stack's O_NONBLOCK, not the C library's) */
 #else
     fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK);
 #endif
@@ -314,7 +330,7 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
     sa.sin_family = AF_INET;
     sa.sin_addr.s_addr = htonl(local_only ? INADDR_LOOPBACK : INADDR_ANY);
     sa.sin_port = htons((unsigned short)port);
-#ifdef FJ_PLATFORM_PS4
+#if defined(FJ_PLATFORM_PS4) || defined(HW_DOL)
     sa.sin_len = sizeof sa;
 #endif
 #ifdef HW_RVL
@@ -337,6 +353,7 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
     }
     u->s = s;
     u->local_only = local_only;
+#ifndef HW_DOL /* (no getsockname there; nothing needs a guest's port) */
     if (port == 0) {
 #ifdef _WIN32
         int sl = sizeof sa;
@@ -346,6 +363,7 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
         if (getsockname(s, (struct sockaddr *)&sa, &sl) == 0)
             port = ntohs(sa.sin_port);
     }
+#endif
     u->port = port;
     u->tr.name = "UDP";
     u->tr.mtu = 1200; /* below what any path carries unbroken */
@@ -394,7 +412,7 @@ bool net_udp_resolve(const char *text, unsigned default_port, net_addr_t *out)
             out->b[i] = (uint8_t)q[i];
         return true;
     }
-#if defined(__vita__) || defined(__PSP__) || defined(HW_RVL) || defined(FJ_PLATFORM_PS3) || defined(FJ_PLATFORM_PS4) || defined(FJ_PLATFORM_DC)
+#if defined(__vita__) || defined(__PSP__) || defined(HW_RVL) || defined(HW_DOL) || defined(FJ_PLATFORM_PS3) || defined(FJ_PLATFORM_PS4) || defined(FJ_PLATFORM_DC)
     return false;
 #else
     struct addrinfo hints, *res = NULL;

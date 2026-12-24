@@ -127,6 +127,23 @@ bool net_hh_start(void)
     return ok;
 }
 
+#elif defined(HW_DOL) /* the GameCube */
+#include <network.h>
+
+bool net_hh_start(void)
+{
+    static bool done, ok;
+    if (!done) {
+        done = true;
+        /* A broadband adapter, with an address by DHCP. Without one this fails, and a game has only bots. */
+        char ip[16] = { 0 }, mask[16] = { 0 }, gateway[16] = { 0 };
+        s32 r = if_config(ip, mask, gateway, true, 20);
+        hhlog("gamecube: if_config %d, address %s\n", (int)r, ip);
+        ok = r >= 0;
+    }
+    return ok;
+}
+
 #elif defined(FJ_PLATFORM_DC)
 #include <kos/net.h>
 
