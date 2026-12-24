@@ -1,3 +1,4 @@
+#include "achievements.h"
 #include "net_guest.h"
 #include "lang.h"
 
@@ -192,6 +193,8 @@ static void on_event(const net_event_t *ev, void *user)
         if (a[0] >= 0 && a[0] < NUM_TEXTS && guest_playing()) {
             players[consoleplayer].message = T((text_id)a[0]);
             players[consoleplayer].message_tics = a[1];
+            if (a[0] == TXT_LEVEL_DONE && !p_rules.deathmatch)
+                ach_unlock(ACH_COOP);
         }
         break;
     case EV_MATCH:
@@ -201,6 +204,8 @@ static void on_event(const net_event_t *ev, void *user)
             snprintf(won, sizeof won, T(TXT_MATCH_WINNER), w >= 0 && w < MAXPLAYERS && playeringame[w] ? players[w].name : "-");
             players[consoleplayer].message = won;
             players[consoleplayer].message_tics = 7 * 35;
+            if (w == consoleplayer)
+                ach_unlock(ACH_DEATHMATCH);
             match_over_tics = 3 * 35; /* (said again every 10 tics) */
         }
         break;

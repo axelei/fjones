@@ -1,3 +1,4 @@
+#include "achievements.h"
 #include "game.h"
 #include "bots.h"
 #include "scores.h"
@@ -1658,10 +1659,12 @@ static void update_state(const bool *pressed, const bool *down)
             close_scores();
             break;
         }
-        if (hit(KEY_LEFT))
-            score_skill = (score_skill + NUM_SKILLS - 1) % NUM_SKILLS;
-        if (hit(KEY_RIGHT))
-            score_skill = (score_skill + 1) % NUM_SKILLS;
+        if (hit(KEY_LEFT) || hit(KEY_RIGHT)) { /* the tables, then the achievements */
+            const bool was = score_skill == NUM_SKILLS;
+            score_skill = (score_skill + (hit(KEY_LEFT) ? NUM_SKILLS : 1)) % (NUM_SKILLS + 1);
+            if (was != (score_skill == NUM_SKILLS))
+                score_sel = score_top = 0;
+        }
         if (hit(KEY_UP))
             score_sel--;
         if (hit(KEY_DOWN))
@@ -1672,9 +1675,10 @@ static void update_state(const bool *pressed, const bool *down)
             score_sel += SCORE_ROWS;
         if (pressed[KEY_HOME])
             score_sel = 0;
+        const int rows = score_skill == NUM_SKILLS ? ACH_COUNT : NUM_LEVELS;
         if (pressed[KEY_END])
-            score_sel = NUM_LEVELS - 1;
-        score_sel = score_sel < 0 ? 0 : score_sel >= NUM_LEVELS ? NUM_LEVELS - 1 : score_sel;
+            score_sel = rows - 1;
+        score_sel = score_sel < 0 ? 0 : score_sel >= rows ? rows - 1 : score_sel;
         if (score_top > score_sel)
             score_top = score_sel;
         if (score_top < score_sel - SCORE_ROWS + 1)
@@ -2423,13 +2427,59 @@ static void draw_right(int x, int y, const char *text, tint_id tint)
     font_draw(FONT_SMALL, x - font_width(FONT_SMALL, text), y, text, tint);
 }
 
+static void scroll_bar(int y, int row_h, int rows)
+{
+    int track = SCORE_ROWS * row_h;
+    int thumb = track * SCORE_ROWS / rows;
+    fill_box(273, y - 2, 3, track, col_dark);
+    fill_box(273, y - 2 + (track - thumb) * score_top / (rows - SCORE_ROWS), 3, thumb, col_light);
+}
+
+/* A little trophy, 9 by 9: the bowl, its handles, the stem and the foot. */
+static void draw_cup(int x, int y, uint8_t color)
+{
+    fill_box(x + 2, y, 5, 4, color);
+    fill_box(x + 3, y + 4, 3, 1, color);
+    fill_box(x, y + 1, 2, 1, color);
+    fill_box(x, y + 1, 1, 2, color);
+    fill_box(x + 1, y + 3, 1, 1, color);
+    fill_box(x + 7, y + 1, 2, 1, color);
+    fill_box(x + 8, y + 1, 1, 2, color);
+    fill_box(x + 7, y + 3, 1, 1, color);
+    fill_box(x + 4, y + 5, 1, 2, color);
+    fill_box(x + 2, y + 7, 5, 2, color);
+}
+
+/* The achievements' page of the high scores: how many, the list (gold: unlocked) and what the picked one asks. */
+static void draw_achievements(int head_y, int row_y, int row_h)
+{
+    char buf[64];
+    int have = 0;
+    for (int i = 0; i < ACH_COUNT; i++)
+        have += ach_unlocked((ach_t)i);
+    int n = snprintf(buf, sizeof buf, "%s  ", T(TXT_ACH_TAB));
+    if (n > 0 && n < (int)sizeof buf)
+        snprintf(buf + n, sizeof buf - (size_t)n, T(TXT_ACH_COUNT), have, (int)ACH_COUNT);
+    font_draw_centered(FONT_SMALL, head_y, buf, TINT_RED);
+    for (int i = 0; i < SCORE_ROWS; i++) {
+        int n = score_top + i, y = row_y + i * row_h;
+        if (n == score_sel)
+            fill_box(48, y - 2, 224, row_h, col_bar);
+        font_draw_centered(FONT_SMALL, y, T((text_id)(TXT_ACH_LEVEL1_NAME + 2 * n)),
+                           ach_unlocked((ach_t)n) ? TINT_GOLD : n == score_sel ? TINT_CHROME : TINT_GRAY);
+    }
+    scroll_bar(row_y, row_h, ACH_COUNT);
+    font_draw_centered(FONT_SMALL, 156, T((text_id)(TXT_ACH_LEVEL1_DESC + 2 * score_sel)), TINT_CHROME);
+    padhint_draw_centered(FONT_SMALL, 167, T(TXT_SCORES_HINT), TINT_GRAY);
+}
+
 /* The high scores, on the glass of the arcade monitor: a row for each
    level, SCORE_ROWS at a time. */
 static void draw_scores(void)
 {
     /* Where the columns end. */
     enum { C_LEVEL = 68, C_SCORE = 120, C_KILLS = 156, C_TREASURE = 193, C_SECRETS = 229,
-           C_TIME = 270, TAB_Y = 40, TAB_STEP = 64, HEAD_Y = 52, ROW_Y = 64, ROW_H = 10 };
+           C_TIME = 270, TAB_Y = 40, TAB_SPAN = 208, CUP_W = 9, HEAD_Y = 52, ROW_Y = 64, ROW_H = 10 };
     static const text_id skills[NUM_SKILLS] = { TXT_SKILL_EASY, TXT_SKILL_NORMAL,
                                                 TXT_SKILL_HARD };
     static const text_id heads[] = { TXT_SCORES_LEVEL, TXT_SCORES_SCORE, TXT_SCORES_KILLS,
@@ -2440,17 +2490,29 @@ static void draw_scores(void)
     gfx_blit((SCREEN_W - monitor.width) / 2, (SCREEN_H - monitor.height) / 2, monitor.width,
              monitor.height, monitor.pixels);
     font_draw_centered(FONT_MEDIUM, 22, T(TXT_MENU_SCORES), TINT_GOLD);
-    /* The three tables, the one showing picked out; Left/Right change it. */
-    for (int s = 0; s < NUM_SKILLS; s++) {
-        const char *name = T(skills[s]);
-        int w = font_width(FONT_SMALL, name);
-        int x = SCREEN_W / 2 + (s - 1) * TAB_STEP - w / 2;
-        if (s == score_skill)
-            fill_box(x - 5, TAB_Y - 2, w + 10, ROW_H, col_bar);
-        font_draw(FONT_SMALL, x, TAB_Y, name, s == score_skill ? TINT_GOLD : TINT_GRAY);
+    /* The three tables and, as a cup (four names do not fit in every language), the achievements: the one
+       showing picked out; Left/Right change it. */
+    int widths = CUP_W;
+    for (int t = 0; t < NUM_SKILLS; t++)
+        widths += font_width(FONT_SMALL, T(skills[t]));
+    const int gap = (TAB_SPAN - widths) / NUM_SKILLS;
+    for (int t = 0, x = (SCREEN_W - TAB_SPAN) / 2; t <= NUM_SKILLS; t++) {
+        int w = t < NUM_SKILLS ? font_width(FONT_SMALL, T(skills[t])) : CUP_W;
+        if (t == score_skill)
+            fill_box(x - 3, TAB_Y - 2, w + 6, ROW_H, col_bar);
+        if (t < NUM_SKILLS)
+            font_draw(FONT_SMALL, x, TAB_Y, T(skills[t]), t == score_skill ? TINT_GOLD : TINT_GRAY);
+        else
+            draw_cup(x, TAB_Y - 1,
+                     t == score_skill ? (uint8_t)nearest(monitor.palette, 232, 196, 48) : col_light);
+        x += w + gap;
     }
-    font_draw(FONT_SMALL, 52, TAB_Y, "<", TINT_RED);
-    draw_right(268, TAB_Y, ">", TINT_RED);
+    font_draw(FONT_SMALL, 45, TAB_Y, "<", TINT_RED);
+    draw_right(275, TAB_Y, ">", TINT_RED);
+    if (score_skill == NUM_SKILLS) {
+        draw_achievements(HEAD_Y, ROW_Y, ROW_H);
+        return;
+    }
     for (int c = 0; c < 6; c++)
         draw_right(columns[c], HEAD_Y, T(heads[c]), TINT_RED);
 

@@ -127,6 +127,51 @@
     X(TXT_SCORES_SECRETS,     "scores.secrets",           "")  \
     X(TXT_SCORES_TIME,        "scores.time",              "")  \
     X(TXT_SCORES_HINT,        "scores.hint",              "")  \
+    X(TXT_ACH_TAB, "ach.tab", "")                      \
+    X(TXT_ACH_UNLOCKED, "ach.unlocked", "s")           \
+    X(TXT_ACH_COUNT, "ach.count", "dd")                \
+    X(TXT_ACH_LEVEL1_NAME, "ach.level1.name", "")      \
+    X(TXT_ACH_LEVEL1_DESC, "ach.level1.desc", "")      \
+    X(TXT_ACH_LEVEL8_NAME, "ach.level8.name", "")      \
+    X(TXT_ACH_LEVEL8_DESC, "ach.level8.desc", "")      \
+    X(TXT_ACH_LEVEL16_NAME, "ach.level16.name", "")    \
+    X(TXT_ACH_LEVEL16_DESC, "ach.level16.desc", "")    \
+    X(TXT_ACH_LEVEL24_NAME, "ach.level24.name", "")    \
+    X(TXT_ACH_LEVEL24_DESC, "ach.level24.desc", "")    \
+    X(TXT_ACH_LEVEL32_NAME, "ach.level32.name", "")    \
+    X(TXT_ACH_LEVEL32_DESC, "ach.level32.desc", "")    \
+    X(TXT_ACH_HARD_GAME_NAME, "ach.hard_game.name", "") \
+    X(TXT_ACH_HARD_GAME_DESC, "ach.hard_game.desc", "") \
+    X(TXT_ACH_SECRETS_NAME, "ach.secrets.name", "")    \
+    X(TXT_ACH_SECRETS_DESC, "ach.secrets.desc", "")    \
+    X(TXT_ACH_TREASURE_NAME, "ach.treasure.name", "")  \
+    X(TXT_ACH_TREASURE_DESC, "ach.treasure.desc", "")  \
+    X(TXT_ACH_PERFECT_NAME, "ach.perfect.name", "")    \
+    X(TXT_ACH_PERFECT_DESC, "ach.perfect.desc", "")    \
+    X(TXT_ACH_ALL_SECRETS_NAME, "ach.all_secrets.name", "") \
+    X(TXT_ACH_ALL_SECRETS_DESC, "ach.all_secrets.desc", "") \
+    X(TXT_ACH_KILLS100_NAME, "ach.kills100.name", "")  \
+    X(TXT_ACH_KILLS100_DESC, "ach.kills100.desc", "")  \
+    X(TXT_ACH_KILLS1000_NAME, "ach.kills1000.name", "") \
+    X(TXT_ACH_KILLS1000_DESC, "ach.kills1000.desc", "") \
+    X(TXT_ACH_KILLS10000_NAME, "ach.kills10000.name", "") \
+    X(TXT_ACH_KILLS10000_DESC, "ach.kills10000.desc", "") \
+    X(TXT_ACH_GRENADE_NAME, "ach.grenade.name", "")    \
+    X(TXT_ACH_GRENADE_DESC, "ach.grenade.desc", "")    \
+    X(TXT_ACH_KNIFE_NAME, "ach.knife.name", "")        \
+    X(TXT_ACH_KNIFE_DESC, "ach.knife.desc", "")        \
+    X(TXT_ACH_UNHURT_NAME, "ach.unhurt.name", "")      \
+    X(TXT_ACH_UNHURT_DESC, "ach.unhurt.desc", "")      \
+    X(TXT_ACH_QUICK_NAME, "ach.quick.name", "")        \
+    X(TXT_ACH_QUICK_DESC, "ach.quick.desc", "")        \
+    X(TXT_ACH_HARD_FIRST_NAME, "ach.hard_first.name", "") \
+    X(TXT_ACH_HARD_FIRST_DESC, "ach.hard_first.desc", "") \
+    X(TXT_ACH_COOP_NAME, "ach.coop.name", "")          \
+    X(TXT_ACH_COOP_DESC, "ach.coop.desc", "")          \
+    X(TXT_ACH_DEATHMATCH_NAME, "ach.deathmatch.name", "") \
+    X(TXT_ACH_DEATHMATCH_DESC, "ach.deathmatch.desc", "") \
+    X(TXT_ACH_DM_BOTS_NAME, "ach.dm_bots.name", "")    \
+    X(TXT_ACH_DM_BOTS_DESC, "ach.dm_bots.desc", "")    \
     X(TXT_MENU_GAME,            "menu.game",                "")  \
     X(TXT_MENU_KEYS,            "menu.keys",                "")  \
     X(TXT_OPT_GAME_SETUP,       "options.game_setup",       "")  \

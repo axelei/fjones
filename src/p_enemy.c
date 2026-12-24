@@ -26,6 +26,7 @@
  * close together turns on the other unprovoked.
  */
 
+#include "achievements.h"
 #include "bots.h"
 #include "frankie.h"
 #include "fx.h"
@@ -1338,6 +1339,8 @@ static void kill(mobj_t *mo, mobj_t *source)
     if (credit) {
         credit->stats.score += mo->info->score;
         credit->kills++;
+        if (credit == CONPLAYER && !p_guest_level)
+            ach_kill();
     }
     if (mo->info->monster->drop) {
         const mobjinfo_t *info = p_find_mobjinfo(mo->info->monster->drop);
@@ -1438,6 +1441,8 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
 #ifdef FJ_PLAYBOT
         playbot_hurt(source, damage);
 #endif
+        if (pl == CONPLAYER && damage > 0)
+            ach_level_note(ACHF_HURT);
         bool fine = pl->stats.health > BADLY_HURT;
         pl->stats.health -= damage;
         pl->damagecount += damage;
@@ -1814,7 +1819,12 @@ static void grenade_explode(mobj_t *mo)
     sound_start(mo, SFX_GRENADE_EXPLODE);
     p_mark_blast(mo->x, mo->y, mo->z, true);
     p_fx_explosion(mo->x, mo->y, mo->z + 32 * FRACUNIT);
+    /* (the thrower's kills before and after: what one grenade did) */
+    player_t *thrower = mo->target ? mo->target->player : NULL;
+    const int before = thrower ? thrower->kills : 0;
     radius_attack(mo, mo->target, BLAST);
+    if (thrower == CONPLAYER && !p_guest_level && thrower->kills - before >= 5)
+        ach_unlock(ACH_GRENADE);
     p_remove_mobj(mo);
 }
 

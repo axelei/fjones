@@ -26,7 +26,7 @@
 
 #define MOUNT      "savedata0:"
 #define TITLE      "Frankie Jones 3D"
-#define SLOT_SETTINGS 0 /* the settings and the high scores */
+#define SLOT_SETTINGS 0 /* the settings, the high scores and the achievements */
 #define SLOT_SAVE0    1 /* then one for each saved game */
 #define NUM_SAVES     6
 #define MAX_FILE   (1 << 22)
@@ -35,7 +35,8 @@ static bool enabled, started;
 static SceAppUtilSaveDataMountPoint mount_point;
 
 static const char *const known[] = { "FJONES.CFG", "FJSCORES.DAT", "FJSAVE0.SAV", "FJSAVE1.SAV",
-                                     "FJSAVE2.SAV", "FJSAVE3.SAV", "FJSAVE4.SAV", "FJSAVE5.SAV" };
+                                     "FJSAVE2.SAV", "FJSAVE3.SAV", "FJSAVE4.SAV", "FJSAVE5.SAV",
+                                     "FJACH.DAT" };
 
 static void local_path(char *buf, size_t size, const char *name)
 {

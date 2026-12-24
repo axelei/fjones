@@ -274,6 +274,13 @@ Up/Down and Enter choose, Esc goes back.
   fastest time. Each is a record of its own, updated whenever a finished
   level beats it (the screen between levels says so). A game where a cheat
   was used sets none. Scrolls with Up/Down, PgUp/PgDn, Home/End.
+- **Achievements**: the page under the cup, after the three difficulties of the High scores screen: 21 of them,
+  for progress, exploring, fighting, skill and multiplayer, with what the one
+  picked asks for. A message names each as it is unlocked. They are the game's
+  own, the same on every system, and loading a saved game takes none away. A
+  game where a cheat was used unlocks none: the mark is kept in its saved
+  games, so only a new game, or a save from before the cheat, counts again. A
+  co-op guest earns the co-op and deathmatch ones only.
 - **Quit** asks with one of 16 taunts, as Doom did (`quit.01`-`quit.16`
   in the language files); Enter quits, Esc stays.
 - **Controls**: key bindings, always run, mouse on or off, mouse look,
@@ -355,7 +362,7 @@ given one page from then on.
 ### Saved games and settings
 
 Saves (`FJSAVE0.SAV`..`FJSAVE5.SAV`, `FJAUTO.SAV`), the high scores
-(`FJSCORES.DAT`) and `FJONES.CFG` go in
+(`FJSCORES.DAT`), the achievements (`FJACH.DAT`) and `FJONES.CFG` go in
 the user's data folder (`%APPDATA%\Frankie Jones 3D` on Windows,
 `~/.local/share/Frankie Jones 3D` on Linux,
 `~/Library/Application Support/Frankie Jones 3D` on macOS), and next to

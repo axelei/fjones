@@ -115,6 +115,11 @@ int bots_configured(void)
     return wanted_count;
 }
 
+bot_skill_t bots_configured_skill(void)
+{
+    return wanted_skill;
+}
+
 /* The remarks: lang/<code>.ini has <key>.1 to <key>.<lines>. They are unaccented, as all chat is. */
 typedef enum { SAY_TAUNT, SAY_DYING, SAY_HEY, SAY_OOPS, SAY_FALLEN } say_t;
 static const struct { const char *key; int lines; } remarks[] = {

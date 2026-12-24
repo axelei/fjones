@@ -1,3 +1,4 @@
+#include "../achievements.h"
 #include "test/test_main.h"
 
 #include <stdio.h>
@@ -194,6 +195,7 @@ static int checked(const char *what, const char *bad, const char *good)
 
 int test_run(int skill)
 {
+    ach_disable(); /* (a test run unlocks nothing) */
     int res = run.res, detail = run.detail;
 #ifdef FJ_ASM
     if (run.drawtest)

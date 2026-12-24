@@ -1,3 +1,4 @@
+#include "achievements.h"
 #include "scores.h"
 #include "bots.h"
 #include "frankie.h"
@@ -106,6 +107,7 @@ static bool inter_record; /* the level just finished beat a high score */
    that dying (which goes back to the save made on entering the level)
    doesn't undo it. */
 static bool game_cheated;
+static bool died; /* the level is starting again because the player died */
 
 static int exit_timer;
 static const char *fatal_error;
@@ -358,6 +360,11 @@ static void messages_tick(void)
     for (int i = 0; i < MSG_LINES; i++)
         if (msgs[i].tics > 0)
             msgs[i].tics--;
+    for (int a; (a = ach_pop()) >= 0;) {
+        char line[MSG_LEN];
+        snprintf(line, sizeof line, T(TXT_ACH_UNLOCKED), T((text_id)(TXT_ACH_LEVEL1_NAME + 2 * a)));
+        message_add(line, TINT_GOLD, 5 * GAME_TICK_HZ);
+    }
     if (CONPLAYER->message && CONPLAYER->message_tics > 0) {
         message_add(CONPLAYER->message, TINT_DEFAULT, CONPLAYER->message_tics);
         CONPLAYER->message = NULL;
@@ -401,6 +408,9 @@ const char *start_level(void)
         return err;
     p_set_weather(level_weather(level));
     new_game = false;
+    /* (before the hidden save, which keeps it) */
+    ach_level_start(died ? ACHF_RETRY : 0);
+    died = false;
     carried = CONPLAYER->stats; /* what a restart after dying starts with */
     messages_clear(false);
     if (dm_map) { /* (a deathmatch has no hidden save, and its title is the map's own) */
@@ -451,6 +461,7 @@ static bool load_level(void)
         game_cheated = entered.cheated;
         p_cheats = 0;
     }
+    ach_level_note(ACHF_RETRY);
     carried = entered;
     new_game = false;
     exit_timer = 0;
@@ -1048,6 +1059,7 @@ void game_new_game(int skill)
         dm_map = 0;
     p_skill = skill >= 0 && skill < NUM_SKILLS ? skill : SKILL_NORMAL;
     new_game = true;
+    died = false;
     game_cheated = false;
     p_cheats = 0;
     next_level = 1;
@@ -1301,6 +1313,7 @@ void game_set_language(const char *code)
 
 void game_shutdown(void)
 {
+    ach_flush();
     guest_stop();
     sv_stop();
     close_link();
@@ -1463,6 +1476,40 @@ static void build_ticcmd(ticcmd_t *cmd)
     for (int w = 0; w < NUMWEAPONS && ACT_WEAPON1 + w <= ACT_WEAPON6; w++)
         if (action_pressed((action_t)(ACT_WEAPON1 + w)))
             cmd->weapon = (weapontype_t)w;
+}
+
+/* A level was finished: what that unlocks. The counts are p_level_counts' and the like. */
+static void level_achievements(int k, int tk, int f, int tf, int s, int ts, int seconds)
+{
+    static const struct { int level; ach_t a; } reached[] = {
+        { 1, ACH_LEVEL1 }, { 8, ACH_LEVEL8 }, { 16, ACH_LEVEL16 }, { 24, ACH_LEVEL24 }, { NUM_LEVELS, ACH_LEVEL32 },
+    };
+    for (size_t i = 0; i < sizeof reached / sizeof reached[0]; i++)
+        if (level == reached[i].level)
+            ach_unlock(reached[i].a);
+    if (level == NUM_LEVELS && p_skill == SKILL_HARD)
+        ach_unlock(ACH_HARD_GAME);
+    if (s == ts)
+        ach_level_secrets(level);
+    if (ts && s == ts)
+        ach_unlock(ACH_SECRETS);
+    if (tf && f == tf)
+        ach_unlock(ACH_TREASURE);
+    if (tk && k == tk && f == tf && s == ts)
+        ach_unlock(ACH_PERFECT);
+    if (seconds < 60)
+        ach_unlock(ACH_QUICK);
+    if (net_role == NET_OFF) { /* alone: what was watched is this player's */
+        const unsigned seen = ach_level_flags();
+        if (k >= 10 && !(seen & ACHF_SHOT))
+            ach_unlock(ACH_KNIFE);
+        if (k >= 10 && !(seen & ACHF_HURT))
+            ach_unlock(ACH_UNHURT);
+        if (p_skill == SKILL_HARD && !(seen & ACHF_RETRY))
+            ach_unlock(ACH_HARD_FIRST);
+    } else if (p_num_players() > 1)
+        ach_unlock(ACH_COOP);
+    ach_flush();
 }
 
 static bool confirm_pressed(void);
@@ -1866,6 +1913,7 @@ static void update_play(void)
                                 the exit was reached. */
                              .seconds = (int)((leveltime - (unsigned)(exit_timer - 1)) / GAME_TICK_HZ) };
             inter_record = !CONPLAYER->stats.cheated && scores_submit(p_skill, level, &run);
+            level_achievements(k, tk, f, tf, s, ts, run.seconds);
             if (net_role == NET_HOST)
                 p_remember_players();
             carried = CONPLAYER->stats;
@@ -1887,8 +1935,10 @@ static void update_play(void)
                level starts again with what the player entered it with. */
             if (autosave_level == level)
                 pending_load = AUTO_SLOT;
-            else
+            else {
                 next_level = level;
+                died = true;
+            }
             leave_to(SCENE_PLAY);
         }
         return;
@@ -1898,6 +1948,11 @@ static void update_play(void)
         if (p_match_status(&leader) != 0) {
             static char won[96];
             snprintf(won, sizeof won, T(TXT_MATCH_WINNER), leader >= 0 ? players[leader].name : "-");
+            if (leader == consoleplayer && p_num_players() > 1) {
+                ach_unlock(ACH_DEATHMATCH);
+                if (bots_configured() > 0 && bots_configured_skill() == BOT_HARD)
+                    ach_unlock(ACH_DM_BOTS);
+            }
             CONPLAYER->message = won;
             CONPLAYER->message_tics = MATCH_END_TICS;
             exit_timer = 1;
@@ -1906,8 +1961,11 @@ static void update_play(void)
         return; /* (a deathmatch is not left by the map's exit) */
     }
     if (level_exited) {
-        CONPLAYER->message = T(TXT_LEVEL_DONE);
-        CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
+        for (int i = 0; i < MAXPLAYERS; i++) /* (a host's guests are told too) */
+            if (playeringame[i]) {
+                players[i].message = T(TXT_LEVEL_DONE);
+                players[i].message_tics = 2 * GAME_TICK_HZ;
+            }
         exit_timer = 1;
     }
 }
@@ -2213,6 +2271,10 @@ static void draw_intermission(void)
     snprintf(buf, sizeof buf, T(TXT_INTER_COMPLETE), level);
     draw_heading(32, buf, TINT_CHROME);
     draw_heading(60, level_names[level - 1], TINT_GOLD);
+    for (int i = 0, a; i < 2 && (a = ach_peek(i)) >= 0; i++) { /* what finishing it unlocked */
+        snprintf(buf, sizeof buf, T(TXT_ACH_UNLOCKED), T((text_id)(TXT_ACH_LEVEL1_NAME + 2 * a)));
+        font_draw_centered(FONT_SMALL, 4 + 10 * i, buf, TINT_GOLD);
+    }
     snprintf(buf, sizeof buf, T(TXT_INTER_STATS), carried.health, carried.score);
     font_draw_centered(FONT_SMALL, 82, buf, TINT_CHROME);
     snprintf(buf, sizeof buf, T(TXT_INTER_KILLS), inter_kills);

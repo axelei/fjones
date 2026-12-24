@@ -7,5 +7,5 @@
     { .name = "FJAUTO.SAV", .title = "Autosave" }, { .name = "FJSAVE0.SAV", .title = "Saved game 1" },   \
     { .name = "FJSAVE1.SAV", .title = "Saved game 2" }, { .name = "FJSAVE2.SAV", .title = "Saved game 3" }, \
     { .name = "FJSAVE3.SAV", .title = "Saved game 4" }, { .name = "FJSAVE4.SAV", .title = "Saved game 5" }, \
-    { .name = "FJSAVE5.SAV", .title = "Saved game 6" }
+    { .name = "FJSAVE5.SAV", .title = "Saved game 6" }, { .name = "FJACH.DAT", .title = "Achievements" }
 #endif

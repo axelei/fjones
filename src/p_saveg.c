@@ -11,6 +11,7 @@
  * stored by type name, so adding types to the table doesn't break saves.
  */
 
+#include "achievements.h"
 #include "play.h"
 
 #include <stdint.h>
@@ -35,6 +36,7 @@
 #define SECRET_TAG   "SEC1" /* optional, after it: the secrets found */
 #define WALL_TAG     "WAL1" /* optional, after it: breakable walls still standing */
 #define BERSERK_TAG  "BRK1" /* optional, after it: tics of berserker left */
+#define ACH_TAG      "ACH1" /* optional, last: what the achievements watched on the level */
 #define BOOTS_TAG    "BTS1" /* optional, after it: tics of asbestos boots left */
 #define ARMOR_TAG    "ARM1" /* optional: is the armour the heavy one, now and as the level was entered */
 #define INVULN_TAG   "INV1" /* optional: tics of invulnerability left */
@@ -229,6 +231,8 @@ bool p_save_game(const char *path, const char *description, int level,
     w32(entered->armorheavy);
     wbytes(INVULN_TAG, 4);
     w32(players[0].invulntics);
+    wbytes(ACH_TAG, 4);
+    w32((int32_t)ach_level_flags());
 
     if (fclose(out) != 0)
         write_ok = false;
@@ -621,6 +625,12 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
         players[0].invulntics = r32();
         if (players[0].invulntics < 0 || players[0].invulntics > INVULN_TICS)
             players[0].invulntics = 0;
+    }
+    /* What the achievements watched: a save without it counts for none of them. */
+    ach_level_start(ACHF_HURT | ACHF_SHOT | ACHF_RETRY);
+    if (read_ok && in_end - in >= 8 && memcmp(in, ACH_TAG, 4) == 0) {
+        in += 4;
+        ach_level_start((unsigned)r32() & (ACHF_HURT | ACHF_SHOT | ACHF_RETRY));
     }
     players[0].message = NULL;
     players[0].message_tics = 0;

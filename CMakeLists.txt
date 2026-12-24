@@ -69,6 +69,7 @@ set(fj_sources
     src/sound.c
     src/frankie.c
     src/scores.c
+    src/achievements.c
     src/input.c
     src/font8x8.c
     src/pak.c

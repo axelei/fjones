@@ -10,6 +10,7 @@
  * products fit in 64 bits.
  */
 
+#include "achievements.h"
 #include "ambient.h"
 #include "fx.h"
 #include "input.h"
@@ -433,6 +434,8 @@ void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage)
 
 static void fire_weapon(player_t *pl)
 {
+    if (pl == CONPLAYER && pl->stats.readyweapon != WP_MELEE)
+        ach_level_note(ACHF_SHOT);
     mobj_t *mo = pl->mo;
     /* The gun kicks in the hand: heavy motor, light motor, milliseconds. */
     static const short kick[NUMWEAPONS][3] = {

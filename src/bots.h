@@ -19,6 +19,7 @@ typedef enum { BOT_EASY, BOT_NORMAL, BOT_HARD, NUM_BOT_SKILLS } bot_skill_t;
 /* What the next game hosted has: how many, and how well they play. */
 void bots_configure(int count, bot_skill_t skill);
 int bots_configured(void);
+bot_skill_t bots_configured_skill(void);
 /* Whether they pass remarks in the chat (on unless turned off). */
 void bots_set_chatter(bool on);
 /* A player was hurt by another (`source`: what did it, NULL the world): a bot concerned may say something. */
