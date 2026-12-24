@@ -790,6 +790,46 @@ jobs:
           path: dist/*.pkg
           if-no-files-found: error
 
+  # Sends the packages to the itch.io page (docs/ITCH.md has the setup). Skipped
+  # unless the repository variable ITCH_PUBLISH is "true". The key is the "itch"
+  # environment's: give it required reviewers, so nothing is sent unapproved.
+  itch:
+    name: itch
+    needs: [pak, package, android, web]
+    if: ${{ !cancelled() && vars.ITCH_PUBLISH == 'true' && needs.web.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: itch
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+
+      - name: Get butler
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/butler.zip" \
+            https://broth.itch.zone/butler/linux-amd64/15.32.0/archive/default
+          echo "2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5  $RUNNER_TEMP/butler.zip" \
+            | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+
+      - name: Send to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_GAME: ${{ vars.ITCH_GAME }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ] || [ -z "$ITCH_GAME" ]; then
+            echo "::error::Set the BUTLER_API_KEY secret in the itch environment and the ITCH_GAME variable"
+            exit 1
+          fi
+          python3 scripts/itch.py --push "$ITCH_GAME" --version "$FJ_VERSION" --butler "$RUNNER_TEMP/butler/butler"
+
   release:
     needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, switch, wii, gamecube, dreamcast, ps3, web]
     if: ${{ !cancelled() && needs.pak.result == 'success' }}

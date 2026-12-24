@@ -259,6 +259,9 @@ every upload; `FJ_VERSION_CODE` sets another. Without an upload key the bundle i
 testing track, once you approve it; promoting it to production is done in the Play Console. It is skipped
 until set up: see [Enabling the push to Google Play](PLAY_STORE.md).
 
+The same release can go to an itch.io page (the `itch` job), also off until set
+up: see [Publishing on itch.io](ITCH.md).
+
 The **handhelds** (PSP, Vita, 3DS) are built from the same sources with their
 toolchains' own SDL3 (the 3DS one is built from source). The Vita plays the
 music with the SoundFont, carried in its VPK; the PSP and 3DS with the FM
