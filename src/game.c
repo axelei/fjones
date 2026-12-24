@@ -8,6 +8,7 @@
 #include "net_browse.h"
 #include "textpad.h"
 #include "net_server.h"
+#include "net_upnp.h"
 #include "net_link.h"
 #include "padicons.h"
 
@@ -443,6 +444,27 @@ const char *start_level(void)
 }
 
 static void resume_with_bots(void); /* (with the other network code) */
+static upnp_state_t upnp_said; /* what of UPnP the host has been told */
+
+/* The router is asked a step at a time, and what came of it is said once. */
+static void upnp_tick(void)
+{
+    upnp_poll();
+    const upnp_state_t now = upnp_state();
+    if (now == upnp_said || now == UPNP_WORKING || now == UPNP_OFF)
+        return;
+    upnp_said = now;
+    char line[MSG_LEN];
+    if (now == UPNP_OPEN)
+        snprintf(line, sizeof line, T(TXT_UPNP_OPEN), upnp_address());
+    else if (now == UPNP_REFUSED)
+        snprintf(line, sizeof line, T(TXT_UPNP_REFUSED), upnp_address());
+    else
+        snprintf(line, sizeof line, "%s", T(now == UPNP_SHARED ? TXT_UPNP_SHARED : TXT_UPNP_FAILED));
+    message_add(line, TINT_CHROME, 3 * MSG_SHOWN);
+    if (now == UPNP_OPEN && !settings.net_password[0])
+        message_add(T(TXT_UPNP_NO_PASSWORD), TINT_GOLD, 3 * MSG_SHOWN);
+}
 static void follow_host(void);
 
 /* Loads a saved game (pending_load). On failure the level is gone, and the
@@ -837,6 +859,8 @@ static void load_settings(void)
                 settings.net_color = v, color_in_file = true;
             else if (strncmp(line, "net_name = ", 11) == 0 && line[11] > ' ' && (name_in_file = true))
                 snprintf(settings.net_name, sizeof settings.net_name, "%.*s", (int)strcspn(line + 11, "\r\n"), line + 11);
+            else if (strncmp(line, "net_upnp = ", 11) == 0)
+                settings.net_upnp = atoi(line + 11) != 0;
             else if (strncmp(line, "net_password = ", 15) == 0)
                 snprintf(settings.net_password, sizeof settings.net_password, "%.*s", (int)strcspn(line + 15, "\r\n"), line + 15);
             else if (strncmp(line, "net_host = ", 11) == 0)
@@ -1028,6 +1052,7 @@ void game_apply_settings(void)
                 settings.pad_sensitivity);
         fprintf(f, "rumble = %d\n", settings.rumble);
         fprintf(f, "net_com = %d\nnet_baud = %d\nplayer_color = %d\nnet_name = %s\nnet_host = %s\nnet_password = %s\n", settings.net_com, settings.net_baud, settings.net_color, settings.net_name, settings.net_host, settings.net_password);
+        fprintf(f, "net_upnp = %d\n", (int)settings.net_upnp);
         fprintf(f, "pad_look = %d\npad_invert = %d\npad_swap = %d\npad_deadzone = %d\n",
                 settings.pad_look, settings.pad_invert, settings.pad_swap, settings.pad_deadzone);
         input_save(f);
@@ -1113,11 +1138,14 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
         return false;
     if (!net_tr)
         net_tr = &nobody;
+    unsigned ws_port = 0; /* (for UPnP to open too) */
 #if FJ_WEBSOCKET_HOST
     if (net_tr != &nobody) { /* browsers join through a WebSocket (net_ws.h); if its port is taken, the game goes on without */
         net_transport_t *both = net_ws_wrap(net_tr, NET_WS_PORT, getenv("FJ_NET_LOCAL") != NULL);
-        if (both)
+        if (both) {
             net_tr = both;
+            ws_port = NET_WS_PORT;
+        }
     }
 #endif
     sv_info_t info;
@@ -1139,6 +1167,12 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
         return false;
     }
     sv_set_password(settings.net_password);
+    /* (the tests' games stay on this machine, unless they bring a router of their own) */
+    if (settings.net_upnp && FJ_CAN_HOST && net_tr != &nobody && !settings.net_com &&
+        (!getenv("FJ_NET_LOCAL") || getenv("FJ_UPNP_GATEWAY"))) {
+        upnp_start(port, ws_port);
+        upnp_said = UPNP_WORKING;
+    }
     sv_say_hook = chat_add;
     chat_typing = false;
     p_rules.friendly_fire = info.friendly_fire != 0;
@@ -1179,6 +1213,7 @@ bool game_has_others(void)
 /* The network game is over, or not wanted: without leaving the level. */
 static void end_net(void)
 {
+    upnp_stop();
     guest_stop();
     sv_stop();
     close_link();
@@ -2233,6 +2268,8 @@ bool game_update(void)
                           ? (net_role != NET_OFF ? TOUCH_PLAY_NET : TOUCH_PLAY)
                           : TOUCH_MENU);
     read_keys();
+    if (net_role == NET_HOST)
+        upnp_tick();
     if (keys_pressed[KEY_PRTSC])
         take_screenshot();
     scene_tick++;

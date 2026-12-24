@@ -121,6 +121,7 @@ typedef struct {
     bool auto_aim;     /* shots find their height by themselves */
     bool auto_switch;  /* to a weapon just picked up */
     bool blood;
+    bool net_upnp;     /* a host asks the router to let the internet in (UPnP) */
     int net_com;       /* DOS: 0 plays over IPX, 1..4 over a cable on that COM port */
     int net_baud;      /* DOS cable: the speed (0: the best the port has; both PCs must use the same: -baud N) */
     int net_color;     /* of the 16 uniform colours */

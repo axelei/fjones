@@ -73,6 +73,12 @@
     X(TXT_OPT_NET_FIND, "options.net_find", "") \
     X(TXT_NET_SEARCHING, "menu.net_searching", "") \
     X(TXT_NET_WAIT_HOST, "menu.net_wait_host", "") \
+    X(TXT_OPT_NET_UPNP, "opt.net_upnp", "") \
+    X(TXT_UPNP_OPEN, "upnp.open", "s") \
+    X(TXT_UPNP_FAILED, "upnp.failed", "") \
+    X(TXT_UPNP_REFUSED, "upnp.refused", "s") \
+    X(TXT_UPNP_SHARED, "upnp.shared", "") \
+    X(TXT_UPNP_NO_PASSWORD, "upnp.no_password", "") \
     X(TXT_MENU_CONFIRM_LOAD, "menu.confirm_load", "") \
     X(TXT_MENU_CONFIRM_OVER, "menu.confirm_over", "") \
     X(TXT_DEATH_RESPAWN, "death.respawn", "") \

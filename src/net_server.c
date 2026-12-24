@@ -13,6 +13,7 @@
 #define CMDQ 16               /* a guest's moves waiting to be played */
 #define CMDQ_COMFY 2          /* more than this waiting: play two a tic, to catch up (each one waiting is 28 ms between the guest pressing fire and the host playing it) */
 #define MAX_CHALLENGES 32
+#define WRONG_KEPT 8
 #define TIMEOUT_MS 15000
 #define LOADING_TIMEOUT_MS 60000 /* (a guest loading a level sends nothing: a slow PC takes a while) */
 #define KEEPALIVE_MS 150
@@ -61,6 +62,8 @@ typedef struct {
     sv_info_t info;
     char map[24];
     uint32_t instance;
+    struct { net_addr_t from; uint32_t at; } wrong[WRONG_KEPT]; /* who last got the password wrong */
+    int wrong_next;
     uint32_t screen_seq; /* the screen between levels, as SVC_SCREEN has it (screen[0] 0: none) */
     uint8_t screen[5];
     client_t *clients;        /* MAXPLAYERS of them */
@@ -304,31 +307,12 @@ static void roster_changed(int slot)
 
 void (*sv_say_hook)(int slot, const char *text);
 
+static size_t clean_text(char *clean, size_t size, const char *text);
+
 void sv_say(int slot, const char *text)
 {
     char clean[NET_SAY_LEN + 1];
-    size_t n = 0;
-    while (*text) { /* capitals (the small font has no others) and whole UTF-8 characters, never half of one */
-        unsigned char c = (unsigned char)*text;
-        size_t len = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
-        size_t got = len ? 1 : 0;
-        while (got < len && ((unsigned char)text[got] & 0xC0) == 0x80)
-            got++;
-        if (!len || got < len || c < ' ' || c == 127) { /* a control character or a broken one: left out */
-            text++;
-            continue;
-        }
-        if (n + len > NET_SAY_LEN)
-            break;
-        if (c >= 'a' && c <= 'z')
-            clean[n++] = (char)(c - 32);
-        else {
-            memcpy(clean + n, text, len);
-            n += len;
-        }
-        text += len;
-    }
-    clean[n] = '\0';
+    size_t n = clean_text(clean, sizeof clean, text);
     if (!n)
         return;
     if (sv)
@@ -424,6 +408,38 @@ static bool same_password(const char *a, const char *b)
     return *a == *b;
 }
 
+/* What a player typed, as it may be shown: capitals (the small font has no others) and whole UTF-8 characters,
+   never half of one, and no control characters. Returns the length. */
+static size_t clean_text(char *clean, size_t size, const char *text)
+{
+    size_t n = 0;
+    while (*text) { /* capitals (the small font has no others) and whole UTF-8 characters, never half of one */
+        unsigned char c = (unsigned char)*text;
+        size_t len = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
+        size_t got = len ? 1 : 0;
+        while (got < len && ((unsigned char)text[got] & 0xC0) == 0x80)
+            got++;
+        if (!len || got < len || c < ' ' || c == 127) { /* a control character or a broken one: left out */
+            text++;
+            continue;
+        }
+        if (n + len >= size)
+            break;
+        if (c >= 'a' && c <= 'z')
+            clean[n++] = (char)(c - 32);
+        else {
+            memcpy(clean + n, text, len);
+            n += len;
+        }
+        text += len;
+    }
+    clean[n] = '\0';
+    return n;
+}
+
+/* Guessing the password is slow: a machine that got it wrong is not listened to for two seconds. */
+#define GUESS_WAIT_MS 2000
+
 static void reject(const net_addr_t *to, const char *why)
 {
     uint8_t b[64];
@@ -508,8 +524,14 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
             reject(from, "bad challenge");
             return;
         }
+        for (int i = 0; i < WRONG_KEPT; i++)
+            if (sv->wrong[i].from.len && same_machine(&sv->wrong[i].from, from) && now - sv->wrong[i].at < GUESS_WAIT_MS)
+                return; /* (it asks again by itself: the answer comes when the time is up) */
         ch->used = false;
         if (sv->password[0] && !same_password(password, sv->password)) {
+            sv->wrong[sv->wrong_next].from = *from;
+            sv->wrong[sv->wrong_next].at = now;
+            sv->wrong_next = (sv->wrong_next + 1) % WRONG_KEPT;
             reject(from, "wrong password");
             return;
         }
@@ -530,7 +552,8 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         c->qport = qport;
         netchan_init(&c->chan, sv->tr, from, false, qport);
         c->instance = 0;
-        snprintf(players[slot].name, sizeof players[slot].name, "%s", name[0] ? name : "Player");
+        if (!clean_text(players[slot].name, sizeof players[slot].name, name))
+            snprintf(players[slot].name, sizeof players[slot].name, "PLAYER");
         players[slot].bot = false;
     players[slot].color = free_color(slot, (int)(color % 16));
         if (!sv->map[0] || !p_join_player(slot))
@@ -675,8 +698,9 @@ static void parse_client(client_t *c, netmsg_t *m)
             char name[PLAYER_NAME_LEN];
             msg_read_string(m, name, sizeof name);
             unsigned color = msg_read_u8(m);
-            if (!m->badread && name[0]) {
-                snprintf(players[c->slot].name, sizeof players[c->slot].name, "%s", name);
+            char shown[PLAYER_NAME_LEN];
+            if (!m->badread && clean_text(shown, sizeof shown, name)) {
+                snprintf(players[c->slot].name, sizeof players[c->slot].name, "%s", shown);
                 players[c->slot].color = free_color(c->slot, (int)(color % 16));
                 roster_changed(c->slot);
             }
