@@ -1808,9 +1808,9 @@ static bool update_chat(void)
     return true;
 }
 
-static void draw_messages(void)
+static void draw_messages(int y)
 {
-    int y = 4, line = font_line_height(FONT_SMALL);
+    int line = font_line_height(FONT_SMALL);
     gfx_ui_anchor(0, 0); /* top left */
     for (int i = 0; i < MSG_LINES; i++)
         if ((msgs[i].tics > 0 || chat_typing) && msgs[i].text[0]) /* (typing shows what was said before too) */
@@ -1826,56 +1826,57 @@ static void draw_messages(void)
     }
 }
 
-static void update_play(void)
+/* One tic of a level being played. `in_menu`: the menu is up over a game with others, which goes on without
+   this player's hand on it; so it does while the map is up or a line is being typed. */
+static void update_play(bool in_menu)
 {
-    if (net_role != NET_OFF && update_chat()) {
-        if (net_role == NET_GUEST) {
-            update_guest(true);
-        } else {
-            ticcmd_t idle;
-            memset(&idle, 0, sizeof idle);
-            idle.weapon = WP_NONE;
-            net_play_tick(&idle);
-            hud_tick(CONPLAYER);
-        }
-        return;
-    }
+    if (am_active() && CONPLAYER->dead) /* (only with others is there a death with the map up) */
+        am_close();
+    bool typing = net_role != NET_OFF && !in_menu && update_chat();
+    bool away = in_menu || typing || am_active(); /* the player stands still, and no key is the game's */
     if (net_role == NET_GUEST) {
-        update_guest(false);
+        update_guest(away);
         return;
     }
-    if (keys_pressed[KEY_F1 + 5]) { /* F6: quick save */
-        if (game_can_save()) {
-            menu_quick_save();
-            return;
+    if (!away) {
+        if (keys_pressed[KEY_F1 + 5]) { /* F6: quick save */
+            if (game_can_save()) {
+                menu_quick_save();
+                return;
+            }
+            CONPLAYER->message = T(TXT_QUICK_NO_SAVE);
+            CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
         }
-        CONPLAYER->message = T(TXT_QUICK_NO_SAVE);
-        CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
-    }
-    if (keys_pressed[KEY_F1 + 8] && net_role == NET_OFF) { /* F9: quick load */
-        if (menu_quick_load())
-            return;
-        CONPLAYER->message = T(TXT_QUICK_NO_SLOT);
-        CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
-    }
-    if (!CONPLAYER->dead && !exit_timer)
-        check_cheats();
-    if (keys_pressed[KEY_F1 + 4]) { /* F5 */
-        static const text_id names[DETAIL_COUNT] = {
-            TXT_DETAIL_HIGH, TXT_DETAIL_LOW, TXT_DETAIL_POTATO
-        };
-        settings.detail = (settings.detail + 1) % DETAIL_COUNT;
-        game_apply_settings();
-        CONPLAYER->message = T(names[settings.detail]);
-        CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
-    }
-    if (keys_pressed[KEY_F12]) {
-        settings.show_fps = !settings.show_fps;
-        game_apply_settings();
+        if (keys_pressed[KEY_F1 + 8] && net_role == NET_OFF) { /* F9: quick load */
+            if (menu_quick_load())
+                return;
+            CONPLAYER->message = T(TXT_QUICK_NO_SLOT);
+            CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
+        }
+        if (!CONPLAYER->dead && !exit_timer)
+            check_cheats();
+        if (keys_pressed[KEY_F1 + 4]) { /* F5 */
+            static const text_id names[DETAIL_COUNT] = {
+                TXT_DETAIL_HIGH, TXT_DETAIL_LOW, TXT_DETAIL_POTATO
+            };
+            settings.detail = (settings.detail + 1) % DETAIL_COUNT;
+            game_apply_settings();
+            CONPLAYER->message = T(names[settings.detail]);
+            CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
+        }
+        if (keys_pressed[KEY_F12]) {
+            settings.show_fps = !settings.show_fps;
+            game_apply_settings();
+        }
     }
 
     ticcmd_t cmd;
-    build_ticcmd(&cmd);
+    if (away) {
+        memset(&cmd, 0, sizeof cmd);
+        cmd.weapon = WP_NONE;
+    } else {
+        build_ticcmd(&cmd);
+    }
     if (exit_timer && net_role == NET_HOST && p_rules.deathmatch) {
         /* The match is over: the world runs on a few seconds (the winner is named), then it starts again. */
         memset(&cmd, 0, sizeof cmd);
@@ -2097,10 +2098,10 @@ bool game_update(void)
         applied_sound_on = settings.sound_on;
         applied_sound_device = settings.sound_device;
     }
-    /* The mouse is the game's only while playing: menus and the map let
-       the pointer go. */
+    /* The mouse is the game's only while playing, the map included (its wheel zooms; a released mouse's
+       wheel isn't heard): menus let the pointer go. */
     plat_mouse_capture(menu_capturing() || /* a mouse button may be bound */
-                       (settings.mouse && scene == SCENE_PLAY && !menu_active() && !am_active()));
+                       (settings.mouse && scene == SCENE_PLAY && !menu_active()));
     plat_touch_layout(scene == SCENE_PLAY && !menu_active() && !am_active() && !CONPLAYER->dead &&
                               !menu_capturing() && !chat_typing
                           ? (net_role != NET_OFF ? TOUCH_PLAY_NET : TOUCH_PLAY)
@@ -2127,16 +2128,18 @@ bool game_update(void)
         title_note = NULL;
     if (menu_active()) {
         /* The game waits while the menu is up (with others it goes on: they cannot wait). */
-        if (net_role == NET_GUEST && scene == SCENE_PLAY)
-            update_guest(true);
-        else if (net_role == NET_HOST)
+        if (net_role != NET_OFF && scene == SCENE_PLAY) {
+            messages_tick();
+            update_play(true);
+        } else if (net_role == NET_HOST) {
             sv_idle();
+        }
         menu_update(keys_pressed, keys_down);
         return true;
     }
     if (net_role == NET_HOST && scene != SCENE_PLAY)
         sv_idle();
-    if (scene == SCENE_PLAY && !am_active())
+    if (scene == SCENE_PLAY && (!am_active() || net_role != NET_OFF))
         messages_tick();
     switch (scene) {
     case SCENE_TITLE:
@@ -2145,17 +2148,21 @@ bool game_update(void)
         break;
     case SCENE_PLAY:
         if (am_active()) {
-            /* The map: the game waits. */
-            if (action_pressed(ACT_MAP))
-                am_close();
-            else
-                am_update(keys_pressed, keys_down);
+            /* The map: alone the game waits; with others it goes on. */
+            if (!chat_typing) { /* (its letters are the chat's) */
+                if (action_pressed(ACT_MAP))
+                    am_close();
+                else
+                    am_update(keys_pressed, keys_down);
+            }
+            if (net_role != NET_OFF)
+                update_play(false);
         } else if (keys_pressed[KEY_ESCAPE]) {
             menu_open();
         } else if (action_pressed(ACT_MAP) && !CONPLAYER->dead && !exit_timer) {
             am_open();
         } else {
-            update_play();
+            update_play(false);
         }
         break;
     case SCENE_INTERMISSION:
@@ -2670,7 +2677,7 @@ static void draw_play(void)
     }
     hud_draw(VIEWPLAYER, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
     light_glows(false);
-    draw_messages();
+    draw_messages(4);
     if (net_role != NET_OFF && net_time_left() >= 0) {
         char t[16];
         int secs = net_time_left() / GAME_TICK_HZ;
@@ -2818,6 +2825,8 @@ void game_draw(void)
             gfx_clear(black); /* (waiting for the host) */
         else if (am_active()) {
             am_draw(game_palette, level, dm_map ? level_name : level_names[level - 1]);
+            if (net_role != NET_OFF)
+                draw_messages(24); /* under the map's heading */
             if (plat_pad_one_stick() && net_role != NET_OFF && input_down(IN_PAD + PAD_A))
                 draw_scoreboard();
         } else
@@ -2844,7 +2853,7 @@ set_palette:;
                          (uint8_t)nearest_color(palette, (gfx_color){ 255, 200, 40 }));
 
     int red = 0;
-    if (scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && VIEWPLAYER->damagecount > 0)
+    if (scene == SCENE_PLAY && !menu_fullscreen() && (!am_active() || net_role != NET_OFF) && VIEWPLAYER->damagecount > 0)
         red = VIEWPLAYER->damagecount * 8 > 200 ? 200 : VIEWPLAYER->damagecount * 8;
     /* Berserk: the whole picture a little red, fading in the last seconds. */
     if (scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && !VIEWPLAYER->dead &&
