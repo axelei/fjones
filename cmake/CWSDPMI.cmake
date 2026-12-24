@@ -5,12 +5,27 @@ set(FJ_CWSDPMI_ZIP "${CMAKE_BINARY_DIR}/_deps/csdpmi7b.zip")
 set(FJ_CWSDPMI_DIR "${CMAKE_BINARY_DIR}/_deps/csdpmi7b")
 
 if(NOT EXISTS "${FJ_CWSDPMI_DIR}/bin/CWSDPMI.EXE")
-    file(DOWNLOAD
-        https://www.delorie.com/pub/djgpp/current/v2misc/csdpmi7b.zip
-        "${FJ_CWSDPMI_ZIP}"
-        EXPECTED_HASH SHA256=deacda0488e1cdd7c4a9f32fab45662b34c0ed6b2d7d4d13bc07041b62004a8c
-        TLS_VERIFY ON
-    )
+    # DJGPP's own site, then mirrors of it: it has been unreachable before. Whichever
+    # answers, the file has to be this one.
+    set(sha deacda0488e1cdd7c4a9f32fab45662b34c0ed6b2d7d4d13bc07041b62004a8c)
+    set(got "")
+    foreach(base
+            https://www.delorie.com/pub/djgpp
+            https://www.mirrorservice.org/sites/ftp.delorie.com/pub/djgpp
+            https://ftp.fu-berlin.de/pc/languages/djgpp
+            https://na.mirror.garr.it/mirrors/djgpp)
+        if(NOT got STREQUAL sha)
+            file(DOWNLOAD ${base}/current/v2misc/csdpmi7b.zip "${FJ_CWSDPMI_ZIP}"
+                TLS_VERIFY ON TIMEOUT 60 STATUS status)
+            list(GET status 0 code)
+            if(code EQUAL 0)
+                file(SHA256 "${FJ_CWSDPMI_ZIP}" got)
+            endif()
+        endif()
+    endforeach()
+    if(NOT got STREQUAL sha)
+        message(FATAL_ERROR "CWSDPMI (csdpmi7b.zip) could not be downloaded from DJGPP's site or its mirrors")
+    endif()
     file(ARCHIVE_EXTRACT
         INPUT "${FJ_CWSDPMI_ZIP}"
         DESTINATION "${FJ_CWSDPMI_DIR}"
