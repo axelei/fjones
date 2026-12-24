@@ -197,7 +197,7 @@ buttons are on the top row.
 
 #### Playing from a browser
 
-The web build can join games, not host them (a browser cannot open UDP sockets). A desktop host
+The web build can join games, not host them (a browser cannot open UDP sockets). Its multiplayer menu also has *Play with bots*: a cooperative game or a deathmatch in the browser alone. A desktop host
 also listens for browsers on TCP port **24701**, speaking WebSocket; nothing else has to run. A bare
 address on the Multiplayer page, or `?connect=` on the game's URL, joins:
 `https://your.page/fjones.html?connect=203.0.113.5` (or `host:port`, `ws://...`, `wss://...`).

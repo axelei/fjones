@@ -1074,7 +1074,8 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
         return false;
     game_keep_net_player();
     dm_map = deathmatch ? (dm_start_map >= 1 && dm_start_map <= NUM_DM_MAPS ? dm_start_map : 1) : 0;
-    net_tr = net_link_open(port, getenv("FJ_NET_LOCAL") != NULL);
+    /* (a browser's link only joins: where nobody can be hosted, a game is this player and bots) */
+    net_tr = FJ_CAN_HOST ? net_link_open(port, getenv("FJ_NET_LOCAL") != NULL) : NULL;
     const bool bots = bots_configured() > 0;
     if (!net_tr && !bots)
         return false;
