@@ -384,6 +384,11 @@ the latest tag, at `https://<owner>.github.io/fjones/`); that needs **Settings >
 GitHub Actions** in the repository, and the `github-pages` environment (Settings > Environments)
 to allow deployments from tags, once:
 
+Two downloads come from outside GitHub and are cached between runs: CWSDPMI (the DOS jobs; DJGPP's site,
+or a mirror of it) and an OpenSSL package from Debian (PS4). A tag's run only sees caches made by runs on
+`main`, and GitHub drops one that has not been used for 7 days: then it is downloaded again. Locally,
+`FJ_DOWNLOADS` (environment) names a folder to keep CWSDPMI in.
+
 ```sh
 git tag 0.6.1
 git push origin 0.6.1

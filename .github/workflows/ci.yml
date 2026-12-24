@@ -113,6 +113,14 @@ jobs:
         if: matrix.target == 'windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
 
+      # The DOS memory server comes from DJGPP's site, which has been down before: kept
+      # between runs. (A tag's run only sees caches made on main: see docs/BUILDING.md.)
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: startsWith(matrix.target, 'dos')
+        with:
+          path: .fj-downloads
+          key: download-csdpmi7b
+
       - name: Install DJGPP
         if: startsWith(matrix.target, 'dos')
         run: |
@@ -130,6 +138,8 @@ jobs:
           sh scripts/build_glide.sh
 
       - name: Package
+        env:
+          FJ_DOWNLOADS: ${{ github.workspace }}/.fj-downloads
         run: cmake -P scripts/package.cmake ${{ matrix.target }}
 
       # Linux is published as the AppImage only.
@@ -769,6 +779,12 @@ jobs:
           name: data-pak
           path: pak
 
+      # From Debian's site, not GitHub: kept between runs.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/fj-toolchains/downloads
+          key: download-libssl1.1-1.1.1w-0+deb11u1
+
       - name: OpenOrbis and what it needs
         run: |
           sudo apt-get update
@@ -776,7 +792,9 @@ jobs:
           mkdir -p "$HOME/fj-toolchains/libssl1.1" && cd "$HOME/fj-toolchains"
           curl -fsSLo oo.tar.gz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
           # The toolchain's packer is a .NET program that wants OpenSSL 1.1, which Ubuntu no longer has.
-          curl -fsSLo libssl1.1.deb https://deb.debian.org/debian/pool/main/o/openssl/libssl1.1_1.1.1w-0+deb11u1_amd64.deb
+          mkdir -p downloads
+          [ -f downloads/libssl1.1.deb ] || curl -fsSLo downloads/libssl1.1.deb https://deb.debian.org/debian/pool/main/o/openssl/libssl1.1_1.1.1w-0+deb11u1_amd64.deb
+          cp downloads/libssl1.1.deb libssl1.1.deb
           sha256sum -c <<'SUMS'
           3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526  oo.tar.gz
           aadf8b4b197335645b230c2839b4517aa444fd2e8f434e5438c48a18857988f7  libssl1.1.deb

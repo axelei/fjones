@@ -3,12 +3,19 @@
 
 set(FJ_CWSDPMI_ZIP "${CMAKE_BINARY_DIR}/_deps/csdpmi7b.zip")
 set(FJ_CWSDPMI_DIR "${CMAKE_BINARY_DIR}/_deps/csdpmi7b")
+# FJ_DOWNLOADS (environment): a folder the zip is kept in between builds (the CI caches it).
+if(NOT "$ENV{FJ_DOWNLOADS}" STREQUAL "")
+    file(TO_CMAKE_PATH "$ENV{FJ_DOWNLOADS}/csdpmi7b.zip" FJ_CWSDPMI_ZIP)
+endif()
 
 if(NOT EXISTS "${FJ_CWSDPMI_DIR}/bin/CWSDPMI.EXE")
     # DJGPP's own site, then mirrors of it: it has been unreachable before. Whichever
     # answers, the file has to be this one.
     set(sha deacda0488e1cdd7c4a9f32fab45662b34c0ed6b2d7d4d13bc07041b62004a8c)
     set(got "")
+    if(EXISTS "${FJ_CWSDPMI_ZIP}")
+        file(SHA256 "${FJ_CWSDPMI_ZIP}" got)
+    endif()
     foreach(base
             https://www.delorie.com/pub/djgpp
             https://www.mirrorservice.org/sites/ftp.delorie.com/pub/djgpp
