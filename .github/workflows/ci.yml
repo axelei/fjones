@@ -2,14 +2,17 @@ name: CI
 
 # Runs when a tag is pushed: builds every platform with scripts/package.cmake
 # and publishes the packages as a GitHub Release named after the tag.
+# It can also be run by hand (Actions > CI > Run workflow) to try it: that
+# builds everything, as version "test", and publishes nothing.
 on:
   push:
     tags:
       - '**'
+  workflow_dispatch:
 
 env:
   # The tag names the packages and is the version the game shows.
-  FJ_VERSION: ${{ github.ref_name }}
+  FJ_VERSION: ${{ github.event_name == 'push' && github.ref_name || 'test' }}
   # DATA.PAK is the same on every platform: the pak job builds it once and
   # the others use that one (CMake copies it instead of packing again).
   FJ_PAK: pak/DATA.PAK
@@ -210,7 +213,7 @@ jobs:
   play:
     name: play
     needs: pak
-    if: vars.PLAY_PUBLISH == 'true'
+    if: github.event_name == 'push' && vars.PLAY_PUBLISH == 'true'
     runs-on: ubuntu-latest
     environment: google-play
     steps:
@@ -739,7 +742,7 @@ jobs:
   pages:
     name: pages
     needs: web
-    if: ${{ !cancelled() && needs.web.result == 'success' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.web.result == 'success' }}
     continue-on-error: true
     runs-on: ubuntu-latest
     permissions:
@@ -796,7 +799,7 @@ jobs:
   itch:
     name: itch
     needs: [pak, package, android, web]
-    if: ${{ !cancelled() && vars.ITCH_PUBLISH == 'true' && needs.web.result == 'success' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && vars.ITCH_PUBLISH == 'true' && needs.web.result == 'success' }}
     runs-on: ubuntu-latest
     environment: itch
     steps:
@@ -830,9 +833,46 @@ jobs:
           fi
           python3 scripts/itch.py --push "$ITCH_GAME" --version "$FJ_VERSION" --butler "$RUNNER_TEMP/butler/butler"
 
+  # The same in a run by hand: everything but the sending, with no key, and the
+  # browser zip left with the run to look at.
+  itch-test:
+    name: itch (dry run)
+    needs: [pak, package, android, web]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && needs.web.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+
+      - name: Get butler
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/butler.zip" \
+            https://broth.itch.zone/butler/linux-amd64/15.32.0/archive/default
+          echo "2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5  $RUNNER_TEMP/butler.zip" \
+            | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+          "$RUNNER_TEMP/butler/butler" --version
+
+      - name: Say what would be sent
+        run: python3 scripts/itch.py --push example/fjones --version "$FJ_VERSION" --dry-run
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: itch-html5
+          path: dist/itch/*.zip
+          if-no-files-found: error
+
   release:
     needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, switch, wii, gamecube, dreamcast, ps3, web]
-    if: ${{ !cancelled() && needs.pak.result == 'success' }}
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.pak.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

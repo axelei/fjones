@@ -50,6 +50,13 @@ beside it.
 From then on, each tag asks for your approval and then updates every download
 that was built. Set `ITCH_PUBLISH` to `false` to turn it off again.
 
+## Trying it without sending anything
+
+**Actions > CI > Run workflow** (or `gh workflow run ci.yml`) builds every
+package and runs the `itch (dry run)` job: it needs no key, says what would be
+sent where, and leaves the browser zip as the run's `itch-html5` artifact. A run
+by hand never releases, publishes the web page or sends anything to a store.
+
 ## Worth knowing
 
 - The browser keeps saves, settings and achievements; clearing the site's data
