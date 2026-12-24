@@ -300,7 +300,7 @@ jobs:
     needs: pak
     continue-on-error: true
     runs-on: ubuntu-latest
-    container: ghcr.io/pspdev/pspdev:latest
+    container: ghcr.io/pspdev/pspdev@sha256:d3235d66613676da8b07979d04a6f28f1330ca33f15eaa9896adb2ee3cba85ef # latest, pinned
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 

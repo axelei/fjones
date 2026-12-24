@@ -38,6 +38,8 @@ typedef struct {
     uint32_t world_base;      /* the level is told of what changed after this tic */
     uint32_t frame_seq;
     uint32_t last_packet;     /* when we sent last */
+    int talk;                 /* (may_talk) */
+    uint32_t talk_at;
     uint32_t instance;        /* the level they have been told of */
     uint32_t screen_told;     /* and the screen between levels (sv->screen_seq) */
     struct { int slot; char text[NET_SAY_LEN + 1]; } says[8]; /* chat lines waiting for room */
@@ -381,11 +383,20 @@ static void oob_reply(const net_addr_t *to, const void *data, int len)
     net_send_oob(sv->tr, to, data, len);
 }
 
-/* The same machine: the address without the port (UDP), or the whole of it (IPX); others cannot be told apart. */
+/* A browser's address (net_ws.c): 8 bytes, the last four its IPv4 address. */
+static bool web_address(const net_addr_t *a)
+{
+    return a->len == 8 && a->b[0] == 0xFE;
+}
+
+/* The same machine: the address without the port (UDP, a browser), or the whole of it (IPX); others cannot be told
+   apart. */
 static bool same_machine(const net_addr_t *a, const net_addr_t *b)
 {
     if (a->len != b->len)
         return false;
+    if (web_address(a))
+        return web_address(b) && memcmp(a->b + 4, b->b + 4, 4) == 0;
     if (a->len == 6)
         return memcmp(a->b, b->b, 4) == 0;
     return a->len > 6 && net_addr_equal(a, b);
@@ -606,7 +617,9 @@ bool sv_kick(int slot, bool ban)
     if (!sv || slot < 0 || slot >= MAXPLAYERS || sv->clients[slot].state == CS_FREE)
         return false;
     client_t *c = &sv->clients[slot];
-    if (ban && c->chan.addr.len >= 6 && !banned(&c->chan.addr) && sv->numbans < MAX_BANS) /* (a browser or a cable has no address to ban) */
+    /* (a cable has no address to ban; browsers from this machine come through a proxy, which is all of them) */
+    if (ban && c->chan.addr.len >= 6 && !(web_address(&c->chan.addr) && c->chan.addr.b[4] == 127) &&
+        !banned(&c->chan.addr) && sv->numbans < MAX_BANS)
         sv->bans[sv->numbans++] = c->chan.addr;
     for (int i = 0; i < 3; i++) { /* (three times: the first may be lost) */
         uint8_t b[32];
@@ -631,6 +644,22 @@ static void push_cmd(client_t *c, const ticcmd_t *cmd)
     }
     c->q[(c->qhead + c->qn) % CMDQ] = *cmd;
     c->qn++;
+}
+
+#define TALK_BURST 8   /* lines said, or names changed, at once */
+#define TALK_MS    700 /* and then one more this often */
+
+static bool may_talk(client_t *c)
+{
+    uint32_t now = net_now(), back = (now - c->talk_at) / TALK_MS;
+    if (back) {
+        c->talk = back < (uint32_t)c->talk ? c->talk - (int)back : 0;
+        c->talk_at = now;
+    }
+    if (c->talk >= TALK_BURST)
+        return false;
+    c->talk++;
+    return true;
 }
 
 static void parse_client(client_t *c, netmsg_t *m)
@@ -690,7 +719,7 @@ static void parse_client(client_t *c, netmsg_t *m)
         case CLC_SAY: {
             char text[NET_SAY_LEN + 1];
             msg_read_string(m, text, sizeof text);
-            if (!m->badread && text[0])
+            if (!m->badread && text[0] && may_talk(c))
                 sv_say(c->slot, text);
             break;
         }
@@ -699,7 +728,7 @@ static void parse_client(client_t *c, netmsg_t *m)
             msg_read_string(m, name, sizeof name);
             unsigned color = msg_read_u8(m);
             char shown[PLAYER_NAME_LEN];
-            if (!m->badread && clean_text(shown, sizeof shown, name)) {
+            if (!m->badread && clean_text(shown, sizeof shown, name) && may_talk(c)) {
                 snprintf(players[c->slot].name, sizeof players[c->slot].name, "%s", shown);
                 players[c->slot].color = free_color(c->slot, (int)(color % 16));
                 roster_changed(c->slot);

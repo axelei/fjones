@@ -85,7 +85,7 @@ static void load(card_t *f)
     if (CARD_Open(slot, name, &cf) != CARD_ERROR_READY)
         return;
     uint8_t *raw = cf.len >= DATA_AT && cf.len <= FILE_MAX ? memalign(32, cf.len) : NULL;
-    if (raw && CARD_Read(&cf, raw, cf.len, 0) == CARD_ERROR_READY && memcmp(raw + HEAD_AT, "FJC1", 4) == 0) {
+    if (raw && (uint32_t)cf.len >= DATA_AT && CARD_Read(&cf, raw, cf.len, 0) == CARD_ERROR_READY && memcmp(raw + HEAD_AT, "FJC1", 4) == 0) {
         uint32_t size = get(raw + HEAD_AT + 4), packed = get(raw + HEAD_AT + 8);
         if (size <= FILE_MAX && packed <= (uint32_t)cf.len - DATA_AT &&
             get(raw + HEAD_AT + 12) == checksum(raw + DATA_AT, packed) && (f->data = malloc(size + 1))) {

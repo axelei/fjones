@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "net_udp.h"
+#include "net_chan.h" /* net_now */
 
 #if defined(_WIN32)
 #define FJ_HAVE_WS 1
@@ -198,11 +199,17 @@ void net_ws_accept_key(const char *key, char *out, int size)
 #define OUT_BYTES  16384
 #define WS_MARK    0xFE
 #define MTU        1200
+#define ADDR_LEN   8     /* mark, slot, generation, 0, then the browser's IPv4 address */
+#define HELLO_MS   5000  /* to finish the handshake */
+#define SILENT_MS  75000 /* with nothing at all from it (a guest loading a level is quiet a while) */
+#define PER_HOST   8     /* connections from one address: the rest are for others */
 
 typedef struct {
     sock_t s;
     bool used, open; /* open: the handshake is done */
     uint8_t gen;
+    uint8_t ip[4];
+    uint32_t since, heard; /* when it connected, and when it last sent anything */
     int in_len;
     uint8_t in[IN_BYTES];
     int out_len;
@@ -398,10 +405,11 @@ static int next_message(ws_client_t *c, void *buf, int size)
 static void addr_of(const ws_t *w, int i, net_addr_t *a)
 {
     memset(a, 0, sizeof *a);
-    a->len = 4;
+    a->len = ADDR_LEN;
     a->b[0] = WS_MARK;
     a->b[1] = (uint8_t)i;
     a->b[2] = w->c[i].gen;
+    memcpy(a->b + 4, w->c[i].ip, 4);
 }
 
 static int ws_recv(net_transport_t *t, net_addr_t *from, void *buf, int size)
@@ -412,16 +420,23 @@ static int ws_recv(net_transport_t *t, net_addr_t *from, void *buf, int size)
         return n;
     /* a new browser? */
     for (;;) {
-        sock_t s = accept(w->listener, NULL, NULL);
+        struct sockaddr_in peer;
+        memset(&peer, 0, sizeof peer);
+#ifdef _WIN32
+        int peer_len = sizeof peer;
+#else
+        socklen_t peer_len = sizeof peer;
+#endif
+        sock_t s = accept(w->listener, (struct sockaddr *)&peer, &peer_len);
         if (s == SOCK_BAD)
             break;
-        int slot = -1;
+        int slot = -1, same = 0;
         for (int i = 0; i < MAX_WS; i++)
-            if (!w->c[i].used) {
-                slot = i;
-                break;
-            }
-        if (slot < 0) {
+            if (!w->c[i].used)
+                slot = slot < 0 ? i : slot;
+            else
+                same += memcmp(w->c[i].ip, &peer.sin_addr, 4) == 0;
+        if (slot < 0 || same >= PER_HOST) {
             sock_close(s);
             continue;
         }
@@ -433,6 +448,8 @@ static int ws_recv(net_transport_t *t, net_addr_t *from, void *buf, int size)
         c->s = s;
         c->used = true;
         c->gen = ++w->next_gen;
+        memcpy(c->ip, &peer.sin_addr, 4);
+        c->since = c->heard = net_now();
     }
     for (int i = 0; i < MAX_WS; i++) {
         ws_client_t *c = &w->c[i];
@@ -443,6 +460,7 @@ static int ws_recv(net_transport_t *t, net_addr_t *from, void *buf, int size)
             continue;
         int got = (int)recv(c->s, (char *)c->in + c->in_len, IN_BYTES - 1 - c->in_len, 0);
         if (got > 0) {
+            c->heard = net_now();
             c->in_len += got;
         } else if (got == 0) {
             drop_client(c);
@@ -460,6 +478,10 @@ static int ws_recv(net_transport_t *t, net_addr_t *from, void *buf, int size)
         }
         if (!c->open && c->in_len > 0 && !handshake(c))
             continue;
+        if (net_now() - (c->open ? c->heard : c->since) > (c->open ? SILENT_MS : HELLO_MS)) {
+            drop_client(c);
+            continue;
+        }
         if (c->open) {
             int m = next_message(c, buf, size);
             if (m >= 0) {
@@ -474,7 +496,7 @@ static int ws_recv(net_transport_t *t, net_addr_t *from, void *buf, int size)
 static bool ws_send(net_transport_t *t, const net_addr_t *to, const void *data, int len)
 {
     ws_t *w = (ws_t *)t;
-    if (to->len == 4 && to->b[0] == WS_MARK) {
+    if (to->len == ADDR_LEN && to->b[0] == WS_MARK) {
         int i = to->b[1];
         if (i >= MAX_WS || !w->c[i].used || !w->c[i].open || w->c[i].gen != to->b[2] || len > MTU)
             return false;

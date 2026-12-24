@@ -327,8 +327,6 @@ uint32_t wt_write(const worldtrack_t *t, netmsg_t *m, uint32_t base, int budget,
 /* Whether a picture told is one the level has (a damaged packet must not point the drawing at one it has not). */
 static bool pic_known(const worldstate_t *init, int pic, bool ceiling)
 {
-    if (!ceiling && pic == -1)
-        return true; /* (newpic: none) */
     for (int i = 0; i < init->nsec; i++)
         if ((ceiling ? init->sec[i].ceilingpic : init->sec[i].floorpic) == pic)
             return true;
@@ -355,7 +353,7 @@ bool world_read(netmsg_t *m, worldstate_t *w, const worldstate_t *init)
         if (mask & SF_B_CPIC) s->ceilingpic = (int16_t)msg_read_svar(m);
         if (mask & SF_B_NEWPIC) s->newpic = (int16_t)msg_read_svar(m);
         if (m->badread || !pic_known(init, s->floorpic, false) || !pic_known(init, s->ceilingpic, true) ||
-            !pic_known(init, s->newpic, false))
+            (s->newpic != -1 && !pic_known(init, s->newpic, false))) /* (-1: none) */
             return false;
         if (mask & SF_B_DAMAGE) s->damage = (int16_t)msg_read_svar(m);
         if (mask & SF_B_HEALTH) s->health = (int16_t)msg_read_svar(m);

@@ -179,8 +179,8 @@ static void on_event(const net_event_t *ev, void *user)
     }
     case EV_FX_CASING: {
         mobj_t *mo = mobj_of((unsigned)a[0]);
-        if (mo)
-            p_fx_casing(mo, (a[1] & 1) != 0, a[1] >> 1);
+        if (mo) /* (never more than a few at once: a number from elsewhere must not keep the game busy) */
+            p_fx_casing(mo, (a[1] & 1) != 0, a[1] >> 1 > 8 ? 8 : a[1] >> 1);
         break;
     }
     case EV_FX_WALL_HIT:
@@ -428,16 +428,21 @@ static void move_things(void)
     if (np->f != g.last_np.f || !g.have_np) \
         pl->f = np->f
 
+static bool within(int32_t v, fixed_t most) /* (not abs: the lowest number stays negative) */
+{
+    return v >= -most && v <= most;
+}
+
 /* Whether what the host says of our player could be true: a damaged packet must not put us where no level is,
    or in a weapon state that does not exist. */
 static bool own_plausible(const netplayer_t *np)
 {
     const fixed_t far = 16000 * FRACUNIT, fast = 256 * FRACUNIT;
     return np->ready < NUMWEAPONS && np->phase <= PSP_FIRE && np->psp_step < weaponinfo[np->ready].numframes &&
-           abs(np->x) <= far && abs(np->y) <= far && abs(np->z) <= far && abs(np->floorz) <= far &&
-           abs(np->ceilingz) <= far && abs(np->momx) <= fast && abs(np->momy) <= fast && abs(np->momz) <= fast &&
-           abs(np->pitch) <= 64 * FRACUNIT && abs(np->viewheight) <= fast && abs(np->deltaviewheight) <= fast &&
-           abs(np->psp_sy) <= 1000 * FRACUNIT;
+           within(np->x, far) && within(np->y, far) && within(np->z, far) && within(np->floorz, far) &&
+           within(np->ceilingz, far) && within(np->momx, fast) && within(np->momy, fast) && within(np->momz, fast) &&
+           within(np->pitch, 64 * FRACUNIT) && within(np->viewheight, fast) && within(np->deltaviewheight, fast) &&
+           within(np->psp_sy, 1000 * FRACUNIT);
 }
 
 static void apply_own(const frame_t *f)
