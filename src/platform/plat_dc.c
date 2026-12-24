@@ -171,7 +171,16 @@ static void set_screen(int w)
         return;
     screen_w = sw;
     screen_h = sw == 640 ? 480 : 240;
-    vid_set_mode(sw == 640 ? DM_640x480 : DM_320x240, PM_RGB565);
+    vid_set_mode(DM_640x480, PM_RGB565);
+    if (sw == 320) {
+        /* KallistiOS's 320x240 mode for an NTSC TV starts 6 lines below its 640x480 one, which cut off the
+           bottom of the picture: it is started where the big one starts (PAL and VGA agree already). */
+        uint16_t top = vid_mode->bitmapy;
+        vid_set_mode(DM_320x240, PM_RGB565);
+        vid_mode_t m = *vid_mode;
+        m.bitmapy = top;
+        vid_set_mode_ex(&m);
+    }
     vid_empty();
 }
 
