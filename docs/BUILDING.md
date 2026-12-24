@@ -13,8 +13,9 @@
 - DOS: the DJGPP cross-compiler (`i586-pc-msdosdjgpp-gcc`), found through
   `DJGPP_PREFIX`, the `PATH`, or `C:\djgpp`, `/usr/local/djgpp`, `/opt/djgpp`.
   Prebuilt toolchains: <https://github.com/andrewwutw/build-djgpp/releases>.
-  `CWSDPMI.EXE` (the DPMI host) is downloaded and copied next to the
-  executable by the build.
+  `CWSDPMI.EXE` (the DPMI host) is downloaded (from DJGPP's site or a mirror of
+  it, checked against its checksum) and copied next to the executable by the build.
+- Wii, GameCube, Dreamcast, PS3 and PS4 each have their own toolchain too: see below.
 
 ### Windows with MSYS2
 
@@ -156,9 +157,8 @@ same steps work on a Linux machine, with the commands below.
   `devkitpro/devkita64` container. There is a hardware renderer too, on deko3d
   (`src/platform/hw_switch.c`, shaders in `src/platform/switch_shaders/`, compiled by
   `uam` at build time and built into the program): it is **off by default** (*Hardware
-  renderer* in the options turns it on). It has never run: the Eden emulator (v0.2.1)
-  aborts inside itself on any deko3d program, devkitPro's own examples included, so
-  it can only be tried on a console. While it starts, `HWTRY.TXT` is kept in
+  renderer* in the options turns it on). It can only be tried on a console: the Eden
+  emulator (v0.2.1) aborts inside itself on any deko3d program, devkitPro's own examples included. While it starts, `HWTRY.TXT` is kept in
   `sdmc:/switch/fjones/`; if it is still there at the next start the game falls back to
   software (and saves that), and `FJLOG.TXT` says how far the renderer got. Only the `.nro` is released: an installable
   title (NSP) needs the builder's own Nintendo keys and works only on a console with
@@ -168,7 +168,7 @@ same steps work on a Linux machine, with the commands below.
   the usual places. With the SDK's command line tools, for example:
 
   ```sh
-  sdkmanager "platforms;android-34" "build-tools;35.0.0" "ndk;<version>"
+  sdkmanager "platforms;android-36" "build-tools;35.0.0" "ndk;<version>"
   ```
 
   (`sdkmanager --list` shows the NDK versions; the script takes the newest
@@ -201,13 +201,13 @@ toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
 | Nintendo Switch (devkitPro, homebrew) | `cmake -S . -B build/switch -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake` | `cmake --build build/switch` | `build/switch/fjones.nro` + `DATA.PAK` + `TIMGM6MB.SF2` |
 | Nintendo 3DS (devkitPro) | `cmake -S . -B build/3ds -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake` | `cmake --build build/3ds` | `build/3ds/fjones.3dsx` + `DATA.PAK` |
 
-**How far each one has been tested:** Windows, DOS (DOSBox-X's 486 and Pentium profiles, and
-86Box, where Print Screen and Pause were also pressed for real) and Linux x86-64 are played and tested level by level (see Testing); the web build was
-driven in headless Chrome, and Linux ARM64 only ran its checks under QEMU. macOS and FreeBSD
-are built by the CI but nobody has run them; PSP, Vita and 3DS compile and link but have not
-run on a console or an emulator; Android builds and has been tried on a phone, where it works. The Switch build runs in the Eden emulator (the title screen, and the 32-level
-test passes) in software; it has never run on a console, the hardware renderer has not run anywhere, and touch input
-and rumble are missing.
+**How far each one has been tested** (December 2026): Windows, DOS (DOSBox-X's 486 and Pentium profiles, and
+86Box, where Print Screen and Pause were also pressed for real) and Linux x86-64 are played and tested level by level
+(see Testing), and Linux ARM64 runs those checks under QEMU. The 32-level test also passes in emulators for the Wii
+and PSP, PS Vita and 3DS (each with both renderers), the GameCube, Dreamcast and PS3, and the Switch (software
+renderer, in Eden). The web build was played in headless Chrome. On real hardware: the Switch, hardware renderer
+included, and Android, on a phone. The PS4 build has never run anywhere. macOS is built by the CI and FreeBSD too,
+but nobody has run them.
 
 The same SDL3 backend serves every one of them except DOS. The **BSDs** and
 **ARM Linux** (Raspberry Pi, Steam Deck-like handhelds) need nothing special:
@@ -273,8 +273,7 @@ with `DATA.PAK` inside it (the game looks in its own romfs first); its saves and
 settings go to `sdmc:/3ds/fjones/` either way. `tools/make_cia.py` makes it (downloading
 makerom and bannertool, pinned and checked), from `res/n3ds.rsf`, `res/n3ds_banner.png`
 and `res/n3ds_banner.wav`; the package script does it after the 3DS build. The title
-version has room for the minor number only, so 0.4.0 is 4. These three builds compile and link but
-have not been run on a console or an emulator.
+version has room for the minor number only, so 0.4.0 is 4. These three have only been run in emulators.
 
 On the 3DS the upper screen (400x240) shows the whole view and the lower one the
 status bar and a small map round the player, redrawn twice a second (there are
@@ -302,7 +301,7 @@ the others downloading it.
 
 `scripts/package.cmd` / `package.sh` (all of `all`) builds every package this
 machine can: Windows, the three DOS builds, and, with their toolchains, web,
-PSP, Vita, 3DS and Android; on Windows, Linux and the Linux-only toolchains
+the consoles and handhelds, and Android; on Windows, Linux and the Linux-only toolchains
 are built in WSL (`scripts/package-wsl.sh`), and so is Android if only WSL has
 its SDK. A platform that fails (no NDK, a missing library) is skipped, and the
 summary at the end says which.
@@ -343,7 +342,7 @@ scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|we
 
 Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they
 package the platform you are on, plus the three DOS builds if DJGPP is installed, plus
-the web, PSP, Vita, 3DS and Android packages when their toolchains are found. Linux, macOS and
+the web, console, handheld and Android packages whose toolchains are found. Linux, macOS and
 BSD packages have to be built on those systems; packages built on an ARM machine say `-arm64`.
 
 | Target  | Archive                         | Contents |
@@ -367,27 +366,25 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 | GameCube | `fjones-<ver>-gamecube.zip`    | `fjones/fjones.iso` (`DATA.PAK` is inside it) |
 | Dreamcast | `fjones-<ver>-dreamcast.zip`  | `fjones/fjones.cdi` (`DATA.PAK` is inside it) |
 | PS3 | `fjones-<ver>-ps3.zip` | `fjones/fjones.pkg` (everything is inside it) |
+| PS4 | `fjones-<ver>-ps4.pkg` | not put in releases yet |
 
 `<ver>` is `$FJ_VERSION` if set, otherwise `git describe --tags`.
 
 ### Releases
 
-CI (`.github/workflows/ci.yml`) runs only when a tag is pushed (a push to `main` does
-nothing). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
+CI (`.github/workflows/ci.yml`) runs when a tag is pushed (a push to `main` does
+nothing), or by hand (**Actions > CI > Run workflow**), which builds everything and publishes nothing (the
+3DS CIA job fails in such a run, as it needs a version number). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
 macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita, 3DS, Switch, Wii and
 GameCube builds (in the toolchains' own containers; the 3DS comes twice, as a `.3dsx` and as a CIA), the
 Dreamcast and PS3 (each in an image of its own, `scripts/docker/*.Dockerfile`, which the first run builds and keeps in
 the repository's container registry: their compilers take long), and publishes them as a GitHub Release named
 after the tag. A platform whose build fails is left out and the release notes say which. The web
 build goes in the release as a zip and is also published as a GitHub Pages site (the page of
-the latest tag, at `https://<owner>.github.io/fjones/`); that needs **Settings > Pages > Source:
+the latest tag, at `https://<owner>.github.io/fjones/`). The PS4 package is built too but left out of the
+release. The page needs **Settings > Pages > Source:
 GitHub Actions** in the repository, and the `github-pages` environment (Settings > Environments)
 to allow deployments from tags, once:
-
-Two downloads come from outside GitHub and are cached between runs: CWSDPMI (the DOS jobs; DJGPP's site,
-or a mirror of it) and an OpenSSL package from Debian (PS4). A tag's run only sees caches made by runs on
-`main`, and GitHub drops one that has not been used for 7 days: then it is downloaded again. Locally,
-`FJ_DOWNLOADS` (environment) names a folder to keep CWSDPMI in.
 
 ```sh
 git tag 0.6.1
@@ -400,6 +397,14 @@ dropped, so `v0.6.1` shows as 0.6.1. Other builds show the version in
 `CMakeLists.txt`, unless `FJ_VERSION` is set when configuring. To change that
 version (and the Vita's and Android's, which follow it) run
 `python tools/bump_version.py 0.4.0`, then commit and tag.
+
+Two downloads come from outside GitHub and are cached between runs: CWSDPMI (the DOS jobs; DJGPP's site,
+or a mirror of it) and an OpenSSL package from Debian (PS4). A tag's run only sees caches made by runs on
+`main`, and GitHub drops one that has not been used for 7 days: then it is downloaded again. Locally,
+`FJ_DOWNLOADS` (environment) names a folder to keep CWSDPMI in.
+
+Every platform's job may fail without stopping the others, so a run shows as passed even when a
+package is missing: look at the jobs, or at the release notes.
 
 ## Running the DOS build
 

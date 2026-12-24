@@ -23,6 +23,8 @@ AUTO takes the first one found, in this order:
 | Web | SoundFont, OPL3, OPL2 |
 | PS Vita | SoundFont, OPL3, OPL2 |
 | PSP, 3DS | OPL2, OPL3 |
+| Switch, Wii, PS3, PS4 | SoundFont, OPL3, OPL2 |
+| GameCube, Dreamcast | OPL3, OPL2 (no room for the SoundFont) |
 | DOS | AWE32/AWE64, Gravis Ultrasound, OPL3, OPL2; MPU-401, MT-32, OPL2LPT and OPL3LPT only when picked |
 
 - **SoundFont**: [TinySoundFont](https://github.com/schellingb/TinySoundFont)
@@ -78,8 +80,8 @@ its own samples, any 1 MB file does for testing.
 Guns, the knife, doors, lifts, switches, buttons and moving floors, pickups, the barrels, the player's grunts,
 the zombie's, the cop's, the zombie dog's, the gazer's, the cyborg's and the beast's voices (sighting, growling or radio chatter
 while hunting, attacking, pain, death), the beast's claws and spitting, the energy ball's, the plasma bolt's and the acid's bursts,
-treasure, the teleporters, smashed scenery, the critters, thunder, plus the menu and more: 87 sounds in
-`data/sounds/`, generated with ElevenLabs' sound-effects model and trimmed
+treasure, the teleporters, smashed scenery, the critters, thunder, achievements and chat messages, plus the menu and more:
+126 files in `data/sounds/` (Frankie's lines in English among them), generated with ElevenLabs' sound-effects model and trimmed
 to game length. Any 8- or 16-bit WAV dropped there is packed, converted to
 22 kHz mono. `tools/make_sounds.py` still synthesises stand-ins for all but
 the critters and thunder (oscillators, noise and filters; the voices from a small vocal-tract
@@ -89,7 +91,8 @@ The game mixes them itself, the same way on every system: up to 32 at
 once (4 by default), at 11 kHz (default), 22 kHz or 44 kHz, in stereo
 (default) or mono. Stereo comes from where a sound is: things to the left
 sound on the left, and farther things are quieter. The mix goes to SDL on
-Windows, Linux and macOS, and to the Sound Blaster on DOS, found through
+Windows, Linux and macOS (the consoles with a layer of their own mix it for their own
+sound output), and to the Sound Blaster on DOS, found through
 `BLASTER` (`A220 I7 D1 H5`). Where it doesn't give the IRQ or the DMA
 channel, an SB16 is asked for them and older cards are tried one channel at a
 time. Options > Sound setup only offers what the card can do:

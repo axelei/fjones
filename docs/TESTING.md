@@ -6,11 +6,13 @@
 
 | Option | Effect |
 |--------|--------|
-| `-bench [frames]` | loads the first level, turns a full circle over that many frames (default 140), then times 350 tics of the simulation, and appends both (and, on DOS, the heap size) to `FJBENCH.TXT` (next to the saves) and quits |
+| `-bench [frames]` | loads the first level, turns a full circle over that many frames (default 140), times the parts of a frame, then times 350 tics of the simulation and of a fight, and the sound mixer, and appends them (and, on DOS, the heap size) to `FJBENCH.TXT` (next to the saves) and quits |
 | `-checkmaps` | loads every level to see that they are sound (startup only reads their names), writes the result to `FJBENCH.TXT` and quits |
 | `-res N` | resolution for the run: 0 320x200, 1 320x240, 2 640x400, 3 640x480, 4 800x600, 5 adaptive |
 | `-detail N` | detail for the run: 0 high, 1 low, 2 potato |
-| `-lang CODE` | language (`en`, `es`) |
+| `-lang CODE` | language (`en`, `es`, ...; a list such as `ca,pt` takes the first that exists) |
+| `-testlang` | checks the languages' texts and fonts |
+| `-playbot ROUTES [seed [maxtics]]` | developer builds only (`cmake -DFJ_PLAYBOT=ON`): a bot plays the levels through (`tools/playbot_routes.py` makes its routes, `tools/botsweep.py` runs many and `tools/botreport.py` reads the logs) |
 | `-skill N` | difficulty for `-bench`: 0 easy, 1 normal (default), 2 hard |
 | `-testlevels [places [tics]]` | plays every level for the tests: draws it from `places` points (default 40), runs `tics` tics asleep and awake (350), saves and loads it, and logs the memory to `FJTEST.TXT` (see [Testing](#testing)) |
 | `-testmulti [players]` | every level with that many players in the game (default 4, from 1 to the most the platform has: 16, or 8 on DOS and the handhelds): checks that each has a place of its own, draws the view of each, plays `-testlevels`-style tics, and logs to `FJTEST.TXT` |
@@ -55,6 +57,10 @@ folder of `build/test-runs/`, and the player's own saves are never touched (`FJ_
 sets the folder for saves and logs, `FJ_TEST=1` turns off message boxes). The targets are
 Windows (silent, SDL's dummy drivers), the 486 profile of DOSBox-X and the 486 machine of 86Box.
 The emulator runs take a while. The same steps are in `.claude/skills/test-game`.
+
+`python tools/test_hardware.py [windows] [linux] [dosbox] [psp] [vita] [3ds]` plays the level test with each
+renderer and compares the pictures view by view. `python tools/test_multi_dos.py` plays with eight players in one
+program on the DOS 486 and checks the memory.
 
 The renderer's limits are 384 visplanes (their column arrays are made when a view first needs
 them, and given back between levels, so DOS doesn't pay for views it never sees) and 1280

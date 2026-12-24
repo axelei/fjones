@@ -3,13 +3,15 @@
 ![Frankie Jones 3D](docs/images/title.png)
 
 **Frankie Jones 3D** is a first-person 3D game in 320x200 and 256 colors for MS-DOS, Windows, Linux
-(x86-64 and ARM64), macOS, FreeBSD, the web browser, Android, and the PSP, PS Vita and
-Nintendo 3DS, with a Doom-style BSP software renderer. The target machine is a
+(x86-64 and ARM64), macOS, FreeBSD, the web browser, Android, the PSP, PS Vita and PS3, the
+Nintendo GameCube, Wii, 3DS and Switch and the Sega Dreamcast (a PS4 build exists, not yet released),
+with a Doom-style BSP software renderer. The target machine is a
 486DX with 8 MB of RAM and VLB graphics. In the code, files and executables
 it goes by the short name `fjones` (`FJONES.EXE` on DOS).
 
 It has 32 levels in eight themed wings, a dozen kinds of monster and a final
-boss, six weapons, co-op and deathmatch for up to 16 players over a network (or a null-modem cable on DOS), its own soundtrack, and is in English, Spanish, Portuguese,
+boss, six weapons, co-op and deathmatch for up to 16 players over a network (or a null-modem cable on DOS), with bots to
+fill the places or to play alone with, 21 achievements, its own soundtrack, and is in English, Spanish, Portuguese,
 French, German and Italian (Frankie speaks all six), with Dutch, Polish and Catalan as text only.
 
 ## Screenshots
@@ -46,7 +48,7 @@ the game:
 | PSP | `fjones-<ver>-psp.zip` | unzip in `ms0:/PSP/GAME/` |
 | Nintendo 3DS | `fjones-<ver>-3ds.zip` | unzip in `sdmc:/3ds/`, start from the Homebrew Launcher |
 | Nintendo 3DS, installable | `fjones-<ver>-3ds-cia.zip` | install `fjones.cia` with FBI; it appears on the HOME menu |
-| Nintendo Switch (homebrew) | `fjones-<ver>-switch.zip` | unzip in `sdmc:/switch/`, start from the Homebrew Launcher; only tried in an emulator so far |
+| Nintendo Switch (homebrew) | `fjones-<ver>-switch.zip` | unzip in `sdmc:/switch/`, start from the Homebrew Launcher |
 
 On DOS the game starts on a text screen, as Doom does: it looks for the hardware (processor,
 memory, mouse, video modes, 3D card, sound and music devices), shows what it found, and loads the
@@ -63,7 +65,8 @@ video menu turns it off).
 
 The web version is `fjones-<ver>-web.zip` (serve its files from any web server), and
 it is also put online as a page, see [Releases](docs/BUILDING.md#releases); see [Building](docs/BUILDING.md#building). The Vita, PSP and 3DS
-ports, and macOS and FreeBSD, have not all been run on real hardware: see
+ports, and most of the other consoles, have only been run in emulators, and macOS and FreeBSD have only been
+built. The Switch and Android versions have been tried on real hardware: see
 [Building](docs/BUILDING.md#building) for what has been tested.
 
 ### Opening it on macOS
@@ -124,8 +127,8 @@ Delete clears it. (Esc, F5, F6, F9, F11, F12 and Print Screen keep their jobs.)
 | Page Up / Page Down | look up / down |
 | End | look straight ahead |
 | Mouse | turn, and look up and down; left button fires, right button uses, middle button looks straight ahead |
-| Esc | menu (the game waits); Esc again closes it |
-| Tab | map (the game waits): see below |
+| Esc | menu (the game waits, unless other people are playing); Esc again closes it |
+| Tab | map (likewise): see below |
 | Alt+Enter / F11 | fullscreen (Windows, Linux, macOS) |
 
 **Gamepad**: the left stick moves and strafes, the right one turns and
@@ -166,13 +169,23 @@ otherwise shots go where you point.
 maps from Doomkid's deathmatch packs, up to 16 on desktop, Android and the web, 8 on DOS and the handhelds) or joins one by address
 (UDP, port 24700; on DOS, IPX: the host's node, e.g. `00000000.7F000001FD1E`, or just find it), or lists the games answering on the local network (*Find games*). The name and uniform colour are set there too. In a network game, hold **Caps Lock**
 (the *Scoreboard* control, a gamepad's left-stick click) for the scoreboard: frags or kills, deaths, score
-and each player's ping. **T** opens a chat line: type, **Enter** says it, **Esc** drops it.
+and each player's ping. **T** opens a chat line: type, **Enter** says it, **Esc** drops it. What people
+say shows in yellow. While other people are in the game it goes on behind the menu and the map;
+a guest sees the screens between levels with the host, and is told when it is waiting.
+
+**Bots.** *Host game* has *Bots* and their skill: they fill free places, as companions in co-op or opponents
+in a deathmatch, and a person joining a full game takes a bot's place. In co-op a bot never stops a person (it
+is shoved aside) and leaves a gun or ammunition to whoever misses it. With *Bot talk* on (it is to begin
+with) they have things to say, in writing. A game with only bots pauses and saves like a single-player one.
 
 **Password, kicking, and what the host listens on.** The host can set a *Password* in the Multiplayer menu (up to 12
 characters, capitals or not; the same row is the one a guest fills in before joining): a guest without it is turned away ("wrong password"). It is sent as plain text, so it keeps
-casual visitors out and nothing more. The host can put a player out with *Kick player* in the menu (it shows when a guest is in): the player is also banned, by
-machine address (the port does not count), until the host's game ends (browser and cable guests have no address to ban). A hosted game listens on every network interface (IPv4: UDP 24700, and
-TCP 24701 for browsers); behind a router those two ports have to be forwarded. A guest that hears nothing from the host gives up
+casual visitors out and nothing more. A machine that gets it wrong is not listened to for two seconds. The host can put a player out with *Kick player* in the menu (it shows when a guest is in): the player is also banned, by
+address (the port does not count), until the host's game ends (cable guests have no address to ban, nor do browsers that come through a proxy on the host's own machine). A hosted game listens on every network interface (IPv4: UDP 24700, and
+TCP 24701 for browsers); behind a router those two ports have to be forwarded. On Windows, Linux, macOS,
+the BSDs and Android, *Open router port* in *Host game* (off to begin with) asks the router to do it (UPnP) and
+shows the address to give friends; a router with a port-forwarding rule of its own for that port, or with
+UPnP off, refuses. Connections that send nothing are dropped, and chat is rationed. A guest that hears nothing from the host gives up
 after 20 seconds ("Lost contact with the host"), or after 30 when the host never answers at all, and goes back to the title screen; loading a saved game
 is not offered in a network game. On a slow line (a serial cable at 9600 baud or less) the things that are only to look at (bullet holes,
 stains, debris, shell casings) are sent last and dropped when there is no room, so sounds, blood, hurt and messages are not held up behind them.
@@ -217,7 +230,7 @@ game on port 24700 as ever. (Only the Caddy route is described here; I have not 
 ## The map
 
 Tab shows the level from above, north up, with the player as an arrow.
-The game waits meanwhile. Only walls the player has seen are drawn, as in
+The game waits meanwhile, unless other people are playing. Only walls the player has seen are drawn, as in
 Doom: a wall goes on the map the first time it is on screen, and saved
 games keep the map. Solid walls are light grey, steps brown, changes in
 ceiling height dark grey; what can be used is green (doors, lifts, the
@@ -339,7 +352,8 @@ What a platform starts with (`src/profile.c`; the saved settings change it):
 |---|---|---|---|---|
 | DOS | 320x200; 320x240 on a Pentium Pro or later | high / normal; high on a Pentium Pro or later | integer | 11025 Hz, 4 channels; 22050 Hz with 6 on a Pentium, with 16 on a Pentium Pro or later (see [Performance](docs/ARCHITECTURE.md#performance)) |
 | PSP, 3DS | the screen's own (480x272, 400x240) | high / high | integer | 22050 Hz, 8 channels |
-| Windows, Linux, macOS, BSD, web, Android, Vita | adaptive (the window's or screen's size) | high / high | exact | 44100 Hz, 16 channels |
+| Dreamcast | adaptive (the screen's) | high / high | exact | 22050 Hz, 8 channels |
+| Windows, Linux, macOS, BSD, web, Android, Vita, Switch, Wii, GameCube, PS3, PS4 | adaptive (the window's or screen's size) | high / high | exact | 44100 Hz, 16 channels |
 
 The status bar sits centred at the bottom, its sides filled in. On Windows,
 Linux and macOS the fixed resolutions are shown at the largest whole
@@ -471,6 +485,8 @@ Everything that is not about playing is in `docs/`:
 ## Third-party
 
 - [SDL3](https://libsdl.org/) — zlib license.
+- [PS4GL_GNM](https://github.com/markabrazuk336-maker/PS4GL_GNM), the PS4's OpenGL ES driver — MIT
+  (`src/third_party/ps4gl/`).
 - [font8x8](https://github.com/dhepper/font8x8) by Daniel Hepper — public domain.
 - The renderer follows the design of id Software's Doom engine (GPL) and
   borrows ideas from [FastDoom](https://github.com/viti95/FastDoom); the code

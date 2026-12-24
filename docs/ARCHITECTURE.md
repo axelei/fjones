@@ -10,6 +10,7 @@ src/
   zone.c          memory for the level, in one block
   music.c         plays the MIDI songs
   sound.c         mixes the sound effects
+  opl_synth.c     the FM music: drives an OPL chip, real or emulated
   frankie.c       when Frankie speaks, and which line
   game.c          title, levels, intermission and win screens, input,
                   settings, the saves behind the menu
@@ -18,6 +19,9 @@ src/
                   high scores
   input.c         keys, mouse, gamepad and what they are bound to
   scores.c        the best of each level, kept in a file
+  achievements.c  the 21 achievements and their file
+  profile.c       what each platform's settings start as
+  textpad.c       typing with a d-pad; padicons.c: the pads' buttons as pictures
   gfx.c           320x200 8-bit framebuffer + 256-color palette, 8x8 text
   font.c          small and medium fonts: UTF-8/Latin-1 text, tints, wrapping
   font8x8.c       public-domain 8x8 font (debug output only)
@@ -45,6 +49,14 @@ src/
                     line of sight
   p_enemy.c         monsters: wandering, noticing, chasing, attacking, dying;
                     missiles
+  p_fx.c          effects (debris, casings, shaking); p_marks.c: holes and stains
+  p_ambient.c     critters; r_weather.c: rain and snow; r_marks.c: marks on floors
+  p_antilag.c     judges a guest's shot against what the guest saw
+  bots.c          computer players in a hosted game
+  net_*.c         network games: the host (net_server.c, net_world.c, net_frame.c,
+                  net_events.c), the guest (net_client.c, net_guest.c), the channel and
+                  messages under them, finding games (net_browse.c), browsers (net_ws.c)
+                  and asking the router for the port (net_upnp.c)
   automap.c       the map (Tab): seen walls from above, stats, inventory
   hud.c           status bar (ammo, health, face, weapon slots, score),
                   first-person weapon, messages
@@ -93,6 +105,7 @@ tools/
   make_sounds.py           synthesises stand-in sound effects
   gen_placeholder_art.py   generates the palette and placeholder art
   test_game.py             plays every level on Windows, DOSBox-X and 86Box (see Testing)
+  test_*.py                the other tests (docs/TESTING.md)
   gen_dos_banner.py        writes dos_banner.c (needs pyfiglet)
   test_hardware.py         compares the hardware renderers with the software one, view by view
   glidetest/               GLIDETST.EXE: the 3dfx start-up step by step, for telling a card,
@@ -150,7 +163,9 @@ in C.
 
 ### Performance
 
-Measured in DOSBox-X with `-bench` (below): a full turn at the start of the
+These figures were taken before later speed work on DOS (the palette no longer makes every frame wait for the
+retrace, the weapon draws faster, and the mixer is about 2.9 times faster on an emulated 486 DX2-66 in 86Box), so
+they err on the slow side. Measured in DOSBox-X with `-bench` (below): a full turn at the start of the
 first level, with the assembly loops. Each figure is drawing + copying to the
 screen, and the frames per second that gives.
 
@@ -176,7 +191,7 @@ On the Pentium 133 profile (`scripts/dosbox-pentium.conf`, PCI S3 Trio64V+):
 | 800x600    | 76 + 12 ms, ~11 fps | 48 + 11 ms, ~16 fps | 35 + 10 ms, ~22 fps |
 
 So the higher resolutions want a fast Pentium or better, and low or potato
-detail. The DOS build waits for vertical retrace before copying a frame, so
+detail. With V-SYNC on (the default) the DOS build waits for vertical retrace before copying a frame, so
 the frame rate moves in steps (70/n at 320x200: 70, 35, 23.3, 17.5, ...).
 
 **Defaults by processor.** With no `FJONES.CFG` (or none that sets them) the
@@ -249,8 +264,8 @@ second with that many sounds playing all the time (DOSBox-X, 8-bit):
 | Pentium 200 | 11 / 19 / 36 | 22 / 38 / 73 | 29 | 78 |
 | Pentium II 300 | 4 / 9 / 15 | 10 / 16 / 31 | 12 | 34 |
 
-(10 ms is 1% of the processor; multiplies cost more on a real 486 or Pentium
-than the emulator counts, so take these as a lower bound.) In the fight above
+(10 ms is 1% of the processor. The table was measured when the mixer multiplied each sample by its volume;
+it now looks it up in a table and costs much less.) In the fight above
 the whole game slows by 1.6 ms a tic on a 486 with the default 11025 Hz and
 four sounds, and 4.4 ms with 22050 Hz and eight; by 3.2 ms on a Pentium 75
 with 22050 Hz and four (3.8 with six), and by 0.4 ms on a Pentium 133, 1.3 ms
