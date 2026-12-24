@@ -13,8 +13,8 @@ mirror images.  Output, as src/p_enemy.c reads them (player_look_info):
     pl_idle<1-4>_<0-4>, pl_walk<1-4>_<0-4>, pl_attack<1-4>_<0-4>, pl_die<1-7>
 
 Four of the eight frames of idle and walk; the four of the attack that show the aim, the flash and
-the recoil, chosen by hand for each direction (the model's flash in south and south-east washes the
-whole figure out, so those use the recoil frame instead); seven of the death, skipping the
+the recoil, chosen by hand for each direction (the model's flash in south-east washes the
+whole figure out, so that one uses the recoil frame instead); seven of the death, skipping the
 reference pose and one odd frame.  Every frame is cut to one box, symmetrical about the feet and
 ending at the lowest foot, so the figure does not jump about as it turns; death frames are dropped
 to the floor.  The colours are fitted to the game palette here (nearest colour, no dithering), so
@@ -48,8 +48,8 @@ SAME = [0, 2, 4, 6]
 FRAMES = {
     "idle": {d: SAME for d, _ in ROTATIONS},
     "walk": {d: SAME for d, _ in ROTATIONS},
-    # the second of the four is the shot (the south one's flash washes the whole figure out: the frame after it)
-    "attack": {"south": [3, 5, 6, 7], "south-east": [3, 4, 5, 7], "east": [2, 3, 4, 7],
+    # the second of the four is the shot
+    "attack": {"south": [4, 6, 8, 5], "south-east": [3, 4, 5, 7], "east": [2, 3, 4, 7],
                "north-east": [3, 4, 5, 7], "north": [3, 5, 6, 7]},
 }
 DEATH = [2, 3, 4, 5, 6, 7, 8]
