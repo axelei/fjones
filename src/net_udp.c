@@ -1,5 +1,5 @@
 #if !defined(_WIN32) && !defined(__APPLE__) && !defined(__vita__) && !defined(__PSP__) && !defined(__3DS__) && !defined(__SWITCH__) && \
-    !defined(HW_RVL) && !defined(FJ_PLATFORM_PS3) && !defined(FJ_PLATFORM_DC)
+    !defined(HW_RVL) && !defined(FJ_PLATFORM_PS3) && !defined(FJ_PLATFORM_PS4) && !defined(FJ_PLATFORM_DC)
 #define _POSIX_C_SOURCE 200112L /* (-std=c99 hides the sockets API) */
 #define _DEFAULT_SOURCE 1
 #endif
@@ -19,10 +19,10 @@ typedef SOCKET sock_t;
 #define sock_close closesocket
 #elif (defined(__unix__) || defined(__APPLE__) || defined(__ANDROID__) || defined(__vita__) || defined(__PSP__) || \
        defined(__3DS__) || defined(__SWITCH__) || defined(HW_RVL) || defined(FJ_PLATFORM_PS3) || \
-       defined(FJ_PLATFORM_DC)) && !defined(FJ_PLATFORM_DOS) && !defined(__EMSCRIPTEN__) && !defined(FJ_PLATFORM_PS4)
+       defined(FJ_PLATFORM_DC) || defined(FJ_PLATFORM_PS4)) && !defined(FJ_PLATFORM_DOS) && !defined(__EMSCRIPTEN__)
 #define FJ_HAVE_UDP 1
 #if defined(__vita__) || defined(__PSP__) || defined(__3DS__) || defined(__SWITCH__) || defined(HW_RVL) || \
-    defined(FJ_PLATFORM_PS3) || defined(FJ_PLATFORM_DC)
+    defined(FJ_PLATFORM_PS3) || defined(FJ_PLATFORM_PS4) || defined(FJ_PLATFORM_DC)
 #define FJ_HANDHELD 1 /* (a console: its network has to be brought up, and it is given addresses as numbers) */
 bool net_hh_start(void); /* platform/net_hh.c */
 #endif
@@ -36,6 +36,9 @@ bool net_hh_start(void); /* platform/net_hh.c */
 typedef int sock_t;
 #define SOCK_BAD (-1)
 #define ADDR_SIZE sizeof(struct sockaddr_in)
+#ifdef FJ_PLATFORM_PS4
+#define BSD_SIN_LEN 1 /* (FreeBSD: an address starts with its length) */
+#endif
 #ifdef FJ_PLATFORM_PS3
 int closesocket(int s); /* (PSL1GHT's libnet) */
 #define sock_close closesocket
@@ -56,6 +59,7 @@ int closesocket(int s); /* (PSL1GHT's libnet) */
 #define sock_close net_close
 #undef ADDR_SIZE
 #define ADDR_SIZE 8 /* (the system's addresses end before the padding) */
+#define BSD_SIN_LEN 1
 #endif
 #endif
 
@@ -84,7 +88,11 @@ static void hh_note(const char *fmt, ...)
     fclose(f);
 }
 #else
+#ifdef FJ_PLATFORM_PS4 /* (nobody has run it on a console yet: what fails goes in FJLOG.TXT) */
+#define hh_note(...) (fprintf(stderr, "net: " __VA_ARGS__), fputc('\n', stderr))
+#else
 #define hh_note(...) ((void)0)
+#endif
 #endif
 
 typedef struct {
@@ -102,7 +110,7 @@ static bool udp_broadcast(net_transport_t *t, const void *data, int len)
     struct sockaddr_in sa;
     memset(&sa, 0, sizeof sa);
     sa.sin_family = AF_INET;
-#ifdef HW_RVL
+#ifdef BSD_SIN_LEN
     sa.sin_len = ADDR_SIZE;
 #endif
     sa.sin_addr.s_addr = htonl(u->local_only ? INADDR_LOOPBACK : INADDR_BROADCAST); /* (a test asks the machine itself) */
@@ -118,7 +126,7 @@ static bool udp_send(net_transport_t *t, const net_addr_t *to, const void *data,
     struct sockaddr_in sa;
     memset(&sa, 0, sizeof sa);
     sa.sin_family = AF_INET;
-#ifdef HW_RVL
+#ifdef BSD_SIN_LEN
     sa.sin_len = ADDR_SIZE;
 #endif
     memcpy(&sa.sin_addr, to->b, 4);
@@ -227,6 +235,8 @@ static int udp_recv_raw(net_transport_t *t, net_addr_t *from, void *buf, int siz
 #endif
 #ifdef __PSP__
     const int flags = MSG_DONTWAIT; /* (on top of the socket's own non-blocking mode: an emulator may not honour that) */
+#elif defined(FJ_PLATFORM_PS4)
+    const int flags = 0x80; /* MSG_DONTWAIT as FreeBSD has it (the toolchain's header gives Linux's number) */
 #else
     const int flags = 0;
 #endif
@@ -304,6 +314,9 @@ net_transport_t *net_udp_open(unsigned port, bool local_only)
     sa.sin_family = AF_INET;
     sa.sin_addr.s_addr = htonl(local_only ? INADDR_LOOPBACK : INADDR_ANY);
     sa.sin_port = htons((unsigned short)port);
+#ifdef FJ_PLATFORM_PS4
+    sa.sin_len = sizeof sa;
+#endif
 #ifdef HW_RVL
     sa.sin_len = 8;
     bool needs_bind = port != 0; /* (the system gives a free port by itself when something is first sent) */
@@ -381,7 +394,7 @@ bool net_udp_resolve(const char *text, unsigned default_port, net_addr_t *out)
             out->b[i] = (uint8_t)q[i];
         return true;
     }
-#if defined(__vita__) || defined(__PSP__) || defined(HW_RVL) || defined(FJ_PLATFORM_PS3) || defined(FJ_PLATFORM_DC)
+#if defined(__vita__) || defined(__PSP__) || defined(HW_RVL) || defined(FJ_PLATFORM_PS3) || defined(FJ_PLATFORM_PS4) || defined(FJ_PLATFORM_DC)
     return false;
 #else
     struct addrinfo hints, *res = NULL;

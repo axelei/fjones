@@ -183,7 +183,7 @@ On DOS a network game runs on the 8 MB the game needs anyway, as host or guest. 
 #### Handhelds, consoles and phones
 
 The Wii hosts and joins games too (both tried in the Dolphin emulator against a PC, not on a console). The Dreamcast (with
-a broadband or LAN adapter) and the PS3 have the code, never run. The GameCube and PS4 have no network yet.
+a broadband or LAN adapter) and the PS3 have the code, never run. So does the PS4. The GameCube has no network: its multiplayer menu starts a game with bots.
 
 PSP, Vita and 3DS have UDP sockets in the build (the console's network is brought up when a game is
 hosted or joined; the PSP uses its first saved Wi-Fi connection, and only dotted addresses are looked
