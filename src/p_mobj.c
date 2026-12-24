@@ -1307,6 +1307,25 @@ static bool put_player(int i, bool keep_score)
     return true;
 }
 
+bool p_join_beside(int i, const mobj_t *leader)
+{
+    if (!p_join_player(i))
+        return false;
+    mobj_t *mo = players[i].mo;
+    start_t st = { .x = leader->x, .y = leader->y, .angle = leader->angle, .set = true };
+    p_unset_thing_position(mo);
+    mo->x = st.x;
+    mo->y = st.y;
+    mo->angle = st.angle;
+    p_set_thing_position(mo);
+    mo->z = leader->z;
+    place_beside(mo, &st, (mobj_t *)leader);
+    mo->floorz = tmfloorz;
+    mo->z = mo->floorz;
+    players[i].viewz = mo->z + VIEWHEIGHT;
+    return true;
+}
+
 void p_leave_player(int i)
 {
     if (i < 0 || i >= MAXPLAYERS || !playeringame[i])

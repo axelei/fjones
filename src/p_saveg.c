@@ -12,6 +12,7 @@
  */
 
 #include "achievements.h"
+#include "bots.h"
 #include "play.h"
 
 #include <stdint.h>
@@ -40,6 +41,16 @@
 #define BOOTS_TAG    "BTS1" /* optional, after it: tics of asbestos boots left */
 #define ARMOR_TAG    "ARM1" /* optional: is the armour the heavy one, now and as the level was entered */
 #define INVULN_TAG   "INV1" /* optional: tics of invulnerability left */
+#define BOTS_TAG     "BOT1" /* optional, after ACH_TAG: the bots of a game played with them alone */
+
+saved_bots_t p_saved_bots;
+
+/* Whether a thing goes in the save: not the other players' (bots are written apart, BOTS_TAG), nor the
+   bodies they leave behind. */
+static bool saved(const mobj_t *mo)
+{
+    return mo == players[0].mo || !p_player_shaped(mo);
+}
 
 /* --- writing ----------------------------------------------------------------- */
 
@@ -76,9 +87,13 @@ static void write_stats(const player_stats_t *s)
 static int32_t mobj_index(const mobj_t *target)
 {
     int32_t i = 0;
-    for (const mobj_t *mo = mobjs; mo; mo = mo->next, i++)
+    for (const mobj_t *mo = mobjs; mo; mo = mo->next) {
+        if (!saved(mo))
+            continue;
         if (mo == target)
             return i;
+        i++;
+    }
     return -1;
 }
 
@@ -128,9 +143,11 @@ bool p_save_game(const char *path, const char *description, int level,
 
     n = 0;
     for (const mobj_t *mo = mobjs; mo; mo = mo->next)
-        n++;
+        n += saved(mo);
     w32(n);
     for (const mobj_t *mo = mobjs; mo; mo = mo->next) {
+        if (!saved(mo))
+            continue;
         char name[NAME_LEN] = { 0 };
         snprintf(name, sizeof name, "%s", mo->info->name);
         wbytes(name, sizeof name);
@@ -233,6 +250,22 @@ bool p_save_game(const char *path, const char *description, int level,
     w32(players[0].invulntics);
     wbytes(ACH_TAG, 4);
     w32((int32_t)ach_level_flags());
+    n = 0;
+    for (int i = 1; i < MAXPLAYERS; i++)
+        n += playeringame[i] && players[i].bot;
+    if (n) {
+        wbytes(BOTS_TAG, 4);
+        w32(n);
+        w32(bots_configured_skill());
+        w32(p_rules.respawn);
+        w32(p_rules.respawn_tics);
+        w32(p_rules.friendly_fire);
+        for (int i = 1; i < MAXPLAYERS; i++)
+            if (playeringame[i] && players[i].bot) {
+                write_stats(&players[i].stats);
+                w32(players[i].stats.armorheavy);
+            }
+    }
 
     if (fclose(out) != 0)
         write_ok = false;
@@ -631,6 +664,23 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
     if (read_ok && in_end - in >= 8 && memcmp(in, ACH_TAG, 4) == 0) {
         in += 4;
         ach_level_start((unsigned)r32() & (ACHF_HURT | ACHF_SHOT | ACHF_RETRY));
+    }
+    memset(&p_saved_bots, 0, sizeof p_saved_bots);
+    if (read_ok && in_end - in >= 8 && memcmp(in, BOTS_TAG, 4) == 0) {
+        in += 4;
+        saved_bots_t *b = &p_saved_bots;
+        b->count = r32();
+        b->skill = r32();
+        b->respawn = r32();
+        b->respawn_tics = r32();
+        b->friendly_fire = r32() != 0;
+        if (b->count < 1 || b->count >= MAXPLAYERS || b->skill < 0 || b->skill >= NUM_BOT_SKILLS || b->respawn < 0 ||
+            b->respawn > RESPAWN_LEVEL || b->respawn_tics < 0)
+            read_ok = false;
+        for (int i = 0; i < b->count && read_ok; i++) {
+            read_stats(&b->stats[i]);
+            b->stats[i].armorheavy = r32() != 0;
+        }
     }
     players[0].message = NULL;
     players[0].message_tics = 0;

@@ -3,8 +3,8 @@
 
 /*
  * The map (Tab): the level from above, north up, showing only the walls the
- * player has seen. The game waits while it is open: the arrows move the
- * map, W/S zoom, Tab or Esc go back.
+ * player has seen. WASD moves it; the arrows or the mouse wheel zoom; Tab or
+ * Esc go back. The game waits while it is open, unless other people are in it.
  */
 
 #include <stdbool.h>

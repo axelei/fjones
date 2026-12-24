@@ -446,6 +446,15 @@ void p_set_display_player(int n);
 /* A player joins a level that is running (at its start, or beside the first, with the new-game
    kit), or leaves it. */
 bool p_join_player(int i);
+/* The same, standing beside `leader` instead of on a start. */
+bool p_join_beside(int i, const mobj_t *leader);
+/* The bots a saved game was played with (count 0: none), as p_load_game read them. */
+typedef struct {
+    int count, skill, respawn, respawn_tics;
+    bool friendly_fire;
+    player_stats_t stats[MAXPLAYERS];
+} saved_bots_t;
+extern saved_bots_t p_saved_bots;
 void p_leave_player(int i);
 /* Resolves the monster sprites; returns NULL or an error message. */
 const char *p_init_monsters(void);

@@ -442,6 +442,8 @@ const char *start_level(void)
     return NULL;
 }
 
+static void resume_with_bots(void); /* (with the other network code) */
+
 /* Loads a saved game (pending_load). On failure the level is gone, and the
    title shows what happened. */
 static bool load_level(void)
@@ -460,6 +462,8 @@ static bool load_level(void)
     }
     level = lvl;
     p_set_weather(level_weather(level));
+    if (p_saved_bots.count)
+        resume_with_bots();
     if (slot == AUTO_SLOT) {
         /* Back after dying: a cheat used since entering the level still counts. */
         entered.cheated |= game_cheated;
@@ -1044,7 +1048,8 @@ bool game_in_level(void)
 
 bool game_can_save(void)
 {
-    return net_role == NET_OFF && scene == SCENE_PLAY && !CONPLAYER->dead && !exit_timer;
+    return !game_has_others() && !(net_role == NET_HOST && p_rules.deathmatch) && scene == SCENE_PLAY &&
+           !CONPLAYER->dead && !exit_timer;
 }
 
 int game_level_number(void)
@@ -1160,6 +1165,79 @@ bool game_networked(void)
     return net_role != NET_OFF;
 }
 
+bool game_has_others(void)
+{
+    return net_role == NET_GUEST || (net_role == NET_HOST && sv_num_guests() > 0);
+}
+
+/* The network game is over, or not wanted: without leaving the level. */
+static void end_net(void)
+{
+    guest_stop();
+    sv_stop();
+    close_link();
+    net_tr = NULL;
+    net_role = NET_OFF;
+    dm_map = 0;
+}
+
+/* A loaded game that was played with bots: a game of this player's own with them again (nobody can join it),
+   each with what they had, standing beside the player. */
+static void resume_with_bots(void)
+{
+    const saved_bots_t *b = &p_saved_bots;
+    sv_info_t info;
+    memset(&info, 0, sizeof info);
+    info.mode = GAME_COOP;
+    info.friendly_fire = b->friendly_fire;
+    info.max_players = b->count + 1 > 4 ? b->count + 1 : 4;
+    info.update_tics = NET_UPDATE_TICS;
+    info.skill = p_skill;
+    net_tr = &nobody;
+    if (!sv_start(net_tr, &info)) { /* (out of memory: the game goes on without them) */
+        net_tr = NULL;
+        return;
+    }
+    sv_say_hook = chat_add;
+    chat_typing = false;
+    net_role = NET_HOST;
+    p_rules.friendly_fire = b->friendly_fire;
+    p_rules.frag_limit = 0;
+    p_rules.time_limit = 0;
+    p_rules.respawn = (respawn_t)b->respawn;
+    p_rules.respawn_tics = b->respawn_tics;
+    snprintf(players[consoleplayer].name, sizeof players[consoleplayer].name, "%s", settings.net_name);
+    players[consoleplayer].color = settings.net_color;
+    players[consoleplayer].mo->translation = TR_PLAYER0 + settings.net_color % NUM_PLAYER_COLORS;
+    playeringame[consoleplayer] = true;
+    memcpy(p_team_cards, CONPLAYER->cards, sizeof p_team_cards);
+    bots_configure(b->count, (bot_skill_t)b->skill);
+    bots_add(info.max_players);
+    bots_level_start(); /* (which leaves them out if memory is short) */
+    int n = 0;
+    for (int i = 1; i < MAXPLAYERS; i++)
+        if (playeringame[i] && players[i].bot && n < b->count) {
+            if (p_join_beside(i, CONPLAYER->mo))
+                players[i].stats = b->stats[n];
+            n++;
+        }
+    char map[32];
+    map_path(level, map, sizeof map);
+    sv_level_changed(map);
+}
+
+/* In a game with a cheat in it, everybody in it is marked, not only who typed it. */
+static void spread_cheat_mark(void)
+{
+    if (net_role != NET_HOST || !game_cheated)
+        return;
+    for (int i = 0; i < MAXPLAYERS; i++)
+        if (playeringame[i]) {
+            players[i].stats.cheated = true;
+            players[i].stats.score = 0;
+        }
+}
+
 bool game_net_join(const char *host)
 {
     net_addr_t addr;
@@ -1190,8 +1268,9 @@ bool game_net_join(const char *host)
 void game_load(int slot)
 {
     menu_close();
-    if (net_role != NET_OFF)
+    if (game_has_others())
         return; /* (not while others are playing) */
+    end_net(); /* (a game with bots: the saved one brings its own, if it had any) */
     pending_load = slot;
     leave_to(SCENE_PLAY);
 }
@@ -1536,6 +1615,7 @@ static void mark_cheated(void)
     game_cheated = true;
     CONPLAYER->stats.cheated = carried.cheated = true;
     CONPLAYER->stats.score = carried.score = 0;
+    spread_cheat_mark();
 }
 
 void game_cheat_jump(int to)
@@ -1694,12 +1774,7 @@ void net_lost(const char *why)
     net_left = true;
     if (getenv("FJ_NET_QUIT"))
         fprintf(stderr, "NETRESULT lost: %s\n", why ? why : "-");
-    guest_stop();
-    sv_stop();
-    close_link();
-    net_tr = NULL;
-    net_role = NET_OFF; /* (the level goes when the screen has faded out) */
-    dm_map = 0;
+    end_net(); /* (the level goes when the screen has faded out) */
     title_note = why;
     leave_to(SCENE_TITLE);
 }
@@ -1830,6 +1905,7 @@ static void draw_messages(int y)
    this player's hand on it; so it does while the map is up or a line is being typed. */
 static void update_play(bool in_menu)
 {
+    spread_cheat_mark();
     if (am_active() && CONPLAYER->dead) /* (only with others is there a death with the map up) */
         am_close();
     bool typing = net_role != NET_OFF && !in_menu && update_chat();
@@ -1847,7 +1923,7 @@ static void update_play(bool in_menu)
             CONPLAYER->message = T(TXT_QUICK_NO_SAVE);
             CONPLAYER->message_tics = 2 * GAME_TICK_HZ;
         }
-        if (keys_pressed[KEY_F1 + 8] && net_role == NET_OFF) { /* F9: quick load */
+        if (keys_pressed[KEY_F1 + 8] && !game_has_others()) { /* F9: quick load */
             if (menu_quick_load())
                 return;
             CONPLAYER->message = T(TXT_QUICK_NO_SLOT);
@@ -2126,9 +2202,14 @@ bool game_update(void)
 
     if (title_note && scene_tick > 3 * GAME_TICK_HZ)
         title_note = NULL;
+    /* Looked away (another window, the controller pulled out): alone, the game waits in the menu. */
+    if (plat_take_attention_lost() && scene == SCENE_PLAY && !menu_active() && !am_active() && !game_has_others() &&
+        !CONPLAYER->dead && !exit_timer)
+        menu_open();
+
     if (menu_active()) {
-        /* The game waits while the menu is up (with others it goes on: they cannot wait). */
-        if (net_role != NET_OFF && scene == SCENE_PLAY) {
+        /* The game waits while the menu is up (with other people it goes on: they cannot wait). */
+        if (game_has_others() && scene == SCENE_PLAY) {
             messages_tick();
             update_play(true);
         } else if (net_role == NET_HOST) {
@@ -2139,7 +2220,7 @@ bool game_update(void)
     }
     if (net_role == NET_HOST && scene != SCENE_PLAY)
         sv_idle();
-    if (scene == SCENE_PLAY && (!am_active() || net_role != NET_OFF))
+    if (scene == SCENE_PLAY && (!am_active() || game_has_others()))
         messages_tick();
     switch (scene) {
     case SCENE_TITLE:
@@ -2148,15 +2229,17 @@ bool game_update(void)
         break;
     case SCENE_PLAY:
         if (am_active()) {
-            /* The map: alone the game waits; with others it goes on. */
+            /* The map: alone (bots or not) the game waits; with other people it goes on. */
             if (!chat_typing) { /* (its letters are the chat's) */
                 if (action_pressed(ACT_MAP))
                     am_close();
                 else
                     am_update(keys_pressed, keys_down);
             }
-            if (net_role != NET_OFF)
+            if (game_has_others())
                 update_play(false);
+            else if (net_role == NET_HOST)
+                sv_idle(); /* (someone may join meanwhile) */
         } else if (keys_pressed[KEY_ESCAPE]) {
             menu_open();
         } else if (action_pressed(ACT_MAP) && !CONPLAYER->dead && !exit_timer) {
@@ -2822,15 +2905,21 @@ void game_draw(void)
         break;
     case SCENE_PLAY:
         if (net_role == NET_GUEST && !guest_playing())
-            gfx_clear(black); /* (waiting for the host) */
+        {
+            gfx_clear(black); /* between levels, or not in yet */
+            font_draw_centered(FONT_MEDIUM, 96, T(TXT_NET_WAIT_HOST), TINT_GRAY);
+        }
         else if (am_active()) {
             am_draw(game_palette, level, dm_map ? level_name : level_names[level - 1]);
             if (net_role != NET_OFF)
                 draw_messages(24); /* under the map's heading */
             if (plat_pad_one_stick() && net_role != NET_OFF && input_down(IN_PAD + PAD_A))
                 draw_scoreboard();
-        } else
+        } else {
             draw_play();
+            if (net_role == NET_GUEST && guest_waiting())
+                font_draw_centered(FONT_MEDIUM, 60, T(TXT_NET_WAIT_HOST), TINT_GOLD);
+        }
         break;
     case SCENE_INTERMISSION:
         draw_intermission();

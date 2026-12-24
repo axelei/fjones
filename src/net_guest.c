@@ -28,6 +28,7 @@ static struct {
     gent_t *ents, *spare;
     int n, cap;
     uint32_t applied_frame;
+    uint32_t frame_at; /* when that came (net_now) */
     uint32_t frame_leveltime;
     bool loaded;
     netplayer_t last_np;
@@ -49,6 +50,11 @@ bool guest_active(void)
 const net_client_t *guest_client(void)
 {
     return g.cl;
+}
+
+bool guest_waiting(void)
+{
+    return guest_playing() && g.frame_at && net_now() - g.frame_at > 1500;
 }
 
 bool guest_playing(void)
@@ -623,6 +629,7 @@ bool guest_tick(const ticcmd_t *cmd)
     /* A new picture of the world. */
     if (g.cl->current && g.cl->frame_no != g.applied_frame) {
         g.applied_frame = g.cl->frame_no;
+        g.frame_at = net_now();
         const frame_t *f = g.cl->current;
         apply_entities(f);
         if (g.cl->world.sec)

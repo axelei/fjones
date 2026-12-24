@@ -163,6 +163,8 @@ void plat_set_fullscreen(bool on);
 /* Processes pending input and window events. Call once per frame. */
 void plat_poll(void);
 bool plat_quit_requested(void);
+/* Whether, since this was last asked, the window lost the focus or the pad being played with was pulled out. */
+bool plat_take_attention_lost(void);
 bool plat_key_down(int key);
 
 /* The mouse, for turning, looking and shooting. While captured the pointer

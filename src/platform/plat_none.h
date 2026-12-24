@@ -6,6 +6,11 @@
 
 #include <string.h>
 
+/* Nothing tells of the player looking away (the desktop's backend does, and says so). */
+#ifndef PLAT_HAS_ATTENTION
+bool plat_take_attention_lost(void) { return false; }
+#endif
+
 /* No hardware renderer (yet, or ever): with PLAT_NONE_GPU_APIS too. */
 #ifdef PLAT_NONE_GPU
 void plat_request_gpu(int mode) { (void)mode; }

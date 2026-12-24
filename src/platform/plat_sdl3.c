@@ -189,6 +189,7 @@ static bool mouse_captured;
 static float mouse_dx, mouse_dy; /* gathered since plat_mouse last took it */
 static unsigned mouse_held, mouse_clicked;
 static float mouse_wheel;
+static bool attention_lost; /* (plat_take_attention_lost) */
 static SDL_Gamepad *gamepad; /* the one in use: the last to have a button pressed */
 
 static unsigned button_bit(int button)
@@ -945,6 +946,7 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
 #ifndef FJ_GPU
 #define PLAT_NONE_GPU_APIS
 #endif
+#define PLAT_HAS_ATTENTION
 #include "plat_none.h"
 
 bool plat_gpu_active(void)
@@ -1627,6 +1629,9 @@ void plat_poll(void)
             /* Key-up events go elsewhere now; don't leave keys stuck. */
             SDL_memset(keys, 0, sizeof keys);
             mouse_held = mouse_clicked = 0;
+#ifndef __3DS__ /* (its two windows take the focus between them) */
+            attention_lost = true;
+#endif
             break;
         case SDL_EVENT_GAMEPAD_ADDED: {
             /* All are kept open, to hear which one is being played with. */
@@ -1642,6 +1647,7 @@ void plat_poll(void)
             bool in_use = removed == gamepad;
             SDL_CloseGamepad(removed);
             if (in_use) {
+                attention_lost = true;
                 gamepad = NULL;
                 /* Another one may be waiting. */
                 int n = 0;
@@ -1716,6 +1722,13 @@ void plat_poll(void)
             break;
         }
     }
+}
+
+bool plat_take_attention_lost(void)
+{
+    const bool lost = attention_lost;
+    attention_lost = false;
+    return lost;
 }
 
 bool plat_quit_requested(void)

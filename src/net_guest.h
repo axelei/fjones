@@ -33,6 +33,8 @@ const char *guest_load_pending(void);
 bool guest_tick(const ticcmd_t *cmd);
 /* Is the level loaded and the host sending frames? */
 bool guest_playing(void);
+/* Playing, but nothing has come from the host for a while: it is between levels (or stuck). */
+bool guest_waiting(void);
 /* Chat: a line to say, and the lines that came (slot of who said it). */
 bool guest_say(const char *text);
 bool guest_take_say(int *slot, char *text, size_t size);
