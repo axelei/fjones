@@ -17,8 +17,13 @@
 #include "platform.h"
 #include "render.h"
 
-#define NX_W 1280
-#define NX_H 720
+#define NX_MAX_W 1920
+#define NX_MAX_H 1080
+/* The screen the pictures are made for: 720p, the handheld's own, or 1080p when that resolution is chosen
+   (a docked console's; in handheld mode the system scales it down). */
+static int nx_w = 1280, nx_h = 720;
+#define NX_W nx_w
+#define NX_H nx_h
 #define BASE_DIR "sdmc:/switch/fjones/"
 
 static Framebuffer fb;
@@ -157,6 +162,33 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
     (void)on, (void)texmode, (void)mipmaps, (void)effects, (void)antialias;
     return false;
 #endif
+}
+
+/* The screen's size changes: whoever has the window starts again at the new one. */
+static void set_screen(int w, int h)
+{
+    if (w == nx_w && h == nx_h)
+        return;
+#ifdef FJ_HW
+    if (using_gpu) {
+        hw_stop();
+        nx_w = w;
+        nx_h = h;
+        switch_set_output(w, h);
+        using_gpu = hw_start();
+        if (!using_gpu)
+            open_framebuffer();
+        return;
+    }
+    switch_set_output(w, h);
+#endif
+    nx_w = w;
+    nx_h = h;
+    if (fb_ready) {
+        framebufferClose(&fb);
+        fb_ready = false;
+        open_framebuffer();
+    }
 }
 
 bool plat_gpu_shot(const char *path)
@@ -322,7 +354,7 @@ void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
 
 bool plat_res_available(int res)
 {
-    return res >= 0 && res < NUM_RES;
+    return plat_res_fits(res, NX_MAX_W, NX_MAX_H);
 }
 
 bool plat_set_res(int res)
@@ -330,14 +362,15 @@ bool plat_set_res(int res)
     if (!plat_res_available(res))
         return false;
     current_res = res;
+    set_screen(res == RES_1920X1080 ? NX_MAX_W : 1280, res == RES_1920X1080 ? NX_MAX_H : 720);
     return true;
 }
 
 void plat_screen_size(int *w, int *h)
 {
     if (current_res == RES_ADAPTIVE) { /* the screen's own shape, at half its size */
-        *w = NX_W / 2;
-        *h = NX_H / 2;
+        *w = 640; /* half the handheld's screen */
+        *h = 360;
         return;
     }
     plat_res_size(current_res, w, h);
@@ -404,7 +437,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
     if (!shown_once) { /* (the bars: black, once; the system gives a new buffer each time, so they are every time) */
         shown_once = true;
     }
-    static int xmap[NX_W];
+    static int xmap[NX_MAX_W];
     static int map_w = -1, map_dw = -1;
     if (map_w != w || map_dw != dw) {
         for (int x = 0; x < dw; x++)

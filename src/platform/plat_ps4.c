@@ -1,6 +1,8 @@
 /*
  * The PS4 (homebrew, the OpenOrbis toolchain: see cmake/PS4.cmake). No SDL: the picture is the software
- * renderer's, enlarged into a 1920x1080 framebuffer by the processor; the input is the DualShock 4;
+ * renderer's, enlarged by the processor into a 1920x1080 framebuffer (3840x2160 when that resolution is
+ * chosen, on a PS4 Pro with a 4K television) until the hardware renderer is turned on (hw_ps4.c, whose
+ * driver then keeps the screen); the input is the DualShock 4;
  * audio_ps4.c is the sound. The game's files are in the package (/app0), its saves in /data/fjones.
  */
 
@@ -16,18 +18,23 @@
 
 #include "gfx.h"
 #include "platform.h"
+#include "platform/hw.h"
+#include "render.h"
 
 #define BASE_DIR "/app0/"
 #define SAVE_DIR "/data/fjones/"
-#define TV_W 1920
-#define TV_H 1080
+#define TV_MAX_W 3840
+#define TV_MAX_H 2160
 #define BUFFERS 2
-#define BUFFER_BYTES (TV_W * TV_H * 4)
 #define MEM_ALIGN 0x200000
 #define MEM_WRITE_COMBINED 3 /* (ORBIS_KERNEL_WC_GARLIC) */
 #define MEM_PROTECTION 0x33  /* read and write, by the processor and the graphics chip */
 
 static int32_t video = -1, pad_handle = -1;
+static int tv_w = 1920, tv_h = 1080;
+static bool can_4k;
+static bool gpu_owns_screen; /* the hardware renderer's driver has been started */
+static bool using_gpu;
 static uint32_t *buffers[BUFFERS];
 static int back;
 static uint32_t palette32[256];
@@ -54,7 +61,6 @@ static void open_log(void)
 
 /* --- what there is nothing of --------------------------------------------------------------------- */
 
-#define PLAT_NONE_GPU
 #define PLAT_NONE_GPU_APIS
 #define PLAT_NONE_STEREO
 #define PLAT_NONE_SECOND_SCREEN
@@ -68,6 +74,86 @@ static void open_log(void)
 bool plat_res_needs_confirm(void) { return false; }
 void plat_set_vsync(bool on) { (void)on; } /* (a flip is shown at the screen's next refresh, always) */
 uint32_t plat_free_kb(void) { return UINT32_MAX; }
+
+/* --- the hardware renderer (hw.h, hw_ps4.c) ------------------------------------------------------- */
+
+/* A crash in it would come back at every start (the setting is saved): a file is made before it starts and
+   removed once it has drawn a few frames. If it is still there at the next start, the game starts in
+   software (and saves that). */
+#define HW_TRY SAVE_DIR "HWTRY.TXT"
+static int hw_frames = -1;
+
+static void hw_try_done(void)
+{
+    if (hw_frames >= 0)
+        remove(HW_TRY);
+    hw_frames = -1;
+}
+
+static bool open_video(void);
+static void close_video(void);
+
+void plat_request_gpu(int mode) { (void)mode; }
+int plat_gpu_mode(void) { return 0; }
+bool plat_gpu_active(void) { return using_gpu; }
+bool plat_gpu_available(void) { return true; }
+bool plat_gpu_has_options(void) { return false; }
+bool plat_gpu_has_filtering(void) { return false; }
+void plat_gpu_motion_blur(bool on) { (void)on; }
+bool plat_shot_next(const char *path) { (void)path; return false; }
+
+bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
+{
+    (void)texmode, (void)mipmaps, (void)effects, (void)antialias;
+    static bool checked;
+    if (on == using_gpu)
+        return using_gpu;
+    if (!on) {
+        hw_stop();
+        using_gpu = false;
+        hw_try_done();
+        return false;
+    }
+    if (!checked) {
+        checked = true;
+        FILE *f = fopen(HW_TRY, "rb");
+        if (f) {
+            fclose(f);
+            remove(HW_TRY);
+            fprintf(stderr, "hardware renderer: it did not get through its first frames last time: software instead\n");
+            return false;
+        }
+    }
+    FILE *f = fopen(HW_TRY, "wb");
+    if (f)
+        fclose(f);
+    hw_frames = 0;
+    if (!gpu_owns_screen) {
+        close_video(); /* (the driver opens the screen itself) */
+        gpu_owns_screen = ps4_gpu_start(tv_w, tv_h);
+        if (!gpu_owns_screen) {
+            fprintf(stderr, "hardware renderer: could not start, software instead\n");
+            open_video();
+            hw_try_done();
+            return false;
+        }
+    }
+    using_gpu = hw_start();
+    if (!using_gpu)
+        hw_try_done();
+    fprintf(stderr, "hardware renderer: %s\n", using_gpu ? "on" : "could not start, software instead");
+    return using_gpu;
+}
+
+bool plat_gpu_shot(const char *path)
+{
+#ifdef FJ_TEST_DIR
+    return using_gpu && hwb_shot(path);
+#else
+    (void)path;
+    return false;
+#endif
+}
 
 /* --- start and stop ------------------------------------------------------------------------------- */
 
@@ -93,14 +179,14 @@ const char *plat_language(void)
     return l >= 0 && l < (int32_t)(sizeof codes / sizeof codes[0]) ? codes[l] : "en";
 }
 
-static bool open_video(void)
+/* The screen's memory: taken once, for the largest screen this console and television can show. */
+static bool screen_memory(void)
 {
-    video = sceVideoOutOpen(ORBIS_VIDEO_USER_MAIN, ORBIS_VIDEO_OUT_BUS_MAIN, 0, NULL);
-    if (video < 0) {
-        fprintf(stderr, "video: open failed, %08x\n", (unsigned)video);
-        return false;
-    }
-    size_t each = (BUFFER_BYTES + MEM_ALIGN - 1) / MEM_ALIGN * MEM_ALIGN, size = each * BUFFERS;
+    if (buffers[0])
+        return true;
+    size_t each = (size_t)(can_4k ? TV_MAX_W * TV_MAX_H : 1920 * 1080) * 4;
+    each = (each + MEM_ALIGN - 1) / MEM_ALIGN * MEM_ALIGN;
+    size_t size = each * BUFFERS;
     off_t where = 0;
     void *mem = NULL;
     int32_t rc = sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), size, MEM_ALIGN,
@@ -111,21 +197,84 @@ static bool open_video(void)
         fprintf(stderr, "video: no memory for the screen, %08x\n", (unsigned)rc);
         return false;
     }
+    for (int i = 0; i < BUFFERS; i++)
+        buffers[i] = (uint32_t *)((char *)mem + each * i);
+    return true;
+}
+
+static bool open_video(void)
+{
+    video = sceVideoOutOpen(ORBIS_VIDEO_USER_MAIN, ORBIS_VIDEO_OUT_BUS_MAIN, 0, NULL);
+    if (video < 0) {
+        fprintf(stderr, "video: open failed, %08x\n", (unsigned)video);
+        return false;
+    }
+    static bool looked;
+    if (!looked) { /* 4K: a PS4 Pro (and a package that says it knows of one), and a television that has it */
+        looked = true;
+        OrbisVideoOutResolutionStatus status;
+        memset(&status, 0, sizeof status);
+        can_4k = sceKernelIsNeoMode() && sceVideoOutGetResolutionStatus(video, &status) == 0 &&
+                 status.height >= TV_MAX_H;
+    }
+    if (!screen_memory())
+        return false;
     void *list[BUFFERS];
     for (int i = 0; i < BUFFERS; i++) {
-        buffers[i] = (uint32_t *)((char *)mem + each * i);
-        memset(buffers[i], 0, BUFFER_BYTES);
+        memset(buffers[i], 0, (size_t)tv_w * (size_t)tv_h * 4);
         list[i] = buffers[i];
     }
     OrbisVideoOutBufferAttribute attr;
-    sceVideoOutSetBufferAttribute(&attr, 0x80000000 /* A8R8G8B8 */, 1 /* linear */, 0, TV_W, TV_H, TV_W);
-    rc = sceVideoOutRegisterBuffers(video, 0, list, BUFFERS, &attr);
+    sceVideoOutSetBufferAttribute(&attr, 0x80000000 /* A8R8G8B8 */, 1 /* linear */, 0, tv_w, tv_h, tv_w);
+    int32_t rc = sceVideoOutRegisterBuffers(video, 0, list, BUFFERS, &attr);
     if (rc < 0) {
-        fprintf(stderr, "video: the buffers were refused, %08x\n", (unsigned)rc);
+        fprintf(stderr, "video: the buffers were refused at %dx%d, %08x\n", tv_w, tv_h, (unsigned)rc);
+        sceVideoOutClose(video);
+        video = -1;
         return false;
     }
     sceVideoOutSetFlipRate(video, 0);
+    back = 0;
     return true;
+}
+
+static void close_video(void)
+{
+    if (video < 0)
+        return;
+    while (sceVideoOutIsFlipPending(video) > 0)
+        sceKernelUsleep(500);
+    sceVideoOutClose(video);
+    video = -1;
+}
+
+/* The screen at 1920x1080 or 3840x2160. False: refused, and the size is as before. */
+static bool set_screen(int w, int h)
+{
+    if (w == tv_w && h == tv_h)
+        return true;
+    if (gpu_owns_screen) {
+        if (!ps4_gpu_resize(w, h))
+            return false;
+        tv_w = w;
+        tv_h = h;
+        return true;
+    }
+    if (video < 0) { /* not opened yet */
+        tv_w = w;
+        tv_h = h;
+        return true;
+    }
+    const int was_w = tv_w, was_h = tv_h;
+    close_video();
+    tv_w = w;
+    tv_h = h;
+    if (open_video())
+        return true;
+    tv_w = was_w;
+    tv_h = was_h;
+    open_video();
+    return false;
 }
 
 /* A program that returns from main is reported as having crashed: this asks the system to end it. */
@@ -147,16 +296,21 @@ bool plat_init(const char *title)
     sceUserServiceGetInitialUser(&user);
     scePadInit();
     pad_handle = scePadOpen(user, 0, 0, NULL);
-    fprintf(stderr, "plat_init: video %dx%d, user %d, pad %d\n", TV_W, TV_H, (int)user, (int)pad_handle);
+    fprintf(stderr, "plat_init: video %dx%d%s, user %d, pad %d\n", tv_w, tv_h, can_4k ? " (4K to be had)" : "", (int)user,
+            (int)pad_handle);
     return true;
 }
 
 void plat_shutdown(void)
 {
     plat_rumble(0, 0, 0);
-    if (video >= 0)
-        sceVideoOutClose(video);
-    video = -1;
+    if (using_gpu) {
+        hw_stop();
+        using_gpu = false;
+        if (hw_frames > 0) /* a clean exit after drawing: nothing went wrong */
+            hw_try_done();
+    }
+    close_video();
 }
 
 void plat_error(const char *message)
@@ -195,12 +349,13 @@ void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
 
 bool plat_res_available(int res)
 {
-    return res >= 0 && res < NUM_RES;
+    return can_4k ? plat_res_fits(res, TV_MAX_W, TV_MAX_H) : plat_res_fits(res, 1920, 1080);
 }
 
 bool plat_set_res(int res)
 {
-    if (!plat_res_available(res))
+    if (!plat_res_available(res) ||
+        !set_screen(res == RES_3840X2160 ? TV_MAX_W : 1920, res == RES_3840X2160 ? TV_MAX_H : 1080))
         return false;
     current_res = res;
     return true;
@@ -209,8 +364,8 @@ bool plat_set_res(int res)
 void plat_screen_size(int *w, int *h)
 {
     if (current_res == RES_ADAPTIVE) { /* the screen's own shape, at a third of its size */
-        *w = TV_W / 3;
-        *h = TV_H / 3;
+        *w = 1920 / 3;
+        *h = 1080 / 3;
         return;
     }
     plat_res_size(current_res, w, h);
@@ -223,8 +378,26 @@ void plat_set_palette(const gfx_color pal[256])
         palette32[i] = 0x80000000u | (uint32_t)pal[i].r << 16 | (uint32_t)pal[i].g << 8 | pal[i].b;
 }
 
+static void first_frame(int w, int h)
+{
+    static bool shown;
+    if (!shown) {
+        shown = true;
+        sceSystemServiceHideSplashScreen();
+        fprintf(stderr, "first frame, %dx%d\n", w, h);
+    }
+}
+
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
+    if (gpu_owns_screen) { /* the driver shows everything from then on, the software renderer's picture too */
+        ps4_present(framebuffer, w, h, palette_, using_gpu ? (r_view_h < h ? r_view_h : h) : 0,
+                    using_gpu && gfx_dimmed ? gfx_dim_plane : NULL, GPU_KEY_COLOR);
+        if (hw_frames >= 0 && ++hw_frames == 30)
+            hw_try_done();
+        first_frame(w, h);
+        return;
+    }
     if (video < 0)
         return;
     /* The last flip must have happened before its other buffer is written over. */
@@ -232,12 +405,12 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
         sceKernelUsleep(500);
     /* The picture fills the screen if it has the screen's shape, else it is 4:3 (the game's 320x200 is a
        4:3 picture) with a bar at each side. */
-    int dw = TV_W, dx = 0;
-    if (w * TV_H != h * TV_W) {
-        dw = TV_H * 4 / 3;
-        dx = (TV_W - dw) / 2;
+    int dw = tv_w, dx = 0;
+    if (w * tv_h != h * tv_w) {
+        dw = tv_h * 4 / 3;
+        dx = (tv_w - dw) / 2;
     }
-    static int xmap[TV_W];
+    static int xmap[TV_MAX_W];
     static int map_w = -1, map_dw = -1;
     if (map_w != w || map_dw != dw) {
         for (int x = 0; x < dw; x++)
@@ -246,30 +419,25 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
         map_dw = dw;
     }
     /* The screen's memory is slow to read back: a line is made here and copied to each row that shows it. */
-    static uint32_t line[TV_W];
+    static uint32_t line[TV_MAX_W];
     int made = -1;
-    for (int x = 0; x < TV_W; x++)
+    for (int x = 0; x < tv_w; x++)
         line[x] = 0x80000000u;
     uint32_t *out = buffers[back];
-    for (int y = 0; y < TV_H; y++) {
-        int sy = y * h / TV_H;
+    for (int y = 0; y < tv_h; y++) {
+        int sy = y * h / tv_h;
         if (sy != made) {
             const uint8_t *src = framebuffer + sy * w;
             for (int x = 0; x < dw; x++)
                 line[dx + x] = palette32[src[xmap[x]]];
             made = sy;
         }
-        memcpy(out + y * TV_W, line, sizeof line);
+        memcpy(out + (size_t)y * tv_w, line, (size_t)tv_w * 4);
     }
     __asm__ volatile("sfence" ::: "memory"); /* (write-combined memory: see that it all got there) */
     sceVideoOutSubmitFlip(video, back, ORBIS_VIDEO_OUT_FLIP_VSYNC, 0);
     back = (back + 1) % BUFFERS;
-    static bool shown;
-    if (!shown) {
-        shown = true;
-        sceSystemServiceHideSplashScreen();
-        fprintf(stderr, "first frame, %dx%d\n", w, h);
-    }
+    first_frame(w, h);
 }
 
 /* --- input ------------------------------------------------------------------------------------------ */

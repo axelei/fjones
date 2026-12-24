@@ -28,7 +28,7 @@ function(fj_ps4 target)
     set(entries
         "APP_TYPE|Integer|4|1"
         "APP_VER|Utf8|8|${app_ver}"
-        "ATTRIBUTE|Integer|4|0"
+        "ATTRIBUTE|Integer|4|8388608" # (knows of the PS4 Pro: needed for 4K there)
         "CATEGORY|Utf8|4|gd"
         "CONTENT_ID|Utf8|48|${content_id}"
         "DOWNLOAD_DATA_SIZE|Integer|4|0"

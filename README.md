@@ -305,6 +305,13 @@ after 320x200's.
 | 640x400, 640x480, 800x600 | VESA (VBE 2.0) 8-bit modes the card reports, if it has the memory; slow on a 486 | if the screen can show them 1:1 |
 | Adaptive   | - | the whole window or screen, at its size |
 | 480x272    | - | half the Vita's screen; the PSP's screen is this size |
+| 400x240, 960x544 | - | the 3DS's (top) and the Vita's screens |
+| 1280x720, 1920x1080, 3840x2160 | - | if the screen can show them 1:1 |
+
+On the consoles the list goes up to their own screen: PSP 480x272, 3DS 400x240, Vita 960x544, Wii,
+GameCube and Dreamcast 640x480, Switch 1920x1080 (scaled down in handheld mode), PS3 what the console's
+video settings say (up to 1920x1080), PS4 1920x1080, or 3840x2160 on a PS4 Pro with a 4K television.
+The software renderer draws every pixel itself, so the large ones are slow.
 
 With a Voodoo card drawing (DOS) the list is 640x480 and 800x600, the latter
 only if the card has the memory; going back to software drawing brings back

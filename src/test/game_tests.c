@@ -358,8 +358,10 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
     char save[512];
     game_save_path(SAVE_SLOTS - 1, save, sizeof save); /* the last slot: in the test's own folder */
     plat_memory(&used, &spare);
+    int screen_w, screen_h;
+    plat_screen_size(&screen_w, &screen_h); /* (the picture itself takes its size at the first draw) */
     test_log(path, "testlevels: start, %dx%d detail %d, %d positions, %d tics, memory %lu KB (%lu KB free)\n",
-             gfx_width, gfx_height, (int)settings.detail, positions, tics, used, spare);
+             screen_w, screen_h, (int)settings.detail, positions, tics, used, spare);
     min_spare = spare;
 
     for (int n = 1; n <= NUM_LEVELS; n++) {

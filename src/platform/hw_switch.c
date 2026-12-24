@@ -25,8 +25,8 @@
 #include <string.h>
 #include <switch.h>
 
-#define FB_W        1280
-#define FB_H        720
+#define FB_W        out_w       /* the screen: 720p, or 1080p (switch_set_output) */
+#define FB_H        out_h
 #define NFB         2           /* the images of the swapchain */
 #define NSETS       2           /* frames in flight */
 #define MAX_TEX     2048        /* texture descriptors (one more is the picture's) */
@@ -81,6 +81,14 @@ typedef struct {
 static DkDevice dev;
 static DkQueue queue;
 static DkSwapchain swap;
+static int out_w = 1280, out_h = 720;
+
+void switch_set_output(int w, int h)
+{
+    out_w = w;
+    out_h = h;
+}
+
 static DkMemBlock fb_mem, depth_mem, code_mem, desc_mem, static_mem, up_mem, tex_stage, shot_mem, picture_mem;
 static DkImage fb_image[NFB], depth_image, picture_image;
 static DkCmdList bind_list[NFB];
@@ -870,7 +878,7 @@ bool hwb_shot(const char *path)
         return false;
     fprintf(f, "P6 %d %d 255\n", w, h);
     const uint8_t *in = cpu(shot_mem);
-    static uint8_t row[FB_W * 3];
+    static uint8_t row[1920 * 3];
     for (int j = 0; j < h; j++) {
         for (int i = 0; i < w; i++) {
             row[i * 3] = in[((size_t)j * w + i) * 4];

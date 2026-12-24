@@ -718,10 +718,17 @@ static void game_page(void)
    to be confirmed. */
 static void change_resolution(int dir)
 {
-    int was = settings.resolution, r = was;
-    do
-        r = (r + NUM_RES + dir) % NUM_RES;
-    while (r != was && !plat_res_available(r));
+    /* By size, the adaptive one after the sizes the DOS game has. */
+    static const uint8_t order[] = { RES_320X200, RES_320X240, RES_640X400, RES_640X480, RES_800X600, RES_ADAPTIVE,
+                                     RES_400X240, RES_480X272, RES_960X544, RES_1280X720, RES_1920X1080,
+                                     RES_3840X2160 };
+    int was = settings.resolution, r = was, i = 0;
+    while (i < NUM_RES - 1 && order[i] != was)
+        i++;
+    do {
+        i = (i + NUM_RES + dir) % NUM_RES;
+        r = order[i];
+    } while (r != was && !plat_res_available(r));
     if (r == was)
         return;
     bool confirm = plat_res_needs_confirm();

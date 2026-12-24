@@ -143,8 +143,11 @@ same steps work on a Linux machine, with the commands below.
   `cmake -S . -B build/ps4 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/PS4.cmake`
   and `cmake --build build/ps4` make a `.pkg` to install on a console that takes homebrew. The
   toolchain's packer needs OpenSSL 1.1: on a system without it, point `FJ_OPENSSL11` at a folder with
-  `libssl.so.1.1` and `libcrypto.so.1.1`. Software renderer, no network yet. **Never run yet**, on a
-  console or an emulator. Saves and the log (`FJLOG.TXT`) go to `/data/fjones/`. `scripts/package.sh ps4`
+  `libssl.so.1.1` and `libcrypto.so.1.1`. There is a hardware renderer too (`hw_ps4.c`, on the
+  [PS4GL_GNM](../src/third_party/ps4gl/README.md) driver), **off by default**; its shaders are committed
+  compiled (`ps4_shaders/`; `tools/ps4_shaders.py` makes them again). While it starts, `HWTRY.TXT` is kept
+  with the saves: if it is still there at the next start the game falls back to software. On a PS4 Pro with
+  a 4K television there is a 3840x2160 resolution. **Never run yet**, on a console or an emulator. Saves and the log (`FJLOG.TXT`) go to `/data/fjones/`. `scripts/package.sh ps4`
   copies the package to `dist/`; CI builds it but leaves it out of the releases until it has run.
 - **Switch (homebrew):** devkitPro as above, with `sudo dkp-pacman -S switch-dev`
   (devkitA64 and libnx). SDL's Switch port is under NDA, so the game has a platform

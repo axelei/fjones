@@ -45,6 +45,11 @@ muzzle flash; the nearest 16), on top of the sectors' own light. Such a light on
 reaches the rooms joined to its own by openings within its radius, so a blast does not
 light the room behind the wall.
 
+The other consoles with a hardware renderer (Switch, Wii and GameCube, Dreamcast, PS3, PS4) have it
+**off** until the option turns it on. The PS4's (`hw_ps4.c`) is OpenGL ES 2 on the PS4GL_GNM driver,
+which keeps the screen once started (the software renderer's picture then goes through it too). It has
+never run on a console.
+
 ## 3dfx Voodoo cards (DOS)
 
 The 486 and Pentium builds (not the 386 one) can draw the 3D view on a 3dfx

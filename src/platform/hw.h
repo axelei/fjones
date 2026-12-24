@@ -118,6 +118,8 @@ void vita_present(const uint8_t *framebuffer, int w, int h, const uint32_t lut[2
 bool hwb_set_options(int texmode, bool mips, bool effects, bool antialias);
 void hwb_set_motion(bool on);
 /* As n3ds_present, on the Switch's screen (deko3d, hw_switch.c): the picture's palette is pal. */
+/* The screen's size (1280x720, or 1920x1080): read when the renderer starts. */
+void switch_set_output(int w, int h);
 void switch_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
                     const uint8_t *dim, uint8_t key, bool vsync);
 #endif
@@ -133,6 +135,16 @@ void *ogc_back_buffer(void);
 #ifdef FJ_PLATFORM_PS3
 /* As n3ds_present, on the PS3's screen (hw_ps3.c): the picture's palette is pal. */
 void ps3_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
+                 const uint8_t *dim, uint8_t key);
+#endif
+
+#ifdef FJ_PLATFORM_PS4
+/* The driver, started on a screen of this size (once: it keeps the screen); and the screen's size changed
+   between frames (false: refused). */
+bool ps4_gpu_start(int w, int h);
+bool ps4_gpu_resize(int w, int h);
+/* As ps3_present, on the PS4's screen (hw_ps4.c). */
+void ps4_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
                  const uint8_t *dim, uint8_t key);
 #endif
 

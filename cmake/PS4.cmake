@@ -19,5 +19,10 @@ set(CMAKE_C_FLAGS_INIT "-fPIC -funwind-tables -isysroot ${OO} -isystem ${OO}/inc
 find_program(FJ_LLD ld.lld REQUIRED)
 set(CMAKE_C_LINK_EXECUTABLE
     "${FJ_LLD} <OBJECTS> -o <TARGET> -m elf_x86_64 -pie --script ${OO}/link.x --eh-frame-hdr -L${OO}/lib <LINK_LIBRARIES> ${OO}/lib/crt1.o")
+# The graphics driver (src/third_party/ps4gl) is C++: the program is still linked as above.
+set(CMAKE_CXX_COMPILER clang++)
+set(CMAKE_CXX_COMPILER_TARGET x86_64-pc-freebsd12-elf)
+set(CMAKE_CXX_FLAGS_INIT "-fPIC -funwind-tables -isysroot ${OO} -isystem ${OO}/include/c++/v1 -isystem ${OO}/include")
+set(CMAKE_CXX_LINK_EXECUTABLE "${CMAKE_C_LINK_EXECUTABLE}")
 # (a program can't be linked without the flags above: the compiler's checks make a library)
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)

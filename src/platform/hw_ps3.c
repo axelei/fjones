@@ -334,7 +334,7 @@ void ps3_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[2
         for (int i = 0; i < 256; i++)
             holed[i] = solid[i] = 0xFF000000u | (uint32_t)pal[i].r << 16 | (uint32_t)pal[i].g << 8 | pal[i].b;
         holed[key] = 0;
-        static uint32_t line[1280];
+        static uint32_t line[1920]; /* (the widest picture: 1080p) */
         int n = frame_no & 1;
         for (int y = 0; y < h; y++) {
             const uint8_t *in = framebuffer + y * w;

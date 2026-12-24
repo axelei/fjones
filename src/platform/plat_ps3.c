@@ -31,7 +31,8 @@ SYS_PROCESS_PARAM(1001, 0x100000); /* (the main thread's stack: 1 MB) */
 
 #define COMMANDS 0x100000
 #define IO_BYTES (4 * 0x100000)
-#define SRC_MAX (1280 * 720) /* the largest picture drawn */
+#define SRC_W 1920 /* the largest picture drawn: 1080p */
+#define SRC_MAX (SRC_W * 1080)
 
 static gcmContextData *context;
 static uint32_t screen_w, screen_h;
@@ -324,7 +325,7 @@ void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
 
 bool plat_res_available(int res)
 {
-    return res >= 0 && res < NUM_RES;
+    return plat_res_fits(res, (int)screen_w, (int)screen_h) && res != RES_3840X2160;
 }
 
 bool plat_set_res(int res)
@@ -374,7 +375,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
         return;
     }
     wait_flip(); /* (the buffers about to be written over are free) */
-    static uint32_t line[1280];
+    static uint32_t line[SRC_W];
     uint32_t *src = source[back];
     for (int y = 0; y < h; y++) {
         const uint8_t *in = framebuffer + y * w;

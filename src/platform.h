@@ -225,6 +225,9 @@ typedef enum {
     /* After the adaptive one so that the numbers in saved settings stay the
        same. Half the Vita's screen; the PSP's is 480x272 itself. */
     RES_480X272,
+    /* The consoles' own screens (3DS top, Vita) and televisions' (720p, 1080p, 4K). Added at the end, for the
+       same reason: menu.c has the order they are shown in. */
+    RES_400X240, RES_960X544, RES_1280X720, RES_1920X1080, RES_3840X2160,
     NUM_RES
 } resolution_t;
 /* Size of a fixed resolution. */
@@ -232,10 +235,19 @@ static inline void plat_res_size(int res, int *w, int *h)
 {
     static const short sizes[][2] = { { 320, 200 }, { 320, 240 }, { 640, 400 }, { 640, 480 },
                                       { 800, 600 }, { 320, 200 } /* adaptive: not a size */,
-                                      { 480, 272 } };
+                                      { 480, 272 }, { 400, 240 }, { 960, 544 }, { 1280, 720 }, { 1920, 1080 },
+                                      { 3840, 2160 } };
     int i = res >= 0 && res < NUM_RES && res != RES_ADAPTIVE ? res : 0;
     *w = sizes[i][0];
     *h = sizes[i][1];
+}
+/* For plat_res_available on a console: one of the screen sizes added after 480x272 is only offered where the
+   screen is at least that large (the others it has always scaled to fit). */
+static inline bool plat_res_fits(int res, int screen_w, int screen_h)
+{
+    int w, h;
+    plat_res_size(res, &w, &h);
+    return res >= 0 && res < NUM_RES && (res <= RES_480X272 || (w <= screen_w && h <= screen_h));
 }
 /* The resolution works on this system (as far as can be found out). */
 bool plat_res_available(int res);

@@ -272,7 +272,7 @@ void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
 
 bool plat_res_available(int res)
 {
-    return res >= 0 && res < NUM_RES && res != RES_800X600;
+    return res != RES_800X600 && plat_res_fits(res, 640, 480);
 }
 
 bool plat_set_res(int res)
