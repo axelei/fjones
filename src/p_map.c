@@ -364,6 +364,31 @@ static bool in_sector(const mobj_t *mo, const sector_t *sec)
     return false;
 }
 
+/* A companion bot that a floor or ceiling is about to squeeze steps aside, in the sector or next to it:
+   it never holds a lift or a door (the players would be stuck for as long as it stood there). */
+static void shove_bot(mobj_t *mo, const sector_t *sec)
+{
+    for (int r = 8; r <= 96; r += 8)
+        for (int k = 0; k < 16; k++) {
+            unsigned fine = (unsigned)k * (FINEANGLES / 16);
+            fixed_t x = mo->x + r * finecosine[fine], y = mo->y + r * finesine[fine];
+            const sector_t *to = point_in_subsector(x, y)->sector;
+            bool near = to == sec;
+            for (int i = 0; i < sec->linecount && !near; i++)
+                near = sec->lines[i]->frontsector == to || sec->lines[i]->backsector == to;
+            if (!near || !p_check_position(mo, x, y) || tmceilingz - tmfloorz < mo->height ||
+                abs(tmfloorz - mo->floorz) > 24 * FRACUNIT)
+                continue;
+            p_unset_thing_position(mo);
+            mo->x = x;
+            mo->y = y;
+            p_set_thing_position(mo);
+            mo->floorz = mo->z = tmfloorz;
+            mo->ceilingz = tmceilingz;
+            return;
+        }
+}
+
 bool p_change_sector(sector_t *sec)
 {
     /* Only the things near the sector can be touched by it. */
@@ -378,6 +403,8 @@ bool p_change_sector(sector_t *sec)
     bool fits = true;
     mobj_t *squeezed[MAX_CRUSHED];
     int num_squeezed = 0;
+    mobj_t *bot[MAXPLAYERS];
+    int num_bots = 0;
     thingiter_t ti;
     thingiter_box(&ti, left, bottom, right, top);
     for (mobj_t *mo; (mo = thingiter_next(&ti));) {
@@ -398,11 +425,18 @@ bool p_change_sector(sector_t *sec)
         fixed_t left_over = mo->ceilingz - mo->floorz;
         if (left_over < mo->height && left_over < room && (mo->flags & MF_SHOOTABLE) &&
             !(mo->flags & MF_BREAKABLE) && in_sector(mo, sec)) {
+            if (mo->player && mo->player->bot && !p_rules.deathmatch) {
+                if (num_bots < MAXPLAYERS)
+                    bot[num_bots++] = mo; /* (moved after the walk over the things) */
+                continue;
+            }
             fits = false;
             if (num_squeezed < MAX_CRUSHED)
                 squeezed[num_squeezed++] = mo;
         }
     }
+    for (int i = 0; i < num_bots; i++)
+        shove_bot(bot[i], sec);
     if (!fits) { /* remembered for p_crush; a later call that fits leaves them */
         memcpy(crushed, squeezed, (size_t)num_squeezed * sizeof *squeezed);
         num_crushed = num_squeezed;

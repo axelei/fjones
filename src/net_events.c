@@ -36,6 +36,7 @@ static const char *const formats[EV_COUNT] = {
     [EV_MARK_WALL] = "uusss",
     [EV_MESSAGE] = "uu",
     [EV_MATCH] = "u",
+    [EV_VOICE] = "u",
 };
 
 unsigned net_ev_written[EV_COUNT], net_ev_bytes[EV_COUNT], net_ev_recorded[EV_COUNT], net_ev_skipped[EV_COUNT];
@@ -63,7 +64,7 @@ const char *net_ev_name(int type)
 {
     static const char *const names[EV_COUNT] = { "none", "sound", "effect", "casing", "wall_hit", "debris", "explosion",
                                                  "glow", "blood", "lifeforce", "hurt", "mark_floor", "mark_blast",
-                                                 "mark_blood", "mark_wall", "message", "match" };
+                                                 "mark_blood", "mark_wall", "message", "match", "voice" };
     return type >= 0 && type < EV_COUNT ? names[type] : "?";
 }
 
@@ -241,6 +242,14 @@ void net_ev_match(int slot, int winner)
         return;
     int32_t args[1] = { winner + 1 };
     net_ev_add(EV_MATCH, 0, 0, slot + 1, 1, args);
+}
+
+void net_ev_voice(int slot, int what)
+{
+    if (!net_ev_recording)
+        return;
+    int32_t args[1] = { what };
+    net_ev_add(EV_VOICE, 0, 0, slot + 1, 1, args);
 }
 
 void net_ev_effect(fixed_t x, fixed_t y, fixed_t z, const mobjinfo_t *info)

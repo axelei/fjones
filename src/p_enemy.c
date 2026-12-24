@@ -708,6 +708,13 @@ static bool on_view(const mobj_t *mo)
     return p_check_sight(pmo, mo);
 }
 
+void p_notice_boss(const mobj_t *mo)
+{
+    if (mo->info->monster && mo->info->monster->boss && mo->mstate != MS_DEAD && leveltime % LOOKPERIOD == 0 &&
+        on_view(mo))
+        frankie_boss_in_view();
+}
+
 /* A shooter decides to fire, like Doom's P_CheckMissileRange: only when
    it sees the target, and more readily the closer it is. */
 static bool wants_to_shoot(const mobj_t *mo)
@@ -1266,8 +1273,7 @@ void p_run_monsters(void)
             mo->subsector->sector->damage > 0 && mo->z <= mo->floorz &&
             (leveltime + (unsigned)(mo->spawnx >> FRACBITS)) % 35 == 0)
             p_damage_mobj(mo, NULL, mo->subsector->sector->damage);
-        if (mo->info->monster->boss && mo->mstate != MS_DEAD && leveltime % LOOKPERIOD == 0 && on_view(mo))
-            frankie_boss_in_view();
+        p_notice_boss(mo);
         if (mo->mstate == MS_IDLE || mo->mstate == MS_WANDER) {
             /* Looking is the costly part: each monster every LOOKPERIOD tics. */
             if ((leveltime + (unsigned)(mo->spawnx >> FRACBITS)) % LOOKPERIOD == 0) {
@@ -1313,10 +1319,13 @@ void p_run_monsters(void)
 
 static void kill(mobj_t *mo, mobj_t *source)
 {
-    if (mo->info->monster->boss)
-        frankie_say(VOICE_BOSSDEAD);
-    else if (source && source->player == CONPLAYER)
-        frankie_kill();
+    if (mo->info->monster->boss) {
+        for (int i = 0; i < MAXPLAYERS; i++)
+            if (playeringame[i])
+                frankie_player_say(&players[i], VOICE_BOSSDEAD);
+    } else if (source && source->player) {
+        frankie_player_kill(source->player);
+    }
     mo->flags &= ~(MF_SOLID | MF_SHOOTABLE);
     mo->mstate = MS_DEAD;
     mo->target = NULL;
@@ -1413,8 +1422,8 @@ static void smash(mobj_t *mo, const mobj_t *source)
         mo->height = wreck->height * FRACUNIT;
         mo->sprite = r_sprite_num(wreck->sprite);
     }
-    if (source && source->player == CONPLAYER)
-        frankie_say(VOICE_SMASH);
+    if (source && source->player)
+        frankie_player_say(source->player, VOICE_SMASH);
 }
 
 void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
@@ -1446,8 +1455,8 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
         bool fine = pl->stats.health > BADLY_HURT;
         pl->stats.health -= damage;
         pl->damagecount += damage;
-        if (fine && pl->stats.health <= BADLY_HURT && pl->stats.health > 0 && pl == CONPLAYER)
-            frankie_say(VOICE_HURT);
+        if (fine && pl->stats.health <= BADLY_HURT && pl->stats.health > 0)
+            frankie_player_say(pl, VOICE_HURT);
         if (pl->damagecount > 100)
             pl->damagecount = 100;
         p_fx_hurt(pl, source);

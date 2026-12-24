@@ -12,7 +12,7 @@
 #include "net_chan.h"
 #include "play.h"
 
-#define NET_PROTOCOL 3
+#define NET_PROTOCOL 4
 #define NET_PASSWORD_LEN 12 /* the longest game password */
 /* The most a move can ask: what the controls give at a run (game.c: forwardmove[1], sidemove[1]). The host
    takes no more from a guest. */

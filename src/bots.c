@@ -47,7 +47,7 @@ static const char *const names[] = { "RICO", "DUTCH", "TEX", "MAVERICK", "SLY", 
                                      "DIESEL", "VIPER", "ACE", "BRICK", "COBRA", "DUKE", "ROCKY" };
 
 typedef struct {
-    fixed_t x, y;
+    fixed_t x, y, z; /* z: the floor they stood on */
     bool jump; /* got here by a teleporter */
 } point_t;
 
@@ -75,6 +75,7 @@ typedef struct {
     fixed_t goal_x, goal_y;   /* what it is after, and the last bit of the way to it */
     bool has_goal;
     int avoid_from, avoid_to, avoid_tics; /* a link that did not work out */
+    int wait_tics;            /* co-op: waiting at a door or a lift */
     fixed_t seen_x, seen_y;   /* where an opponent was last */
     int seen_tics;
     /* chatter */
@@ -339,6 +340,13 @@ bool bots_may_take(const player_t *pl, const mobjinfo_t *info)
     }
 }
 
+/* For the tests, which hold a bot in place: it has not been getting nowhere. */
+void bots_forget_trouble(int i)
+{
+    if (work)
+        bots[i].stuck = bots[i].unstick = bots[i].lost_tics = bots[i].wait_tics = 0;
+}
+
 /* --- where people have been ------------------------------------------------------------------ */
 
 static const point_t *trail_at(const trail_t *t, unsigned k)
@@ -358,7 +366,7 @@ static void leave_trails(void)
             d = approx_distance(pl->mo->x - trail_at(t, t->n - 1)->x, pl->mo->y - trail_at(t, t->n - 1)->y);
         if (d < TRAIL_STEP)
             continue;
-        t->p[t->n % TRAIL_LEN] = (point_t){ pl->mo->x, pl->mo->y, t->n && d > TRAIL_JUMP };
+        t->p[t->n % TRAIL_LEN] = (point_t){ pl->mo->x, pl->mo->y, pl->mo->floorz, t->n && d > TRAIL_JUMP };
         t->n++;
     }
 }
@@ -533,8 +541,69 @@ static int choose_leader(int self, int have)
     return best;
 }
 
+/* --- doors and lifts on the way -------------------------------------------------------------- */
+
+static bool by_hand(const sector_t *sec)
+{
+    return (sec->type == SECTOR_DOOR || sec->type == SECTOR_LIFT) && !(sec->flags & SF_REMOTE);
+}
+
+static bool person_in(const sector_t *sec)
+{
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        const player_t *pl = &players[i];
+        if (playeringame[i] && !pl->bot && !pl->dead && pl->mo && pl->mo->subsector->sector == sec)
+            return true;
+    }
+    return false;
+}
+
+/* The door or lift that stops it walking towards (x, y), looking a little way ahead: NULL, none.
+   `near`: it is close enough to be used. */
+static const sector_t *in_the_way(const mobj_t *mo, fixed_t x, fixed_t y, bool *near)
+{
+    unsigned fine = vector_to_angle(x - mo->x, y - mo->y) >> ANGLETOFINESHIFT;
+    fixed_t reach = approx_distance(x - mo->x, y - mo->y) + 24 * FRACUNIT;
+    for (fixed_t d = 8 * FRACUNIT; d <= reach && d <= 160 * FRACUNIT; d += 8 * FRACUNIT) {
+        const sector_t *sec = point_in_subsector(mo->x + fixed_mul(d, finecosine[fine]),
+                                                 mo->y + fixed_mul(d, finesine[fine]))->sector;
+        if ((sec->type == SECTOR_DOOR && sec->ceilingheight - sec->floorheight < mo->height) ||
+            (sec->type == SECTOR_LIFT && sec->floorheight - mo->floorz > 24 * FRACUNIT)) {
+            *near = d <= 56 * FRACUNIT;
+            return sec;
+        }
+    }
+    return NULL;
+}
+
+/* Walking to (x, y), on a floor at z: what a door or a lift on the way asks of it. False to stand. */
+static bool pass_through(bot_t *b, mobj_t *mo, ticcmd_t *cmd, fixed_t x, fixed_t y, fixed_t z, angle_t *dir)
+{
+    const sector_t *here = mo->subsector->sector;
+    *dir = vector_to_angle(x - mo->x, y - mo->y);
+    if (here->type == SECTOR_LIFT && z - mo->floorz > 24 * FRACUNIT) { /* on it: it goes up by itself */
+        b->wait_tics++;
+        return false;
+    }
+    bool near = false;
+    const sector_t *sec = in_the_way(mo, x, y, &near);
+    if (!sec || !by_hand(sec)) {
+        b->wait_tics = 0;
+        return true;
+    }
+    b->wait_tics++;
+    if (!near)
+        return true;
+    /* (face it and use it: p_open_door does nothing to one that is open or on its way; a lift someone
+       is standing on is theirs) */
+    turn_to(cmd, mo, *dir, DEG(30));
+    if (b->check_tics % 12 == 0 && !(sec->type == SECTOR_LIFT && person_in(sec)))
+        cmd->use = true;
+    return false;
+}
+
 /* Where to walk to get to the leader: false to stand still. */
-static bool follow(bot_t *b, mobj_t *mo, angle_t *dir)
+static bool follow(bot_t *b, mobj_t *mo, ticcmd_t *cmd, angle_t *dir)
 {
     const mobj_t *lead = players[b->leader].mo;
     const trail_t *t = &trails[b->leader];
@@ -543,6 +612,7 @@ static bool follow(bot_t *b, mobj_t *mo, angle_t *dir)
         b->direct = d < 600 * FRACUNIT && walk_clear(mo, lead->x, lead->y);
     if (b->direct) {
         b->next = t->n;
+        b->wait_tics = 0;
         if (d < PERSONAL) { /* out of their way */
             *dir = vector_to_angle(mo->x - lead->x, mo->y - lead->y);
             return true;
@@ -557,7 +627,9 @@ static bool follow(bot_t *b, mobj_t *mo, angle_t *dir)
     if (b->check_tics % 8 == 4) /* a short cut: the newest point it can walk straight to */
         for (unsigned k = t->n; k > b->next + 1 && k + 8 > b->next; k--) {
             const point_t *p = trail_at(t, k - 1);
-            if (walk_clear(mo, p->x, p->y)) {
+            /* (not one upstairs that it could only walk to the foot of: a lift that has gone up) */
+            if (p->z - point_in_subsector(p->x, p->y)->sector->floorheight <= 24 * FRACUNIT &&
+                walk_clear(mo, p->x, p->y)) {
                 b->next = k - 1;
                 break;
             }
@@ -565,7 +637,8 @@ static bool follow(bot_t *b, mobj_t *mo, angle_t *dir)
     while (b->next < t->n) {
         const point_t *p = trail_at(t, b->next);
         /* (a point after a teleporter is never walked to: the one before it takes it through) */
-        if (approx_distance(p->x - mo->x, p->y - mo->y) > 32 * FRACUNIT && !p->jump)
+        if (!p->jump && (approx_distance(p->x - mo->x, p->y - mo->y) > 32 * FRACUNIT ||
+                         p->z - mo->floorz > 24 * FRACUNIT)) /* (under it is not there) */
             break;
         if (p->jump && approx_distance(p->x - mo->x, p->y - mo->y) > TRAIL_JUMP) {
             b->lost_tics += 4;
@@ -573,15 +646,15 @@ static bool follow(bot_t *b, mobj_t *mo, angle_t *dir)
         }
         b->next++;
     }
-    fixed_t x = lead->x, y = lead->y;
+    fixed_t x = lead->x, y = lead->y, z = lead->floorz;
     if (b->next < t->n) {
         x = trail_at(t, b->next)->x;
         y = trail_at(t, b->next)->y;
-    } else if (d < NEAR) {
+        z = trail_at(t, b->next)->z;
+    } else if (d < NEAR && abs(z - mo->floorz) <= 24 * FRACUNIT) {
         return false;
     }
-    *dir = vector_to_angle(x - mo->x, y - mo->y);
-    return true;
+    return pass_through(b, mo, cmd, x, y, z, dir);
 }
 
 static const mobj_t *ammo_near(mobj_t *mo, const player_t *pl)
@@ -630,7 +703,8 @@ static void think_coop(int i, ticcmd_t *cmd)
     }
 
     angle_t go = 0;
-    bool moving = follow(b, mo, &go);
+    bool moving = follow(b, mo, cmd, &go);
+    bool waiting = b->wait_tics > 0 && b->wait_tics < 12 * 35; /* (for so long: then it is lost) */
 
     /* Fight. */
     bool fighting = false;
@@ -686,7 +760,15 @@ static void think_coop(int i, ticcmd_t *cmd)
         walk(cmd, mo, go);
     }
 
-    /* Getting nowhere: try the door, then a step aside, then give up walking. */
+    /* Out of a doorway or off a lift that the leader is not using: it would hold them up. */
+    const sector_t *here = mo->subsector->sector;
+    if (!moving && !waiting && by_hand(here) && lead->subsector->sector != here) {
+        go = vector_to_angle(lead->x - mo->x, lead->y - mo->y);
+        walk(cmd, mo, go);
+    }
+
+    /* Getting nowhere: a step aside, then give up walking. (It uses nothing here: a door or a lift is
+       only worked on the way the leader went, or it would send lifts away from them.) */
     if (b->check_tics % 35 == 0) {
         if (moving && approx_distance(mo->x - b->lastx, mo->y - b->lasty) < 24 * FRACUNIT)
             b->stuck++;
@@ -695,7 +777,6 @@ static void think_coop(int i, ticcmd_t *cmd)
         b->lastx = mo->x;
         b->lasty = mo->y;
         if (b->stuck) {
-            cmd->use = true;
             b->unstick = 12;
             b->strafe = rnd(2) ? 40 : -40;
         }
@@ -704,7 +785,9 @@ static void think_coop(int i, ticcmd_t *cmd)
         b->unstick--;
         cmd->side = b->strafe;
     }
-    if (lead_d > LOST || b->stuck >= 3 || (!b->direct && b->next >= trails[b->leader].n && lead_d > LEASH))
+    if (waiting)
+        b->lost_tics = 0;
+    else if (lead_d > LOST || b->stuck >= 3 || (!b->direct && b->next >= trails[b->leader].n && lead_d > LEASH))
         b->lost_tics++;
     else if (b->lost_tics > 0)
         b->lost_tics--;

@@ -9,6 +9,7 @@
 #include "fx.h"
 #include "marks.h"
 #include "render.h"
+#include "frankie.h"
 #include "sound.h"
 
 typedef struct {
@@ -202,12 +203,18 @@ static void on_event(const net_event_t *ev, void *user)
     case EV_FX_LIFEFORCE:
         p_fx_lifeforce(P(0), P(1), P(2));
         break;
+    case EV_VOICE:
+        if (guest_playing())
+            frankie_told(a[0]);
+        break;
     case EV_MESSAGE:
         if (a[0] >= 0 && a[0] < NUM_TEXTS && guest_playing()) {
             players[consoleplayer].message = T((text_id)a[0]);
             players[consoleplayer].message_tics = a[1];
             if (a[0] == TXT_LEVEL_DONE && !p_rules.deathmatch)
                 ach_unlock(ACH_COOP);
+            if (a[0] == TXT_LEVEL_DONE && !p_rules.deathmatch)
+                frankie_level_done();
         }
         break;
     case EV_MATCH:
@@ -561,6 +568,7 @@ static void load_level(void)
     g.cl->on_event = on_event;
     cl_level_ready(g.cl); /* (takes the level as loaded for what the host tells of it) */
     g.loaded = true;
+    frankie_say(VOICE_START);
 }
 
 static char guest_password[NET_PASSWORD_LEN + 1];
@@ -681,6 +689,12 @@ bool guest_tick(const ticcmd_t *cmd)
             pl->deadtics++;
     }
     move_things();
+    if (pl->mo && !pl->dead) {
+        frankie_tick(); /* (the host's game does this for its own player) */
+        for (int i = 0; i < g.n; i++)
+            if (g.ents[i].mo)
+                p_notice_boss(g.ents[i].mo);
+    }
     world_smooth_step();
     p_run_effects();
     sound_update();

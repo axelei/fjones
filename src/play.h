@@ -494,6 +494,8 @@ void p_noise_alert(mobj_t *source);
 void p_wake_all(void);
 /* True if nothing solid blocks the line between the eyes of a and b. */
 bool p_check_sight(const mobj_t *a, const mobj_t *b);
+/* The boss, if `mo` is it and on the screen, for Frankie to remark on (a guest looks itself). */
+void p_notice_boss(const mobj_t *mo);
 /* Saved games: which animation a monster shows (0 idle, 1 walk, 2 attack,
    3 death), and setting it back; false if out of range. */
 int p_monster_anim(const mobj_t *mo);

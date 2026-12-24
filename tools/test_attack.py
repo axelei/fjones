@@ -33,7 +33,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ["fjones.exe", "fjones", "DATA.PAK", "TIMGM6MB.SF2", "gamecontrollerdb.txt"]
 OOB = b"\xff\xff\xff\xff"
-PROTOCOL = 3
+PROTOCOL = 4
 (OOB_GETCHALLENGE, OOB_CHALLENGE, OOB_CONNECT, OOB_ACCEPT, OOB_REJECT, OOB_INFO, OOB_INFO_REPLY) = range(1, 8)
 (CLC_NOP, CLC_DISCONNECT, CLC_MOVE, CLC_READY, CLC_NAME, CLC_SAY) = range(6)
 

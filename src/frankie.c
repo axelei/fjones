@@ -12,6 +12,7 @@
 
 #include "lang.h"
 #include "menu.h"
+#include "net_events.h"
 #include "platform.h"
 #include "play.h"
 #include "sound.h"
@@ -93,6 +94,37 @@ void frankie_say(voice_t what)
         return;
     pending = what;
     delay = voices[what].delay;
+}
+
+/* A bot has no one to hear it. */
+static void tell(const player_t *pl, int what)
+{
+    if (net_ev_recording && !pl->bot)
+        net_ev_voice((int)(pl - players), what);
+}
+
+void frankie_player_say(const player_t *pl, voice_t what)
+{
+    if (pl == CONPLAYER)
+        frankie_say(what);
+    else
+        tell(pl, (int)what);
+}
+
+void frankie_player_kill(const player_t *pl)
+{
+    if (pl == CONPLAYER)
+        frankie_kill();
+    else
+        tell(pl, NUM_VOICES);
+}
+
+void frankie_told(int what)
+{
+    if (what == NUM_VOICES)
+        frankie_kill();
+    else if (what >= 0 && what < NUM_VOICES)
+        frankie_say((voice_t)what);
 }
 
 const char *frankie_subtitle(void)

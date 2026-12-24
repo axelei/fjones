@@ -22,6 +22,7 @@ int bots_configured(void);
 bot_skill_t bots_configured_skill(void);
 /* Whether they pass remarks in the chat (on unless turned off). */
 void bots_set_chatter(bool on);
+void bots_forget_trouble(int i); /* (tests) */
 /* A player was hurt by another (`source`: what did it, NULL the world): a bot concerned may say something. */
 void bots_hurt(const player_t *victim, const mobj_t *source, bool died);
 /* Puts them in free slots (from 1 up, below `max_players`); they appear when a level starts. */

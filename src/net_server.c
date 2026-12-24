@@ -731,6 +731,8 @@ static void parse_client(client_t *c, netmsg_t *m)
             if (!m->badread && clean_text(shown, sizeof shown, name) && may_talk(c)) {
                 snprintf(players[c->slot].name, sizeof players[c->slot].name, "%s", shown);
                 players[c->slot].color = free_color(c->slot, (int)(color % 16));
+                if (players[c->slot].mo)
+                    players[c->slot].mo->translation = TR_PLAYER0 + players[c->slot].color;
                 roster_changed(c->slot);
             }
             break;

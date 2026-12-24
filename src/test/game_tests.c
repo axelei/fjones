@@ -1111,6 +1111,278 @@ int game_test_guest(int res, int detail, int skill, const char *host, int tics, 
 }
 #endif
 
+#ifndef FJ_NO_NET_TESTS
+/* -testcoop with FJ_TEST_FOLLOW set: a player goes through every lift and door of every level that can
+   be used by hand, and a bot behind them has to get there too. */
+typedef struct {
+    fixed_t x, y;
+    sector_t *sec;
+} spot_t;
+
+/* A spot `off` units into `side` from the middle of the line. */
+static spot_t beside(const line_t *ld, const sector_t *side, int off)
+{
+    double mx = ld->v1->x + ld->dx / 2.0, my = ld->v1->y + ld->dy / 2.0;
+    double len = hypot(ld->dx, ld->dy), nx = ld->dy / len, ny = -ld->dx / len;
+    if (ld->frontsector != side)
+        nx = -nx, ny = -ny;
+    spot_t s = { (fixed_t)(mx + nx * off * FRACUNIT), (fixed_t)(my + ny * off * FRACUNIT), NULL };
+    s.sec = point_in_subsector(s.x, s.y)->sector;
+    return s;
+}
+
+/* Turns the player to (x, y) and walks there: true when there. */
+static bool steer(ticcmd_t *cmd, const mobj_t *mo, fixed_t x, fixed_t y)
+{
+    if (approx_distance(x - mo->x, y - mo->y) < 12 * FRACUNIT)
+        return true;
+    int diff = (int16_t)((vector_to_angle(x - mo->x, y - mo->y) - mo->angle) >> 16);
+    cmd->turn = diff;
+    cmd->forward = abs(diff) < 4000 ? 25 : 0;
+    return false;
+}
+
+static void stand_at(mobj_t *mo, fixed_t x, fixed_t y)
+{
+    p_unset_thing_position(mo);
+    mo->x = x;
+    mo->y = y;
+    p_set_thing_position(mo);
+    p_stand(mo);
+    mo->momx = mo->momy = mo->momz = 0;
+}
+
+/* 1: the bot got there; 0: it did not; -1: not a way a player can go (not counted). */
+static int follow_one(int level, int number, int way_in, int way_out, bool lift, bool late)
+{
+    p_free_level();
+    bots_remove_all();
+    memset(playeringame, 0, sizeof playeringame);
+    consoleplayer = displayplayer = 0;
+    scene = SCENE_PLAY;
+    leaving = false;
+    fade = FADE_TICKS;
+    next_level = level;
+    new_game = true;
+    p_rules.net = true;
+    p_rules.deathmatch = false;
+    p_rules.respawn = RESPAWN_KEY;
+    bots_configure(1, BOT_NORMAL);
+    bots_set_chatter(false);
+    playeringame[0] = true;
+    bots_add(2);
+    if (start_level())
+        return -1;
+    sector_t *thing = &sectors[number];
+    const line_t *in = &lines[way_in], *out = &lines[way_out];
+    sector_t *a = in->frontsector == thing ? in->backsector : in->frontsector;
+    sector_t *b = out->frontsector == thing ? out->backsector : out->frontsector;
+    for (mobj_t *mo = mobjs, *next; mo; mo = next) {
+        next = mo->next;
+        if (mo->info->monster && !mo->player)
+            p_remove_mobj(mo);
+    }
+    mobj_t *lead = players[0].mo, *bot = players[1].mo;
+    players[0].cards[0] = players[0].cards[1] = players[0].cards[2] = true;
+    memcpy(players[1].cards, players[0].cards, sizeof players[1].cards);
+    spot_t start = beside(in, a, 72), back = beside(in, a, 150), door = beside(in, a, 28), far = beside(out, b, 40),
+           end = beside(out, b, 110);
+    if (start.sec != a || back.sec != a || door.sec != a || far.sec != b || end.sec != b)
+        return -1;
+    fixed_t cx = 0, cy = 0;
+    for (int k = 0; k < thing->linecount; k++) {
+        cx += (thing->lines[k]->v1->x + thing->lines[k]->v2->x) / 2 / thing->linecount;
+        cy += (thing->lines[k]->v1->y + thing->lines[k]->v2->y) / 2 / thing->linecount;
+    }
+    stand_at(bot, back.x, back.y);
+    stand_at(lead, start.x, start.y);
+    lead->angle = vector_to_angle(door.x - start.x, door.y - start.y);
+    bot->angle = lead->angle;
+    int phase = 0, waited = 0;
+    bool held = late; /* left behind: until the player is through and it has shut or gone back */
+    for (int t = 0; t < 60 * 35; t++) {
+        if (held && phase == 4 && !thing->mover)
+            held = false;
+        if (held)
+            stand_at(bot, back.x, back.y);
+        ticcmd_t cmds[MAXPLAYERS];
+        for (int i = 0; i < MAXPLAYERS; i++)
+            cmds[i] = (ticcmd_t){ .weapon = WP_NONE };
+        ticcmd_t *c = &cmds[0];
+        players[0].stats.health = players[1].stats.health = 100;
+        fixed_t bx = bot->x, by = bot->y;
+        switch (phase) {
+        case 0: /* up to it, and use it */
+            if (steer(c, lead, door.x, door.y)) {
+                int diff = (int16_t)((vector_to_angle(cx - lead->x, cy - lead->y) - lead->angle) >> 16);
+                c->turn = diff;
+                c->use = ++waited == 10;
+                if (waited > 10 && (lift ? thing->floorheight <= a->floorheight + 24 * FRACUNIT
+                                         : thing->ceilingheight - thing->floorheight >= lead->height))
+                    phase = 1, waited = 0;
+            }
+            break;
+        case 1: /* on */
+            if (steer(c, lead, cx, cy))
+                phase = 2;
+            break;
+        case 2: /* the ride */
+            if (!lift || thing->floorheight >= b->floorheight - 24 * FRACUNIT)
+                phase = 3;
+            break;
+        case 3:
+            if (steer(c, lead, far.x, far.y))
+                phase = 4;
+            break;
+        case 4: /* a little further, and wait */
+            steer(c, lead, end.x, end.y);
+            break;
+        }
+        p_ticker(cmds);
+        if (held) {
+            bots_forget_trouble(1); /* (it is this test that keeps it from moving) */
+            continue;
+        }
+        if (approx_distance(bot->x - bx, bot->y - by) > 64 * FRACUNIT)
+            return 0; /* (it appeared there: it did not walk) */
+        if (phase == 4 && point_in_subsector(bot->x, bot->y)->sector != thing &&
+            approx_distance(bot->x - lead->x, bot->y - lead->y) < 200 * FRACUNIT &&
+            abs(bot->floorz - lead->floorz) <= 24 * FRACUNIT && p_check_sight(bot, lead))
+            return 1;
+    }
+    return phase == 4 ? 0 : -1;
+}
+
+/* A bot left sticking out of a lift, over each of its sides in turn: does the lift still get to the top?
+   -1: no such place to put it. */
+static int bot_in_lift(int level, int number, int side)
+{
+    p_free_level();
+    bots_remove_all();
+    memset(playeringame, 0, sizeof playeringame);
+    consoleplayer = displayplayer = 0;
+    next_level = level;
+    new_game = true;
+    p_rules.net = true;
+    p_rules.deathmatch = false;
+    bots_configure(1, BOT_NORMAL);
+    playeringame[0] = true;
+    bots_add(2);
+    if (start_level())
+        return -1;
+    sector_t *sec = &sectors[number];
+    const line_t *ld = sec->lines[side];
+    if (!ld->backsector)
+        return -1;
+    sector_t *other = ld->frontsector == sec ? ld->backsector : ld->frontsector;
+    fixed_t top = sec->floorheight, low = other->floorheight;
+    if (top - low <= 24 * FRACUNIT) /* (it goes down for the lower side; that is where it is boarded) */
+        return -1;
+    mobj_t *bot = players[1].mo;
+    for (mobj_t *mo = mobjs, *next; mo; mo = next) {
+        next = mo->next;
+        if (mo->info->monster && !mo->player)
+            p_remove_mobj(mo);
+    }
+    sec->floorheight = low;
+    p_change_sector(sec);
+    spot_t at = beside(ld, sec, 8); /* (in the lift, over the edge) */
+    stand_at(bot, at.x, at.y);
+    if (at.sec != sec || bot->ceilingz - bot->floorz < bot->height)
+        return -1;
+    for (fixed_t h = low; h <= top; h += 4 * FRACUNIT) {
+        sec->floorheight = h;
+        if (!p_change_sector(sec))
+            return 0;
+    }
+    return 1;
+}
+
+static int test_coop_follow(const char *path)
+{
+    int tried[4] = { 0 }, got[4] = { 0 }, sides = 0, held_up = 0;
+    for (int n = 1; n <= NUM_LEVELS; n++) {
+        for (int s = 0;; s++) {
+            /* (the level is loaded again for each, so the sector is found by number) */
+            p_free_level();
+            bots_remove_all();
+            memset(playeringame, 0, sizeof playeringame);
+            playeringame[0] = true;
+            consoleplayer = displayplayer = 0;
+            next_level = n;
+            new_game = true;
+            p_rules.net = true;
+            if (start_level() || s >= numsectors)
+                break;
+            sector_t *sec = &sectors[s];
+            bool lift = sec->type == SECTOR_LIFT;
+            if ((!lift && sec->type != SECTOR_DOOR) || (sec->flags & SF_BREAKABLE))
+                continue;
+            if (lift) {
+                int count = sec->linecount;
+                for (int i = 0; i < count; i++) {
+                    int r = bot_in_lift(n, s, i);
+                    sides += r >= 0;
+                    held_up += r == 0;
+                    if (r == 0)
+                        test_log(path, "level %02d: a bot over side %d of lift %d holds it\n", n, i, s);
+                }
+                p_free_level();
+                bots_remove_all();
+                memset(playeringame, 0, sizeof playeringame);
+                playeringame[0] = true;
+                next_level = n;
+                new_game = true;
+                if (start_level())
+                    break;
+                sec = &sectors[s];
+            }
+            if (sec->flags & SF_REMOTE)
+                continue;
+            /* a way in and another out: wide enough, onto ground of different rooms */
+            const line_t *in = NULL, *out = NULL;
+            for (int i = 0; i < sec->linecount; i++)
+                for (int j = 0; j < sec->linecount; j++) {
+                    const line_t *p = sec->lines[i], *q = sec->lines[j];
+                    if (i == j || !p->backsector || !q->backsector || hypot(p->dx, p->dy) < 40 * FRACUNIT ||
+                        hypot(q->dx, q->dy) < 40 * FRACUNIT || in)
+                        continue;
+                    const sector_t *a = p->frontsector == sec ? p->backsector : p->frontsector;
+                    const sector_t *b = q->frontsector == sec ? q->backsector : q->frontsector;
+                    if (a == b || a == sec || b == sec)
+                        continue;
+                    if (lift ? b->floorheight - a->floorheight > 24 * FRACUNIT &&
+                                   abs(b->floorheight - sec->floorheight) <= 24 * FRACUNIT
+                             : abs(b->floorheight - a->floorheight) <= 24 * FRACUNIT)
+                        in = p, out = q;
+                }
+            if (!in)
+                continue;
+            for (int late = 0; late < 2; late++) {
+                int r = follow_one(n, s, (int)(in - lines), (int)(out - lines), lift, late != 0);
+                if (r < 0)
+                    break;
+                tried[lift + 2 * late]++;
+                got[lift + 2 * late] += r;
+                if (!r)
+                    test_log(path, "level %02d: the bot did not follow through %s %d%s\n", n, lift ? "lift" : "door", s,
+                             late ? ", left behind" : "");
+                /* (the level was loaded again: the lines are found by number) */
+                int i_in = (int)(in - lines), i_out = (int)(out - lines);
+                in = &lines[i_in], out = &lines[i_out];
+            }
+        }
+    }
+    bots_remove_all();
+    bots_set_chatter(true);
+    for (int late = 0; late < 2; late++)
+        test_log(path, "testfollow: %s: followed through %d of %d doors and %d of %d lifts\n", late ? "left behind" : "close behind",
+                 got[2 * late], tried[2 * late], got[1 + 2 * late], tried[1 + 2 * late]);
+    test_log(path, "testfollow: a bot sticking out of a lift held it %d times in %d\n", held_up, sides);
+    return held_up || got[0] != tried[0] || got[1] != tried[1] || got[2] != tried[2] || got[3] != tried[3];
+}
+#endif
+
 /* --- co-op rules (-testcoop) -------------------------------------------------------------------------- */
 
 #ifndef FJ_NO_NET_TESTS
@@ -1136,6 +1408,8 @@ static void coop_tics(int n, const ticcmd_t *cmds)
 int game_test_coop(int res, int detail, int skill, const char *path)
 {
     net_test_settings(res, detail, skill);
+    if (getenv("FJ_TEST_FOLLOW"))
+        return test_coop_follow(path);
     int failures = 0, lag_tested = 0;
     test_log(path, "testcoop: start\n");
     for (int n = 1; n <= NUM_LEVELS; n++) {

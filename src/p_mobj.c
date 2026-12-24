@@ -687,8 +687,7 @@ void p_check_secret(player_t *pl)
     pl->message = T(TXT_SECRET_FOUND);
     pl->message_tics = 3 * 35;
     p_player_sound(pl, SFX_SECRET);
-    if (pl == CONPLAYER)
-        frankie_say(VOICE_SECRET);
+    frankie_player_say(pl, VOICE_SECRET);
 }
 
 /* Where players start: the map's "player" (number 1) and "player2".."player4" for co-op,

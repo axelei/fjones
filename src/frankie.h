@@ -28,6 +28,14 @@ typedef enum {
 /* Something worth a remark happened. He may let it pass: he doesn't talk
    all the time. */
 void frankie_say(voice_t what);
+/* Something has happened to `pl` that he remarks on: said here if it is this machine's player, sent to the
+   guest whose player it is otherwise (each player is Frankie on their own screen). */
+struct player_s;
+void frankie_player_say(const struct player_s *pl, voice_t what);
+/* `pl` killed something (three in a row is a spree). */
+void frankie_player_kill(const struct player_s *pl);
+/* A guest is told of one by the host: a voice_t, or NUM_VOICES for a kill. */
+void frankie_told(int what);
 /* The boss is on screen: he remarks on it the first time in a level. */
 void frankie_boss_in_view(void);
 /* The level is over: says something right away (the game's tics, which

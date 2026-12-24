@@ -30,6 +30,7 @@ enum {
     EV_MARK_WALL,     /* line, side, x, y, z */
     EV_MESSAGE,       /* (for one player) text, tics: a message on the screen */
     EV_MATCH,         /* (for one player) winner (player + 1, 0: nobody): a match is over */
+    EV_VOICE,         /* (for one player) what Frankie remarks on (frankie_told) */
     EV_COUNT
 };
 
@@ -80,6 +81,7 @@ void net_ev_own_sound(int slot, int sfx);
 void net_ev_effect(fixed_t x, fixed_t y, fixed_t z, const mobjinfo_t *info);
 void net_ev_message(int slot, int text, int tics);
 void net_ev_match(int slot, int winner);
+void net_ev_voice(int slot, int what);
 
 /* The game files that do these things call the ones below instead (net_hooks.h): each notes the
    event, then does it here as before. */
