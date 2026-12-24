@@ -149,16 +149,27 @@ static void draw_sprite_scaled(const sprite_t *spr, int x, int y, const uint8_t 
 {
     if (gfx_ui_scale == FRACUNIT) {
         /* 1:1, as on the 320x200 screen. */
+        /* Each strip of the picture is clipped once, then stepped down the
+           screen: nothing is worked out again for every pixel. */
+        const int pitch = gfx_width, bottom = r_view_h;
         for (int col = 0; col < spr->width; col++) {
             int sx = x + col;
             if (sx < 0 || sx >= r_view_w)
                 continue;
             for (const uint8_t *post = spr->columns[col]; *post != 0xFF; post += post[1] + 2) {
-                for (int k = 0; k < post[1]; k++) {
-                    int sy = y + post[0] + k;
-                    if (sy >= 0 && sy < r_view_h)
-                        gfx_framebuffer[sy * gfx_width + sx] = cmap[post[2 + k]];
+                int top = y + post[0], n = post[1];
+                const uint8_t *src = post + 2;
+                if (top < 0) {
+                    n += top;
+                    src -= top;
+                    top = 0;
                 }
+                if (n > bottom - top)
+                    n = bottom - top;
+                if (n <= 0)
+                    continue;
+                for (uint8_t *dst = gfx_framebuffer + top * pitch + sx; n > 0; n--, dst += pitch)
+                    *dst = cmap[*src++];
             }
         }
         return;

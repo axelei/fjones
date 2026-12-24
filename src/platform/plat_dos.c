@@ -1270,9 +1270,27 @@ bool plat_key_down(int key)
     return keys[key] || tapped[key];
 }
 
+/* Four bytes at a time: the C library's memcmp goes one by one. */
+static bool same_palette(const gfx_color *a, const gfx_color *b)
+{
+    _Static_assert(256 * sizeof *a % 4 == 0, "a palette is whole words");
+    for (size_t i = 0; i < 256 * sizeof *a; i += 4) {
+        uint32_t x, y;
+        memcpy(&x, (const uint8_t *)a + i, 4);
+        memcpy(&y, (const uint8_t *)b + i, 4);
+        if (x != y)
+            return false;
+    }
+    return true;
+}
+
 void plat_set_palette(const gfx_color palette[256])
 {
-    /* Uploaded during the next retrace, in plat_present. */
+    /* Uploaded during the next retrace, in plat_present. The game sets it every
+       frame: one that hasn't changed is left, or each would wait for the retrace
+       (vsync off or not). */
+    if (same_palette(pending_palette, palette))
+        return;
     memcpy(pending_palette, palette, sizeof pending_palette);
     palette_dirty = true;
 }
