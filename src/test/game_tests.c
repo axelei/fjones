@@ -79,6 +79,16 @@ static int count_things(void)
     return n;
 }
 
+/* Where the drawing's time goes (the clock counts milliseconds: over a few hundred frames the parts add up). */
+static uint32_t phase_ms[R_PHASES], phase_at;
+
+static void bench_phase(int done)
+{
+    uint32_t now = plat_ticks_ms();
+    phase_ms[done] += now - phase_at;
+    phase_at = now;
+}
+
 void game_bench(int res, int detail, int skill, int frames, const char *path)
 {
     if (res >= 0 && res < NUM_RES)
@@ -163,6 +173,8 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
             CONPLAYER->stats.ammo[a] = maxammo[a];
         ticcmd_t cmd;
         memset(&cmd, 0, sizeof cmd);
+        memset(phase_ms, 0, sizeof phase_ms);
+        r_phase_hook = bench_phase;
         for (int i = 0; i < FIGHT_TICS; i++) {
             cmd.weapon = i == 0 ? WP_SMG : i == 120 ? WP_SHOTGUN : i == 240 ? WP_LAUNCHER : WP_NONE;
             cmd.attack = true;
@@ -175,6 +187,7 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
             uint32_t t0 = plat_ticks_ms();
             p_tick_one(&cmd);
             uint32_t t1 = plat_ticks_ms();
+            phase_at = t1;
             game_draw();
             uint32_t t2 = plat_ticks_ms();
             plat_present(gfx_framebuffer, gfx_width, gfx_height);
@@ -189,6 +202,7 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
             if (live > peak)
                 peak = live;
         }
+        r_phase_hook = NULL;
         p_level_counts(&kills1, &total, &items, &totalitems);
         int over = 0;
         for (int i = 0; i < FIGHT_TICS; i++)
@@ -210,6 +224,16 @@ void game_bench(int res, int detail, int skill, int frames, const char *path)
                     (unsigned long)(draw / FIGHT_TICS), (unsigned long)(draw * 10 / FIGHT_TICS % 10),
                     (unsigned long)(show / FIGHT_TICS), (unsigned long)(show * 10 / FIGHT_TICS % 10),
                     cost[FIGHT_TICS * 9 / 10], cost[FIGHT_TICS - 1], over, FIGHT_TICS, 1000 / GAME_TICK_HZ, kills1 - kills0, peak);
+            static const char *const parts[R_PHASES] = { "setup", "walls", "particles", "flats", "things", "weather" };
+            uint32_t view = 0;
+            fprintf(ff, "  drawing, ms a frame:");
+            for (int i = 0; i < R_PHASES; i++) {
+                view += phase_ms[i];
+                fprintf(ff, " %s %lu.%02lu,", parts[i], (unsigned long)(phase_ms[i] / FIGHT_TICS),
+                        (unsigned long)(phase_ms[i] * 100 / FIGHT_TICS % 100));
+            }
+            fprintf(ff, " weapon and HUD %lu.%02lu\n", (unsigned long)((draw - view) / FIGHT_TICS),
+                    (unsigned long)((draw - view) * 100 / FIGHT_TICS % 100));
             fclose(ff);
         }
     }

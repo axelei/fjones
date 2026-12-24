@@ -173,6 +173,23 @@ static uint32_t voice_size;
 
 static int32_t acc[MIX_BLOCK * 2];
 
+/* Each sample value at a channel's volume, looked up rather than multiplied (a multiplication is slow on a 486):
+   a table for each side, made again only when that volume changes. All zeros is the table of volume 0. */
+static int16_t gain[SOUND_CHANNELS_MAX][2][256];
+static int gain_vol[SOUND_CHANNELS_MAX][2];
+
+static const int16_t *gain_table(int c, int side, int vol) /* vol 0..256: the values fit 16 bits */
+{
+    vol = vol < 0 ? 0 : vol > 256 ? 256 : vol;
+    int16_t *t = gain[c][side];
+    if (gain_vol[c][side] != vol) {
+        gain_vol[c][side] = vol;
+        for (int i = 0, v = -128 * vol; i < 256; i++, v += vol)
+            t[i] = (int16_t)v;
+    }
+    return t;
+}
+
 void sound_mix(void *buf, int frames, const sound_format_t *fmt)
 {
     uint8_t *out8 = buf;
@@ -192,19 +209,23 @@ void sound_mix(void *buf, int frames, const sound_format_t *fmt)
             uint32_t pos = ch->pos, step = ch->step;
             uint32_t end = s->length << POS_BITS;
             int32_t *a = acc;
-            int i = 0;
+            /* how many of the block are left of this sound: the loops need not look for its end */
+            int count = 0;
+            if (pos < end) {
+                uint32_t left = step ? (end - pos - 1) / step + 1 : (uint32_t)n;
+                count = left < (uint32_t)n ? (int)left : n;
+            }
             if (fmt->stereo) {
-                int vl = ch->vol_l, vr = ch->vol_r;
-                for (; i < n && pos < end; i++, pos += step) {
-                    int v = (int)data[pos >> POS_BITS] - 128;
-                    a[0] += v * vl;
-                    a[1] += v * vr;
-                    a += 2;
+                const int16_t *l = gain_table(c, 0, ch->vol_l), *r = gain_table(c, 1, ch->vol_r);
+                for (; count > 0; count--, pos += step, a += 2) {
+                    unsigned v = data[pos >> POS_BITS];
+                    a[0] += l[v];
+                    a[1] += r[v];
                 }
             } else {
-                int vm = (ch->vol_l + ch->vol_r) >> 1;
-                for (; i < n && pos < end; i++, pos += step)
-                    *a++ += ((int)data[pos >> POS_BITS] - 128) * vm;
+                const int16_t *m = gain_table(c, 0, (ch->vol_l + ch->vol_r) >> 1);
+                for (; count > 0; count--, pos += step)
+                    *a++ += m[data[pos >> POS_BITS]];
             }
             ch->pos = pos;
             if (pos >= end)
@@ -227,16 +248,18 @@ void sound_mix(void *buf, int frames, const sound_format_t *fmt)
 }
 
 /* The cost of the mixer, for -bench: milliseconds spent mixing one second of
-   sound at this format with `nch` sounds playing all the time (the longest
-   one loaded, over and over). 0 if no sound is in memory. */
+   sound at this format with `nch` sounds playing all the time (noise made for
+   it: the tests run with sound off, and nothing loaded). */
 uint32_t sound_bench_mix(int rate, bool stereo, bool bits16, int nch)
 {
-    int best = -1;
-    for (int i = 1; i < NUM_SFX; i++)
-        if (samples[i].data && (best < 0 || samples[i].length > samples[best].length))
-            best = i;
-    if (best < 0)
+    enum { NOISE = 22050 };
+    static sample_t noise;
+    uint8_t *data = malloc(8 + NOISE);
+    if (!data)
         return 0;
+    for (uint32_t i = 0, r = 1; i < NOISE; i++, r = r * 1664525u + 1013904223u)
+        data[8 + i] = (uint8_t)(r >> 24);
+    noise = (sample_t){ data, NOISE, 11025 };
     channel_t saved[SOUND_CHANNELS_MAX];
     memcpy(saved, channels, sizeof saved);
     const int saved_n = num_channels;
@@ -249,7 +272,7 @@ uint32_t sound_bench_mix(int rate, bool stereo, bool bits16, int nch)
         const int n = left < MIX_BLOCK ? left : MIX_BLOCK;
         for (int c = 0; c < num_channels; c++) {
             channels[c] = (channel_t){ 0 };
-            channels[c].s = &samples[best];
+            channels[c].s = &noise;
             channels[c].vol_l = 120;
             channels[c].vol_r = 90;
         }
@@ -259,6 +282,7 @@ uint32_t sound_bench_mix(int rate, bool stereo, bool bits16, int nch)
     const uint32_t spent = plat_ticks_ms() - t0;
     memcpy(channels, saved, sizeof channels);
     num_channels = saved_n;
+    free(data);
     return spent;
 }
 
@@ -583,6 +607,8 @@ void sound_init(bool on, int rate, bool stereo, int channels_wanted, int volume)
 {
     plat_sound_lock_memory(channels, sizeof channels);
     plat_sound_lock_memory(acc, sizeof acc);
+    plat_sound_lock_memory(gain, sizeof gain);
+    plat_sound_lock_memory(gain_vol, sizeof gain_vol);
     plat_sound_lock_memory(samples, sizeof samples);
     init_voice();
     /* The device first: one that keeps the sounds saves their memory. */

@@ -98,6 +98,10 @@ const uint8_t *r_light_colormap(int lightlevel);
 /* Light table `level`: 0 = full bright .. 31 = darkest. */
 const uint8_t *r_colormap(int level);
 
+/* For -bench: told as each part of r_render_view ends (NULL: nobody asks). */
+enum { R_PHASE_SETUP, R_PHASE_WALLS, R_PHASE_PARTICLES, R_PHASE_FLATS, R_PHASE_THINGS, R_PHASE_WEATHER, R_PHASES };
+extern void (*r_phase_hook)(int done);
+
 /* Renders the current level from the given viewpoint. */
 void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle);
 /* The hardware renderer (src/platform/gpu.c), when there is one: it draws the 3D

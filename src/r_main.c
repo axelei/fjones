@@ -372,6 +372,14 @@ void r_walk_visible_from(fixed_t x, fixed_t y, void (*subsector)(int num), void 
     viewy = was_y;
 }
 
+void (*r_phase_hook)(int done);
+
+static void phase(int done)
+{
+    if (r_phase_hook)
+        r_phase_hook(done);
+}
+
 void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
 {
     if (r_gpu_view) {
@@ -400,10 +408,16 @@ void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle)
     r_clear_sprites();
 
     r_water_raise(viewz);
+    phase(R_PHASE_SETUP);
     r_render_bsp_node(level_root_node());
+    phase(R_PHASE_WALLS);
     r_add_particles();
+    phase(R_PHASE_PARTICLES);
     r_draw_planes();
+    phase(R_PHASE_FLATS);
     r_draw_masked();
+    phase(R_PHASE_THINGS);
     r_water_restore();
     r_draw_weather();
+    phase(R_PHASE_WEATHER);
 }

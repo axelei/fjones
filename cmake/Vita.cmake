@@ -16,6 +16,9 @@ function(fj_vita target)
     string(SUBSTRING "${fj_vita_minor}" 0 2 fj_vita_minor)
     set(fj_vita_version "${fj_vita_major}.${fj_vita_minor}")
     # The hardware renderer (src/platform/hw_vita.c).
+    # vita-elf-create writes the system's tables between the code and the data: without
+    # room kept there, whether it fits depends on where the code happens to end.
+    target_link_options(${target} PRIVATE -Wl,--defsym=__sce_headroom=0x4000)
     target_link_libraries(${target} PRIVATE vita2d SceGxm_stub SceDisplay_stub SceCommonDialog_stub SceSysmodule_stub SceNet_stub SceNetCtl_stub m)
     vita_create_self(${target}.self ${target} UNSAFE)
     set(fj_vita_id FJNS00001)
