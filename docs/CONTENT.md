@@ -88,7 +88,7 @@ Art that needs arranging has its sources in `art/`, and
   blast `pboom1-4.png`. The launcher's pickup is `art/props/p_glaunch.png`, the grenade crate
   `p_grenades.png`, the roast turkey `turkey.png` and the can of beer `beer.png` (health), the berserker orb `p_berserk.png` and the life force `p_lifeforce.png` and the boots `p_boots.png` (the orbs float: `HOVER` in `build_art.py` adds air under it), the treasures `bills.png`, `coins.png`, `moneybag.png` and `goldbar.png`, and the grenade in flight `art/effects/grenade.png`,
   which the script turns a quarter at a time into `gren1-4`; the status
-  bar's slot 4 icon (`data/hud/arms.png`) is drawn from the pickup. The script makes the swing and recoil
+  bar's weapon icons (`data/hud/arms.png`) are shrunk from `art/ui/arms/`. The script makes the swing and recoil
   frames by moving them, draws the muzzle flashes, and extends arms that
   the picture cuts off at a side, so they reach the edge of the screen.
 - `art/effects/`: bullet puff and knife spark, three frames each, halved

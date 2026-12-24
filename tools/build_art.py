@@ -358,42 +358,85 @@ def build_weapons():
 
 
 def build_arms_icon():
-    """Slots 4 to 6 of the status bar's weapon icons (data/hud/arms.png,
-    24x12 a slot, its number on the left): the submachine gun, the grenade
-    launcher and the plasma blaster, drawn from their pickups."""
+    """The status bar's weapon icons (data/hud/arms.png, 24x12 a slot, its
+    number on the left), shrunk from the pictures in art/ui/arms (made with
+    PixelLab)."""
     path = DATA / "hud" / "arms.png"
     arms = Pic.load(path)
-    arms_icon(arms, 3, "p_smg")
-    arms_icon(arms, 4, "p_glaunch")
-    arms_icon(arms, 5, "p_plasgun")
+    for slot, (name, gain) in enumerate(ARMS_ICONS):
+        arms_icon(arms, slot, name, gain)
+        arms_digit(arms, slot)
     arms.save(path)
 
 
-def arms_icon(arms, slot, pickup):
-    x0, w, h = slot * 24 + 7, 24 - 7, 12
-    bg = arms.get(0 * 24 + 23, 0)
-    for y in range(h):
-        for x in range(w):
-            arms.set(x0 + x, y, bg)
-    icon = Pic.load(ART / "props" / f"{pickup}.png")
+# Each weapon's picture, and how much it is lightened for the dark bar.
+ARMS_ICONS = (("knife", 1.35), ("pistol", 1.35), ("shotgun", 1.35),
+              ("smg", 1.35), ("launcher", 1.8), ("plasma", 1.35))
+
+
+# The slots' numbers, 1 to 6, and their gold from the top row to the bottom one.
+ARMS_DIGITS = (
+    ("..##.", ".###.", "..##.", "..##.", "..##.", "..##.", "..##.", "#####"),
+    (".###.", "##.##", "...##", "...##", "..##.", ".##..", "##...", "#####"),
+    ("####.", "...##", "...##", ".###.", "...##", "...##", "...##", "####."),
+    ("...##", "..###", ".#.##", "##.##", "#####", "...##", "...##", "...##"),
+    ("#####", "##...", "##...", "####.", "...##", "...##", "##.##", ".###."),
+    (".###.", "##...", "##...", "####.", "##.##", "##.##", "##.##", ".###."),
+)
+ARMS_GOLD = ((255, 250, 205), (255, 236, 140), (255, 218, 84), (248, 196, 52),
+             (255, 226, 110), (232, 168, 40), (204, 134, 30), (164, 98, 24))
+ARMS_EDGE = (44, 24, 8, 255)
+
+
+def arms_digit(arms, slot):
+    """The slot's number, in bevelled gold with a dark edge."""
+    bg = arms.get(23, 0)
+    for y in range(12):
+        for x in range(8):
+            arms.set(slot * 24 + x, y, bg)
+    lit = {(1 + x, 2 + y) for y, row in enumerate(ARMS_DIGITS[slot]) for x, c in enumerate(row) if c == "#"}
+    for x, y in lit:
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                arms.set(slot * 24 + x + i, y + j, ARMS_EDGE)
+    for x, y in lit:
+        arms.set(slot * 24 + x, y, ARMS_GOLD[y - 2] + (255,))
+
+
+def arms_icon(arms, slot, name, gain):
+    bg = arms.get(23, 0)
+    for y in range(12):
+        for x in range(7, 24):
+            arms.set(slot * 24 + x, y, bg)
+    icon = Pic.load(ART / "ui" / "arms" / f"{name}.png")
+    # The black outline goes first: it would fill half of so small a picture.
+    edge = [(x, y) for y in range(icon.h) for x in range(icon.w)
+            if icon.solid(x, y) and max(icon.get(x, y)[:3]) < 45
+            and not all(icon.solid(x + i, y + j) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+    for x, y in edge:
+        icon.set(x, y, CLEAR)
     icon = icon.crop(*icon.bbox())
-    icon = scaled(icon, 9)
-    if icon.w > w:
-        icon = scaled(icon, max(1, icon.h * w // icon.w))
-    # Flat like the others: the shotgun icon's grey for metal, its brown
-    # for wood (the reddish pixels of the picture).
-    from collections import Counter
-    shotgun = Counter(arms.get(2 * 24 + 7 + x, y)[:3] for y in range(h) for x in range(w))
-    shotgun.pop(bg[:3], None)
-    (grey, _), (brown, _) = shotgun.most_common(2)
-    if sum(brown) > sum(grey):
-        grey, brown = brown, grey
-    ox, oy = x0 + (w - icon.w) // 2, (h - icon.h) // 2
-    for y in range(icon.h):
-        for x in range(icon.w):
-            r, g, b, a = icon.get(x, y)
-            if a >= 128:
-                arms.set(ox + x, oy + y, (brown if r > g + 25 else grey) + (255,))
+    # Shrunk to 16x12 at most (a pixel stays free after the number): each pixel is the
+    # average of what it covers, and solid where enough of that is.
+    k = min(16 / icon.w, 12 / icon.h)
+    w, h = max(1, round(icon.w * k)), max(1, round(icon.h * k))
+    ox, oy = slot * 24 + 8 + (16 - w) // 2, (12 - h) // 2
+    for y in range(h):
+        y0, y1 = y * icon.h / h, (y + 1) * icon.h / h
+        for x in range(w):
+            x0, x1 = x * icon.w / w, (x + 1) * icon.w / w
+            total, cover, rgb = 0.0, 0.0, [0.0, 0.0, 0.0]
+            for sy in range(int(y0), min(icon.h, math.ceil(y1))):
+                for sx in range(int(x0), min(icon.w, math.ceil(x1))):
+                    area = (min(sx + 1, x1) - max(sx, x0)) * (min(sy + 1, y1) - max(sy, y0))
+                    total += area
+                    c = icon.get(sx, sy)
+                    if c[3] >= 128:
+                        cover += area
+                        for n in range(3):
+                            rgb[n] += c[n] * area
+            if cover >= total * 0.39:
+                arms.set(ox + x, oy + y, tuple(min(255, round(v / cover * gain)) for v in rgb) + (255,))
 
 
 # --- props ---------------------------------------------------------------------------
