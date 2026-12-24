@@ -145,12 +145,13 @@ def double(pts):
 
 
 # --- accent marks ---------------------------------------------------------------
-# Small font: shaded masks placed with a one-row gap above the letter.
+# Small font: bright masks, outlined all round like the letters, their outline
+# meeting the letter's (a thin unoutlined mark does not show at that size).
 # Medium font: fill masks, outlined all round, placed right above the letter.
 
 SMALL_MARKS = {
-    "grave": ["#.", ".#"],
-    "acute": [".#", "#."],
+    "grave": ["##.", ".##"],
+    "acute": [".##", "##."],
     "circumflex": [".#.", "#.#"],
     "tilde": [".#.#", "#.#."],
     "diaeresis": ["##.##"],
@@ -187,8 +188,21 @@ def make_mark(font, name):
     return shade_medium(pts, w, h, outline_top=True)
 
 
+def make_outlined_mark(name):
+    """The small font's mark over or under a letter."""
+    pts, w, h = mask(SMALL_MARKS[name])
+    g = Glyph(w + 2, h + 2)
+    for x, y in pts:
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                g.px[y + 1 + dy][x + 1 + dx] = 5
+    for x, y in pts:
+        g.px[y + 1][x + 1] = 13
+    return g
+
+
 def add_mark(font, meta, base, name):
-    mark = make_mark(font, name)
+    mark = make_outlined_mark(name) if font == "small" else make_mark(font, name)
     box = base.ink_box()
     cx = (box[0] + box[2] + 1) / 2
     left = max(0, -int(cx - mark.w / 2))
@@ -199,20 +213,30 @@ def add_mark(font, meta, base, name):
     if name == "ogonek":
         # Under the bottom right of the letter, curling out to the right.
         mx = box[2] + left - mark.w + 1
-        my = box[3] + (1 if font == "small" else 0)
+        my = box[3]
         if my + mark.h > g.h:
             my = g.h - mark.h
     elif name == "cedilla":
-        my = box[3] + (1 if font == "small" else 0)
+        my = box[3]
         if my + mark.h > g.h:
             my = g.h - mark.h
     else:
-        gap = 1 if font == "small" and name != "ring" else 0
         overlap = 1 if name == "ring" and font == "medium" else 0
-        my = box[1] - gap - mark.h + overlap
+        if font == "small":
+            overlap = 1  # (the two outlines share a row)
+        my = box[1] - mark.h + overlap
         if my < 0:
+            my = 0 if font == "small" else None
+        if my is None:
             raise SystemExit(f"{font}: no room for {name} above the letter")
-    g.paste(mark, mx, my)
+    if font == "small":  # the letter's own bright pixels stay on top
+        for y in range(mark.h):
+            for x in range(mark.w):
+                v, at = mark.px[y][x], g.px[my + y][mx + x] if 0 <= mx + x < g.w else 0
+                if v is not None and 0 <= mx + x < g.w and (at is None or at < v):
+                    g.px[my + y][mx + x] = v
+    else:
+        g.paste(mark, mx, my)
     return g
 
 

@@ -381,7 +381,7 @@ void chat_add(int slot, const char *text)
     else
         snprintf(line, sizeof line, "%s: %s",
                  slot >= 0 && slot < MAXPLAYERS && players[slot].name[0] ? players[slot].name : "?", text);
-    message_add(line, TINT_CHROME, MSG_SHOWN);
+    message_add(line, slot == NET_SAY_SYSTEM ? TINT_CHROME : TINT_GOLD, MSG_SHOWN); /* (what people say: yellow) */
 }
 
 const char *start_level(void)

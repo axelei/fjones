@@ -778,17 +778,21 @@ void plat_error(const char *message)
     printf("Frankie Jones 3D: %s\n", message);
 }
 
-/* UTF-8 text in the text screen's code page (437, whose letters 850
-   shares): the Spanish ones, and "?" for anything else past ASCII. */
+/* UTF-8 text in the text screen's code page (437, whose letters 850 shares). A letter it has not got
+   (most Polish ones, the Portuguese a and o with tilde) loses its mark. */
 static void to_codepage(const char *s, char *out, size_t size)
 {
-    static const struct { unsigned char utf, dos; } map[] = {
-        /* the second byte of C2 xx and C3 xx */
-        { 0xA1, 0xAD }, { 0xBF, 0xA8 },                                   /* inverted ! ? */
-        { 0xA1, 0xA0 }, { 0xA9, 0x82 }, { 0xAD, 0xA1 }, { 0xB3, 0xA2 },   /* a e i o acute */
-        { 0xBA, 0xA3 }, { 0xB1, 0xA4 }, { 0x91, 0xA5 }, { 0xBC, 0x81 },   /* u, n, N, u uml */
-        { 0x81, 'A' },  { 0x89, 0x90 }, { 0x8D, 'I' },  { 0x93, 'O' },    /* A E I O acute */
-        { 0x9A, 'U' },  { 0x9C, 0x9A },                                   /* U, U uml */
+    static const struct { unsigned short utf; unsigned char dos; } map[] = {
+        { 0xA1, 0xAD }, { 0xBF, 0xA8 }, { 0xDF, 0xE1 }, /* inverted ! ?, sharp s */
+        { 0xC0, 'A' },  { 0xC1, 'A' },  { 0xC4, 0x8E }, { 0xC7, 0x80 }, { 0xC8, 'E' },  { 0xC9, 0x90 }, { 0xCA, 'E' },
+        { 0xCD, 'I' },  { 0xD1, 0xA5 }, { 0xD3, 'O' },  { 0xD6, 0x99 }, { 0xDA, 'U' },  { 0xDC, 0x9A },
+        { 0xE0, 0x85 }, { 0xE1, 0xA0 }, { 0xE2, 0x83 }, { 0xE3, 'a' },  { 0xE4, 0x84 }, { 0xE7, 0x87 }, { 0xE8, 0x8A },
+        { 0xE9, 0x82 }, { 0xEA, 0x88 }, { 0xEB, 0x89 }, { 0xEC, 0x8D }, { 0xED, 0xA1 }, { 0xEE, 0x8C }, { 0xEF, 0x8B },
+        { 0xF1, 0xA4 }, { 0xF2, 0x95 }, { 0xF3, 0xA2 }, { 0xF4, 0x93 }, { 0xF5, 'o' },  { 0xF6, 0x94 }, { 0xF9, 0x97 },
+        { 0xFA, 0xA3 }, { 0xFB, 0x96 }, { 0xFC, 0x81 },
+        { 0x104, 'A' }, { 0x105, 'a' }, { 0x106, 'C' }, { 0x107, 'c' }, { 0x118, 'E' }, { 0x119, 'e' }, { 0x141, 'L' },
+        { 0x142, 'l' }, { 0x143, 'N' }, { 0x144, 'n' }, { 0x15A, 'S' }, { 0x15B, 's' }, { 0x179, 'Z' }, { 0x17A, 'z' },
+        { 0x17B, 'Z' }, { 0x17C, 'z' },
     };
     size_t n = 0;
     for (const unsigned char *p = (const unsigned char *)s; *p && n + 1 < size; p++) {
@@ -796,17 +800,13 @@ static void to_codepage(const char *s, char *out, size_t size)
             out[n++] = (char)*p;
             continue;
         }
-        unsigned char lead = *p, c = '?';
-        if ((lead == 0xC2 || lead == 0xC3) && p[1]) {
-            p++;
-            size_t first = lead == 0xC2 ? 0 : 2, last = lead == 0xC2 ? 2 : sizeof map / sizeof map[0];
-            for (size_t i = first; i < last; i++)
-                if (map[i].utf == *p)
-                    c = map[i].dos;
-        } else {
-            while ((p[1] & 0xC0) == 0x80)
-                p++;
-        }
+        unsigned char c = '?';
+        unsigned code = *p & ((*p & 0xE0) == 0xC0 ? 0x1F : 0x0F);
+        while ((p[1] & 0xC0) == 0x80)
+            code = code << 6 | (*++p & 0x3F);
+        for (size_t i = 0; i < sizeof map / sizeof map[0]; i++)
+            if (map[i].utf == code)
+                c = map[i].dos;
         out[n++] = (char)c;
     }
     out[n] = '\0';

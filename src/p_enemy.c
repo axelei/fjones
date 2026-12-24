@@ -26,6 +26,7 @@
  * close together turns on the other unprovoked.
  */
 
+#include "bots.h"
 #include "frankie.h"
 #include "fx.h"
 #include "game.h"
@@ -1463,11 +1464,15 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
             }
             if (!kill_feed(pl, source))
                 death_message(pl, source);
+            if (p_rules.net && !p_guest_level)
+                bots_hurt(pl, source, true);
             if (pl == CONPLAYER)
                 input_rumble(100, 100, 700);
             sound_start(pl->mo, SFX_PLAYER_DEATH);
         } else {
             sound_start(pl->mo, SFX_PLAYER_PAIN);
+            if (p_rules.net && !p_guest_level)
+                bots_hurt(pl, source, false);
         }
         return;
     }

@@ -20,7 +20,7 @@ F5: cambiar el nivel de detalle
 F6: guardado rápido (la primera vez, elige una ranura)
 F9: carga rápida
 F12: mostrar u ocultar las imágenes por segundo
-F11 o ALT + ENTER: pantalla completa o ventana (no en DOS)
+F11 o ALT + INTRO: pantalla completa o ventana (no en DOS)
 
 MANDO: la palanca izquierda mueve, la derecha gira y mira. RT dispara, A abre y usa, LT corre, LB y RB cambian de arma, BACK enseña el mapa y START abre el menú. En DOS también vale un joystick, activando MANDO en las opciones.
 [/keys]
@@ -58,4 +58,4 @@ Lo que llevas te acompaña de un nivel al siguiente. Si mueres, empiezas el nive
 
 GUARDAR
 
-GUARDAR PARTIDA, en el menú, guarda la partida tal como está en una de seis ranuras. Escribe un nombre y pulsa {ok|ENTER}. CARGAR PARTIDA te devuelve allí.
+GUARDAR PARTIDA, en el menú, guarda la partida tal como está en una de seis ranuras. Escribe un nombre y pulsa {ok|INTRO}. CARGAR PARTIDA te devuelve allí.

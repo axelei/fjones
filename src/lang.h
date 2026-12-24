@@ -59,6 +59,7 @@
     X(TXT_OPT_NET_START, "options.net_start", "") \
     X(TXT_OPT_NET_BOTS, "options.net_bots", "") \
     X(TXT_OPT_NET_BOT_SKILL, "options.net_bot_skill", "") \
+    X(TXT_OPT_NET_BOT_CHATTER, "options.net_bot_chatter", "") \
     X(TXT_OPT_NET_BOT_EASY, "options.net_bot_easy", "") \
     X(TXT_OPT_NET_BOT_NORMAL, "options.net_bot_normal", "") \
     X(TXT_OPT_NET_BOT_HARD, "options.net_bot_hard", "") \

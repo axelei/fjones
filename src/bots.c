@@ -8,7 +8,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "game.h"
+#include "lang.h"
 #include "level.h"
+#include "net_server.h"
 #include "platform.h"
 #include "render.h"
 #include "tables.h"
@@ -74,6 +77,9 @@ typedef struct {
     int avoid_from, avoid_to, avoid_tics; /* a link that did not work out */
     fixed_t seen_x, seen_y;   /* where an opponent was last */
     int seen_tics;
+    /* chatter */
+    uint8_t say_what, say_line; /* a remark to make when say_tics runs out (say_line 0: none) */
+    int say_tics, quiet_tics;
 } bot_t;
 
 /* All the bots remember and work with: only there while there are bots (memory is short). */
@@ -83,6 +89,7 @@ typedef struct {
     uint32_t left[MAX_ROUTE_POINTS]; /* (find_path's) */
     uint16_t next[MAX_ROUTE_POINTS];
     uint8_t by[MAX_ROUTE_POINTS];
+    uint8_t said[5];                 /* the line last used of each kind of remark */
 } work_t;
 static work_t *work;
 #define bots   (work->bot)
@@ -106,6 +113,83 @@ void bots_configure(int count, bot_skill_t skill)
 int bots_configured(void)
 {
     return wanted_count;
+}
+
+/* The remarks: lang/<code>.ini has <key>.1 to <key>.<lines>. They are unaccented, as all chat is. */
+typedef enum { SAY_TAUNT, SAY_DYING, SAY_HEY, SAY_OOPS, SAY_FALLEN } say_t;
+static const struct { const char *key; int lines; } remarks[] = {
+    { "bot.taunt", 8 },  /* it killed a person (deathmatch) */
+    { "bot.dying", 8 },  /* a person killed it (deathmatch) */
+    { "bot.hey", 4 },    /* co-op: a person shot it */
+    { "bot.oops", 4 },   /* co-op: it shot a person */
+    { "bot.fallen", 4 }, /* co-op: a monster killed it */
+};
+static bool chatter = true;
+
+void bots_set_chatter(bool on)
+{
+    chatter = on;
+}
+
+/* Bot `i` makes such a remark about a second from now, half of the times; then it keeps quiet for a while. */
+static void remark(int i, say_t what)
+{
+    bot_t *b = &bots[i];
+    if (!chatter || b->quiet_tics > 0)
+        return;
+    b->quiet_tics = 6 * GAME_TICK_HZ;
+    if (rnd(2))
+        return;
+    int lines = remarks[what].lines;
+    int n = 1 + rnd(lines);
+    if (n == work->said[what])
+        n = 1 + n % lines;
+    work->said[what] = (uint8_t)n;
+    b->say_what = (uint8_t)what;
+    b->say_line = (uint8_t)n;
+    b->say_tics = GAME_TICK_HZ;
+}
+
+void bots_hurt(const player_t *victim, const mobj_t *source, bool died)
+{
+    const player_t *by = source ? source->player : NULL;
+    if (!work || victim == by)
+        return;
+    int v = (int)(victim - players), s = by ? (int)(by - players) : -1;
+    if (p_rules.deathmatch) {
+        if (!died || !by || by->bot == victim->bot) /* (bots say nothing to each other) */
+            return;
+        if (by->bot)
+            remark(s, SAY_TAUNT);
+        else
+            remark(v, SAY_DYING);
+    } else if (victim->bot) {
+        if (by && !by->bot)
+            remark(v, SAY_HEY);
+        else if (!by && source && died)
+            remark(v, SAY_FALLEN);
+    } else if (by && by->bot) {
+        remark(s, SAY_OOPS);
+    }
+}
+
+static void chatter_tic(void)
+{
+    for (int i = 0; i < MAXPLAYERS; i++) {
+        bot_t *b = &bots[i];
+        if (!playeringame[i] || !players[i].bot)
+            continue;
+        if (b->quiet_tics > 0)
+            b->quiet_tics--;
+        if (b->say_line && --b->say_tics <= 0) {
+            char key[24];
+            snprintf(key, sizeof key, "%s.%d", remarks[b->say_what].key, b->say_line);
+            const char *text = lang_get(key);
+            if (text)
+                sv_say(i, text);
+            b->say_line = 0;
+        }
+    }
 }
 
 static int free_colour(int slot)
@@ -186,6 +270,8 @@ void bots_level_start(void)
         bots[i].stuck = bots[i].unstick = bots[i].lost_tics = bots[i].check_tics = 0;
         bots[i].path_len = bots[i].goal_tics = bots[i].seen_tics = bots[i].avoid_tics = 0;
         bots[i].has_goal = false;
+        bots[i].say_line = 0;
+        bots[i].quiet_tics = 0;
     }
     if (bots_count() && plat_free_kb() < NEEDED_KB) {
         printf("bots: left out, %u KB free\n", (unsigned)plat_free_kb());
@@ -977,6 +1063,7 @@ void bots_think(ticcmd_t *cmds)
 {
     if (!bots_count())
         return;
+    chatter_tic();
     if (!p_rules.deathmatch)
         leave_trails();
     for (int i = 0; i < MAXPLAYERS; i++)

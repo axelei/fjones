@@ -299,9 +299,26 @@ void sv_say(int slot, const char *text)
 {
     char clean[NET_SAY_LEN + 1];
     size_t n = 0;
-    for (; *text && n < NET_SAY_LEN; text++) /* capitals and what can be typed: the small font has no more */
-        if ((unsigned char)*text >= ' ' && (unsigned char)*text < 127)
-            clean[n++] = *text >= 'a' && *text <= 'z' ? (char)(*text - 32) : *text;
+    while (*text) { /* capitals (the small font has no others) and whole UTF-8 characters, never half of one */
+        unsigned char c = (unsigned char)*text;
+        size_t len = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
+        size_t got = len ? 1 : 0;
+        while (got < len && ((unsigned char)text[got] & 0xC0) == 0x80)
+            got++;
+        if (!len || got < len || c < ' ' || c == 127) { /* a control character or a broken one: left out */
+            text++;
+            continue;
+        }
+        if (n + len > NET_SAY_LEN)
+            break;
+        if (c >= 'a' && c <= 'z')
+            clean[n++] = (char)(c - 32);
+        else {
+            memcpy(clean + n, text, len);
+            n += len;
+        }
+        text += len;
+    }
     clean[n] = '\0';
     if (!n)
         return;
