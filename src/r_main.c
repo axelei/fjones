@@ -121,7 +121,7 @@ static void init_light_tables(void)
 {
     /* Planes: darker with distance. */
     for (int i = 0; i < LIGHTLEVELS; i++) {
-        int startmap = ((LIGHTLEVELS - 1 - i) * 2) * NUMCOLORMAPS / LIGHTLEVELS;
+        int startmap = LIGHT_START(i);
         for (int j = 0; j < MAXLIGHTZ; j++) {
             int scale = fixed_div(BASEWIDTH / 2 * FRACUNIT, (j + 1) << LIGHTZSHIFT);
             scale >>= LIGHTSCALESHIFT;
@@ -139,7 +139,7 @@ static void init_scale_light(void)
 {
     /* Walls and sprites: darker as their scale gets smaller. */
     for (int i = 0; i < LIGHTLEVELS; i++) {
-        int startmap = ((LIGHTLEVELS - 1 - i) * 2) * NUMCOLORMAPS / LIGHTLEVELS;
+        int startmap = LIGHT_START(i);
         for (int j = 0; j < MAXLIGHTSCALE; j++) {
             int level = startmap - j / DISTMAP; /* scales are made relative to BASEWIDTH */
             if (level < 0)

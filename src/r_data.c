@@ -70,6 +70,39 @@ static void *load(const char *dir, const char *name, const char *ext, uint32_t *
     return data;
 }
 
+/* The palette's colour closest to the average of a picture's pixels. */
+static uint8_t average_colour(const uint8_t *pixels, int count)
+{
+    static uint8_t pal[768];
+    static bool loaded;
+    if (!loaded) {
+        uint32_t size;
+        uint8_t *rgb = pak_load("palette.pal", &size);
+        if (!rgb || size != sizeof pal) {
+            free(rgb);
+            return pixels[0];
+        }
+        memcpy(pal, rgb, sizeof pal);
+        free(rgb);
+        loaded = true;
+    }
+    uint32_t sum[3] = { 0, 0, 0 };
+    for (int i = 0; i < count; i++)
+        for (int c = 0; c < 3; c++)
+            sum[c] += pal[pixels[i] * 3 + c];
+    int best = 0, best_d = 0x7FFFFFFF;
+    for (int i = 0; i < 256; i++) {
+        int d = 0;
+        for (int c = 0; c < 3; c++) {
+            int e = pal[i * 3 + c] - (int)(sum[c] / (uint32_t)count);
+            d += e * e;
+        }
+        if (d < best_d)
+            best = i, best_d = d;
+    }
+    return (uint8_t)best;
+}
+
 static bool is_pow2(unsigned n) { return n && !(n & (n - 1)); }
 
 int r_texture_num(const char *name)
@@ -95,40 +128,8 @@ int r_texture_num(const char *name)
     t->height = (int)h;
     t->pixels = data + 4;
     t->data = data;
+    t->colour = average_colour(t->pixels, t->width * t->height);
     return numtextures++;
-}
-
-/* The palette's colour closest to the average of a flat's pixels. */
-static uint8_t average_colour(const uint8_t *pixels)
-{
-    static uint8_t pal[768];
-    static bool loaded;
-    if (!loaded) {
-        uint32_t size;
-        uint8_t *rgb = pak_load("palette.pal", &size);
-        if (!rgb || size != sizeof pal) {
-            free(rgb);
-            return pixels[0];
-        }
-        memcpy(pal, rgb, sizeof pal);
-        free(rgb);
-        loaded = true;
-    }
-    uint32_t sum[3] = { 0, 0, 0 };
-    for (int i = 0; i < FLAT_SIZE; i++)
-        for (int c = 0; c < 3; c++)
-            sum[c] += pal[pixels[i] * 3 + c];
-    int best = 0, best_d = 0x7FFFFFFF;
-    for (int i = 0; i < 256; i++) {
-        int d = 0;
-        for (int c = 0; c < 3; c++) {
-            int e = pal[i * 3 + c] - (int)(sum[c] / FLAT_SIZE);
-            d += e * e;
-        }
-        if (d < best_d)
-            best = i, best_d = d;
-    }
-    return (uint8_t)best;
 }
 
 uint8_t r_flat_colour(int flat)
@@ -154,7 +155,7 @@ int r_flat_num(const char *name)
     }
     snprintf(flats[numflats].name, sizeof flats[numflats].name, "%s", name);
     flats[numflats].pixels = data;
-    flats[numflats].colour = average_colour(data);
+    flats[numflats].colour = average_colour(data, FLAT_SIZE);
     return numflats++;
 }
 

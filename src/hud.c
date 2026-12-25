@@ -247,7 +247,7 @@ static void draw_weapon(const player_t *pl)
     int x = R_VIEW_W / 2 - spr->leftoffset + bx;
     int y = R_VIEW_H - spr->topoffset + sy + by;
     draw_sprite_scaled(spr, weapon_x(x), weapon_y(y),
-                       r_light_colormap(pl->mo->subsector->sector->lightlevel));
+                       r_light_colormap(sector_light(pl->mo->subsector->sector)));
 }
 
 static void right_text(font_id font, int right, int y, const char *s, tint_id tint)

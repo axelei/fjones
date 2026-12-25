@@ -39,6 +39,8 @@ void r_set_detail(int detail);
 /* Floors and ceilings in their flat's one colour (still lit by distance) instead of its
    picture: much less drawing, for slow machines. */
 void r_set_flat_floors(bool on);
+/* Walls in one colour each, faster, but for the ones that do something. */
+void r_set_flat_walls(bool on);
 #ifdef FJ_ASM
 /* The assembly drawing loops (the default) or the C ones (-noasm). Call
    before r_set_detail. */

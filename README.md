@@ -307,7 +307,9 @@ Up/Down and Enter choose, Esc goes back.
   colors) and blood.
 - **Video setup**: resolution, HUD scaling, detail level, floor textures (off:
   floors and ceilings in one colour each, still darker with distance, which is
-  faster on slow machines), detail amount
+  faster on slow machines), wall textures (off: walls in one colour each too,
+  faster still; doors, lifts and walls with a switch keep theirs; software
+  renderer only), detail amount
   (bullet holes, blood, debris and other effects: off, low, normal or high;
   see [Detail amount](docs/CONTENT.md#detail-amount)), full screen (not
   on DOS), show FPS, field of view (60-110 degrees; 90 is what the game is

@@ -179,6 +179,7 @@ settings_t settings = {
     .hud_scale = UI_SCALE_INTEGER,
     .fov = 90,
     .floor_textures = true,
+    .wall_textures = true,
     .vsync = true,
     .textures = 2,
     .mipmaps = true,
@@ -871,6 +872,8 @@ static void load_settings(void)
                 settings.gamma = v;
             else if (sscanf(line, "fov = %d", &v) == 1 && v >= FOV_MIN && v <= FOV_MAX)
                 settings.fov = v;
+            else if (sscanf(line, "wall_textures = %d", &v) == 1)
+                settings.wall_textures = v != 0;
             else if (sscanf(line, "floor_textures = %d", &v) == 1)
                 settings.floor_textures = v != 0;
             else if (sscanf(line, "vsync = %d", &v) == 1)
@@ -933,6 +936,7 @@ static void load_settings(void)
     plat_gpu_motion_blur(settings.motion_blur);
     plat_set_stereo(settings.stereo3d);
     r_set_flat_floors(!settings.floor_textures);
+    r_set_flat_walls(!settings.wall_textures);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
@@ -997,6 +1001,7 @@ void game_apply_settings(void)
     plat_gpu_motion_blur(settings.motion_blur);
     plat_set_stereo(settings.stereo3d);
     r_set_flat_floors(!settings.floor_textures);
+    r_set_flat_walls(!settings.wall_textures);
     plat_set_vsync(settings.vsync);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
@@ -1038,9 +1043,9 @@ void game_apply_settings(void)
                 settings.mouse, settings.mouse_look, settings.mouse_sensitivity,
                 settings.mouse_invert, settings.crosshair, settings.frankie);
         fprintf(f, "crosshair_color = %d\nauto_aim = %d\nauto_switch = %d\nblood = %d\n"
-                   "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\nfloor_textures = %d\n",
+                   "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\nfloor_textures = %d\nwall_textures = %d\n",
                 settings.crosshair_color, settings.auto_aim, settings.auto_switch, settings.blood,
-                settings.gamma, settings.fov, settings.vsync, settings.fps_cap, settings.floor_textures);
+                settings.gamma, settings.fov, settings.vsync, settings.fps_cap, settings.floor_textures, settings.wall_textures);
         fprintf(f, "marks = %d\nhardware = %d\ntextures = %d\nmipmaps = %d\neffects = %d\nantialias = %d\nmotionblur = %d\n",
                 settings.marks, settings.hardware, settings.textures, settings.mipmaps, settings.effects,
                 settings.antialias, settings.motion_blur);

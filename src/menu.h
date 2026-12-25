@@ -131,6 +131,7 @@ typedef struct {
     int marks;         /* MARKS_* (marks.h): bullet holes and the like */
     int gamma;         /* 0 (none) .. GAMMA_MAX: brighter */
     int fov;           /* field of view, degrees: FOV_MIN..FOV_MAX */
+    bool wall_textures;  /* off: walls in one colour each, but doors, lifts and switches */
     bool floor_textures; /* off: floors and ceilings in one colour each, faster */
     bool vsync;
     bool hardware;     /* the 3D view drawn by the graphics card (gpu.h) */

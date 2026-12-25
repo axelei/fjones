@@ -176,9 +176,13 @@ static inline fixed_t sector_seen_floor(const sector_t *s, fixed_t eye)
 }
 
 /* The light a sector is seen in now. */
+/* Under the open sky it is day: never darker than this. */
+#define SKY_LIGHT 208
+
 static inline int sector_light(const sector_t *s)
 {
-    int light = s->lightlevel + s->flash + (s->ceilingpic == FLAT_SKY ? sky_flash : 0);
+    int base = s->ceilingpic == FLAT_SKY && s->lightlevel < SKY_LIGHT ? SKY_LIGHT : s->lightlevel;
+    int light = base + s->flash + (s->ceilingpic == FLAT_SKY ? sky_flash : 0);
     return light > 255 ? 255 : light;
 }
 

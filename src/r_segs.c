@@ -17,6 +17,19 @@ fixed_t rw_distance;
 
 static bool segtextured, markfloor, markceiling;
 static int midtexture, toptexture, bottomtexture;
+static bool midflat, topflat, bottomflat; /* drawn in one colour */
+static bool segcolumns; /* something needs the texture column of each */
+/* The flat parts' columns waiting to be written four pixels at a time. Not
+   where something is stuck on the wall: that is drawn over each column. */
+static flat_group_t midgroup, topgroup, bottomgroup;
+static bool grouped;
+bool r_flat_walls;
+
+void r_set_flat_walls(bool on)
+{
+    r_flat_walls = on;
+}
+
 static int16_t *maskedcol; /* of the seg being drawn, if it has a grate */
 static int rw_x, rw_stopx;
 static angle_t rw_centerangle;
@@ -42,6 +55,21 @@ static void set_texture_column(int tex, int column, fixed_t texturemid)
     dc_source = r_get_column(tex, column);
     dc_mask = textures[tex].height - 1;
     dc_texturemid = texturemid;
+}
+
+/* One column of a part of the wall, textured or in its one colour. */
+static void draw_part(int tex, int column, fixed_t texturemid, bool flat, flat_group_t *group)
+{
+    if (flat) {
+        dc_source = &textures[tex].colour;
+        if (grouped && dc_yl <= dc_yh)
+            r_flat_add(group);
+        else
+            flatfunc();
+    } else {
+        set_texture_column(tex, column, texturemid);
+        colfunc();
+    }
 }
 
 /* One column of a picture stuck on the wall, its top `texturemid` above
@@ -165,12 +193,14 @@ static void render_seg_loop(void)
         }
 
         if (segtextured) {
+            dc_colormap = walllights[r_scale_light(rw_scale)];
+            dc_x = rw_x;
+        }
+        if (segcolumns) {
             angle_t angle = (rw_centerangle + xtoviewangle[rw_x]) >> ANGLETOFINESHIFT;
             if (angle >= FINEANGLES / 2)
                 angle = FINEANGLES / 2 - 1; /* (the table ends at the wall's edge on one side; past it was another table) */
             texturecolumn = (rw_offset - fixed_mul(finetangent[angle], rw_distance)) >> FRACBITS;
-            dc_colormap = walllights[r_scale_light(rw_scale)];
-            dc_x = rw_x;
             dc_iscale = (fixed_t)(0xffffffffu / (unsigned)rw_scale);
             if (maskedcol)
                 maskedcol[rw_x] = (int16_t)texturecolumn;
@@ -180,8 +210,7 @@ static void render_seg_loop(void)
             /* Solid wall: fills the column, nothing behind it shows. */
             dc_yl = yl;
             dc_yh = yh;
-            set_texture_column(midtexture, texturecolumn, rw_midtexturemid);
-            colfunc();
+            draw_part(midtexture, texturecolumn, rw_midtexturemid, midflat, &midgroup);
             if (segnumdecals || segnummarks)
                 draw_decals(texturecolumn, yl, yh);
             ceilingclip[rw_x] = (int16_t)viewheight;
@@ -195,8 +224,7 @@ static void render_seg_loop(void)
                 if (mid >= yl) {
                     dc_yl = yl;
                     dc_yh = mid;
-                    set_texture_column(toptexture, texturecolumn, rw_toptexturemid);
-                    colfunc();
+                    draw_part(toptexture, texturecolumn, rw_toptexturemid, topflat, &topgroup);
                     if (segnumdecals || segnummarks)
                         draw_decals(texturecolumn, yl, mid);
                     ceilingclip[rw_x] = (int16_t)mid;
@@ -215,8 +243,7 @@ static void render_seg_loop(void)
                 if (mid <= yh) {
                     dc_yl = mid;
                     dc_yh = yh;
-                    set_texture_column(bottomtexture, texturecolumn, rw_bottomtexturemid);
-                    colfunc();
+                    draw_part(bottomtexture, texturecolumn, rw_bottomtexturemid, bottomflat, &bottomgroup);
                     if (segnumdecals || segnummarks)
                         draw_decals(texturecolumn, mid, yh);
                     floorclip[rw_x] = (int16_t)mid;
@@ -387,6 +414,19 @@ void r_store_wall_range(int start, int stop)
     segdecals = sidedef->decals;
     segnumdecals = segtextured ? sidedef->numdecals : 0;
     find_marks(segtextured ? sidedef->marks : NULL);
+    /* Walls in one colour, but for what the player can work: doors, lifts and
+       what has a switch. A door that passes for a wall stays one. */
+    midflat = topflat = bottomflat = false;
+    if (r_flat_walls && !LINE_IS_SWITCH(linedef) && linedef->special != SPECIAL_SHOOT) {
+        midflat = topflat = bottomflat = true;
+        if (backsector && !(backsector->flags & (SF_HIDDEN | SF_BREAKABLE))) {
+            topflat = backsector->type != SECTOR_DOOR;
+            bottomflat = backsector->type != SECTOR_LIFT;
+        }
+    }
+    segcolumns = maskedcol || segnumdecals || segnummarks ||
+                 (midtexture >= 0 && !midflat) || (toptexture >= 0 && !topflat) ||
+                 (bottomtexture >= 0 && !bottomflat);
     decalbase = r_real_floor(frontsector) - viewz;
     decalorigin = sidedef->textureoffset >> FRACBITS;
     if (segtextured) {
@@ -449,7 +489,11 @@ void r_store_wall_range(int start, int stop)
     if (markfloor)
         floorplane = r_check_plane(floorplane, rw_x, rw_stopx - 1);
 
+    grouped = !segnumdecals && !segnummarks;
     render_seg_loop();
+    r_flat_flush(&midgroup);
+    r_flat_flush(&topgroup);
+    r_flat_flush(&bottomgroup);
 
     /* Save the clip edges for sprites drawn behind this wall later. */
     int width = rw_stopx - start;

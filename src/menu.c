@@ -58,7 +58,7 @@ typedef enum {
     OPT_AUTO_SWITCH, OPT_CROSSHAIR_COLOR, OPT_BLOOD, OPT_GAMMA, OPT_FOV, OPT_VSYNC, OPT_FPS_CAP,
     OPT_VOICE_VOLUME, OPT_SUBTITLES,
     OPT_MARKS, OPT_RUMBLE, OPT_PAD_SETUP, OPT_PAD_LOOK, OPT_PAD_INVERT, OPT_PAD_STICKS,
-    OPT_PAD_DEADZONE, OPT_FLOORS, OPT_RENDERER, OPT_GPU_API, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS,
+    OPT_PAD_DEADZONE, OPT_FLOORS, OPT_WALLS, OPT_RENDERER, OPT_GPU_API, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS,
     OPT_MOTION, OPT_3D,
     OPT_NET_NAME, OPT_NET_COLOR, OPT_NET_LINK, OPT_NET_FIND, OPT_NET_ADDRESS, OPT_NET_PASSWORD, OPT_NET_JOIN, OPT_NET_HOST, OPT_NET_MODE, OPT_NET_PLAYERS, OPT_NET_SKILL,
     OPT_NET_RESPAWN, OPT_NET_DELAY, OPT_NET_TIME, OPT_NET_FRAGS, OPT_NET_MAP, OPT_NET_FF, OPT_NET_BOTS, OPT_NET_BOT_SKILL, OPT_NET_BOT_CHATTER, OPT_NET_UPNP, OPT_NET_START,
@@ -625,6 +625,7 @@ static void video_page(void)
     options[numoptions++] = OPT_HUD_SCALE;
     options[numoptions++] = OPT_DETAIL;
     options[numoptions++] = OPT_FLOORS;
+    options[numoptions++] = OPT_WALLS;
     options[numoptions++] = OPT_MARKS;
     if (plat_fullscreen() >= 0) {
         options[numoptions++] = OPT_FULLSCREEN;
@@ -847,6 +848,9 @@ static void change_option(int dir)
         break;
     case OPT_FLOORS:
         settings.floor_textures = !settings.floor_textures;
+        break;
+    case OPT_WALLS:
+        settings.wall_textures = !settings.wall_textures;
         break;
     case OPT_RENDERER:
         settings.hardware = plat_set_gpu(!settings.hardware, settings.textures, settings.mipmaps,
@@ -2085,6 +2089,9 @@ static const char *option_value(option_id id)
     case OPT_FLOORS:
         on = settings.floor_textures;
         break;
+    case OPT_WALLS:
+        on = settings.wall_textures;
+        break;
     case OPT_RENDERER:
         return T(settings.hardware ? TXT_OPT_RENDERER_HW : TXT_OPT_RENDERER_SW);
     case OPT_GPU_API: {
@@ -2296,7 +2303,7 @@ static void draw_options(void)
         TXT_OPT_BLOOD, TXT_OPT_GAMMA, TXT_OPT_FOV, TXT_OPT_VSYNC, TXT_OPT_FPS_CAP,
         TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES, TXT_OPT_MARKS, TXT_OPT_RUMBLE,
         TXT_OPT_PAD_SETUP, TXT_OPT_PAD_LOOK, TXT_OPT_PAD_INVERT, TXT_OPT_PAD_STICKS,
-        TXT_OPT_PAD_DEADZONE, TXT_OPT_FLOORS, TXT_OPT_RENDERER, TXT_OPT_GPU_API, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS,
+        TXT_OPT_PAD_DEADZONE, TXT_OPT_FLOORS, TXT_OPT_WALLS, TXT_OPT_RENDERER, TXT_OPT_GPU_API, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS,
         TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION, TXT_OPT_3D,
         TXT_OPT_NET_NAME, TXT_OPT_NET_COLOR, TXT_OPT_NET_LINK, TXT_OPT_NET_FIND, TXT_OPT_NET_ADDRESS, TXT_OPT_NET_PASSWORD, TXT_OPT_NET_JOIN, TXT_OPT_NET_HOST, TXT_OPT_NET_MODE,
         TXT_OPT_NET_PLAYERS, TXT_MENU_SKILL, TXT_OPT_NET_RESPAWN, TXT_OPT_NET_DELAY, TXT_OPT_NET_TIME,

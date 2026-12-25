@@ -31,14 +31,18 @@
 #define LIGHTSEGSHIFT   4
 /* Walls and sprites get one step brighter for every 2 of this, up to full
    brightness for the darkest sector: 48 stopped short of it for anything close,
-   where the hardware renderers go on (853 / distance, the same). */
+   where the hardware renderers go on (1280 / distance, the same). */
 #define MAXLIGHTSCALE   128
-#define HUD_LIGHTSCALE  70 /* what 47 was with a DISTMAP of 2: the weapon keeps its look */
+#define HUD_LIGHTSCALE  47 /* the weapon's brightness */
 #define LIGHTSCALESHIFT 12
 #define MAXLIGHTZ       128
 #define LIGHTZSHIFT     20
 #define NUMCOLORMAPS    32
-#define DISTMAP         3 /* Doom has 2: one table less of darkening for every 3 steps of scale, so the far side of a room stays readable */
+#define DISTMAP         2 /* one table less of darkening for every 2 steps of scale, as Doom */
+/* The table a sector of light step i (0 to 15) starts from, far away. Doom has
+   4 tables a step: these maps use its lower lights over big areas, which went
+   black in the distance. The hardware renderers use the same (8/3). */
+#define LIGHT_START(i)  ((LIGHTLEVELS - 1 - (i)) * 8 / 3)
 
 /* Wall heights are kept with HEIGHTBITS of fraction while stepping. */
 #define HEIGHTBITS 12
@@ -87,6 +91,7 @@ typedef struct {
     int width, height;
     const uint8_t *pixels; /* column-major */
     void *data;
+    uint8_t colour;        /* the one colour that stands for it */
 } texture_t;
 extern texture_t *textures;
 static inline const uint8_t *r_get_column(int tex, int col)
@@ -110,6 +115,18 @@ extern VIEW_TABLE(uint8_t *, ylookup, R_MAX_H);
 extern VIEW_TABLE(int, columnofs, R_MAX_W);
 extern int r_pitch;       /* bytes from a pixel to the one below */
 extern void (*colfunc)(void);
+extern void (*flatfunc)(void); /* the column in one colour, *dc_source */
+/* Neighbouring columns in one colour each, held to be written together: four
+   pixels, a row at a time. */
+typedef struct {
+    int x;             /* the first of them, a multiple of the group */
+    unsigned have;     /* which are in: a bit each */
+    int yl[4], yh[4];
+    uint8_t c[4];      /* already lit */
+} flat_group_t;
+void r_flat_add(flat_group_t *g);    /* the column set up for flatfunc */
+void r_flat_flush(flat_group_t *g);
+extern bool r_flat_walls;      /* r_set_flat_walls */
 extern void (*transcolfunc)(void);
 extern void (*spanfunc)(void);
 void r_init_draw(void);

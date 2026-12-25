@@ -29,6 +29,7 @@ VIEW_TABLE(uint8_t *, ylookup, R_MAX_H);
 VIEW_TABLE(int, columnofs, R_MAX_W);
 int r_pitch = SCREEN_W;
 void (*colfunc)(void);
+void (*flatfunc)(void);
 void (*transcolfunc)(void);
 void (*spanfunc)(void);
 
@@ -80,6 +81,96 @@ void (*spanfunc)(void);
 
 COLUMN_DRAWERS(, SCREEN_W)
 COLUMN_DRAWERS(_any, pitch)
+
+/* A wall with its texture off: one colour down the column. */
+#define FLAT_COLUMN(name, ...)                                     \
+    static void name(void)                                         \
+    {                                                              \
+        int count = dc_yh - dc_yl;                                 \
+        if (count < 0)                                             \
+            return;                                                \
+        uint8_t *dest = ylookup[dc_yl] + columnofs[dc_x];          \
+        const uint8_t c = dc_colormap[*dc_source];                 \
+        const int pitch = r_pitch;                                 \
+        do {                                                       \
+            __VA_ARGS__;                                           \
+            dest += pitch;                                         \
+        } while (count--);                                         \
+    }
+
+FLAT_COLUMN(draw_flat_column_high, *dest = c)
+FLAT_COLUMN(draw_flat_column_low, dest[0] = dest[1] = c)
+FLAT_COLUMN(draw_flat_column_potato, dest[0] = dest[1] = dest[2] = dest[3] = c)
+
+/* One column of a group on its own, rows yl to yh. */
+static void flat_piece(int x, int yl, int yh, uint8_t c)
+{
+    if (yl > yh)
+        return;
+    uint8_t *dest = ylookup[yl] + columnofs[x];
+    const int pitch = r_pitch;
+    for (int count = yh - yl; count >= 0; count--, dest += pitch) {
+        dest[0] = c;
+        if (detailshift > 0)
+            dest[1] = c;
+        if (detailshift > 1)
+            dest[2] = dest[3] = c;
+    }
+}
+
+void r_flat_flush(flat_group_t *g)
+{
+    int columns = 4 >> detailshift; /* that make four pixels */
+    if (!g->have)
+        return;
+    int top = 0, bottom = -1;
+    if (g->have == (1u << columns) - 1) {
+        top = g->yl[0];
+        bottom = g->yh[0];
+        for (int i = 1; i < columns; i++) {
+            if (g->yl[i] > top)
+                top = g->yl[i];
+            if (g->yh[i] < bottom)
+                bottom = g->yh[i];
+        }
+    }
+    if (top > bottom) { /* not all there, or no row they share */
+        for (int i = 0; i < columns; i++)
+            if (g->have & 1u << i)
+                flat_piece(g->x + i, g->yl[i], g->yh[i], g->c[i]);
+        g->have = 0;
+        return;
+    }
+    uint8_t bytes[4];
+    for (int i = 0; i < 4; i++)
+        bytes[i] = g->c[i >> detailshift];
+    uint32_t word;
+    memcpy(&word, bytes, 4);
+    uint8_t *dest = ylookup[top] + columnofs[g->x];
+    const int pitch = r_pitch;
+    for (int count = bottom - top; count >= 0; count--, dest += pitch)
+        memcpy(dest, &word, 4);
+    for (int i = 0; i < columns; i++) { /* what sticks out above and below */
+        flat_piece(g->x + i, g->yl[i], top - 1, g->c[i]);
+        flat_piece(g->x + i, bottom + 1, g->yh[i], g->c[i]);
+    }
+    g->have = 0;
+}
+
+void r_flat_add(flat_group_t *g)
+{
+    int columns = 4 >> detailshift;
+    int i = dc_x & (columns - 1);
+    if (g->have && g->x != dc_x - i)
+        r_flat_flush(g);
+    g->x = dc_x - i;
+    g->have |= 1u << i;
+    g->yl[i] = dc_yl;
+    g->yh[i] = dc_yh;
+    g->c[i] = dc_colormap[*dc_source];
+    if (i == columns - 1)
+        r_flat_flush(g);
+}
 
 /* The same with the colours swapped first (a thing drawn in other
    colours): one more lookup a pixel, only for those things. */
@@ -206,6 +297,10 @@ void r_init_draw(void)
         draw_trans_column_high, draw_trans_column_low, draw_trans_column_potato
     };
     transcolfunc = transcolumns[detailshift];
+    static void (*const flatcolumns[DETAIL_COUNT])(void) = {
+        draw_flat_column_high, draw_flat_column_low, draw_flat_column_potato
+    };
+    flatfunc = flatcolumns[detailshift];
     spanfunc = spans[detailshift];
 
 #ifdef FJ_ASM
