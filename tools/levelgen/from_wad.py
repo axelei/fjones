@@ -22,6 +22,7 @@ sys.path.insert(0, str(HERE.parent))
 
 import check  # noqa: E402
 import decorate  # noqa: E402
+import fit_switches  # noqa: E402
 import populate  # noqa: E402
 import themes  # noqa: E402
 import wad2json  # noqa: E402
@@ -63,6 +64,7 @@ def convert_one(wad, mapname, n, name=None, own_art=None):
 def run_one(level, n, mapname, out, pop=None):
     pop = pop or populate.populate(level, n)
     decorate.decorate(level, n)
+    fit_switches.fit(level)
     req, sup = check.ammo_check(level)
     probs = check.geometry_check(level) + pop.problems + check.playability_check(level)
     mons = sum(1 for t in level["things"] if t["type"] in populate.MONSTERS)

@@ -1136,7 +1136,7 @@
      [
       976,
       -672,
-      {"lower": "tech1", "unpeg_lower": true, "button": 4, "action": "floor_next", "z": 32}
+      {"lower": "tech1", "unpeg_lower": true, "button": 4, "action": "floor_next", "z": 40}
      ]
     ]
    ]
@@ -1266,7 +1266,7 @@
      [
       -288,
       368,
-      {"lower": "tech1", "unpeg_lower": true, "button": 2, "action": "floor_next", "z": 32}
+      {"lower": "tech1", "unpeg_lower": true, "button": 2, "action": "floor_next", "z": 40}
      ],
      [-352, 368, {"lower": "doortrak"}]
     ]
@@ -1513,7 +1513,7 @@
    ]
   },
   {
-   "floor": -368,
+   "floor": -320,
    "ceil": 128,
    "floortex": "lightpnl",
    "light": 160,
@@ -1553,7 +1553,7 @@
    ]
   },
   {
-   "floor": -368,
+   "floor": -320,
    "ceil": 128,
    "floortex": "lightpnl",
    "light": 160,
@@ -4889,7 +4889,7 @@
     [-1312, -32, {"lower": "lift2", "unpeg_upper": true, "upper": "lift2"}],
     [-1312, -128, {"lower": "lift2", "upper": "lift2"}],
     [-1272, -128, {"lower": "pipes1", "xoff": 24}],
-    [-1272, -144, {"lower": "tech1", "xoff": 8, "yoff": 64, "button": 8, "action": "lift", "z": 24}],
+    [-1272, -144, {"lower": "tech1", "xoff": 8, "button": 8, "action": "lift", "z": 32}],
     [-1224, -144, {"lower": "pipes1", "xoff": 24}],
     [-1224, -128, {"lower": "lift2", "xoff": 88, "upper": "lift2"}],
     [-1184, -128, {"lower": "lift2", "unpeg_upper": true, "upper": "lift2"}],
@@ -5085,7 +5085,7 @@
    "lower": "lift2"
   },
   {
-   "floor": -368,
+   "floor": -320,
    "ceil": -312,
    "floortex": "floor1",
    "light": 180,
@@ -5653,7 +5653,7 @@
     [-2336, 640, {"lower": "cave1"}],
     [-2336, 672, {"tex": "brick1", "xoff": 32, "yoff": 32}],
     [-2304, 672, {"lower": "neon1", "yoff": 32}],
-    [-2304, 656, {"lower": "tech1", "yoff": 64, "switch": 10, "action": "floor_to", "z": 32}],
+    [-2304, 656, {"lower": "tech1", "switch": 10, "action": "floor_to", "z": 32}],
     [-2240, 656, {"lower": "neon1", "yoff": 32}],
     [-2240, 672, {"tex": "brick1", "yoff": 32}],
     [-2176, 672, {"tex": "brick1", "yoff": 32}],
@@ -5662,7 +5662,7 @@
    ]
   },
   {
-   "floor": -48,
+   "floor": 0,
    "ceil": 96,
    "floortex": "lino1",
    "light": 130,

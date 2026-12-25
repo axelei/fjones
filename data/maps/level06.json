@@ -2580,7 +2580,7 @@
    ]
   },
   {
-   "floor": -48,
+   "floor": 0,
    "ceil": 64,
    "floortex": "lino1",
    "light": 176,
@@ -2617,10 +2617,9 @@
      {
       "lower": "tech1",
       "xoff": 127,
-      "yoff": 40,
       "switch": 5,
       "action": "floor_lowest",
-      "z": 48,
+      "z": 32,
       "secretline": true
      }
     ]

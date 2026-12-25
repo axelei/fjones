@@ -1652,7 +1652,7 @@
    "poly": [[-1344, -32], [-1360, -32, {"xoff": 16}], [-1376, -32], [-1376, -24], [-1344, -24]]
   },
   {
-   "floor": 16,
+   "floor": 64,
    "ceil": 160,
    "floortex": "cobble1",
    "light": 224,
@@ -6131,7 +6131,7 @@
     [-1344, 3136, {"upper": "bathtile", "unpeg_upper": true}],
     [-1472, 3136, {"lower": "sandstn1", "xoff": 64}],
     [-1472, 3264, {"lower": "sandstn1"}],
-    [-1440, 3264, {"lower": "tech1", "yoff": 64, "switch": 26, "action": "door_open_fast", "z": 32}],
+    [-1440, 3264, {"lower": "tech1", "switch": 26, "action": "door_open_fast", "z": 32}],
     [-1376, 3264, {"lower": "sandstn1", "xoff": 96}],
     [-1344, 3264, {"lower": "sandstn1"}]
    ]
@@ -6187,7 +6187,7 @@
    ]
   },
   {
-   "floor": 16,
+   "floor": 64,
    "ceil": 768,
    "floortex": "concflr",
    "light": 255,
@@ -6813,11 +6813,10 @@
      {
       "upper": "sandstn1",
       "lower": "tech1",
-      "yoff": 16,
       "unpeg_upper": true,
       "switch": 30,
       "action": "floor_to",
-      "z": 16
+      "z": 32
      }
     ],
     [-1504, -1040],
@@ -6960,7 +6959,7 @@
    "holes": [[[-1440, -960], [-1440, -1056], [-1376, -1056], [-1376, -960]]]
   },
   {
-   "floor": 80,
+   "floor": 128,
    "ceil": 160,
    "floortex": "cobble1",
    "light": 255,
@@ -9908,11 +9907,7 @@
    "poly": [
     [-1472, -96, {"lower": "stone1", "xoff": 32}],
     [-1472, -64, {"lower": "stone1"}],
-    [
-     -1424,
-     -64,
-     {"lower": "tech1", "xoff": 14, "yoff": 66, "switch": 7, "action": "floor_to", "z": 16}
-    ],
+    [-1424, -64, {"lower": "tech1", "xoff": 14, "switch": 7, "action": "floor_to", "z": 32}],
     [-1392, -64, {"lower": "stone1", "xoff": 80}],
     [-1344, -64, {"lower": "stone1"}],
     [-1344, -96]
@@ -11221,7 +11216,7 @@
    ]
   },
   {
-   "floor": 144,
+   "floor": 192,
    "ceil": 256,
    "floortex": "concflr",
    "light": 192,
@@ -11246,7 +11241,7 @@
       "lower": "bathtile",
       "button": 56,
       "action": "lift_fast",
-      "z": 48,
+      "z": 80,
       "secretline": true
      }
     ],
@@ -11796,7 +11791,7 @@
      [
       -1648,
       -1760,
-      {"lower": "tech1", "xoff": 16, "yoff": 72, "switch": 55, "action": "door_open_fast", "z": 16}
+      {"lower": "tech1", "xoff": 16, "switch": 55, "action": "door_open_fast", "z": 32}
      ],
      [-1648, -1728, {"lower": "tech1"}],
      [-1664, -1728, {"lower": "tech1"}]
@@ -14180,7 +14175,6 @@
   {"type": "garbage", "x": 2464, "y": 1040},
   {"type": "teleportdest", "x": -1408, "y": 448, "angle": 90},
   {"type": "teleportdest", "x": -1408, "y": 704, "angle": 90},
-  {"type": "flamingo", "x": -1656, "y": -1744},
   {"type": "bluecard", "x": -736, "y": 2304},
   {"type": "yellowcard", "x": 640, "y": -768},
   {"type": "redcard", "x": -1697, "y": -1988},

@@ -2970,7 +2970,11 @@
    "ceiltex": "ceil1",
    "poly": [
     [692, -1049],
-    [692, -1048, {"tex": "tech1", "xoff": 4, "yoff": 16, "switch": 1, "action": "floor_next_fast"}],
+    [
+     692,
+     -1048,
+     {"tex": "tech1", "xoff": 4, "yoff": 16, "switch": 1, "action": "floor_next_fast", "z": 17}
+    ],
     [716, -1048],
     [716, -1049]
    ]

@@ -3019,7 +3019,7 @@
      [-1168, -1024, {"lower": "concrete1", "xoff": 2}],
      [-1168, -1040, {"lower": "concrete1", "xoff": 1}],
      [-1104, -1040, {"lower": "concrete1", "xoff": 2}],
-     [-1104, -1024, {"lower": "tech1", "button": 11, "action": "ceiling_highest", "z": 28}]
+     [-1104, -1024, {"lower": "tech1", "button": 11, "action": "ceiling_highest", "z": 32}]
     ]
    ]
   },
@@ -3582,7 +3582,7 @@
    ]
   },
   {
-   "floor": 72,
+   "floor": 120,
    "ceil": 216,
    "floortex": "lino1",
    "light": 192,
@@ -4861,7 +4861,7 @@
     [-2432, -2192, {"nomap": true}],
     [-2305, -2224],
     [-2304, -2224, {"lower": "concrete1"}],
-    [-2288, -2224, {"lower": "tech1", "switch": 18, "action": "door_open", "z": 28}],
+    [-2288, -2224, {"lower": "tech1", "switch": 18, "action": "door_open", "z": 32}],
     [-2288, -2160, {"lower": "concrete1"}],
     [-2304, -2160],
     [-2305, -2160, {"nomap": true}],
@@ -4999,7 +4999,7 @@
    ]
   },
   {
-   "floor": -32,
+   "floor": 16,
    "ceil": 176,
    "floortex": "cobble1",
    "light": 144,
@@ -8369,7 +8369,14 @@
     [
      800,
      -1720,
-     {"tex": "tech1", "yoff": -12, "unpeg_lower": true, "switch": 29, "action": "floor_lowest"}
+     {
+      "tex": "tech1",
+      "yoff": -12,
+      "unpeg_lower": true,
+      "switch": 29,
+      "action": "floor_lowest",
+      "z": 40
+     }
     ],
     [864, -1720, {"tex": "bathtile", "xoff": 80}],
     [864, -1728, {"unpeg_upper": true}],
@@ -8940,7 +8947,7 @@
     [1344, -1472, {"tex": "bathtile"}],
     [1344, -1280, {"tex": "bathtile", "decals": {"pic": "graffiti2", "x": 37, "z": 45}}],
     [1408, -1280, {"upper": "bathtile", "lower": "bathtile", "xoff": 64, "unpeg_upper": true}],
-    [1440, -1280, {"lower": "tech1", "yoff": 17, "switch": 30, "action": "floor_lowest", "z": 20}],
+    [1440, -1280, {"lower": "tech1", "switch": 30, "action": "floor_lowest", "z": 32}],
     [1504, -1280, {"upper": "bathtile", "lower": "bathtile", "xoff": 64, "unpeg_upper": true}],
     [1536, -1280, {"tex": "bathtile"}],
     [1600, -1280, {"tex": "bathtile"}],
@@ -9245,7 +9252,7 @@
    ]
   },
   {
-   "floor": 8,
+   "floor": 56,
    "ceil": 144,
    "floortex": "lino1",
    "light": 192,
@@ -9636,7 +9643,7 @@
      [
       2016,
       -480,
-      {"lower": "tech1", "unpeg_lower": true, "switch": 32, "action": "floor_lowest", "z": 44}
+      {"lower": "tech1", "unpeg_lower": true, "switch": 32, "action": "floor_lowest", "z": 32}
      ]
     ]
    ]
@@ -10147,7 +10154,7 @@
    ]
   },
   {
-   "floor": 40,
+   "floor": 88,
    "ceil": 144,
    "floortex": "cobble1",
    "light": 192,
@@ -10704,7 +10711,7 @@
    "holes": [[[3320, 984], [3384, 984], [3384, 920], [3320, 920]]]
   },
   {
-   "floor": 8,
+   "floor": 56,
    "ceil": 144,
    "floortex": "lino1",
    "light": 192,

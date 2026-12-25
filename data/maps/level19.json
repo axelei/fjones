@@ -2058,7 +2058,7 @@
    "poly": [
     [592, 1920],
     [592, 1856, {"tex": "brick1", "yoff": 64}],
-    [528, 1856, {"tex": "tech1", "xoff": 32, "yoff": 64, "button": 3, "action": "lift"}],
+    [528, 1856, {"tex": "tech1", "xoff": 32, "yoff": 64, "button": 3, "action": "lift", "z": 40}],
     [528, 1920, {"tex": "brick1", "yoff": 64}]
    ]
   },
@@ -3485,7 +3485,7 @@
    ]
   },
   {
-   "floor": 16,
+   "floor": 64,
    "ceil": 256,
    "floortex": "lightpnl",
    "light": 165,
@@ -4755,7 +4755,7 @@
    ]
   },
   {
-   "floor": -32,
+   "floor": 16,
    "ceil": 128,
    "floortex": "lino1",
    "light": 125,

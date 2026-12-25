@@ -3405,7 +3405,7 @@
    ]
   },
   {
-   "floor": 72,
+   "floor": 120,
    "ceil": 184,
    "floortex": "grate1",
    "light": 128,
@@ -4635,11 +4635,7 @@
      [1120, 928, {"lower": "brick1", "yoff": 60}],
      [1136, 928, {"lower": "brick1", "yoff": 60}],
      [1136, 992, {"lower": "brick1", "yoff": 60}],
-     [
-      1120,
-      992,
-      {"lower": "tech1", "xoff": 31, "yoff": 60, "button": 13, "action": "door_open", "z": 28}
-     ]
+     [1120, 992, {"lower": "tech1", "xoff": 31, "button": 13, "action": "door_open", "z": 32}]
     ]
    ]
   },

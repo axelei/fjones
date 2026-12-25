@@ -2903,7 +2903,7 @@
    "light": 112,
    "ceiltex": "ceil2",
    "poly": [
-    [-1024, 1280, {"upper": "tech1", "switch": 14, "action": "floor_lowest", "z": 48}],
+    [-1024, 1280, {"upper": "tech1", "switch": 14, "action": "floor_lowest", "z": 80}],
     [-1024, 1344, {"lower": "brick1"}],
     [-992, 1344, {"upper": "brick1", "lower": "wood1"}],
     [-992, 1280, {"lower": "wood1", "xoff": 16}]
@@ -3882,19 +3882,7 @@
       "unpeg_lower": true
      }
     ],
-    [
-     1888,
-     256,
-     {
-      "upper": "metal1",
-      "lower": "tech1",
-      "yoff": 64,
-      "unpeg_upper": true,
-      "switch": 10,
-      "action": "floor_lowest",
-      "z": 24
-     }
-    ],
+    [1888, 256, {"upper": "metal1", "lower": "tech1", "yoff": 64, "unpeg_upper": true}],
     [
      1824,
      256,
@@ -3916,7 +3904,11 @@
      {"upper": "metal1", "lower": "concrete1", "xoff": 6, "yoff": -64, "unpeg_lower": true}
     ],
     [1536, 128, {"upper": "metal1", "lower": "metal1", "xoff": 39}],
-    [1536, -128, {"tex": "brick1", "unpeg_lower": true}],
+    [
+     1536,
+     -128,
+     {"tex": "brick1", "unpeg_lower": true, "switch": 10, "action": "floor_lowest", "z": 40}
+    ],
     [1408, -128, {"upper": "brick1", "lower": "brick1", "xoff": 64, "yoff": 8}],
     [
      1024,

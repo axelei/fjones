@@ -2630,7 +2630,7 @@
    "ceiltex": "lightpnl",
    "poly": [
     [1440, -224, {"tex": "brick1"}],
-    [1424, -192, {"tex": "brick1"}],
+    [1424, -192, {"tex": "brick1", "switch": 18, "action": "floor_highest", "z": 40}],
     [1424, -128, {"tex": "brick1"}],
     [1440, -96, {"tex": "brick1"}],
     [1472, -64, {"tex": "brick1"}],
@@ -2648,11 +2648,7 @@
     [
      [1440, -144, {"lower": "tech1"}],
      [1440, -176, {"lower": "tech1"}],
-     [
-      1456,
-      -176,
-      {"lower": "tech1", "xoff": 16, "yoff": -62, "switch": 18, "action": "floor_highest", "z": 20}
-     ],
+     [1456, -176, {"lower": "tech1", "xoff": 16, "yoff": -62}],
      [1456, -144, {"lower": "tech1"}]
     ],
     [

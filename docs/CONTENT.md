@@ -293,7 +293,8 @@ levels 1..31; any Doom-format WAD works, whose author's license allows it). `too
 the conversion proper (textures and flats become the wing's, Doom decoration becomes
 our props; every line that moves something keeps what it does, how fast and which key it
 needs, Boom's generalized types included; monster teleporters and the sectors that carry
-sound into the rooms where monsters wait for them come across too); `levelgen/populate.py` then adds keys (where the map had them, if the player can get there, else as near
+sound into the rooms where monsters wait for them come across too); `levelgen/fit_switches.py` sees that every switch shows,
+raising a ledge too low for its picture or moving the switch to a wall; `levelgen/populate.py` then adds keys (where the map had them, if the player can get there, else as near
 as they can), the exit (where the map's own is, if the player
 can be got there), monsters, ammo,
 health and treasure for that level number, and `levelgen/reach.py` plays the level out

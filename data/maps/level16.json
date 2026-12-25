@@ -2181,19 +2181,8 @@
     [448, 720, {"lower": "brick1", "secretline": true}],
     [544, 720, {"lower": "brick1", "xoff": -32, "secretline": true}],
     [736, 528, {"lower": "brick1", "xoff": -16, "yoff": -64, "secretline": true}],
-    [
-     736,
-     320,
-     {
-      "lower": "tech1",
-      "yoff": -64,
-      "switch": 7,
-      "action": "floor_lowest",
-      "z": 36,
-      "secretline": true
-     }
-    ],
-    [736, 256, {"tex": "marble1", "xoff": 60, "decals": {"pic": "scorch1", "x": 39, "z": 53}}],
+    [736, 320, {"lower": "tech1", "yoff": -64, "secretline": true}],
+    [736, 256, {"tex": "marble1", "xoff": 60, "switch": 7, "action": "floor_lowest", "z": 40}],
     [688, 208, {"lower": "marble1", "secretline": true}]
    ]
   },
@@ -6692,7 +6681,7 @@
    "poly": [
     [2420, 48, {"unpeg_upper": true, "unpeg_lower": true, "nomap": true}],
     [2420, 80, {"tex": "doortrak"}],
-    [2428, 80, {"tex": "tech1", "yoff": 16, "switch": 30, "action": "floor_lowest"}],
+    [2428, 80, {"tex": "tech1", "yoff": 16, "switch": 30, "action": "floor_lowest", "z": 40}],
     [2428, 48, {"tex": "doortrak"}]
    ]
   },

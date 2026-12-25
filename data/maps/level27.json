@@ -7950,7 +7950,7 @@
     [5109, 727, {"lower": "metal1", "xoff": 4}],
     [5123, 719, {"lower": "tech1"}],
     [5127, 711, {"lower": "metal1", "xoff": 9}],
-    [5136, 693, {"lower": "tech1", "xoff": 15, "switch": 7, "action": "floor_lowest_fast", "z": 36}],
+    [5136, 693, {"lower": "tech1", "xoff": 15, "switch": 7, "action": "floor_lowest_fast", "z": 32}],
     [5163, 677, {"lower": "metal1"}]
    ]
   },
@@ -7963,7 +7963,7 @@
    "poly": [[5138, 729], [5193, 697], [5193, 688, {"yoff": -613}], [5130, 724]]
   },
   {
-   "floor": -280,
+   "floor": -232,
    "ceil": 384,
    "floortex": "concflr",
    "light": 208,

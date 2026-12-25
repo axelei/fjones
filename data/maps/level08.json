@@ -455,7 +455,7 @@
    "poly": [
     [-32, -224],
     [32, -544, {"lower": "neon1", "xoff": 9}],
-    [-232, -372, {"lower": "tech1", "yoff": -64, "switch": 15, "action": "floor_highest", "z": 32}],
+    [-232, -372, {"lower": "tech1", "switch": 15, "action": "floor_highest", "z": 32}],
     [-247, -310, {"tex": "neon1", "xoff": 142}],
     [-192, -64]
    ]
@@ -2308,7 +2308,7 @@
    ]
   },
   {
-   "floor": -208,
+   "floor": -160,
    "ceil": 0,
    "floortex": "concflr",
    "light": 112,
@@ -2368,7 +2368,7 @@
      [1029, 1668, {"lower": "tech1", "xoff": 64}],
      [1039, 1679, {"lower": "tech1"}],
      [988, 1719, {"lower": "tech1", "xoff": 143}],
-     [978, 1707, {"lower": "tech1", "yoff": -64, "button": 5, "action": "lift_fast", "z": 32}]
+     [978, 1707, {"lower": "tech1", "button": 5, "action": "lift_fast", "z": 32}]
     ]
    ]
   },
@@ -4063,7 +4063,7 @@
    ]
   },
   {
-   "floor": -166,
+   "floor": -118,
    "ceil": 320,
    "floortex": "floor2",
    "light": 160,

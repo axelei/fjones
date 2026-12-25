@@ -11793,7 +11793,7 @@
    ]
   },
   {
-   "floor": 488,
+   "floor": 536,
    "ceil": 648,
    "floortex": "floor2",
    "light": 144,
@@ -12092,11 +12092,7 @@
    "holes": [
     [
      [-1768, 7496, {"lower": "stone1", "xoff": -93, "yoff": 27}],
-     [
-      -1788,
-      7516,
-      {"lower": "tech1", "xoff": -65, "yoff": 27, "switch": 19, "action": "floor_lowest", "z": 46}
-     ],
+     [-1788, 7516, {"lower": "tech1", "xoff": -65, "switch": 19, "action": "floor_lowest", "z": 32}],
      [-1836, 7472, {"lower": "stone1", "yoff": 27}],
      [-1816, 7452, {"mid": "mid_vine"}],
      [-1828, 7380, {"mid": "mid_vine"}],

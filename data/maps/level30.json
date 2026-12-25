@@ -8737,7 +8737,7 @@
    ]
   },
   {
-   "floor": 664,
+   "floor": 712,
    "ceil": 2048,
    "floortex": "grate1",
    "light": 128,
@@ -8754,14 +8754,7 @@
     [
      3048,
      -3416,
-     {
-      "lower": "tech1",
-      "yoff": 8,
-      "unpeg_lower": true,
-      "switch": 22,
-      "action": "floor_highest",
-      "z": 32
-     }
+     {"lower": "tech1", "unpeg_lower": true, "switch": 22, "action": "floor_highest", "z": 32}
     ],
     [3112, -3416],
     [3096, -3440],
@@ -12832,7 +12825,7 @@
    ]
   },
   {
-   "floor": 272,
+   "floor": 320,
    "ceil": 368,
    "floortex": "grate1",
    "light": 144,
@@ -12845,7 +12838,7 @@
    ]
   },
   {
-   "floor": 272,
+   "floor": 320,
    "ceil": 368,
    "floortex": "grate1",
    "light": 144,
