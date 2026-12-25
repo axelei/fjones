@@ -158,6 +158,8 @@ typedef struct {
 extern settings_t settings;
 /* Applies the settings and writes them to the file. */
 void game_apply_settings(void);
+/* Puts the diskette on the screen, before something that stops the game for a moment. */
+void game_show_busy(void);
 /* Switches to a language (lang_code_at): texts, pictures, everything. */
 void game_set_language(const char *code);
 /* While a new resolution waits to be confirmed, the file keeps `res`

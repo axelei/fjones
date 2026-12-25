@@ -122,7 +122,7 @@ Delete clears it. (Esc, F5, F6, F9, F11, F12 and Print Screen keep their jobs.)
 | Ctrl | fire (hold to keep firing) |
 | 1-6 | select weapon: 1 knife, 2 pistol, 3 double-barrel shotgun, 4 submachine gun, 5 grenade launcher, 6 plasma blaster |
 | Mouse wheel | next / previous weapon |
-| F5 | detail: high (320 columns), low (160), potato (80); also in Options |
+| F5 | detail: high (320 columns), low (160), potato (80); also in Options; software renderer only |
 | F6 / F9 | quick save / quick load, as in Doom: the slot is the one you last saved to or loaded from (F6 with none yet lets you pick one); both ask for Enter first |
 | F12 | frame counter on/off |
 | Print Screen | saves the screen as `FJSHOT1.BMP`, `FJSHOT2.BMP`... next to the saves (SDL and DOS, with the hardware renderer too: the whole picture, 3D view included) |
@@ -308,8 +308,8 @@ Up/Down and Enter choose, Esc goes back.
 - **Video setup**: resolution, HUD scaling, detail level, floor textures (off:
   floors and ceilings in one colour each, still darker with distance, which is
   faster on slow machines), wall textures (off: walls in one colour each too,
-  faster still; doors, lifts and walls with a switch keep theirs; software
-  renderer only), detail amount
+  faster still; doors, lifts and walls with a switch keep theirs; detail level
+  and both texture options only show with the software renderer), detail amount
   (bullet holes, blood, debris and other effects: off, low, normal or high;
   see [Detail amount](docs/CONTENT.md#detail-amount)), full screen (not
   on DOS), show FPS, field of view (60-110 degrees; 90 is what the game is

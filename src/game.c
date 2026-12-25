@@ -977,7 +977,7 @@ static void set_resolution(void)
 
 /* Puts the diskette over what is on screen, in the colours it is shown with,
    before something that keeps the game busy for a moment. */
-static void show_busy(void)
+void game_show_busy(void)
 {
     if (!disk.pixels)
         return;
@@ -1015,7 +1015,7 @@ void game_apply_settings(void)
     applied_sound_on = settings.sound_on;
     applied_sound_device = settings.sound_device;
     if (devices_ready && ((new_music && settings.music_device != MUS_NONE) || new_sound))
-        show_busy();
+        game_show_busy();
     if (new_music)
         music_set_device((music_device)settings.music_device);
     music_set_volume(settings.music_volume);
@@ -2021,7 +2021,7 @@ static void update_play(bool in_menu)
         }
         if (!CONPLAYER->dead && !exit_timer)
             check_cheats();
-        if (keys_pressed[KEY_F1 + 4]) { /* F5 */
+        if (keys_pressed[KEY_F1 + 4] && !settings.hardware) { /* F5 */
             static const text_id names[DETAIL_COUNT] = {
                 TXT_DETAIL_HIGH, TXT_DETAIL_LOW, TXT_DETAIL_POTATO
             };

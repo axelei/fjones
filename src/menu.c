@@ -623,9 +623,11 @@ static void video_page(void)
     numoptions = 0;
     options[numoptions++] = OPT_RESOLUTION;
     options[numoptions++] = OPT_HUD_SCALE;
-    options[numoptions++] = OPT_DETAIL;
-    options[numoptions++] = OPT_FLOORS;
-    options[numoptions++] = OPT_WALLS;
+    if (!settings.hardware) { /* the software renderer's own ways to go faster */
+        options[numoptions++] = OPT_DETAIL;
+        options[numoptions++] = OPT_FLOORS;
+        options[numoptions++] = OPT_WALLS;
+    }
     options[numoptions++] = OPT_MARKS;
     if (plat_fullscreen() >= 0) {
         options[numoptions++] = OPT_FULLSCREEN;
@@ -664,9 +666,14 @@ static void video_page(void)
 /* The page again, after the renderer changed which rows it has. */
 static void video_page_keep(void)
 {
+    /* The cursor stays on its row, wherever that is now. */
     int o = option;
+    option_id on = options[o];
     video_page();
     option = o < numoptions ? o : numoptions - 1;
+    for (int i = 0; i < numoptions; i++)
+        if (options[i] == on)
+            option = i;
 }
 
 /* The controls page. */
@@ -853,6 +860,7 @@ static void change_option(int dir)
         settings.wall_textures = !settings.wall_textures;
         break;
     case OPT_RENDERER:
+        game_show_busy(); /* (the change takes a moment) */
         settings.hardware = plat_set_gpu(!settings.hardware, settings.textures, settings.mipmaps,
                                          settings.effects, settings.antialias);
         video_page_keep();
@@ -866,6 +874,7 @@ static void change_option(int dir)
                 at = i + 1;
         at = (at + n + 1 + dir) % (n + 1);
         snprintf(settings.gpu_api, sizeof settings.gpu_api, "%s", at ? apis[at - 1] : "");
+        game_show_busy();
         settings.hardware = plat_set_gpu_api(settings.gpu_api, settings.textures, settings.mipmaps,
                                              settings.effects, settings.antialias);
         plat_gpu_motion_blur(settings.motion_blur);
