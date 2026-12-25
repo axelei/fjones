@@ -29,6 +29,8 @@
 #include "caps/gamecube.h"
 #elif defined(FJ_PLATFORM_OGC)
 #include "caps/wii.h"
+#elif defined(FJ_WINXP)
+#include "caps/winxp.h"
 #elif defined(__EMSCRIPTEN__)
 #include "caps/web.h"
 #endif

@@ -150,7 +150,7 @@ static int tex_w, tex_h;
 static SDL_Texture *scaled_tex;  /* integer upscale of screen_tex, linear */
 static int scaled_w, scaled_h;
 static int resolution = RES_320X200;
-#if defined(__PSP__) || defined(__vita__) || defined(__PS2__)
+#if defined(__PSP__) || defined(__vita__) || defined(__PS2__) || defined(FJ_WINXP)
 static bool console_vsync = true;
 #endif
 
@@ -1074,8 +1074,8 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
     (void)mipmaps;
     (void)effects;
     (void)antialias;
-#ifdef __vita__
-    /* There is one graphics context: SDL's renderer goes while ours is on. */
+#if defined(__vita__) || defined(FJ_WINXP)
+    /* One thing draws the window at a time: SDL's renderer goes while ours is on. */
     if (on == using_gpu)
         return using_gpu;
     if (on) {
@@ -1089,6 +1089,9 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
         tex_w = tex_h = scaled_w = scaled_h = 0;
         SDL_DestroyRenderer(renderer);
         renderer = NULL;
+#ifdef FJ_WINXP
+        gl1_window(window);
+#endif
         using_gpu = hw_start();
     } else {
         hw_stop();
@@ -1175,7 +1178,7 @@ bool plat_gpu_shot(const char *path)
 {
 #ifdef FJ_GPU
     return using_gpu && gpu_save_scene(path); /* a BMP */
-#elif defined(FJ_HW) && defined(FJ_TEST_DIR)
+#elif defined(FJ_HW) && (defined(FJ_TEST_DIR) || defined(FJ_WINXP))
     return using_gpu && hwb_shot(path);
 #else
     (void)path;
@@ -1249,14 +1252,17 @@ bool plat_init(const char *title)
     start_window_size(&win_w, &win_h);
 #ifdef __EMSCRIPTEN__
     /* One canvas pixel per CSS pixel: web_fit_canvas() sizes it. */
-    const SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE;
+    SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE;
 #else
     /* The test that compares the renderers (FJ_SHOTS) keeps its window out of
        sight: no taskbar button, no focus, and moved off the screen below. (A
        hidden window can't be presented to, and the GPU renderer then ran into
        gigabytes of memory.) */
-    const SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+    SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
                                       (SDL_getenv("FJ_SHOTS") ? SDL_WINDOW_HIDDEN | SDL_WINDOW_UTILITY | SDL_WINDOW_NOT_FOCUSABLE : 0);
+#endif
+#ifdef FJ_WINXP
+    win_flags |= SDL_WINDOW_OPENGL; /* for hw_gl1.c, whichever renderer SDL takes meanwhile */
 #endif
 #ifdef __PSP__
     /* No renderer: plat_present writes the screen itself. */
@@ -1412,11 +1418,18 @@ void plat_screen_size(int *w, int *h)
         return;
     }
 #endif
-    if (resolution != RES_ADAPTIVE || !renderer) {
-        plat_res_size(resolution, w, h);
-        return;
+#ifdef FJ_WINXP
+    if (resolution == RES_ADAPTIVE && !renderer && window) { /* the hardware renderer is on */
+        SDL_GetWindowSizeInPixels(window, w, h);
+    } else
+#endif
+    {
+        if (resolution != RES_ADAPTIVE || !renderer) {
+            plat_res_size(resolution, w, h);
+            return;
+        }
+        SDL_GetRenderOutputSize(renderer, w, h);
     }
-    SDL_GetRenderOutputSize(renderer, w, h);
     *w &= ~3;
     if (*w < SCREEN_W)
         *w = SCREEN_W;
@@ -1431,6 +1444,10 @@ void plat_set_vsync(bool on)
 #endif
 #if defined(__PSP__) || defined(__vita__) || defined(__PS2__)
     console_vsync = on;
+#endif
+#ifdef FJ_WINXP
+    console_vsync = on;
+    gl1_vsync(on);
 #endif
     if (renderer)
         SDL_SetRenderVSync(renderer, on ? 1 : 0);
@@ -2097,6 +2114,13 @@ static bool ensure_scaled_tex(int w, int h)
 
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
+#ifdef FJ_WINXP
+    if (using_gpu) { /* there is no renderer then */
+        gl1_present(framebuffer, w, h, lut, r_view_h < h ? r_view_h : h, gfx_dimmed ? gfx_dim_plane : NULL,
+                    GPU_KEY_COLOR);
+        return;
+    }
+#endif
 #if defined(__3DS__) && defined(FJ_HW)
     if (using_gpu) { /* the graphics chip draws the whole top screen */
         n3ds_present(framebuffer, w, h, lut, r_view_h < h ? r_view_h : h, gfx_dimmed ? gfx_dim_plane : NULL,

@@ -357,6 +357,27 @@ platform, as Doom did (`fixed.h`), so no frame of the map waits for the emulator
 and the macOS app carry the hero's face as their icon. Use the `-debug`
 build presets for debug builds.
 
+### Windows XP, and old graphics cards
+
+A 32-bit build for Windows XP or later, on any processor of the i686's kind (no SSE asked for), whose
+hardware renderer is **OpenGL 1.1** (`src/platform/hw_gl1.c`) instead of Vulkan or Direct3D 12. It needs a
+32-bit MinGW-w64 on the old C runtime: unpack
+[mingw-builds](https://github.com/niXman/mingw-builds-binaries/releases)'
+`i686-13.2.0-release-win32-dwarf-msvcrt-rt_v11-rev1.7z` into `~/fj-toolchains/mingw32-xp/` (or set
+`FJ_MINGW32` to its `mingw32` folder), and:
+
+```sh
+PATH="$HOME/fj-toolchains/mingw32-xp/mingw32/bin:$PATH" \
+cmake -S . -B build/winxp -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/WindowsXP.cmake
+cmake --build build/winxp
+```
+
+The game is `build/winxp/fjones.exe` with `DATA.PAK`, `TIMGM6MB.SF2` and `gamecontrollerdb.txt` beside it.
+The card needs its maker's OpenGL driver: with only Windows' own ("GDI Generic") the game stays in software.
+Software rendering asks nothing of the card. **Not yet tried on Windows XP or an old card**: only on
+Windows 11, where the OpenGL renderer drew all 32 levels as the software one does (160 views, median
+difference 0.0%).
+
 ## Packaging
 
 The package scripts do a Release build and create distributable archives in

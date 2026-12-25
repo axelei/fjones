@@ -65,7 +65,7 @@ void hwb_begin(const hw_frame_t *frame);
 /* count / 3 triangles. Blended ones don't hide what is behind them. */
 void hwb_draw(const hw_tex_t *tex, const hw_vertex_t *verts, int count, bool blend);
 void hwb_end(void);
-#ifdef FJ_TEST_DIR
+#if defined(FJ_TEST_DIR) || defined(FJ_WINXP)
 /* The 3D view just drawn, as a PPM (tools/test_hardware.py). */
 bool hwb_shot(const char *path);
 #endif
@@ -122,6 +122,16 @@ void hwb_set_motion(bool on);
 void switch_set_output(int w, int h);
 void switch_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
                     const uint8_t *dim, uint8_t key, bool vsync);
+#endif
+
+#ifdef FJ_WINXP
+/* Old Windows' OpenGL 1.1 renderer (hw_gl1.c): the window it draws in, before hw_start; then, as
+   psp_present, the whole picture: the palette in lut (ARGB), over the 3D view. */
+struct SDL_Window;
+void gl1_window(struct SDL_Window *window);
+void gl1_vsync(bool on);
+void gl1_present(const uint8_t *framebuffer, int w, int h, const uint32_t lut[256], int view_rows,
+                 const uint8_t *dim, uint8_t key);
 #endif
 
 #ifdef GEKKO

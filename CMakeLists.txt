@@ -445,7 +445,11 @@ else()
     target_link_libraries(fjones PRIVATE SDL3::SDL3)
     # The hardware renderer (SDL_GPU: Vulkan, Metal), for the desktop and Android
     # builds. Shaders: shaders/, built by tools/build_shaders.py.
-    if(NOT EMSCRIPTEN AND NOT PSP AND NOT VITA AND NOT FJ_3DS AND NOT PS2)
+    if(FJ_WINXP) # old cards: OpenGL 1.1 instead (cmake/WindowsXP.cmake)
+        target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_gl1.c)
+        target_compile_definitions(fjones PRIVATE FJ_HW FJ_WINXP)
+        target_link_libraries(fjones PRIVATE opengl32)
+    elseif(NOT EMSCRIPTEN AND NOT PSP AND NOT VITA AND NOT FJ_3DS AND NOT PS2)
         target_sources(fjones PRIVATE src/platform/gpu.c)
         target_compile_definitions(fjones PRIVATE FJ_GPU)
         # The compiled shaders are committed: say so if the sources have changed since.
