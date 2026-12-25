@@ -2170,10 +2170,10 @@
    "light": 128,
    "ceiltex": "ceil1",
    "poly": [
-    [-1856, 840, {"lower": "wood1", "xoff": 8}],
-    [-1912, 840, {"lower": "wood1", "xoff": 8}],
-    [-1912, 888, {"lower": "wood1", "xoff": 4}],
-    [-1856, 888, {"lower": "wood1", "xoff": 8}]
+    [-1856, 840, {"lower": "wood1", "xoff": 8, "walk": 3, "action": "floor_lowest"}],
+    [-1912, 840, {"lower": "wood1", "xoff": 8, "walk": 3, "action": "floor_lowest"}],
+    [-1912, 888, {"lower": "wood1", "xoff": 4, "walk": 3, "action": "floor_lowest"}],
+    [-1856, 888, {"lower": "wood1", "xoff": 8, "walk": 3, "action": "floor_lowest"}]
    ]
   },
   {
@@ -3130,10 +3130,14 @@
    "light": 128,
    "ceiltex": "ceil2",
    "poly": [
-    [-1104, 640, {"upper": "pipes1", "lower": "brick1", "xoff": -48}],
-    [-1104, 464, {"upper": "pipes1", "lower": "brick1"}],
-    [-1216, 464, {"lower": "brick1"}],
-    [-1216, 640, {"lower": "brick1", "xoff": 48}]
+    [
+     -1104,
+     640,
+     {"upper": "pipes1", "lower": "brick1", "xoff": -48, "walk": 3, "action": "floor_lowest"}
+    ],
+    [-1104, 464, {"upper": "pipes1", "lower": "brick1", "walk": 3, "action": "floor_lowest"}],
+    [-1216, 464, {"lower": "brick1", "walk": 3, "action": "floor_lowest"}],
+    [-1216, 640, {"lower": "brick1", "xoff": 48, "walk": 3, "action": "floor_lowest"}]
    ]
   },
   {

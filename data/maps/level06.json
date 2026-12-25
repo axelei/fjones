@@ -2137,10 +2137,26 @@
    "tag": 4,
    "sound": 76,
    "poly": [
-    [1088, -320, {"lower": "tech1", "yoff": 32, "nomap": true}],
-    [1088, -256, {"lower": "tech1", "yoff": 32, "nomap": true}],
-    [1152, -256, {"lower": "tech1", "yoff": 32, "nomap": true}],
-    [1152, -320, {"lower": "tech1", "yoff": 32, "nomap": true}]
+    [
+     1088,
+     -320,
+     {"lower": "tech1", "yoff": 32, "nomap": true, "walk": 4, "action": "floor_next_fast"}
+    ],
+    [
+     1088,
+     -256,
+     {"lower": "tech1", "yoff": 32, "nomap": true, "walk": 4, "action": "floor_next_fast"}
+    ],
+    [
+     1152,
+     -256,
+     {"lower": "tech1", "yoff": 32, "nomap": true, "walk": 4, "action": "floor_next_fast"}
+    ],
+    [
+     1152,
+     -320,
+     {"lower": "tech1", "yoff": 32, "nomap": true, "walk": 4, "action": "floor_next_fast"}
+    ]
    ]
   },
   {
@@ -2152,10 +2168,26 @@
    "tag": 4,
    "sound": 76,
    "poly": [
-    [1088, -640, {"lower": "tech1", "yoff": 32, "nomap": true}],
-    [1088, -576, {"lower": "tech1", "yoff": 32, "nomap": true}],
-    [1152, -576, {"lower": "tech1", "yoff": 32, "nomap": true}],
-    [1152, -640, {"lower": "tech1", "yoff": 32, "nomap": true}]
+    [
+     1088,
+     -640,
+     {"lower": "tech1", "yoff": 32, "nomap": true, "walk": 4, "action": "floor_next_fast"}
+    ],
+    [
+     1088,
+     -576,
+     {"lower": "tech1", "yoff": 32, "nomap": true, "walk": 4, "action": "floor_next_fast"}
+    ],
+    [
+     1152,
+     -576,
+     {"lower": "tech1", "yoff": 32, "nomap": true, "walk": 4, "action": "floor_next_fast"}
+    ],
+    [
+     1152,
+     -640,
+     {"lower": "tech1", "yoff": 32, "nomap": true, "walk": 4, "action": "floor_next_fast"}
+    ]
    ]
   },
   {
@@ -4269,10 +4301,36 @@
    "ceiltex": "ceil1",
    "tag": 4,
    "poly": [
-    [1024, -512, {"lower": "tech1", "yoff": 32, "nomap": true}],
-    [1024, -384, {"lower": "tech1", "yoff": 32, "unpeg_upper": true, "nomap": true}],
-    [1088, -384, {"lower": "tech1"}],
-    [1088, -512, {"lower": "tech1", "yoff": 32, "unpeg_upper": true, "nomap": true}]
+    [
+     1024,
+     -512,
+     {"lower": "tech1", "yoff": 32, "nomap": true, "walk": 4, "action": "floor_next_fast"}
+    ],
+    [
+     1024,
+     -384,
+     {
+      "lower": "tech1",
+      "yoff": 32,
+      "unpeg_upper": true,
+      "nomap": true,
+      "walk": 4,
+      "action": "floor_next_fast"
+     }
+    ],
+    [1088, -384, {"lower": "tech1", "walk": 4, "action": "floor_next_fast"}],
+    [
+     1088,
+     -512,
+     {
+      "lower": "tech1",
+      "yoff": 32,
+      "unpeg_upper": true,
+      "nomap": true,
+      "walk": 4,
+      "action": "floor_next_fast"
+     }
+    ]
    ]
   },
   {

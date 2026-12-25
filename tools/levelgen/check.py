@@ -1,7 +1,7 @@
 """Validation of a level: ammo viability and geometry sanity."""
 
-HEALTH = {"zombie": 20, "cop": 20, "dog": 20, "gazer": 200, "cyborg": 60, "cyborgred": 60, "beast": 250,
-          "beastgrey": 250, "goblin": 40, "goblinred": 40, "charger": 90, "turret": 80, "turretsmg": 100,
+HEALTH = {"zombie": 20, "cop": 35, "dog": 20, "gazer": 200, "cyborg": 120, "cyborgred": 120, "beast": 250,
+          "beastgrey": 250, "goblin": 60, "goblinred": 60, "charger": 90, "turret": 80, "turretsmg": 100,
           "turretgren": 120, "demon": 8000}
 
 # What a pickup is worth against monsters, with pessimistic yields: bullets 6 damage a
@@ -149,10 +149,15 @@ def playability_check(level):
     trapped, _ = M.trapped(start, held, tags)
     if trapped:
         out.append("%d sectors the player can't get out of" % len(trapped))
-    # a door that closes behind the player and nothing on their side opens again
     exits = [M.sector_at(t["x"], t["y"]) for t in finish]
+    exits = [e for e in exits if e is not None]
+    if exits and set(exits) & seen:
+        for tag, where in M.strandings(start, held, exits).items():
+            out.append("can get stuck before setting off tag %s: no way on from %d sectors (S%d, ...)"
+                       % (tag, len(where), where[0]))
+    # a door that closes behind the player and nothing on their side opens again
     shut = {}
-    for trig, sector, x, y in M.lock_ins(start, held, [e for e in exits if e is not None]):
+    for trig, sector, x, y in M.lock_ins(start, held, exits):
         shut.setdefault((trig[0], x, y), (trig, sector))
     for (tag, x, y), (trig, sector) in sorted(shut.items()):
         out.append("can be shut in: %s (tag %s, near %d,%d) closes it for good, and from S%d the exit can't "

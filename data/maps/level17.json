@@ -7065,11 +7065,27 @@
    "ceiltex": "ceil1",
    "tag": 22,
    "poly": [
-    [-1216, 816, {"upper": "tech1", "lower": "tech1", "xoff": -19}],
-    [-1216, 896, {"upper": "tech1", "lower": "tech1", "xoff": 6}],
-    [-1088, 896, {"upper": "tech1", "lower": "tech1"}],
-    [-1032, 840, {"upper": "tech1", "lower": "tech1", "xoff": 32}],
-    [-1136, 736, {"upper": "tech1", "lower": "tech1", "xoff": -51}]
+    [
+     -1216,
+     816,
+     {"upper": "tech1", "lower": "tech1", "xoff": -19, "walk": 22, "action": "floor_next_fast"}
+    ],
+    [
+     -1216,
+     896,
+     {"upper": "tech1", "lower": "tech1", "xoff": 6, "walk": 22, "action": "floor_next_fast"}
+    ],
+    [-1088, 896, {"upper": "tech1", "lower": "tech1", "walk": 22, "action": "floor_next_fast"}],
+    [
+     -1032,
+     840,
+     {"upper": "tech1", "lower": "tech1", "xoff": 32, "walk": 22, "action": "floor_next_fast"}
+    ],
+    [
+     -1136,
+     736,
+     {"upper": "tech1", "lower": "tech1", "xoff": -51, "walk": 22, "action": "floor_next_fast"}
+    ]
    ]
   },
   {
@@ -8506,10 +8522,26 @@
    "ceiltex": "ceil1",
    "tag": 22,
    "poly": [
-    [-940, 748, {"upper": "tech1", "lower": "tech1", "xoff": -41}],
-    [-1044, 644, {"upper": "tech1", "lower": "tech1", "xoff": -22}],
-    [-1112, 712, {"upper": "tech1", "lower": "tech1", "xoff": -54}],
-    [-1008, 816, {"upper": "tech1", "lower": "tech1", "xoff": 29}]
+    [
+     -940,
+     748,
+     {"upper": "tech1", "lower": "tech1", "xoff": -41, "walk": 22, "action": "floor_next_fast"}
+    ],
+    [
+     -1044,
+     644,
+     {"upper": "tech1", "lower": "tech1", "xoff": -22, "walk": 22, "action": "floor_next_fast"}
+    ],
+    [
+     -1112,
+     712,
+     {"upper": "tech1", "lower": "tech1", "xoff": -54, "walk": 22, "action": "floor_next_fast"}
+    ],
+    [
+     -1008,
+     816,
+     {"upper": "tech1", "lower": "tech1", "xoff": 29, "walk": 22, "action": "floor_next_fast"}
+    ]
    ]
   },
   {
@@ -10855,10 +10887,18 @@
    "ceiltex": "ceil1",
    "tag": 22,
    "poly": [
-    [-592, 80, {"upper": "tech1", "lower": "tech1", "xoff": 320}],
-    [-592, -16, {"upper": "tech1", "lower": "tech1"}],
-    [-752, -16, {"upper": "tech1", "lower": "tech1", "xoff": 198}],
-    [-752, 80, {"upper": "tech1", "lower": "tech1"}]
+    [
+     -592,
+     80,
+     {"upper": "tech1", "lower": "tech1", "xoff": 320, "walk": 22, "action": "floor_next_fast"}
+    ],
+    [-592, -16, {"upper": "tech1", "lower": "tech1", "walk": 22, "action": "floor_next_fast"}],
+    [
+     -752,
+     -16,
+     {"upper": "tech1", "lower": "tech1", "xoff": 198, "walk": 22, "action": "floor_next_fast"}
+    ],
+    [-752, 80, {"upper": "tech1", "lower": "tech1", "walk": 22, "action": "floor_next_fast"}]
    ]
   },
   {
@@ -10869,10 +10909,18 @@
    "ceiltex": "ceil1",
    "tag": 22,
    "poly": [
-    [-592, 112, {"upper": "tech1", "lower": "tech1"}],
-    [-752, 112, {"upper": "tech1", "lower": "tech1", "xoff": 326}],
-    [-752, 208, {"upper": "tech1", "lower": "tech1"}],
-    [-592, 208, {"upper": "tech1", "lower": "tech1", "xoff": 192}]
+    [-592, 112, {"upper": "tech1", "lower": "tech1", "walk": 22, "action": "floor_next_fast"}],
+    [
+     -752,
+     112,
+     {"upper": "tech1", "lower": "tech1", "xoff": 326, "walk": 22, "action": "floor_next_fast"}
+    ],
+    [-752, 208, {"upper": "tech1", "lower": "tech1", "walk": 22, "action": "floor_next_fast"}],
+    [
+     -592,
+     208,
+     {"upper": "tech1", "lower": "tech1", "xoff": 192, "walk": 22, "action": "floor_next_fast"}
+    ]
    ]
   },
   {
@@ -10883,10 +10931,18 @@
    "ceiltex": "ceil1",
    "tag": 22,
    "poly": [
-    [-592, -48, {"upper": "tech1", "lower": "tech1", "xoff": 32}],
-    [-592, -144, {"upper": "tech1", "lower": "tech1"}],
-    [-752, -144, {"upper": "tech1", "lower": "tech1", "xoff": -32}],
-    [-752, -48, {"upper": "tech1", "lower": "tech1"}]
+    [
+     -592,
+     -48,
+     {"upper": "tech1", "lower": "tech1", "xoff": 32, "walk": 22, "action": "floor_next_fast"}
+    ],
+    [-592, -144, {"upper": "tech1", "lower": "tech1", "walk": 22, "action": "floor_next_fast"}],
+    [
+     -752,
+     -144,
+     {"upper": "tech1", "lower": "tech1", "xoff": -32, "walk": 22, "action": "floor_next_fast"}
+    ],
+    [-752, -48, {"upper": "tech1", "lower": "tech1", "walk": 22, "action": "floor_next_fast"}]
    ]
   },
   {

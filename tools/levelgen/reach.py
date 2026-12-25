@@ -133,6 +133,7 @@ class Map:
                     if at.get("block"):
                         blocked.update(zip(pts, pts[1:]))
         self.directed = directed
+        self.walk_edges = walk_edges
         # where each trigger is, for reports
         self.trigger_at = defaultdict(list)
         for kind in ("switch", "button", "shoot", "walk", "rewalk"):
@@ -433,6 +434,89 @@ class Map:
                     ok.add(a)
                     stack.append(a)
         return fwd - ok, ok
+
+    def holds(self, si):
+        """Can the player be down in sector si: is there room for their box (32x32) with
+        no part of it resting on higher ground? A slot narrower than that is walked over."""
+        secs = self.secs
+        floor = secs[si]["floor"]
+        walls = []
+        for (a, b), s in self.directed.items():
+            other = self.directed.get((b, a))
+            if other is None or secs[other]["floor"] > floor + STEP:
+                walls.append((a, b))
+
+        def touches(a, b, x, y, r=15.9):
+            t0, t1 = 0.0, 1.0
+            for p, d, c in ((a[0], b[0] - a[0], x), (a[1], b[1] - a[1], y)):
+                if d == 0:
+                    if not c - r <= p <= c + r:
+                        return False
+                    continue
+                u, v = (c - r - p) / d, (c + r - p) / d
+                t0, t1 = max(t0, min(u, v)), min(t1, max(u, v))
+                if t0 > t1:
+                    return False
+            return True
+
+        xs = [p[0] for p in secs[si]["poly"]]
+        ys = [p[1] for p in secs[si]["poly"]]
+        return any(self.sector_at(x, y) == si and not any(touches(a, b, x, y) for a, b in walls)
+                   for x in range(int(min(xs)), int(max(xs)) + 1, 2)
+                   for y in range(int(min(ys)), int(max(ys)) + 1, 2))
+
+    def strandings(self, start, keys, exits):
+        """Places the player can get into before setting off something, with no way on to
+        the exit from there: a one-way way in (a teleporter, a drop) to where the only
+        switch for the way out is outside.
+
+        For each tag in turn, its triggers are taken as not set off yet and all the others
+        as set off. A walk-over line not set off yet has not been crossed either, so the
+        way there doesn't go over one. Returns {tag: [sectors]}."""
+        keys, exits = set(keys), set(exits)
+        out = {}
+        for tag in sorted({t[0] for t in self.switch_sectors}):
+            lines = set()
+            for trig, _, p, q in self.walk_edges:
+                if trig[0] == tag:
+                    for a, b in zip(self.split(p, q), self.split(p, q)[1:]):
+                        s, t = self.directed.get((a, b)), self.directed.get((b, a))
+                        if s is not None and t is not None:
+                            lines.add((s, t))
+            cut = [(a, b) for s, t in lines for a, b in ((s, t), (t, s)) if b in self.neigh[a]]
+            for a, b in cut:
+                self.neigh[a].discard(b)
+            thrown = set()
+            while True:
+                seen = self.reach(start, keys, thrown)
+                more = {t for t in self.pulled(seen, keys) if t[0] != tag}
+                if more <= thrown:
+                    break
+                thrown |= more
+            for a, b in cut:
+                self.neigh[a].add(b)
+            good, bad = set(), []
+            for r in sorted(seen):
+                if r in good:
+                    continue
+                seen2, thrown2 = self.play(r, keys, thrown)
+                if not exits & seen2:
+                    bad.append(r)
+                    continue
+                # whoever can walk to r can finish too
+                good.add(r)
+                stack = [r]
+                while stack:
+                    b = stack.pop()
+                    for a in seen:
+                        if (a not in good and (b in self.neigh[a] or b in self.tele_links.get(a, ()))
+                                and self.passable(a, b, keys, thrown)):
+                            good.add(a)
+                            stack.append(a)
+            # (a set of sectors none of which the player fits in is no place to be stuck)
+            if any(self.holds(r) for r in bad):
+                out[tag] = bad
+        return out
 
     def lock_ins(self, start, keys, exits):
         """Ways to be shut in: a trigger that closes something for good (a door whose only

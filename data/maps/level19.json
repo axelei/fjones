@@ -4927,7 +4927,6 @@
    "light": 170,
    "ceiltex": "ceil2",
    "type": "door",
-   "remote": true,
    "tag": 11,
    "poly": [
     [2384, 1984],

@@ -9062,10 +9062,14 @@
    "ceiltex": "ceil2",
    "tag": 35,
    "poly": [
-    [-960, -2080, {"upper": "metal1"}],
-    [-768, -2080, {"upper": "metal1"}],
-    [-768, -2240, {"upper": "metal1", "xoff": -4, "yoff": 12}],
-    [-960, -2240, {"upper": "metal1"}]
+    [-960, -2080, {"upper": "metal1", "walk": 35, "action": "floor_next_fast"}],
+    [-768, -2080, {"upper": "metal1", "walk": 35, "action": "floor_next_fast"}],
+    [
+     -768,
+     -2240,
+     {"upper": "metal1", "xoff": -4, "yoff": 12, "walk": 35, "action": "floor_next_fast"}
+    ],
+    [-960, -2240, {"upper": "metal1", "walk": 35, "action": "floor_next_fast"}]
    ]
   },
   {
@@ -11740,10 +11744,10 @@
    "ceiltex": "sky",
    "tag": 39,
    "poly": [
-    [-3248, -1360, {"nomap": true}],
-    [-3248, -1088, {"nomap": true}],
-    [-2672, -1088, {"nomap": true}],
-    [-2672, -1360, {"nomap": true}]
+    [-3248, -1360, {"nomap": true, "walk": 39, "action": "floor_next_fast"}],
+    [-3248, -1088, {"nomap": true, "walk": 39, "action": "floor_next_fast"}],
+    [-2672, -1088, {"nomap": true, "walk": 39, "action": "floor_next_fast"}],
+    [-2672, -1360, {"nomap": true, "walk": 39, "action": "floor_next_fast"}]
    ]
   },
   {

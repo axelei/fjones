@@ -3332,7 +3332,12 @@
    "light": 160,
    "ceiltex": "ceil1",
    "tag": 6,
-   "poly": [[1152, -304], [1152, -240], [1216, -240], [1216, -304]]
+   "poly": [
+    [1152, -304, {"walk": 6, "action": "floor_next_fast"}],
+    [1152, -240, {"walk": 6, "action": "floor_next_fast"}],
+    [1216, -240, {"walk": 6, "action": "floor_next_fast"}],
+    [1216, -304, {"walk": 6, "action": "floor_next_fast"}]
+   ]
   },
   {
    "floor": -160,
@@ -3341,7 +3346,12 @@
    "light": 160,
    "ceiltex": "ceil1",
    "tag": 6,
-   "poly": [[1232, -208], [1232, -144], [1296, -144], [1296, -208]]
+   "poly": [
+    [1232, -208, {"walk": 6, "action": "floor_next_fast"}],
+    [1232, -144, {"walk": 6, "action": "floor_next_fast"}],
+    [1296, -144, {"walk": 6, "action": "floor_next_fast"}],
+    [1296, -208, {"walk": 6, "action": "floor_next_fast"}]
+   ]
   },
   {
    "floor": -160,
@@ -3350,7 +3360,12 @@
    "light": 160,
    "ceiltex": "ceil1",
    "tag": 6,
-   "poly": [[1376, -240], [1376, -304], [1312, -304], [1312, -240]]
+   "poly": [
+    [1376, -240, {"walk": 6, "action": "floor_next_fast"}],
+    [1376, -304, {"walk": 6, "action": "floor_next_fast"}],
+    [1312, -304, {"walk": 6, "action": "floor_next_fast"}],
+    [1312, -240, {"walk": 6, "action": "floor_next_fast"}]
+   ]
   },
   {
    "floor": 0,
@@ -4840,13 +4855,13 @@
    "ceiltex": "rustceil",
    "tag": 14,
    "poly": [
-    [-808, -1472],
-    [-752, -1480],
-    [-736, -1496],
-    [-752, -1528],
-    [-832, -1568],
-    [-880, -1568],
-    [-872, -1504]
+    [-808, -1472, {"walk": 14, "action": "floor_next_fast"}],
+    [-752, -1480, {"walk": 14, "action": "floor_next_fast"}],
+    [-736, -1496, {"walk": 14, "action": "floor_next_fast"}],
+    [-752, -1528, {"walk": 14, "action": "floor_next_fast"}],
+    [-832, -1568, {"walk": 14, "action": "floor_next_fast"}],
+    [-880, -1568, {"walk": 14, "action": "floor_next_fast"}],
+    [-872, -1504, {"walk": 14, "action": "floor_next_fast"}]
    ]
   },
   {

@@ -3004,7 +3004,6 @@
    "light": 144,
    "ceiltex": "ceil1",
    "type": "door",
-   "remote": true,
    "tag": 12,
    "poly": [
     [192, 1132, {"tex": "doortrak", "xoff": 7, "unpeg_lower": true}],
