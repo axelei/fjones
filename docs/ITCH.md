@@ -39,9 +39,9 @@ beside it.
 ## From CI
 
 1. On itch.io, **Settings > API keys > Generate new API key**.
-2. On GitHub, **Settings > Environments**, make an environment `itch` with
-   yourself as **required reviewer**, so nothing is sent unapproved. In it, add
-   the secret `BUTLER_API_KEY` with that key.
+2. On GitHub, **Settings > Environments**, make an environment `itch`, limited to
+   version tags (**Deployment branches and tags**: the tag pattern
+   `[0-9]*.[0-9]*.[0-9]*`). In it, add the secret `BUTLER_API_KEY` with that key.
 3. In **Settings > Secrets and variables > Actions > Variables**, add:
    - `ITCH_GAME`: the page, as `user/game` (from `https://user.itch.io/game`)
    - `ITCH_PUBLISH`: `true`
@@ -49,15 +49,12 @@ beside it.
    played in the browser** on the `html5` upload and save. It stays ticked for
    the later ones.
 
-From then on, each tag asks for your approval and then updates every download
-that was built. Set `ITCH_PUBLISH` to `false` to turn it off again.
+From then on, each tag updates every download that was built, by itself. Set `ITCH_PUBLISH` to `false` to turn it off again.
 
 ## Trying it without sending anything
 
-**Actions > CI > Run workflow** (or `gh workflow run ci.yml`) builds every
-package and runs the `itch (dry run)` job: it needs no key, says what would be
-sent where, and leaves the browser zip as the run's `itch-html5` artifact. A run
-by hand never releases, publishes the web page or sends anything to a store.
+With packages in `dist/`, `python scripts/itch.py --push USER/GAME --dry-run`
+says what would be sent where.
 
 ## Worth knowing
 

@@ -28,11 +28,22 @@ CHANNELS = [
     ("linux-arm64", ["*-linux-arm64.AppImage", "*-linux-arm64.tar.gz"]),
     ("osx", ["*-macos*.tar.gz"]),
     ("android", ["*-android.apk"]),
+    ("freebsd", ["*-freebsd.tar.gz"]),
     ("dos-486", ["*-dos-486dx.zip"]),
     ("dos-pentium", ["*-dos-pentium.zip"]),
     ("dos-386", ["*-dos-386.zip"]),
     # The DOS packages bring 3dfx's Glide, whose licence asks for its source beside them.
     ("dos-glide-source", ["*-glide-source.zip"]),
+    ("switch", ["*-switch.zip"]),
+    ("wii", ["*-wii.zip"]),
+    ("gamecube", ["*-gamecube.zip"]),
+    ("3ds", ["*-3ds.zip"]),
+    ("3ds-cia", ["*-3ds-cia.zip"]),
+    ("dreamcast", ["*-dreamcast.zip"]),
+    ("ps3", ["*-ps3.zip"]),
+    ("ps4-untested", ["*-ps4.pkg"]),
+    ("psp", ["*-psp.zip"]),
+    ("vita", ["*-vita.vpk"]),
 ]
 
 
