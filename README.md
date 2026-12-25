@@ -26,6 +26,8 @@ From the Windows version at 800x600.
 
 ## Download and play
 
+The game's page on itch.io: [axelei.itch.io/fjones](https://axelei.itch.io/fjones).
+
 Get the package for your system from the
 [Releases page](https://github.com/axelei/fjones/releases), unpack it and run
 the game:

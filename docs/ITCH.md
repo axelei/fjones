@@ -1,5 +1,7 @@
 # Publishing on itch.io
 
+The game's page is <https://axelei.itch.io/fjones> (`ITCH_GAME` is `axelei/fjones`).
+
 The game can be on an itch.io page free of charge: the web build played on the
 page, the other packages as downloads. Sending them is **off** until you turn it
 on; nothing in the repository publishes anything by itself.
