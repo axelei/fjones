@@ -781,15 +781,15 @@ attacking or dead:
 | Monster | Type | Health | Attack | Damage | Score | Drops |
 |---------|------|--------|--------|--------|-------|-------|
 | Zombie | `zombie` | 20 | melee | 3-15 | 100 | - |
-| Mutant policeman | `cop` | 20 | pistol, any range | 3-15 | 150 | `clip` |
+| Mutant policeman | `cop` | 35 | pistol, any range | 3-15 | 150 | `clip` |
 | Zombie dog | `dog` | 20 | melee (bite) | 3-15 | 100 | - |
 | Gazer | `gazer` | 200 | energy ball, any range | 5-20 | 150 | `plasmapack` |
-| Cyborg | `cyborg` | 60 | pistol, any range | 3-15 | 200 | `clip` |
-| Red cyborg | `cyborgred` | 60 | shotgun, any range: 3 pellets | 2-10 each | 250 | `shells` |
+| Cyborg | `cyborg` | 120 | pistol, any range | 3-15 | 200 | `clip` |
+| Red cyborg | `cyborgred` | 120 | shotgun, any range: 3 pellets | 2-10 each | 250 | `shells` |
 | Beast | `beast` | 250 | claws; acid lobbed from 160-448 units | 7-20; acid 4-9 + splash up to 24 | 400 | - |
 | Grey beast | `beastgrey` | 250 | claws only | 6-18 | 400 | - |
-| Goblin | `goblin` | 40 | hand grenades from 160-768 units, poor aim; now and then at other monsters | blast up to 32 | 150 | `grenades` |
-| Red goblin | `goblinred` | 40 | hand grenades from 160-768 units, poorer aim | blast up to 32 | 150 | `grenades` |
+| Goblin | `goblin` | 60 | hand grenades from 160-768 units, poor aim; now and then at other monsters | blast up to 32 | 150 | `grenades` |
+| Red goblin | `goblinred` | 60 | hand grenades from 160-768 units, poorer aim | blast up to 32 | 150 | `grenades` |
 | Charger | `charger` | 90 | claws; a charge from 192-704 units | 5-14; charge 10-28 | 250 | - |
 | Pistol turret | `turret` | 80 | pistol rounds, any range, never moves | 3-15 | 150 | - |
 | Red turret | `turretsmg` | 100 | bursts of 4 shots a second or so, any range | 2-6 each | 200 | - |

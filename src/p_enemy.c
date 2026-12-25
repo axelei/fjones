@@ -104,7 +104,7 @@ monsterinfo_t zombie_info = {
 };
 
 monsterinfo_t cop_info = {
-    .health = 20, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
+    .health = 35, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
     .ranged = true, .drop = "clip",
     .idle   = { "cop_idle",   4, 10, true },
     .walk   = { "cop_walk",   4, 5,  true },
@@ -145,7 +145,7 @@ monsterinfo_t gazer_info = {
    its sprites and sounds, drawn with the blue swapped for red, and fires a
    shotgun: three pellets, as Doom's shotgun guy. */
 monsterinfo_t cyborg_info = {
-    .health = 60, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
+    .health = 120, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
     .ranged = true, .drop = "clip",
     .idle   = { "cyb_idle",   4, 10, true },
     .walk   = { "cyb_walk",   4, 5,  true },
@@ -156,7 +156,7 @@ monsterinfo_t cyborg_info = {
 };
 
 monsterinfo_t cyborgred_info = {
-    .health = 60, .speed = 8, .attack_frame = 3, .damage_min = 2, .damage_max = 10,
+    .health = 120, .speed = 8, .attack_frame = 3, .damage_min = 2, .damage_max = 10,
     .ranged = true, .pellets = 3, .drop = "shells",
     .idle   = { "cyb_idle",   4, 10, true },
     .walk   = { "cyb_walk",   4, 5,  true },
@@ -227,7 +227,7 @@ monsterinfo_t demon_info = {
    swapped for red, no sprites of its own) is a worse shot still, but
    only throws at you. */
 monsterinfo_t goblin_info = {
-    .health = 40, .speed = 8, .attack_frame = 3, .ranged = true, .aim_error = 16,
+    .health = 60, .speed = 8, .attack_frame = 3, .ranged = true, .aim_error = 24,
     .careless = true, .drop = "grenades",
     .idle   = { "gob_idle",   4, 10, true },
     .walk   = { "gob_walk",   4, 4,  true },
@@ -239,7 +239,7 @@ monsterinfo_t goblin_info = {
 };
 
 monsterinfo_t goblinred_info = {
-    .health = 40, .speed = 8, .attack_frame = 3, .ranged = true, .aim_error = 24,
+    .health = 60, .speed = 8, .attack_frame = 3, .ranged = true, .aim_error = 32,
     .drop = "grenades",
     .idle   = { "gob_idle",   4, 10, true },
     .walk   = { "gob_walk",   4, 4,  true },
