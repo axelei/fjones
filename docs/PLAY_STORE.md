@@ -24,7 +24,7 @@ What has to be done by hand before a release tag sends the game to Google Play. 
   ```sh
   export FJ_KEYSTORE=~/fjones-upload.jks FJ_KEY_ALIAS=upload
   read -rs FJ_KEYSTORE_PASS && export FJ_KEYSTORE_PASS
-  FJ_VERSION=0.7.0 python3 scripts/build-android.py --aab
+  FJ_VERSION=0.7.1 python3 scripts/build-android.py --aab
   ```
 
 ## 3. Service account (lets GitHub upload)

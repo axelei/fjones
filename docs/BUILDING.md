@@ -249,10 +249,10 @@ it), and give it to the script:
 keytool -genkeypair -keystore ~/fjones-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
 export FJ_KEYSTORE=~/fjones-upload.jks FJ_KEY_ALIAS=upload
 read -rs FJ_KEYSTORE_PASS && export FJ_KEYSTORE_PASS
-FJ_VERSION=0.7.0 python3 scripts/build-android.py --aab
+FJ_VERSION=0.7.1 python3 scripts/build-android.py --aab
 ```
 
-The version code is made from the version in `CMakeLists.txt` (0.7.0 is 700) and has to be higher at
+The version code is made from the version in `CMakeLists.txt` (0.7.1 is 701) and has to be higher at
 every upload; `FJ_VERSION_CODE` sets another. Without an upload key the bundle is named `-debugkey`.
 
 **Publishing from GitHub:** the CI's `play` job builds the bundle on a tag and sends it to the internal
@@ -387,13 +387,13 @@ GitHub Actions** in the repository, and the `github-pages` environment (Settings
 to allow deployments from tags, once:
 
 ```sh
-git tag 0.7.0
-git push origin 0.7.0
+git tag 0.7.1
+git push origin 0.7.1
 ```
 
 The tag also becomes the version the game shows (on the title screen, and on
 DOS when quitting), so there is nothing to edit first: a leading `v` is
-dropped, so `v0.7.0` shows as 0.7.0. Other builds show the version in
+dropped, so `v0.7.1` shows as 0.7.1. Other builds show the version in
 `CMakeLists.txt`, unless `FJ_VERSION` is set when configuring. To change that
 version (and the Vita's and Android's, which follow it) run
 `python tools/bump_version.py 0.4.0`, then commit and tag.
