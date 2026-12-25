@@ -71,6 +71,22 @@
 #ifndef FJ_LOADING_SCREEN /* (DOS has its text screen's report instead) */
 #define FJ_LOADING_SCREEN 1
 #endif
+#ifndef FJ_GPU_SMOOTH_ONLY /* of the hardware renderer's texture options, only crisp or smoothed */
+#define FJ_GPU_SMOOTH_ONLY 0
+#endif
+#ifndef FJ_KBD_OPTION /* a console that takes a keyboard and a mouse, if the player asks for them */
+#define FJ_KBD_OPTION 0
+#endif
+#ifndef FJ_TOUCH_OPTION /* a touch screen beside the pad, to aim and tap on if the player asks for it */
+#define FJ_TOUCH_OPTION 0
+#endif
+#ifndef FJ_PAD_LIGHT_OPTION /* a light on the pad, which can show the health */
+#define FJ_PAD_LIGHT_OPTION 0
+#endif
+#ifndef FJ_CAN_QUIT /* a Quit entry in the menu: consoles are left by their own button, as their games are */
+#define FJ_CAN_QUIT 1
+#endif
+/* FJ_WAVE_NAME, where defined: music can play on the console's sound chip (wave_synth.h), of this name. */
 #ifndef FJ_FM_ONE_CHIP /* too slow for two FM chips, and no SoundFont on board */
 #define FJ_FM_ONE_CHIP 0
 #endif

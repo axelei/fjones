@@ -11,6 +11,29 @@
 bool plat_take_attention_lost(void) { return false; }
 #endif
 
+/* No gyroscope or pointer to aim with. */
+#ifndef PLAT_HAS_MOTION
+bool plat_motion_available(void) { return false; }
+void plat_motion(int *dx, int *dy) { *dx = *dy = 0; }
+#endif
+
+/* No touch controls to choose. */
+#ifndef PLAT_HAS_TOUCH_OPTION
+void plat_set_touch(bool on) { (void)on; }
+int plat_touch_read(int *dx, int *dy) { *dx = *dy = 0; return 0; }
+#endif
+
+/* No light on the pad. */
+#ifndef PLAT_HAS_PAD_LIGHT
+void plat_pad_light(int health) { (void)health; }
+#endif
+
+/* The screen's refresh rate is not the program's to choose. */
+#ifndef PLAT_HAS_TV_MODES
+bool plat_tv_modes(void) { return false; }
+void plat_set_tv_mode(int mode) { (void)mode; }
+#endif
+
 /* No hardware renderer (yet, or ever): with PLAT_NONE_GPU_APIS too. */
 #ifdef PLAT_NONE_GPU
 void plat_request_gpu(int mode) { (void)mode; }

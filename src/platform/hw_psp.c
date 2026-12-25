@@ -111,6 +111,10 @@ static void start_list(void)
     list_used = 0;
 }
 
+static bool smooth; /* textures: smoothed, not as they are (the menu's Textures) */
+
+void plat_gpu_smooth(bool on) { smooth = on; }
+
 #ifdef FJ_TEST_DIR
 static int shot_left, shot_top, shot_w, shot_h; /* where the view is on the screen */
 #endif
@@ -163,7 +167,7 @@ void hwb_begin(const hw_frame_t *f)
     sceGuShadeModel(GU_SMOOTH);
     sceGuEnable(GU_TEXTURE_2D);
     sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
-    sceGuTexFilter(GU_NEAREST, GU_NEAREST);
+    sceGuTexFilter(smooth ? GU_LINEAR : GU_NEAREST, smooth ? GU_LINEAR : GU_NEAREST);
     sceGuTexScale(1.0f, 1.0f);
     sceGuTexOffset(0.0f, 0.0f);
     sceGuClutMode(GU_PSM_8888, 0, 0xFF, 0);

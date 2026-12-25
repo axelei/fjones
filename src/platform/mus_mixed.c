@@ -14,6 +14,10 @@
 #include "music.h"
 #include "opl_synth.h"
 #include "platform.h"
+#include "platform/caps.h"
+#ifdef FJ_WAVE_NAME
+#include "mus_wave.h"
+#endif
 #include "third_party/emu8950.h"
 
 /* FJ_NO_SOUNDFONT: a console without the memory for one. */
@@ -198,6 +202,10 @@ static void close_fm(void)
 
 bool plat_music_available(int d)
 {
+#ifdef FJ_WAVE_NAME
+    if (d == MUS_WAVE)
+        return mus_wave_available();
+#endif
     if (!sw_audio_usable())
         return false;
     if (d == MUS_OPL3 || d == MUS_OPL2)
@@ -219,6 +227,10 @@ bool plat_music_available(int d)
 bool plat_music_open(int d)
 {
     bool ok = false;
+#ifdef FJ_WAVE_NAME
+    if (d == MUS_WAVE)
+        ok = mus_wave_open();
+#endif
 #ifndef FJ_NO_SOUNDFONT
     if (d == MUS_SOUNDFONT)
         ok = open_soundfont();
@@ -231,6 +243,10 @@ bool plat_music_open(int d)
 
 void plat_music_close(void)
 {
+#ifdef FJ_WAVE_NAME
+    if (device == MUS_WAVE)
+        mus_wave_close();
+#endif
 #ifndef FJ_NO_SOUNDFONT
     if (device == MUS_SOUNDFONT)
         close_soundfont();
@@ -242,18 +258,30 @@ void plat_music_close(void)
 
 void plat_music_lock(void)
 {
+#ifdef FJ_WAVE_NAME
+    if (device == MUS_WAVE)
+        mus_wave_lock();
+#endif
     if (source)
         sw_audio_lock(source);
 }
 
 void plat_music_unlock(void)
 {
+#ifdef FJ_WAVE_NAME
+    if (device == MUS_WAVE)
+        mus_wave_unlock();
+#endif
     if (source)
         sw_audio_unlock(source);
 }
 
 void plat_music_send(uint8_t status, uint8_t d1, uint8_t d2)
 {
+#ifdef FJ_WAVE_NAME
+    if (device == MUS_WAVE)
+        mus_wave_send(status, d1, d2);
+#endif
 #ifndef FJ_NO_SOUNDFONT
     if (device == MUS_SOUNDFONT)
         soundfont_send(status, d1, d2);

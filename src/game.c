@@ -182,6 +182,7 @@ settings_t settings = {
     .wall_textures = true,
     .vsync = true,
     .textures = 2,
+    .smooth_textures = false,
     .mipmaps = true,
     .effects = true,
     .antialias = true,
@@ -196,6 +197,10 @@ settings_t settings = {
 #endif
     .pad_sensitivity = 5,
     .rumble = true,
+    .motion_aim = false,
+    .touch_controls = false,
+    .pad_light = false,
+    .kbd_mouse = false,
     .pad_look = 5,
     .pad_deadzone = 4,
     .auto_aim = true,
@@ -213,10 +218,16 @@ static int screen_res = -1; /* the resolution set, once the screen is up */
 static bool screen_gpu;     /* ... and whether the card was drawing then */
 static int software_res = -1; /* to go back to, when the card needed another */
 static int saved_res = -1;  /* written instead of settings.resolution, if set */
+static int saved_tv = -1;   /* ... and instead of settings.tv_mode */
 
 void game_resolution_on_trial(int res)
 {
     saved_res = res;
+}
+
+void game_tv_mode_on_trial(int mode)
+{
+    saved_tv = mode;
 }
 static int fps = -1;
 static unsigned fps_frames;
@@ -874,10 +885,14 @@ static void load_settings(void)
                 settings.fov = v;
             else if (sscanf(line, "wall_textures = %d", &v) == 1)
                 settings.wall_textures = v != 0;
+            else if (sscanf(line, "smooth_textures = %d", &v) == 1)
+                settings.smooth_textures = v != 0;
             else if (sscanf(line, "floor_textures = %d", &v) == 1)
                 settings.floor_textures = v != 0;
             else if (sscanf(line, "vsync = %d", &v) == 1)
                 settings.vsync = v != 0;
+            else if (sscanf(line, "tv_mode = %d", &v) == 1 && v >= 0 && v <= 2)
+                settings.tv_mode = v;
             else if (sscanf(line, "hardware = %d", &v) == 1)
                 settings.hardware = v != 0;
             else if (sscanf(line, "gpu_api = %23s", settings.gpu_api) == 1)
@@ -904,6 +919,14 @@ static void load_settings(void)
                 settings.subtitles = v != 0;
             else if (sscanf(line, "gamepad = %d", &v) == 1)
                 settings.gamepad = v != 0;
+            else if (sscanf(line, "touch_controls = %d", &v) == 1)
+                settings.touch_controls = v != 0;
+            else if (sscanf(line, "pad_light = %d", &v) == 1)
+                settings.pad_light = v != 0;
+            else if (sscanf(line, "kbd_mouse = %d", &v) == 1)
+                settings.kbd_mouse = v != 0;
+            else if (sscanf(line, "motion_aim = %d", &v) == 1)
+                settings.motion_aim = v != 0;
             else if (sscanf(line, "rumble = %d", &v) == 1)
                 settings.rumble = v != 0;
             else if (sscanf(line, "pad_look = %d", &v) == 1 && v >= 1 && v <= MOUSE_SENSITIVITY_MAX)
@@ -935,9 +958,17 @@ static void load_settings(void)
     settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
     plat_gpu_motion_blur(settings.motion_blur);
     plat_set_stereo(settings.stereo3d);
+#if FJ_GPU_SMOOTH_ONLY
+    plat_gpu_smooth(settings.smooth_textures);
+#endif
     r_set_flat_floors(!settings.floor_textures);
     r_set_flat_walls(!settings.wall_textures);
+    plat_set_tv_mode(settings.tv_mode);
     plat_set_vsync(settings.vsync);
+#if FJ_KBD_OPTION
+    plat_set_kbd_mouse(settings.kbd_mouse);
+#endif
+    plat_set_touch(settings.touch_controls);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
     gfx_set_ui_scaling(settings.hud_scale);
@@ -1000,9 +1031,17 @@ void game_apply_settings(void)
     settings.hardware = plat_set_gpu(settings.hardware, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
     plat_gpu_motion_blur(settings.motion_blur);
     plat_set_stereo(settings.stereo3d);
+#if FJ_GPU_SMOOTH_ONLY
+    plat_gpu_smooth(settings.smooth_textures);
+#endif
     r_set_flat_floors(!settings.floor_textures);
     r_set_flat_walls(!settings.wall_textures);
+    plat_set_tv_mode(settings.tv_mode);
     plat_set_vsync(settings.vsync);
+#if FJ_KBD_OPTION
+    plat_set_kbd_mouse(settings.kbd_mouse);
+#endif
+    plat_set_touch(settings.touch_controls);
     input_set_rumble(settings.gamepad && settings.rumble);
     sound_set_voice_volume(settings.voice_volume);
     gfx_set_ui_scaling(settings.hud_scale);
@@ -1046,8 +1085,9 @@ void game_apply_settings(void)
                    "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\nfloor_textures = %d\nwall_textures = %d\n",
                 settings.crosshair_color, settings.auto_aim, settings.auto_switch, settings.blood,
                 settings.gamma, settings.fov, settings.vsync, settings.fps_cap, settings.floor_textures, settings.wall_textures);
-        fprintf(f, "marks = %d\nhardware = %d\ntextures = %d\nmipmaps = %d\neffects = %d\nantialias = %d\nmotionblur = %d\n",
-                settings.marks, settings.hardware, settings.textures, settings.mipmaps, settings.effects,
+        fprintf(f, "tv_mode = %d\n", saved_tv >= 0 ? saved_tv : settings.tv_mode);
+        fprintf(f, "marks = %d\nhardware = %d\nsmooth_textures = %d\ntextures = %d\nmipmaps = %d\neffects = %d\nantialias = %d\nmotionblur = %d\n",
+                settings.marks, settings.hardware, settings.smooth_textures, settings.textures, settings.mipmaps, settings.effects,
                 settings.antialias, settings.motion_blur);
         fprintf(f, "stereo3d = %d\n", settings.stereo3d);
         if (settings.gpu_api[0])
@@ -1056,6 +1096,8 @@ void game_apply_settings(void)
                 settings.voice_volume, settings.subtitles, settings.gamepad,
                 settings.pad_sensitivity);
         fprintf(f, "rumble = %d\n", settings.rumble);
+        fprintf(f, "motion_aim = %d\nkbd_mouse = %d\ntouch_controls = %d\npad_light = %d\n",
+                settings.motion_aim, settings.kbd_mouse, settings.touch_controls, settings.pad_light);
         fprintf(f, "net_com = %d\nnet_baud = %d\nplayer_color = %d\nnet_name = %s\nnet_host = %s\nnet_password = %s\n", settings.net_com, settings.net_baud, settings.net_color, settings.net_name, settings.net_host, settings.net_password);
         fprintf(f, "net_upnp = %d\n", (int)settings.net_upnp);
         fprintf(f, "pad_look = %d\npad_invert = %d\npad_swap = %d\npad_deadzone = %d\n",
@@ -1604,6 +1646,19 @@ static void build_ticcmd(ticcmd_t *cmd)
     if (settings.mouse_look)
         cmd->look += (settings.mouse_invert ? mouse->dy : -mouse->dy) *
                      settings.mouse_sensitivity * 25;
+    if (settings.motion_aim) { /* as the mouse, at the pad's sensitivity */
+        int dx, dy;
+        plat_motion(&dx, &dy);
+        cmd->turn -= dx * settings.pad_sensitivity * 4;
+        cmd->look += (settings.pad_invert ? dy : -dy) * settings.pad_sensitivity * 25;
+    }
+    if (settings.touch_controls) {
+        int dx, dy;
+        input_touch(&dx, &dy);
+        cmd->turn -= dx * settings.pad_sensitivity * 4;
+        cmd->look += (settings.pad_invert ? dy : -dy) * settings.pad_sensitivity * 25;
+    }
+    plat_pad_light(settings.pad_light && CONPLAYER->mo ? (CONPLAYER->mo->health > 0 ? CONPLAYER->mo->health : 0) : -1);
     cmd->weapon = WP_NONE;
     if (action_pressed(ACT_NEXT_WEAPON))
         cmd->weapon = p_cycle_weapon(CONPLAYER, 1);

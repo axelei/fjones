@@ -20,6 +20,69 @@
 #include "gpu.h"
 #endif
 #include "hw.h"
+#include "motion.h"
+#ifdef __PS2__
+#include <libkbd.h>
+#include <libmouse.h>
+#include <sbv_patches.h>
+#include <sifrpc.h>
+#include <loadfile.h>
+#include "usbkbd.h"
+
+/* The drivers, built into the program (CMakeLists.txt), loaded when first asked for. */
+extern unsigned char usbd_irx[], ps2kbd_irx[], ps2mouse_irx[];
+extern unsigned int size_usbd_irx, size_ps2kbd_irx, size_ps2mouse_irx;
+
+static bool have_kbd, have_mouse;
+
+void plat_set_kbd_mouse(bool on)
+{
+    static bool started;
+    if (on && !started) {
+        started = true;
+        SifInitRpc(0);
+        sbv_patch_enable_lmb();
+        int result;
+        if (SifExecModuleBuffer(usbd_irx, size_usbd_irx, 0, NULL, &result) >= 0) {
+            if (SifExecModuleBuffer(ps2kbd_irx, size_ps2kbd_irx, 0, NULL, &result) >= 0 && PS2KbdInit() > 0) {
+                have_kbd = true;
+                PS2KbdSetReadmode(PS2KBD_READMODE_RAW);
+                PS2KbdSetBlockingMode(PS2KBD_NONBLOCKING);
+            }
+            if (SifExecModuleBuffer(ps2mouse_irx, size_ps2mouse_irx, 0, NULL, &result) >= 0 && PS2MouseInit() >= 0) {
+                have_mouse = true;
+                PS2MouseSetReadMode(PS2MOUSE_READMODE_DIFF);
+            }
+        }
+    }
+    if (on != kbd_on)
+        usb_forget();
+    kbd_on = on;
+}
+
+static void ps2_read_kbd_mouse(void)
+{
+    PS2KbdRawKey k;
+    for (int i = 0; have_kbd && i < 32 && PS2KbdReadRaw(&k) > 0; i++) {
+        const bool down = k.state == PS2KBD_RAWKEY_DOWN;
+        if (k.key >= 0xE0 && k.key <= 0xE7) { /* the modifiers */
+            static const uint8_t mod[8] = { KEY_CTRL, KEY_LSHIFT, KEY_ALT, 0, KEY_CTRL, KEY_RSHIFT, KEY_ALT, 0 };
+            if (mod[k.key - 0xE0])
+                kbd_keys[mod[k.key - 0xE0]] = down;
+        } else
+            usb_key_set(k.key, down);
+    }
+    PS2MouseData m;
+    if (have_mouse && PS2MouseRead(&m) >= 0) {
+        mouse_x += m.x;
+        mouse_y += m.y;
+        mouse_z += m.wheel;
+        usb_mouse_button(MOUSE_LEFT, m.buttons & PS2MOUSE_BTN1);
+        usb_mouse_button(MOUSE_RIGHT, m.buttons & PS2MOUSE_BTN2);
+        usb_mouse_button(MOUSE_MIDDLE, m.buttons & PS2MOUSE_BTN3);
+    }
+}
+#endif
 #include "render.h"
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -55,6 +118,12 @@ static bool vita_wants_hardware(void)
    would give by itself. */
 unsigned int _newlib_heap_size_user = 192 * 1024 * 1024;
 #endif
+#ifdef __PS2__
+#include <kernel.h> /* ChangeThreadPriority */
+#include <sys/stat.h> /* mkdir */
+#include <malloc.h>
+#include <unistd.h> /* sbrk */
+#endif
 #ifdef __3DS__
 #include <sys/stat.h>
 #include <stdio.h>
@@ -81,7 +150,7 @@ static int tex_w, tex_h;
 static SDL_Texture *scaled_tex;  /* integer upscale of screen_tex, linear */
 static int scaled_w, scaled_h;
 static int resolution = RES_320X200;
-#if defined(__PSP__) || defined(__vita__)
+#if defined(__PSP__) || defined(__vita__) || defined(__PS2__)
 static bool console_vsync = true;
 #endif
 
@@ -192,6 +261,120 @@ static float mouse_wheel;
 static bool attention_lost; /* (plat_take_attention_lost) */
 static SDL_Gamepad *gamepad; /* the one in use: the last to have a button pressed */
 
+#if defined(__3DS__) || defined(__vita__)
+/* --- touch controls --------------------------------------------------------------------------------- */
+
+static bool tap_on;
+static int tap_what;           /* what the last tap was, until asked */
+static float drag_x, drag_y;   /* dragged, in counts, until asked */
+static SDL_FingerID tap_finger;
+static bool tap_down;
+static float tap_x, tap_y, tap_moved;
+static Uint64 tap_at;
+
+void plat_set_touch(bool on)
+{
+    tap_on = on;
+    tap_down = false;
+    tap_what = 0;
+    drag_x = drag_y = 0;
+}
+
+int plat_touch_read(int *dx, int *dy)
+{
+    *dx = (int)drag_x;
+    *dy = (int)drag_y;
+    drag_x -= (float)*dx;
+    drag_y -= (float)*dy;
+    const int what = tap_what;
+    tap_what = 0;
+    return what;
+}
+
+/* One finger at a time, on the screen's front (the Vita's back pad is not used). */
+static void tap_event(const SDL_Event *ev)
+{
+    const SDL_TouchFingerEvent *f = &ev->tfinger;
+    if (SDL_GetTouchDeviceType(f->touchID) != SDL_TOUCH_DEVICE_DIRECT)
+        return;
+    if (ev->type == SDL_EVENT_FINGER_DOWN) {
+        if (tap_down)
+            return;
+        tap_down = true;
+        tap_finger = f->fingerID;
+        tap_x = f->x;
+        tap_y = f->y;
+        tap_moved = 0;
+        tap_at = SDL_GetTicks();
+    } else if (tap_down && f->fingerID == tap_finger) {
+        if (ev->type == SDL_EVENT_FINGER_MOTION) {
+            drag_x += f->dx * 1200.0f; /* the screen's width turns about 130 degrees */
+            drag_y += f->dy * 500.0f;
+            tap_moved += SDL_fabsf(f->dx) + SDL_fabsf(f->dy);
+            return;
+        }
+        tap_down = false;
+        if (ev->type == SDL_EVENT_FINGER_UP && tap_moved < 0.04f && SDL_GetTicks() - tap_at < 300) {
+            if (tap_y > 0.8f)
+                tap_what = 1 + SDL_min((int)(tap_x * 6.0f), 5);
+            else if (tap_y < 0.25f && tap_x > 0.75f)
+                tap_what = PLAT_TAP_MAP;
+        }
+    }
+}
+#endif
+
+/* --- aiming by movement ----------------------------------------------------------------------------- */
+
+#if defined(__3DS__) || defined(__vita__) /* the handheld's own gyroscope */
+static SDL_Sensor *body_gyro(void)
+{
+    static SDL_Sensor *gyro;
+    static bool looked;
+    if (!looked) {
+        looked = true;
+        int n = 0;
+        SDL_SensorID *ids = SDL_InitSubSystem(SDL_INIT_SENSOR) ? SDL_GetSensors(&n) : NULL;
+        for (int i = 0; i < n && !gyro; i++)
+            if (SDL_GetSensorTypeForID(ids[i]) == SDL_SENSOR_GYRO)
+                gyro = SDL_OpenSensor(ids[i]);
+        SDL_free(ids);
+    }
+    return gyro;
+}
+#endif
+
+bool plat_motion_available(void)
+{
+#if defined(__3DS__) || defined(__vita__)
+    if (body_gyro())
+        return true;
+#endif
+    return gamepad && SDL_GamepadHasSensor(gamepad, SDL_SENSOR_GYRO);
+}
+
+void plat_motion(int *dx, int *dy)
+{
+    static Uint64 before;
+    float rate[3] = { 0, 0, 0 }; /* about x (up and down), y (left and right), z */
+    bool got = false;
+    if (gamepad && SDL_GamepadHasSensor(gamepad, SDL_SENSOR_GYRO)) {
+        if (!SDL_GamepadSensorEnabled(gamepad, SDL_SENSOR_GYRO))
+            SDL_SetGamepadSensorEnabled(gamepad, SDL_SENSOR_GYRO, true);
+        got = SDL_GetGamepadSensorData(gamepad, SDL_SENSOR_GYRO, rate, 3);
+    }
+#if defined(__3DS__) || defined(__vita__)
+    else if (body_gyro())
+        got = SDL_GetSensorData(body_gyro(), rate, 3);
+#endif
+    const Uint64 now = SDL_GetTicksNS();
+    const float dt = (float)(now - before) * 1e-9f;
+    before = now;
+    *dx = *dy = 0;
+    if (got)
+        motion_counts(rate[1], rate[0], dt, dx, dy);
+}
+
 static unsigned button_bit(int button)
 {
     return button == SDL_BUTTON_LEFT ? MOUSE_LEFT : button == SDL_BUTTON_RIGHT ? MOUSE_RIGHT
@@ -215,6 +398,10 @@ void plat_mouse_capture(bool on)
 
 void plat_mouse(plat_mouse_t *m)
 {
+#ifdef __PS2__
+    usb_mouse(m);
+    return;
+#endif
     m->dx = (int)mouse_dx;
     m->dy = (int)mouse_dy;
     mouse_dx -= (float)m->dx; /* keep the fraction for next time */
@@ -534,8 +721,8 @@ static void draw_touch_controls(void)
 
 int plat_pad_style(void)
 {
-#if defined(__PSP__) || defined(__vita__)
-    return PAD_STYLE_PLAYSTATION; /* the handheld's own buttons */
+#if defined(__PSP__) || defined(__vita__) || defined(__PS2__)
+    return PAD_STYLE_PLAYSTATION; /* the machine's own buttons */
 #elif defined(__3DS__)
     return PAD_STYLE_NINTENDO;
 #endif
@@ -644,12 +831,15 @@ static void start_window_size(int *w, int *h)
 #elif defined(__PSP__)
     *w = 480;
     *h = 272;
+#elif defined(__PS2__)
+    *w = 640; /* the whole television picture */
+    *h = 448;
 #elif defined(__vita__)
     *w = 960;
     *h = 544;
 #endif
 #if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(__PSP__) && \
-    !defined(__vita__) && !defined(__3DS__)
+    !defined(__vita__) && !defined(__3DS__) && !defined(__PS2__)
     SDL_DisplayID d = SDL_GetPrimaryDisplay();
     SDL_Rect full, usable;
     if (!d || !SDL_GetDisplayBounds(d, &full) || full.w <= 0 || full.h <= 0)
@@ -947,6 +1137,15 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
 #define PLAT_NONE_GPU_APIS
 #endif
 #define PLAT_HAS_ATTENTION
+#ifdef __PS2__ /* the program sets up the screen, so it may choose the standard */
+#define PLAT_HAS_TV_MODES
+bool plat_tv_modes(void) { return true; }
+void plat_set_tv_mode(int mode) { ps2_tv_mode(mode); }
+#endif
+#define PLAT_HAS_MOTION
+#if defined(__3DS__) || defined(__vita__)
+#define PLAT_HAS_TOUCH_OPTION
+#endif
 #include "plat_none.h"
 
 bool plat_gpu_active(void)
@@ -1016,6 +1215,12 @@ int dinput_win_ok(unsigned ms, const char *verdict); /* dinput_win.c: windows.h 
 
 bool plat_init(const char *title)
 {
+#ifdef __PS2__
+    /* The program starts at the highest priority there is, and the processor is
+       never taken from a thread for one of a lower priority: SDL's audio
+       threads would only run while the game waited. */
+    ChangeThreadPriority(GetThreadId(), 64);
+#endif
     /* Fingers are the on-screen pad's, not a mouse. */
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 #ifdef _WIN32
@@ -1058,6 +1263,11 @@ bool plat_init(const char *title)
     window = SDL_CreateWindow(title, win_w, win_h, 0);
     sceDisplaySetMode(0, win_w, win_h);
     psp_screen_init();
+    const bool made = window != NULL;
+#elif defined(__PS2__)
+    /* Nor here (hw_ps2.c). */
+    window = SDL_CreateWindow(title, win_w, win_h, 0);
+    ps2_screen_init();
     const bool made = window != NULL;
 #else
 #ifdef FJ_GPU
@@ -1121,10 +1331,14 @@ bool plat_init(const char *title)
     /* The community's list of pads SDL doesn't know by itself, next to the
        game (see controllers/); without the file those just aren't seen. */
     char *db = NULL;
+#ifndef __PS2__ /* (its own pads only) */
     if (SDL_asprintf(&db, "%sgamecontrollerdb.txt", plat_base_dir()) >= 0) {
         SDL_AddGamepadMappingsFromFile(db);
         SDL_free(db);
     }
+#else
+    (void)db;
+#endif
     init_keymap();
     return true;
 }
@@ -1183,11 +1397,14 @@ bool plat_res_needs_confirm(void)
 
 void plat_screen_size(int *w, int *h)
 {
-#if defined(__PSP__) || defined(__vita__)
+#if defined(__PSP__) || defined(__vita__) || defined(__PS2__)
     if (resolution == RES_ADAPTIVE && !renderer) { /* its screen: there is no renderer to ask */
 #ifdef __PSP__
         *w = 480;
         *h = 272;
+#elif defined(__PS2__)
+        *w = 640;
+        *h = 448;
 #else
         *w = 960;
         *h = 544;
@@ -1212,7 +1429,7 @@ void plat_set_vsync(bool on)
 #ifdef __EMSCRIPTEN__
     on = true; /* a browser draws with the screen, whatever the setting */
 #endif
-#if defined(__PSP__) || defined(__vita__)
+#if defined(__PSP__) || defined(__vita__) || defined(__PS2__)
     console_vsync = on;
 #endif
     if (renderer)
@@ -1317,6 +1534,9 @@ const char *plat_base_dir(void)
         }
     }
     return dir;
+#elif defined(__PS2__)
+    /* The disc. (SDL says cdrom0:, where opening a file never returns.) */
+    return "cdfs:/";
 #elif defined(__3DS__)
 #ifdef FJ_TEST_DIR
     romfsInit();
@@ -1342,6 +1562,25 @@ const char *plat_base_dir(void)
 #endif
 }
 
+#ifdef __PS2__
+/* Copies one of the browser's files from the disc, unless the card has it.
+   (The disc's names are in capitals; on the card the case counts.) */
+static void ps2_card_file(const char *on_disc, const char *name)
+{
+    char from[64], to[64];
+    SDL_snprintf(from, sizeof from, "%s%s", plat_base_dir(), on_disc);
+    SDL_snprintf(to, sizeof to, "mc0:/FJONES/%s", name);
+    SDL_PathInfo info;
+    size_t size;
+    if (SDL_GetPathInfo(to, &info) && info.size > 0)
+        return;
+    void *data = SDL_LoadFile(from, &size);
+    if (data)
+        SDL_SaveFile(to, data, size);
+    SDL_free(data);
+}
+#endif
+
 const char *plat_save_dir(void)
 {
 #ifdef FJ_TEST_DIR
@@ -1349,6 +1588,18 @@ const char *plat_save_dir(void)
 #endif
 #ifdef __EMSCRIPTEN__
     return "/save/"; /* kept in the browser's storage: see web/pre.js */
+#endif
+#ifdef __PS2__
+    /* A folder on the memory card in the first slot (without one, nothing is
+       saved), with what the console's browser shows for it. */
+    static bool made;
+    if (!made) {
+        made = true;
+        mkdir("mc0:/FJONES", 0777);
+        ps2_card_file("ICON.SYS", "icon.sys");
+        ps2_card_file("FJONES.ICN", "FJONES.ICN");
+    }
+    return "mc0:/FJONES/";
 #endif
 #ifdef __3DS__
     /* The romfs of a CIA can't be written to: saves are always on the SD card. */
@@ -1408,7 +1659,7 @@ unsigned long mem_win_private_kb(void); /* mem_win.c: windows.h stays out of thi
 
 bool plat_user_name(char *buf, size_t size)
 {
-#if defined(__PSP__) || defined(__vita__) || defined(__3DS__) || defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+#if defined(__PSP__) || defined(__vita__) || defined(__3DS__) || defined(__ANDROID__) || defined(__EMSCRIPTEN__) || defined(__PS2__)
     (void)buf;
     (void)size;
     return false;
@@ -1428,7 +1679,10 @@ bool plat_user_name(char *buf, size_t size)
 
 bool plat_has_keyboard(void)
 {
-#if defined(__PSP__) || defined(__vita__) || defined(__3DS__) || defined(__ANDROID__)
+#ifdef __PS2__
+    return kbd_on;
+#endif
+#if defined(__PSP__) || defined(__vita__) || defined(__3DS__) || defined(__ANDROID__) || defined(__PS2__)
     return false;
 #else
     return true;
@@ -1440,6 +1694,12 @@ void plat_memory(unsigned long *used_kb, unsigned long *free_kb)
     *used_kb = *free_kb = 0;
 #ifdef _WIN32
     *used_kb = mem_win_private_kb();
+#elif defined(__PS2__)
+    /* What the heap hands out, and what is left: free blocks in it, and the
+       memory it has not yet taken. (The program itself is in neither.) */
+    struct mallinfo heap = mallinfo();
+    *used_kb = (unsigned long)heap.uordblks / 1024;
+    *free_kb = ((unsigned long)heap.fordblks + (unsigned long)((char *)EndOfHeap() - (char *)sbrk(0))) / 1024;
 #endif
 }
 
@@ -1605,6 +1865,10 @@ void plat_osk_close(void) {}
 
 void plat_poll(void)
 {
+#ifdef __PS2__
+    if (kbd_on)
+        ps2_read_kbd_mouse();
+#endif
 #ifdef __EMSCRIPTEN__
     /* Saved games and settings are written in memory; now and then they are
        copied to the browser's storage. */
@@ -1671,6 +1935,12 @@ void plat_poll(void)
         case SDL_EVENT_FINGER_MOTION:
         case SDL_EVENT_FINGER_UP:
         case SDL_EVENT_FINGER_CANCELED:
+#if defined(__3DS__) || defined(__vita__)
+            if (tap_on) { /* instead of the on-screen gamepad */
+                tap_event(&ev);
+                break;
+            }
+#endif
 #ifdef __3DS__
             break; /* the lower screen shows the status, there are no touch buttons */
 #endif
@@ -1738,13 +2008,16 @@ bool plat_quit_requested(void)
 
 bool plat_key_down(int key)
 {
+#ifdef __PS2__
+    return usb_key_down(key);
+#endif
     return key > 0 && key < KEY_COUNT && keys[key];
 }
 
 void plat_set_palette(const gfx_color palette[256])
 {
     for (int i = 0; i < 256; i++) {
-#ifdef __PSP__ /* red in the low byte there */
+#if defined(__PSP__) || defined(__PS2__) /* red in the low byte there */
         lut[i] = 0xFF000000u | ((uint32_t)palette[i].b << 16) |
                  ((uint32_t)palette[i].g << 8) | palette[i].r;
 #else
@@ -1767,7 +2040,18 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
     int view_rows = using_gpu ? (r_view_h < h ? r_view_h : h) : 0;
     psp_present(framebuffer, w, h, lut, view_rows, using_gpu && gfx_dimmed ? gfx_dim_plane : NULL, GPU_KEY_COLOR, console_vsync);
 }
+#elif defined(__PS2__)
+/* There is no SDL renderer: hw_ps2.c draws the screen, over the hardware
+   renderer's 3D view when that is on. */
+void plat_present(const uint8_t *framebuffer, int w, int h)
+{
+    int view_rows = using_gpu ? (r_view_h < h ? r_view_h : h) : 0;
+    ps2_present(framebuffer, w, h, lut, view_rows, using_gpu && gfx_dimmed ? gfx_dim_plane : NULL, GPU_KEY_COLOR,
+                console_vsync);
+}
 #else
+#define FJ_SCREEN_FORMAT SDL_PIXELFORMAT_ARGB8888
+
 /* (Re)creates the framebuffer's texture for a w x h screen. */
 static bool ensure_screen_tex(int w, int h)
 {
@@ -1778,7 +2062,7 @@ static bool ensure_screen_tex(int w, int h)
     SDL_free(pixels);
     tex_w = tex_h = 0;
     pixels = SDL_malloc(sizeof *pixels * (size_t)w * (size_t)h);
-    screen_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
+    screen_tex = SDL_CreateTexture(renderer, FJ_SCREEN_FORMAT,
                                    SDL_TEXTUREACCESS_STREAMING, w, h);
     if (!pixels || !screen_tex)
         return false;
@@ -1799,7 +2083,7 @@ static bool ensure_scaled_tex(int w, int h)
     if (scaled_tex)
         SDL_DestroyTexture(scaled_tex);
     scaled_w = scaled_h = 0;
-    scaled_tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
+    scaled_tex = SDL_CreateTexture(renderer, FJ_SCREEN_FORMAT,
                                    SDL_TEXTUREACCESS_TARGET, w, h);
     if (!scaled_tex)
         return false;

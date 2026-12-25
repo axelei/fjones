@@ -4,6 +4,12 @@ include(FetchContent)
 
 set(FJ_SDL3_VERSION 3.4.20)
 
+if(PS2)
+    # Built beforehand with ps2dev's toolchain (docs/BUILDING.md): -DSDL3_DIR says where.
+    find_package(SDL3 REQUIRED CONFIG)
+    return()
+endif()
+
 if(PSP OR VITA)
     # The console toolchains (pspdev, vitasdk) bring their own SDL3, built
     # for the machine.

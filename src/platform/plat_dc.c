@@ -10,6 +10,9 @@
 #include <dc/flashrom.h>
 #include <dc/maple.h>
 #include <dc/maple/controller.h>
+#include <dc/maple/keyboard.h>
+#include <dc/maple/mouse.h>
+#include "usbkbd.h"
 #include <dc/maple/purupuru.h>
 #include <dc/maple/vmu.h>
 #include <dc/video.h>
@@ -46,9 +49,9 @@ static bool rumbling;
 #define PLAT_NONE_SECOND_SCREEN
 #define PLAT_NONE_WINDOW
 #define PLAT_NONE_OSK
-#define PLAT_NONE_KEYBOARD_MOUSE
 #define PLAT_NONE_USER_NAME
 #define PLAT_NONE_GOODBYE
+#define PLAT_HAS_TV_MODES
 #include "plat_none.h"
 
 bool plat_res_needs_confirm(void) { return false; }
@@ -164,6 +167,29 @@ const char *plat_language(void)
 /* A picture of 320 wide gets the 320x240 screen, a bigger one 640x480. One buffer: drawing into a hidden
    one and then pointing the screen at it showed nothing new in Flycast, which looks for writes to the
    memory being shown (KallistiOS's multi-buffer mode did the same). */
+static int tv_mode; /* plat_set_tv_mode's */
+
+/* 640x480, or 320x240 for a small picture, in the chosen standard (0: as the console has it). A VGA screen
+   has only its own. */
+void dc_video(bool small)
+{
+    int big = DM_640x480, little = DM_320x240;
+    if (tv_mode && vid_check_cable() != CT_VGA) {
+        big = tv_mode == 1 ? DM_640x480_PAL_IL : DM_640x480_NTSC_IL;
+        little = tv_mode == 1 ? DM_320x240_PAL : DM_320x240_NTSC;
+    }
+    vid_set_mode(big, PM_RGB565);
+    if (small) {
+        /* KallistiOS's 320x240 mode for an NTSC TV starts 6 lines below its 640x480 one, which cut off the
+           bottom of the picture: it is started where the big one starts (PAL and VGA agree already). */
+        uint16_t top = vid_mode->bitmapy;
+        vid_set_mode(little, PM_RGB565);
+        vid_mode_t m = *vid_mode;
+        m.bitmapy = top;
+        vid_set_mode_ex(&m);
+    }
+}
+
 static void set_screen(int w)
 {
     int sw = w > 320 ? 640 : 320;
@@ -171,17 +197,28 @@ static void set_screen(int w)
         return;
     screen_w = sw;
     screen_h = sw == 640 ? 480 : 240;
-    vid_set_mode(DM_640x480, PM_RGB565);
-    if (sw == 320) {
-        /* KallistiOS's 320x240 mode for an NTSC TV starts 6 lines below its 640x480 one, which cut off the
-           bottom of the picture: it is started where the big one starts (PAL and VGA agree already). */
-        uint16_t top = vid_mode->bitmapy;
-        vid_set_mode(DM_320x240, PM_RGB565);
-        vid_mode_t m = *vid_mode;
-        m.bitmapy = top;
-        vid_set_mode_ex(&m);
-    }
+    dc_video(sw == 320);
     vid_empty();
+}
+
+bool plat_tv_modes(void)
+{
+    return vid_check_cable() != CT_VGA;
+}
+
+void plat_set_tv_mode(int mode)
+{
+    if (mode == tv_mode || !plat_tv_modes())
+        return;
+    tv_mode = mode;
+    const int sw = screen_w;
+    screen_w = 0; /* set again */
+    if (using_gpu) { /* the graphics chip starts again in the new mode */
+        hw_stop();
+        using_gpu = hw_start();
+    }
+    if (!using_gpu)
+        set_screen(sw);
 }
 
 bool plat_init(const char *title)
@@ -300,8 +337,45 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
 
 /* --- input ------------------------------------------------------------------------------------------ */
 
+static void read_kbd_mouse(void)
+{
+    maple_device_t *dev = maple_enum_type(0, MAPLE_FUNC_KEYBOARD);
+    const kbd_state_t *k = dev ? kbd_get_state(dev) : NULL;
+    memset(kbd_keys, 0, sizeof kbd_keys);
+    if (k) {
+        for (int u = 4; u < KBD_MAX_KEYS; u++)
+            if (k->key_states[u].is_down)
+                usb_key_set(u, true);
+        usb_modifiers(k->last_modifiers.raw);
+    }
+    dev = maple_enum_type(0, MAPLE_FUNC_MOUSE);
+    const mouse_state_t *m = dev ? (const mouse_state_t *)maple_dev_status(dev) : NULL;
+    if (m) {
+        mouse_x += m->dx;
+        mouse_y += m->dy;
+        mouse_z -= m->dz > 0 ? 1 : m->dz < 0 ? -1 : 0;
+        usb_mouse_button(MOUSE_LEFT, m->buttons & MOUSE_LEFTBUTTON);
+        usb_mouse_button(MOUSE_RIGHT, m->buttons & MOUSE_RIGHTBUTTON);
+        usb_mouse_button(MOUSE_MIDDLE, m->buttons & MOUSE_MIDDLEBUTTON);
+    }
+}
+
+void plat_set_kbd_mouse(bool on)
+{
+    if (on != kbd_on)
+        usb_forget();
+    kbd_on = on;
+}
+
+bool plat_has_keyboard(void) { return kbd_on && maple_enum_type(0, MAPLE_FUNC_KEYBOARD); }
+bool plat_key_down(int key) { return usb_key_down(key); }
+void plat_mouse_capture(bool on) { (void)on; }
+void plat_mouse(plat_mouse_t *m) { usb_mouse(m); }
+
 void plat_poll(void)
 {
+    if (kbd_on)
+        read_kbd_mouse();
     if (rumbling && (int32_t)(plat_ticks_ms() - rumble_until) >= 0)
         plat_rumble(0, 0, 0);
 }

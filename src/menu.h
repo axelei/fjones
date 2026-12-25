@@ -134,8 +134,14 @@ typedef struct {
     bool wall_textures;  /* off: walls in one colour each, but doors, lifts and switches */
     bool floor_textures; /* off: floors and ceilings in one colour each, faster */
     bool vsync;
+    int tv_mode;       /* consoles: 0 as the console starts, 1 50 Hz, 2 60 Hz (plat_set_tv_mode) */
     bool hardware;     /* the 3D view drawn by the graphics card (gpu.h) */
     char gpu_api[24];  /* ... through this graphics API ("vulkan", "direct3d12", "metal"); empty: the best */
+    bool kbd_mouse;    /* the consoles: use a USB keyboard and mouse */
+    bool touch_controls; /* 3DS, Vita: aim and tap on the touch screen */
+    bool pad_light;      /* PS4: the pad's light shows the health */
+    bool motion_aim;   /* aim with the gyroscope, or the Wii Remote's pointer */
+    bool smooth_textures; /* the consoles' renderers: textures smoothed */
     int textures;      /* ... textures sampled crisp (0), balanced (1) or smooth (2) */
     bool mipmaps;      /* ... mipmaps */
     bool effects;      /* ... ambient occlusion, glow, vignette */
@@ -165,5 +171,7 @@ void game_set_language(const char *code);
 /* While a new resolution waits to be confirmed, the file keeps `res`
    instead (-1: no longer). */
 void game_resolution_on_trial(int res);
+/* The same for a new TV mode. */
+void game_tv_mode_on_trial(int mode);
 
 #endif

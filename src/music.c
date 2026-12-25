@@ -269,9 +269,9 @@ static bool open_device(music_device d)
 #if FJ_FM_ONE_CHIP
     /* Slow handhelds: one FM chip, mono. (Neither carries the
        SoundFont.) */
-    static const music_device order[] = { MUS_OPL2, MUS_OPL3 };
+    static const music_device order[] = { MUS_WAVE, MUS_OPL2, MUS_OPL3 };
 #else
-    static const music_device order[] = { MUS_AWE32, MUS_GUS, MUS_MIDI, MUS_SOUNDFONT, MUS_OPL3, MUS_OPL2 };
+    static const music_device order[] = { MUS_AWE32, MUS_GUS, MUS_WAVE, MUS_MIDI, MUS_SOUNDFONT, MUS_OPL3, MUS_OPL2 };
 #endif
     opened = MUS_NONE;
     if (d == MUS_NONE)

@@ -328,6 +328,9 @@ jobs:
           # Unzip into ms0:/PSP/GAME/
           mkdir -p dist/fjones
           cp build/psp/EBOOT.PBP build/psp/DATA.PAK dist/fjones/
+          cp LICENSE dist/fjones/LICENSE.txt
+          cp CREDITS.txt dist/fjones/CREDITS.txt
+          cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
           (cd dist && zip -r "fjones-${FJ_VERSION}-psp.zip" fjones)
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -472,6 +475,7 @@ jobs:
           mkdir -p dist/fjones
           cp build/gamecube/fjones.iso dist/fjones/
           cp LICENSE dist/fjones/LICENSE.txt
+          cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
           cp CREDITS.txt dist/fjones/CREDITS.txt
           cat > dist/fjones/README.txt <<EOF
           Frankie Jones 3D ${FJ_VERSION} for the Nintendo GameCube (homebrew)
@@ -642,6 +646,9 @@ jobs:
           # Unzip into sdmc:/3ds/
           mkdir -p dist/fjones
           cp build/3ds/fjones.3dsx build/3ds/DATA.PAK dist/fjones/
+          cp LICENSE dist/fjones/LICENSE.txt
+          cp CREDITS.txt dist/fjones/CREDITS.txt
+          cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
           (cd dist && zip -r "fjones-${FJ_VERSION}-3ds.zip" fjones)
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -688,6 +695,7 @@ jobs:
             --smdh build/3ds/fjones.smdh --pak pak/DATA.PAK --version "${FJ_VERSION}" \
             --out dist/fjones-cia/fjones.cia
           cp LICENSE dist/fjones-cia/LICENSE.txt
+          cp soundfont/COPYING.GPL2.txt dist/fjones-cia/TIMGM6MB-LICENSE.txt
           cp CREDITS.txt dist/fjones-cia/CREDITS.txt
           printf '%s\n' \
             "Frankie Jones 3D ${FJ_VERSION} for the 3DS, as an installable CIA" "" \

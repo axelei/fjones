@@ -243,7 +243,9 @@ uint32_t plat_free_kb(void) { return UINT32_MAX; }
 #define PLAT_NONE_KEYBOARD_MOUSE
 #define PLAT_NONE_USER_NAME
 #define PLAT_NONE_GOODBYE
+#define PLAT_HAS_MOTION
 #include "plat_none.h"
+#include "motion.h"
 
 /* --- start and stop ------------------------------------------------------------------------------- */
 
@@ -502,6 +504,48 @@ bool plat_pad(plat_pad_t *p)
     p->two_sticks = true;
     p->real = true;
     return true;
+}
+
+/* The gyroscopes: the console's own, a Pro Controller's, a pair of Joy-Cons' (the right one is read). */
+static HidSixAxisSensorHandle gyro_handheld, gyro_pro, gyro_pair[2];
+
+static void start_gyros(void)
+{
+    static bool started;
+    if (started)
+        return;
+    started = true;
+    hidGetSixAxisSensorHandles(&gyro_handheld, 1, HidNpadIdType_Handheld, HidNpadStyleTag_NpadHandheld);
+    hidGetSixAxisSensorHandles(&gyro_pro, 1, HidNpadIdType_No1, HidNpadStyleTag_NpadFullKey);
+    hidGetSixAxisSensorHandles(gyro_pair, 2, HidNpadIdType_No1, HidNpadStyleTag_NpadJoyDual);
+    hidStartSixAxisSensor(gyro_handheld);
+    hidStartSixAxisSensor(gyro_pro);
+    hidStartSixAxisSensor(gyro_pair[0]);
+    hidStartSixAxisSensor(gyro_pair[1]);
+}
+
+bool plat_motion_available(void) { return true; }
+
+void plat_motion(int *dx, int *dy)
+{
+    static uint32_t before;
+    start_gyros();
+    const u64 style = padGetStyleSet(&pad);
+    const HidSixAxisSensorHandle handle = style & HidNpadStyleTag_NpadHandheld ? gyro_handheld
+                                        : style & HidNpadStyleTag_NpadFullKey  ? gyro_pro
+                                                                               : gyro_pair[1];
+    HidSixAxisSensorState state = { 0 };
+    const uint32_t now = plat_ticks_ms();
+    const float dt = (float)(now - before) * 0.001f;
+    before = now;
+    *dx = *dy = 0;
+    if (hidGetSixAxisSensorStates(handle, &state, 1) < 1)
+        return;
+    /* Turns a second, about x (right), y (the far edge) and z (out of the screen). Held up at a slant,
+       turning left is about both of the last two. */
+    const float turn = 6.2831853f;
+    motion_counts((state.angular_velocity.y + state.angular_velocity.z) * 0.707f * turn,
+                  state.angular_velocity.x * turn, dt, dx, dy);
 }
 
 /* heavy and light are 0 to 65535: the low-pitched motor is the heavy one, the high-pitched one the light one. */

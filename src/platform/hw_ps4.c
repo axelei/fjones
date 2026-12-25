@@ -204,12 +204,18 @@ void hwb_begin(const hw_frame_t *f)
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 }
 
+static bool smooth; /* textures: smoothed, not as they are (the menu's Textures) */
+
+void plat_gpu_smooth(bool on) { smooth = on; }
+
 void hwb_draw(const hw_tex_t *t, const hw_vertex_t *v, int count, bool blend)
 {
     if (!begun || count <= 0)
         return;
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof *v), v, GL_STREAM_DRAW);
     glBindTexture(GL_TEXTURE_2D, t->id);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, smooth ? GL_LINEAR : GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, smooth ? GL_LINEAR : GL_NEAREST);
     if (blend)
         glEnable(GL_BLEND);
     else

@@ -80,6 +80,17 @@ void profile_apply(settings_t *s)
     s->rumble = false; /* nothing in them shakes */
     s->hardware = true; /* their own graphics chips draw the 3D view */
     default_player(s);
+#elif defined(__PS2__)
+    /* A 294 MHz processor with little cache: the small picture. */
+    s->resolution = RES_320X200;
+    s->detail = DETAIL_HIGH;
+    s->marks = MARKS_HIGH;
+    s->hud_scale = UI_SCALE_EXACT;
+    s->sound_rate = 22050;
+    s->sound_channels = 8;
+    s->rumble = false;
+    s->hardware = true; /* the graphics chip draws the 3D view */
+    default_player(s);
 #elif defined(FJ_PLATFORM_DC)
     /* A 200 MHz processor: the picture at the size the screen shows cheaply, and less sound. */
     s->resolution = RES_ADAPTIVE;

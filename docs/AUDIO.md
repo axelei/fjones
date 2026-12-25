@@ -22,9 +22,11 @@ AUTO takes the first one found, in this order:
 | Linux, macOS, BSD, Android | SoundFont, OPL3, OPL2 |
 | Web | SoundFont, OPL3, OPL2 |
 | PS Vita | SoundFont, OPL3, OPL2 |
-| PSP, 3DS | OPL2, OPL3 |
-| Switch, Wii, PS3, PS4 | SoundFont, OPL3, OPL2 |
-| GameCube, Dreamcast | OPL3, OPL2 (no room for the SoundFont) |
+| PSP, 3DS | the sound chip (SAS, DSP), OPL2, OPL3 |
+| PS2 | the sound chip (SPU2), OPL2, OPL3 |
+| Switch, PS3, PS4 | SoundFont, OPL3, OPL2 |
+| Wii | the sound chip (DSP), SoundFont, OPL3, OPL2 |
+| GameCube, Dreamcast | the sound chip (DSP, AICA), OPL3, OPL2 (no room for the SoundFont) |
 | DOS | AWE32/AWE64, Gravis Ultrasound, OPL3, OPL2; MPU-401, MT-32, OPL2LPT and OPL3LPT only when picked |
 
 - **SoundFont**: [TinySoundFont](https://github.com/schellingb/TinySoundFont)
@@ -45,6 +47,15 @@ AUTO takes the first one found, in this order:
   on the way into the card (about 250 KB; every other sample on a 256 KB
   card), played on 16 of its voices. The card is found through `ULTRASND`,
   which its installer sets; no IRQ or DMA channel is used.
+- **The console's sound chip** (PSP SasCore, PS2 SPU2, Dreamcast AICA,
+  GameCube and Wii DSP, 3DS DSP): the AWE32's bank in the console's sound
+  memory, played on 23 or 24 of its voices (15 on the GameCube and Wii), so the
+  processor only moves the song on. `src/wave_synth.c` picks the samples and
+  runs the envelopes; `src/platform/wave_*.c` drives each chip. The PS2's
+  takes ADPCM, so the samples are encoded as the game starts (`platform/vag.h`),
+  and it is reached through a small module of ours on the I/O processor
+  (`platform/ps2iop/`). The volumes are quieter than the SoundFont's. Tested in
+  emulators only.
 - **OPL3 / OPL2** (AdLib, Sound Blaster, ...): FM with the DMXOPL instrument
   bank (`music/genmidi.op2`), 18 or 9 voices. The player (`src/opl_synth.c`)
   only writes the chip's registers, so on DOS it drives the sound card, and

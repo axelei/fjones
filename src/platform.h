@@ -80,6 +80,8 @@ bool plat_gpu_available(void);
 bool plat_gpu_has_options(void);
 /* Has it the texture (crisp, balanced, smooth) and mipmap options (the Voodoo's too)? */
 bool plat_gpu_has_filtering(void);
+/* The consoles' own renderers (FJ_GPU_SMOOTH_ONLY): textures smoothed, or as they are. */
+void plat_gpu_smooth(bool on);
 /* Switches to the hardware renderer or back, now; returns whether the hardware one is in use
    afterwards (it is not if the machine can't). The other two only matter to it. */
 bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias);
@@ -212,6 +214,23 @@ enum { PAD_STYLE_NONE, PAD_STYLE_XBOX, PAD_STYLE_PLAYSTATION, PAD_STYLE_NINTENDO
        PAD_STYLE_DREAMCAST };
 int plat_pad_style(void);
 
+/* The consoles' USB keyboard and mouse (FJ_KBD_OPTION): used only while asked for. */
+void plat_set_kbd_mouse(bool on);
+
+/* Aiming by moving the pad or the handheld (a gyroscope), or by pointing the Wii Remote at the screen. */
+bool plat_motion_available(void);
+/* How far to turn right and look down since the last call, in mouse counts (about nine a degree). */
+void plat_motion(int *dx, int *dy);
+/* Touch controls beside the pad (FJ_TOUCH_OPTION), used only while asked for: a drag turns and looks, a tap
+   along the bottom picks one of the six weapons, a tap in the top right corner is the map. */
+void plat_set_touch(bool on);
+/* Dragged since the last call, in mouse counts, and what was tapped: 0, a weapon (1..6) or PLAT_TAP_MAP. */
+enum { PLAT_TAP_MAP = 7 };
+int plat_touch_read(int *dx, int *dy);
+
+/* The pad's light (the PS4's): green to red as the health goes from 100 to 0; negative: as the system has it. */
+void plat_pad_light(int health);
+
 /* Touch screens get an on-screen gamepad: a stick to move with, a drag to
    look, and buttons that press the pad's own (so the bindings apply). The
    game says which buttons are wanted: those for playing, or the ones that
@@ -267,6 +286,11 @@ void plat_set_palette(const gfx_color palette[256]);
    the backend supports it and plat_set_vsync hasn't said not to. */
 void plat_present(const uint8_t *framebuffer, int w, int h);
 void plat_set_vsync(bool on);
+/* The television's standard, where the program may choose it (PlayStation 2,
+   Dreamcast, GameCube, Wii): 0 as the console starts, 1 50 Hz (PAL), 2 60 Hz.
+   plat_tv_modes says whether there is a choice (not on a VGA or 480p screen). */
+bool plat_tv_modes(void);
+void plat_set_tv_mode(int mode);
 /* The memory the program holds (KB; for the tests) and, where it is known, the
    memory the machine has left (else 0). */
 void plat_memory(unsigned long *used_kb, unsigned long *free_kb);

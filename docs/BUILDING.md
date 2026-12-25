@@ -87,6 +87,20 @@ same steps work on a Linux machine, with the commands below.
   (`pspdev-ubuntu-latest-x86_64.tar.gz`) into `~/fj-toolchains`, then
   `export PSPDEV=~/fj-toolchains/pspdev` and add `$PSPDEV/bin` to the `PATH`. The
   CI uses the `ghcr.io/pspdev/pspdev` container instead.
+- **PS2** (early, not in releases yet): ps2dev, a release of
+  <https://github.com/ps2dev/ps2dev/releases> unpacked into `~/fj-toolchains`, with
+  `PS2DEV`, `PS2SDK` (`$PS2DEV/ps2sdk`) and `GSKIT` (`$PS2DEV/gsKit`) set and its
+  `bin`, `ee/bin` and `ps2sdk/bin` on the `PATH`. It ships SDL2 only, so SDL3 is
+  built first, from the source of the version `cmake/SDL3.cmake` names:
+  ```sh
+  cmake -S SDL3-3.4.20 -B sdl3-ps2 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_TOOLCHAIN_FILE=$PS2DEV/share/ps2dev.cmake -DCMAKE_INSTALL_PREFIX=$HOME/sdl3-ps2-prefix
+  cmake --build sdl3-ps2 && cmake --install sdl3-ps2
+  ```
+  Saves go to a `FJONES` folder on the memory card in the first slot. To test
+  it in PCSX2 (in `D:\emus`, or `FJ_EMUS`): `python tools/test_ps2.py` plays every
+  level and compares the pictures with the Windows build's; `--bench` measures speed.
+  `--hw` does either with the hardware renderer (src/platform/hw_ps2.c).
 - **Vita:** vitasdk, with its installer:
 
   ```sh
@@ -197,6 +211,7 @@ toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
 | Web (browser) | `emcmake cmake -S . -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release` | `cmake --build build/web` | `build/web/fjones.html` (+ `.js`, `.wasm`, `.data`) |
 | Android | | `python scripts/build-android.py` | `dist/fjones-<ver>-android.apk` |
 | PS Vita (vitasdk) | `cmake -S . -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake` | `cmake --build build/vita` | `build/vita/fjones.vpk` |
+| PS2 (ps2dev, early) | `cmake -S . -B build/ps2 -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PS2DEV/share/ps2dev.cmake -DSDL3_DIR=$HOME/sdl3-ps2-prefix/lib/cmake/SDL3` | `cmake --build build/ps2` | `build/ps2/fjones.iso` |
 | PSP (pspdev) | `cmake -S . -B build/psp -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PSPDEV/psp/share/pspdev.cmake` | `cmake --build build/psp` | `build/psp/EBOOT.PBP` + `DATA.PAK` |
 | Nintendo Switch (devkitPro, homebrew) | `cmake -S . -B build/switch -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake` | `cmake --build build/switch` | `build/switch/fjones.nro` + `DATA.PAK` + `TIMGM6MB.SF2` |
 | Nintendo 3DS (devkitPro) | `cmake -S . -B build/3ds -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake` | `cmake --build build/3ds` | `build/3ds/fjones.3dsx` + `DATA.PAK` |
@@ -289,6 +304,21 @@ buttons as pictures, in the PlayStation (PSP, Vita) or Nintendo (3DS) style, and
 on any platform whenever a gamepad was the last thing used (the keys' names come
 back as soon as a key is pressed). In the language files a hint has `{ok|ENTER}`
 where a picture can go: its words are shown if no pad is in use.
+
+**Optional controls on the consoles**, all off until turned on in the CONTROLS menu (the last two on its
+GAMEPAD SETUP page), and saved with the settings:
+
+| Row | Where | What it does |
+|---|---|---|
+| Keyboard and mouse | Dreamcast, Wii, PS2, PS3 | A USB keyboard and mouse (the Dreamcast's own on its ports) |
+| Touch controls | 3DS, Vita | Drag to turn and look; tap along the bottom for weapons 1 to 6, the top right for the map |
+| Health light | PS4 | The DualShock 4's light goes from green to red with the health |
+| Motion aiming | 3DS, Vita, Switch, PS4, PC pads with a gyroscope; Wii | Turn and look by moving the pad or handheld; on the Wii, by pointing the remote away from the middle of the screen |
+
+None has been tried on real hardware, nor with a real keyboard, mouse or moving gyroscope. The rows showed
+in Flycast (keyboard), Azahar (motion) and Dolphin (motion), PCSX2 loaded the keyboard and mouse drivers
+without trouble, and in Azahar taps and drags fed in by a test build picked a weapon, turned the view and
+opened the map. The signs of the Switch's gyroscope axes and the PS4's are the least certain.
 
 DATA.PAK does not depend on the platform, so it is built once and kept in
 `build/pakcache/` (or `$FJ_PAK_CACHE`), keyed by a hash of `data/` and the

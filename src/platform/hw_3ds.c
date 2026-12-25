@@ -270,6 +270,10 @@ void hwb_begin(const hw_frame_t *f)
 }
 
 /* Draws vertices already in the buffer. */
+static bool smooth; /* textures: smoothed, not as they are (the menu's Textures) */
+
+void plat_gpu_smooth(bool on) { smooth = on; }
+
 static void issue(const draw_t *d)
 {
     if (d->blend) {
@@ -280,6 +284,7 @@ static void issue(const draw_t *d)
         C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ZERO, GPU_ONE, GPU_ZERO);
         C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
     }
+    C3D_TexSetFilter(d->tex, smooth ? GPU_LINEAR : GPU_NEAREST, smooth ? GPU_LINEAR : GPU_NEAREST);
     C3D_TexBind(0, d->tex);
     C3D_DrawArrays(GPU_TRIANGLES, d->first, d->count);
 }

@@ -40,6 +40,7 @@ static const char *base_dir = SD_DIR;
 static const char *save_dir = SD_DIR;
 
 static GXRModeObj *mode;
+static GXRModeObj *own_mode; /* the console's: the library's "preferred" one follows what is on the screen */
 static void *xfb[2];
 static int back;
 static gfx_color palette[256]; /* the hardware renderer's side of the palette */
@@ -75,10 +76,72 @@ static void remote_quit_button(s32 chan)
 #define PLAT_NONE_SECOND_SCREEN
 #define PLAT_NONE_WINDOW
 #define PLAT_NONE_OSK
+#ifndef __wii__
 #define PLAT_NONE_KEYBOARD_MOUSE
+#endif
 #define PLAT_NONE_USER_NAME
 #define PLAT_NONE_GOODBYE
+#define PLAT_HAS_TV_MODES
+#ifdef __wii__
+#define PLAT_HAS_MOTION
+#endif
 #include "plat_none.h"
+#include "motion.h"
+#ifdef __wii__
+#include <ogc/usbmouse.h>
+#include <wiikeyboard/keyboard.h>
+#include "usbkbd.h"
+
+static void read_kbd_mouse(void)
+{
+    keyboard_event k;
+    while (KEYBOARD_GetEvent(&k) > 0) {
+        if (k.type == KEYBOARD_PRESSED || k.type == KEYBOARD_RELEASED) {
+            const bool down = k.type == KEYBOARD_PRESSED;
+            if (k.keycode >= 0xE0 && k.keycode <= 0xE7) { /* the modifiers come as keys */
+                static const uint8_t mod[8] = { KEY_CTRL, KEY_LSHIFT, KEY_ALT, 0, KEY_CTRL, KEY_RSHIFT, KEY_ALT, 0 };
+                if (mod[k.keycode - 0xE0])
+                    kbd_keys[mod[k.keycode - 0xE0]] = down;
+            } else
+                usb_key_set(k.keycode, down);
+        } else if (k.type == KEYBOARD_DISCONNECTED)
+            memset(kbd_keys, 0, sizeof kbd_keys);
+    }
+    mouse_event m;
+    while (MOUSE_GetEvent(&m) > 0) {
+        mouse_x += m.rx;
+        mouse_y += m.ry;
+        mouse_z += m.rz;
+        usb_mouse_button(MOUSE_LEFT, m.button & 1);
+        usb_mouse_button(MOUSE_RIGHT, m.button & 2);
+        usb_mouse_button(MOUSE_MIDDLE, m.button & 4);
+    }
+}
+
+void plat_set_kbd_mouse(bool on)
+{
+    static bool started;
+    if (on && !started) {
+        USB_Initialize();
+        KEYBOARD_Init(NULL);
+        MOUSE_Init();
+        started = true;
+    }
+    if (on != kbd_on) {
+        usb_forget();
+        if (started) {
+            KEYBOARD_FlushEvents();
+            MOUSE_FlushEvents();
+        }
+    }
+    kbd_on = on;
+}
+
+bool plat_has_keyboard(void) { return kbd_on; }
+bool plat_key_down(int key) { return usb_key_down(key); }
+void plat_mouse_capture(bool on) { (void)on; }
+void plat_mouse(plat_mouse_t *m) { usb_mouse(m); }
+#endif
 
 bool plat_res_needs_confirm(void) { return false; }
 uint32_t plat_free_kb(void) { return UINT32_MAX; }
@@ -193,11 +256,16 @@ bool plat_init(const char *title)
     PAD_Init();
 #ifdef __wii__
     WPAD_Init();
-    WPAD_SetDataFormat(WPAD_CHAN_0, WPAD_FMT_BTNS_ACC);
+    WPAD_SetDataFormat(WPAD_CHAN_0, WPAD_FMT_BTNS_ACC_IR); /* (and where it points) */
+    WPAD_SetVRes(WPAD_CHAN_0, 640, 480);
 #endif
-    mode = VIDEO_GetPreferredMode(NULL);
+    mode = own_mode = VIDEO_GetPreferredMode(NULL);
+    /* Room for the tallest mode, as plat_set_tv_mode may change to it. */
+    GXRModeObj largest = *mode;
+    largest.fbWidth = 720;
+    largest.xfbHeight = 576;
     for (int i = 0; i < 2; i++) {
-        xfb[i] = MEM_K0_TO_K1(SYS_AllocateFramebuffer(mode));
+        xfb[i] = MEM_K0_TO_K1(SYS_AllocateFramebuffer(&largest));
         if (!xfb[i])
             return false;
         VIDEO_ClearFrameBuffer(mode, xfb[i], COLOR_BLACK);
@@ -293,6 +361,37 @@ void plat_screen_size(int *w, int *h)
     plat_res_size(current_res, w, h);
 }
 
+/* 50 and 60 Hz are for an interlaced television: a progressive screen keeps the console's own mode. */
+bool plat_tv_modes(void)
+{
+    return own_mode && (own_mode->viTVMode & 3) != VI_PROGRESSIVE;
+}
+
+void plat_set_tv_mode(int tv)
+{
+    if (!plat_tv_modes())
+        return;
+    GXRModeObj *want = own_mode;
+    const u32 standard = own_mode->viTVMode >> 2;
+    if (tv == 1 && standard != VI_PAL)
+        want = &TVPal528IntDf;
+    else if (tv == 2 && (standard == VI_PAL || standard == VI_DEBUG_PAL))
+        want = &TVEurgb60Hz480IntDf;
+    if (want == mode)
+        return;
+    mode = want;
+    VIDEO_SetBlack(true);
+    for (int i = 0; i < 2; i++)
+        VIDEO_ClearFrameBuffer(mode, xfb[i], COLOR_BLACK);
+    VIDEO_Configure(mode);
+    VIDEO_SetNextFramebuffer(xfb[back]);
+    VIDEO_Flush();
+    VIDEO_WaitVSync();
+    ogc_video_changed(mode);
+    VIDEO_SetBlack(false);
+    VIDEO_Flush();
+}
+
 void plat_set_vsync(bool on)
 {
     vsync = on;
@@ -353,6 +452,10 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
 
 void plat_poll(void)
 {
+#ifdef __wii__
+    if (kbd_on)
+        read_kbd_mouse();
+#endif
     PAD_ScanPads();
 #ifdef __wii__
     WPAD_ScanPads();
@@ -478,6 +581,38 @@ static void remote(plat_pad_t *p)
         want_quit = true;
 }
 
+#endif
+
+#ifdef __wii__
+bool plat_motion_available(void) { return true; }
+
+/* Pointing the remote away from the middle of the screen turns the view that way, faster the farther;
+   in the middle it holds still. */
+static float pointed(float v)
+{
+    const float a = (v < 0 ? -v : v) - 0.15f;
+    if (a <= 0)
+        return 0;
+    const float r = a >= 0.6f ? 1.0f : a / 0.6f;
+    return v < 0 ? -r * r : r * r;
+}
+
+void plat_motion(int *dx, int *dy)
+{
+    static uint32_t before;
+    const uint32_t now = plat_ticks_ms();
+    const float dt = (float)(now - before) * 0.001f;
+    before = now;
+    *dx = *dy = 0;
+    u32 type;
+    if (WPAD_Probe(WPAD_CHAN_0, &type) != WPAD_ERR_NONE)
+        return;
+    const WPADData *d = WPAD_Data(WPAD_CHAN_0);
+    if (!d->ir.valid)
+        return;
+    const float x = (d->ir.x - 320.0f) / 320.0f, y = (d->ir.y - 240.0f) / 240.0f;
+    motion_counts(-pointed(x) * 3.0f, -pointed(y) * 1.6f, dt, dx, dy); /* at most radians a second */
+}
 #endif
 
 bool plat_pad(plat_pad_t *p)

@@ -44,20 +44,9 @@ static void copy_out(void *xfb)
     GX_CopyDisp(xfb, GX_TRUE);
 }
 
-/* Set up once, the first time it is wanted, and kept. */
-bool hwb_init(void)
+/* How the drawn picture is copied to the television: again for another mode. */
+static void copy_setup(void)
 {
-    static void *fifo;
-    if (fifo)
-        return true;
-    rmode = VIDEO_GetPreferredMode(NULL);
-    fifo = memalign(32, FIFO_BYTES);
-    if (!fifo)
-        return false;
-    memset(fifo, 0, FIFO_BYTES);
-    DCFlushRange(fifo, FIFO_BYTES);
-    GX_Init(MEM_K0_TO_K1(fifo), FIFO_BYTES);
-    GX_SetCopyClear((GXColor){ 0, 0, 0, 255 }, GX_MAX_Z24);
     GX_SetDispCopySrc(0, 0, rmode->fbWidth, rmode->efbHeight);
     GX_SetDispCopyYScale(GX_GetYScaleFactor(rmode->efbHeight, rmode->xfbHeight));
     GX_SetDispCopyDst(rmode->fbWidth, rmode->xfbHeight);
@@ -65,6 +54,34 @@ bool hwb_init(void)
     GX_SetCopyFilter(rmode->aa, rmode->sample_pattern, GX_FALSE, rmode->vfilter);
     GX_SetFieldMode(rmode->field_rendering,
                     rmode->viHeight == 2 * rmode->xfbHeight ? GX_ENABLE : GX_DISABLE);
+}
+
+static bool started;
+
+void ogc_video_changed(void *mode)
+{
+    rmode = mode;
+    if (started)
+        copy_setup();
+}
+
+/* Set up once, the first time it is wanted, and kept. */
+bool hwb_init(void)
+{
+    static void *fifo;
+    if (fifo)
+        return true;
+    if (!rmode)
+        rmode = VIDEO_GetPreferredMode(NULL);
+    fifo = memalign(32, FIFO_BYTES);
+    if (!fifo)
+        return false;
+    memset(fifo, 0, FIFO_BYTES);
+    DCFlushRange(fifo, FIFO_BYTES);
+    GX_Init(MEM_K0_TO_K1(fifo), FIFO_BYTES);
+    GX_SetCopyClear((GXColor){ 0, 0, 0, 255 }, GX_MAX_Z24);
+    copy_setup();
+    started = true;
     GX_SetPixelFmt(GX_PF_RGB8_Z24, GX_ZC_LINEAR);
     GX_SetDispCopyGamma(GX_GM_1_0);
     GX_SetCullMode(GX_CULL_NONE);
@@ -166,6 +183,10 @@ void hwb_begin(const hw_frame_t *f)
     bound = NULL;
 }
 
+static bool smooth; /* textures: smoothed, not as they are (the menu's Textures) */
+
+void plat_gpu_smooth(bool on) { smooth = on; }
+
 void hwb_draw(const hw_tex_t *t, const hw_vertex_t *v, int count, bool blend)
 {
     if (tlut_changed) {
@@ -174,7 +195,10 @@ void hwb_draw(const hw_tex_t *t, const hw_vertex_t *v, int count, bool blend)
         bound = NULL;
     }
     if (t != bound) {
-        GX_LoadTexObj((GXTexObj *)&t->obj, GX_TEXMAP0);
+        GXTexObj obj = t->obj;
+        if (smooth)
+            GX_InitTexObjLOD(&obj, GX_LINEAR, GX_LINEAR, 0, 0, 0, GX_FALSE, GX_FALSE, GX_ANISO_1);
+        GX_LoadTexObj(&obj, GX_TEXMAP0);
         bound = t;
     }
     GX_SetBlendMode(blend ? GX_BM_BLEND : GX_BM_NONE, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);

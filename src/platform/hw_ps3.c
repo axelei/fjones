@@ -139,6 +139,10 @@ void hwb_tex_free(hw_tex_t *t)
     free(t);
 }
 
+static bool smooth; /* textures: smoothed, not as they are (the menu's Textures) */
+
+void plat_gpu_smooth(bool on) { smooth = on; }
+
 static void use_texture(uint32_t offset, int w, int h, uint32_t pitch, uint8_t layout, bool repeat)
 {
     gcmTexture t;
@@ -163,8 +167,8 @@ static void use_texture(uint32_t offset, int w, int h, uint32_t pitch, uint8_t l
     t.offset = offset;
     rsxLoadTexture(screen.context, tex_unit, &t);
     rsxTextureControl(screen.context, tex_unit, GCM_TRUE, 0 << 8, 12 << 8, GCM_TEXTURE_MAX_ANISO_1);
-    rsxTextureFilter(screen.context, tex_unit, 0, GCM_TEXTURE_NEAREST, GCM_TEXTURE_NEAREST,
-                     GCM_TEXTURE_CONVOLUTION_QUINCUNX);
+    const uint8_t filter = smooth && layout == GCM_TEXTURE_FORMAT_SWZ ? GCM_TEXTURE_LINEAR : GCM_TEXTURE_NEAREST;
+    rsxTextureFilter(screen.context, tex_unit, 0, filter, filter, GCM_TEXTURE_CONVOLUTION_QUINCUNX);
     uint8_t wrap = repeat ? GCM_TEXTURE_REPEAT : GCM_TEXTURE_CLAMP_TO_EDGE;
     rsxTextureWrapMode(screen.context, tex_unit, wrap, wrap, GCM_TEXTURE_CLAMP_TO_EDGE, 0, GCM_TEXTURE_ZFUNC_LESS, 0);
 }

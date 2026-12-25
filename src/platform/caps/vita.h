@@ -5,3 +5,6 @@
 #define FJ_PAD_FIRST 1
 #define FJ_PAD_HANDHELD 1
 #define FJ_SHOULDERS_UNNUMBERED 1
+#define FJ_CAN_QUIT 0
+#define FJ_GPU_SMOOTH_ONLY 1
+#define FJ_TOUCH_OPTION 1

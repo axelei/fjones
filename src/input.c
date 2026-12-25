@@ -28,6 +28,15 @@ static const char *const action_ids[NUM_ACTIONS] = {
     "weapon5", "weapon6", "look_up", "look_down", "look_ahead", "map",
 };
 
+static int touch_dx, touch_dy, tapped = -1;
+
+void input_touch(int *dx, int *dy)
+{
+    *dx = touch_dx;
+    *dy = touch_dy;
+    touch_dx = touch_dy = 0;
+}
+
 void input_update(bool use_pad)
 {
     bool now[IN_COUNT] = { false };
@@ -52,6 +61,9 @@ void input_update(bool use_pad)
         now[IN_WHEEL_DOWN] = true;
         wheel++;
     }
+
+    const int what = plat_touch_read(&touch_dx, &touch_dy);
+    tapped = what == PLAT_TAP_MAP ? ACT_MAP : what ? (int)ACT_WEAPON1 + what - 1 : -1;
 
     memset(&pad, 0, sizeof pad);
     if (use_pad)
@@ -130,6 +142,8 @@ bool action_down(action_t a)
 
 bool action_pressed(action_t a)
 {
+    if ((int)a == tapped)
+        return true;
     for (int s = 0; s < BIND_SLOTS; s++)
         if (input_pressed(binds[a][s]))
             return true;

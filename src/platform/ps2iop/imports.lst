@@ -1,0 +1,23 @@
+/* libsd at 1.4, what ps2sdk's libsd.irx and freesd.irx export (its header says 1.5). */
+DECLARE_IMPORT_TABLE(libsd, 1, 4)
+I_sceSdSetParam
+I_sceSdGetParam
+I_sceSdSetSwitch
+I_sceSdSetAddr
+I_sceSdGetAddr
+I_sceSdVoiceTrans
+I_sceSdVoiceTransStatus
+END_IMPORT_TABLE
+
+sifcmd_IMPORTS_start
+I_sceSifInitRpc
+I_sceSifSetRpcQueue
+I_sceSifRegisterRpc
+I_sceSifRpcLoop
+sifcmd_IMPORTS_end
+
+thbase_IMPORTS_start
+I_CreateThread
+I_StartThread
+I_GetThreadId
+thbase_IMPORTS_end

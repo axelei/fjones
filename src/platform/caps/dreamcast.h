@@ -7,3 +7,7 @@
 #define FJ_SHOULDERS_UNNUMBERED 1
 #define FJ_FM_ONE_CHIP 1
 #define FJ_STATUS_SCREEN 1           /* the memory unit's, in the controller */
+#define FJ_WAVE_NAME "AICA"
+#define FJ_CAN_QUIT 0
+#define FJ_GPU_SMOOTH_ONLY 1
+#define FJ_KBD_OPTION 1

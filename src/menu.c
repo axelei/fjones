@@ -52,12 +52,12 @@ typedef enum {
 typedef enum {
     OPT_DETAIL, OPT_RUN, OPT_FPS, OPT_FULLSCREEN, OPT_SOUND_SETUP,
     OPT_MUSIC, OPT_MUSIC_VOLUME, OPT_SOUND, OPT_SOUND_VOLUME, OPT_SOUND_CHANNELS, OPT_SOUND_RATE,
-    OPT_SOUND_STEREO, OPT_VIDEO_SETUP, OPT_RESOLUTION, OPT_HUD_SCALE, OPT_LANGUAGE,
+    OPT_SOUND_STEREO, OPT_VIDEO_SETUP, OPT_RESOLUTION, OPT_TV_MODE, OPT_HUD_SCALE, OPT_LANGUAGE,
     OPT_CONTROLS_SETUP, OPT_MOUSE, OPT_MOUSE_LOOK, OPT_SENSITIVITY, OPT_MOUSE_INVERT, OPT_CROSSHAIR,
     OPT_FRANKIE, OPT_GAME_SETUP, OPT_KEYS, OPT_GAMEPAD, OPT_PAD_SENSITIVITY, OPT_AUTO_AIM,
     OPT_AUTO_SWITCH, OPT_CROSSHAIR_COLOR, OPT_BLOOD, OPT_GAMMA, OPT_FOV, OPT_VSYNC, OPT_FPS_CAP,
     OPT_VOICE_VOLUME, OPT_SUBTITLES,
-    OPT_MARKS, OPT_RUMBLE, OPT_PAD_SETUP, OPT_PAD_LOOK, OPT_PAD_INVERT, OPT_PAD_STICKS,
+    OPT_MARKS, OPT_RUMBLE, OPT_MOTION_AIM, OPT_KBD_MOUSE, OPT_TOUCH, OPT_PAD_LIGHT, OPT_PAD_SETUP, OPT_PAD_LOOK, OPT_PAD_INVERT, OPT_PAD_STICKS,
     OPT_PAD_DEADZONE, OPT_FLOORS, OPT_WALLS, OPT_RENDERER, OPT_GPU_API, OPT_TEXTURES, OPT_MIPMAPS, OPT_EFFECTS, OPT_ANTIALIAS,
     OPT_MOTION, OPT_3D,
     OPT_NET_NAME, OPT_NET_COLOR, OPT_NET_LINK, OPT_NET_FIND, OPT_NET_ADDRESS, OPT_NET_PASSWORD, OPT_NET_JOIN, OPT_NET_HOST, OPT_NET_MODE, OPT_NET_PLAYERS, OPT_NET_SKILL,
@@ -93,6 +93,7 @@ static int page_scroll, page_max;
 
 static unsigned tics;
 static int confirm_from, confirm_tics; /* resolution to go back to, time left */
+static bool confirm_tv;                /* ... or a TV mode */
 #define CONFIRM_TICS (10 * 35)
 /* Quitting is asked with a taunt, as in Doom: quit.01 .. in the language
    files. */
@@ -213,7 +214,8 @@ void menu_open(void)
     items[numitems++] = ITEM_HELP;
     items[numitems++] = ITEM_STORY;
     items[numitems++] = ITEM_SCORES;
-    items[numitems++] = ITEM_QUIT;
+    if (FJ_CAN_QUIT)
+        items[numitems++] = ITEM_QUIT;
     item = 0;
     state = M_MAIN;
     memset(held, 0, sizeof held);
@@ -622,6 +624,8 @@ static void video_page(void)
 {
     numoptions = 0;
     options[numoptions++] = OPT_RESOLUTION;
+    if (plat_tv_modes())
+        options[numoptions++] = OPT_TV_MODE;
     options[numoptions++] = OPT_HUD_SCALE;
     if (!settings.hardware) { /* the software renderer's own ways to go faster */
         options[numoptions++] = OPT_DETAIL;
@@ -643,6 +647,8 @@ static void video_page(void)
         const char *apis[4];
         if (settings.hardware && plat_gpu_apis(apis, 4) > 1)
             options[numoptions++] = OPT_GPU_API;
+        if (settings.hardware && FJ_GPU_SMOOTH_ONLY)
+            options[numoptions++] = OPT_TEXTURES;
         if (settings.hardware && plat_gpu_has_filtering()) {
             options[numoptions++] = OPT_TEXTURES;
             options[numoptions++] = OPT_MIPMAPS;
@@ -687,6 +693,10 @@ static void controls_page(void)
     options[numoptions++] = OPT_SENSITIVITY;
     options[numoptions++] = OPT_MOUSE_INVERT;
     options[numoptions++] = OPT_PAD_SETUP;
+    if (FJ_KBD_OPTION)
+        options[numoptions++] = OPT_KBD_MOUSE;
+    if (FJ_TOUCH_OPTION)
+        options[numoptions++] = OPT_TOUCH;
     option = 0;
     state = M_CONTROLS;
 }
@@ -706,6 +716,10 @@ static void pad_page(void)
     options[numoptions++] = OPT_PAD_DEADZONE;
 #if FJ_PAD_FULL
     options[numoptions++] = OPT_RUMBLE;
+    if (plat_motion_available())
+        options[numoptions++] = OPT_MOTION_AIM;
+    if (FJ_PAD_LIGHT_OPTION)
+        options[numoptions++] = OPT_PAD_LIGHT;
 #endif
     option = 0;
     state = M_PAD;
@@ -747,6 +761,7 @@ static void change_resolution(int dir)
     game_apply_settings();
     if (confirm && settings.resolution == r) {
         confirm_from = was;
+        confirm_tv = false;
         confirm_tics = CONFIRM_TICS;
         state = M_CONFIRM_RES;
     } else {
@@ -754,12 +769,30 @@ static void change_resolution(int dir)
     }
 }
 
+/* The next TV mode. A television may not show it, so it has to be confirmed. */
+static void change_tv_mode(int dir)
+{
+    int was = settings.tv_mode;
+    game_tv_mode_on_trial(was);
+    settings.tv_mode = (was + 3 + dir) % 3;
+    game_apply_settings();
+    confirm_from = was;
+    confirm_tv = true;
+    confirm_tics = CONFIRM_TICS;
+    state = M_CONFIRM_RES;
+}
+
 /* The answer to "keep this screen mode?". */
 static void end_confirm(bool keep)
 {
-    if (!keep)
-        settings.resolution = confirm_from;
+    if (!keep) {
+        if (confirm_tv)
+            settings.tv_mode = confirm_from;
+        else
+            settings.resolution = confirm_from;
+    }
     game_resolution_on_trial(-1);
+    game_tv_mode_on_trial(-1);
     game_apply_settings();
     state = M_VIDEO;
 }
@@ -823,6 +856,24 @@ static void change_option(int dir)
     case OPT_PAD_DEADZONE:
         settings.pad_deadzone = clamp(settings.pad_deadzone + dir, 1, PAD_DEADZONE_MAX);
         break;
+    case OPT_KBD_MOUSE:
+#if FJ_KBD_OPTION
+        settings.kbd_mouse = !settings.kbd_mouse;
+        plat_set_kbd_mouse(settings.kbd_mouse);
+#endif
+        break;
+    case OPT_TOUCH:
+        settings.touch_controls = !settings.touch_controls;
+        plat_set_touch(settings.touch_controls);
+        break;
+    case OPT_PAD_LIGHT:
+        settings.pad_light = !settings.pad_light;
+        if (!settings.pad_light)
+            plat_pad_light(-1);
+        break;
+    case OPT_MOTION_AIM:
+        settings.motion_aim = !settings.motion_aim;
+        break;
     case OPT_RUMBLE:
         settings.rumble = !settings.rumble;
         input_set_rumble(settings.gamepad && settings.rumble);
@@ -882,6 +933,11 @@ static void change_option(int dir)
         break;
     }
     case OPT_TEXTURES:
+#if FJ_GPU_SMOOTH_ONLY
+        settings.smooth_textures = !settings.smooth_textures;
+        plat_gpu_smooth(settings.smooth_textures);
+        break;
+#endif
         settings.textures = (settings.textures + 3 + dir) % 3;
         plat_set_gpu(true, settings.textures, settings.mipmaps, settings.effects, settings.antialias);
         break;
@@ -942,6 +998,10 @@ static void change_option(int dir)
         break;
     case OPT_RESOLUTION:
         change_resolution(dir);
+        sound_start(NULL, SFX_MENU_CHANGE);
+        return;
+    case OPT_TV_MODE:
+        change_tv_mode(dir);
         sound_start(NULL, SFX_MENU_CHANGE);
         return;
     case OPT_HUD_SCALE:
@@ -2014,6 +2074,9 @@ static const char *device_name(music_device d)
     case MUS_OPL3LPT:   return "OPL3LPT";
     case MUS_GUS:       return "GUS";
     case MUS_MT32:      return "MT-32";
+#ifdef FJ_WAVE_NAME
+    case MUS_WAVE:      return FJ_WAVE_NAME;
+#endif
     default:            return T(TXT_OPT_OFF);
     }
 }
@@ -2062,6 +2125,18 @@ static const char *option_value(option_id id)
         return buf;
     case OPT_GAMEPAD:
         on = settings.gamepad;
+        break;
+    case OPT_KBD_MOUSE:
+        on = settings.kbd_mouse;
+        break;
+    case OPT_TOUCH:
+        on = settings.touch_controls;
+        break;
+    case OPT_PAD_LIGHT:
+        on = settings.pad_light;
+        break;
+    case OPT_MOTION_AIM:
+        on = settings.motion_aim;
         break;
     case OPT_RUMBLE:
         on = settings.rumble;
@@ -2116,6 +2191,8 @@ static const char *option_value(option_id id)
         return now;
     }
     case OPT_TEXTURES:
+        if (FJ_GPU_SMOOTH_ONLY)
+            return T(settings.smooth_textures ? TXT_OPT_TEXTURES_SMOOTH : TXT_OPT_TEXTURES_CRISP);
         return T(settings.textures == 2   ? TXT_OPT_TEXTURES_SMOOTH
                  : settings.textures == 1 ? TXT_OPT_TEXTURES_BALANCED
                                           : TXT_OPT_TEXTURES_CRISP);
@@ -2172,6 +2249,8 @@ static const char *option_value(option_id id)
         snprintf(buf, sizeof buf, "%dX%d", w, h);
         return buf;
     }
+    case OPT_TV_MODE:
+        return settings.tv_mode == 1 ? "50 HZ" : settings.tv_mode == 2 ? "60 HZ" : T(TXT_OPT_GPU_API_AUTO);
     case OPT_HUD_SCALE: {
         static const text_id scales[UI_SCALE_COUNT] = {
             TXT_OPT_SCALE_NONE, TXT_OPT_SCALE_INTEGER, TXT_OPT_SCALE_EXACT
@@ -2305,12 +2384,12 @@ static void draw_options(void)
         TXT_OPT_DETAIL, TXT_OPT_RUN, TXT_OPT_FPS, TXT_OPT_FULLSCREEN, TXT_OPT_SOUND_SETUP,
         TXT_OPT_MUSIC, TXT_OPT_MUSIC_VOLUME, TXT_OPT_SOUND, TXT_OPT_SOUND_VOLUME,
         TXT_OPT_SOUND_CHANNELS, TXT_OPT_SOUND_RATE, TXT_OPT_SOUND_STEREO, TXT_OPT_VIDEO_SETUP,
-        TXT_OPT_RESOLUTION, TXT_OPT_HUD_SCALE, TXT_OPT_LANGUAGE, TXT_OPT_CONTROLS_SETUP,
+        TXT_OPT_RESOLUTION, TXT_OPT_TV_MODE, TXT_OPT_HUD_SCALE, TXT_OPT_LANGUAGE, TXT_OPT_CONTROLS_SETUP,
         TXT_OPT_MOUSE, TXT_OPT_MOUSE_LOOK, TXT_OPT_SENSITIVITY, TXT_OPT_MOUSE_INVERT,
         TXT_OPT_CROSSHAIR, TXT_OPT_FRANKIE, TXT_OPT_GAME_SETUP, TXT_OPT_KEYS, TXT_OPT_GAMEPAD,
         TXT_OPT_PAD_SENSITIVITY, TXT_OPT_AUTO_AIM, TXT_OPT_AUTO_SWITCH, TXT_OPT_CROSSHAIR_COLOR,
         TXT_OPT_BLOOD, TXT_OPT_GAMMA, TXT_OPT_FOV, TXT_OPT_VSYNC, TXT_OPT_FPS_CAP,
-        TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES, TXT_OPT_MARKS, TXT_OPT_RUMBLE,
+        TXT_OPT_VOICE_VOLUME, TXT_OPT_SUBTITLES, TXT_OPT_MARKS, TXT_OPT_RUMBLE, TXT_OPT_MOTION_AIM, TXT_OPT_KBD_MOUSE, TXT_OPT_TOUCH, TXT_OPT_PAD_LIGHT,
         TXT_OPT_PAD_SETUP, TXT_OPT_PAD_LOOK, TXT_OPT_PAD_INVERT, TXT_OPT_PAD_STICKS,
         TXT_OPT_PAD_DEADZONE, TXT_OPT_FLOORS, TXT_OPT_WALLS, TXT_OPT_RENDERER, TXT_OPT_GPU_API, TXT_OPT_TEXTURES, TXT_OPT_MIPMAPS,
         TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION, TXT_OPT_3D,

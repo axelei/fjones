@@ -146,7 +146,8 @@ TimGM6mb SoundFont (music)
 
 TIMGM6MB.SF2 by Tim Brechbill, under the GNU GPL v2 (the license is included
 as TIMGM6MB-LICENSE, or GPL2.TXT on DOS, and in soundfont/ in the source). The AWE32 sample bank
-in DATA.PAK (music/awe32.bnk) is made from it and is under the GPL v2 too.
+in DATA.PAK (music/awe32.bnk) is made from it and is under the GPL v2 too; DOS
+(AWE32, Gravis Ultrasound) and the consoles' sound chips play it.
 
 DMXOPL (music on OPL2/OPL3)
 ---------------------------

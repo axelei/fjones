@@ -137,6 +137,18 @@ void test_console_build(void)
     run.positions = 8;
     run.tics = 1;
     run.detail = 0;
+    /* With BENCH.TXT ("FRAMES") beside it the console runs the benchmark instead (tools/test_ps2.py). */
+    {
+        FILE *bf = fopen(FJ_TEST_DIR "BENCH.TXT", "r");
+        int frames = 0;
+        if (bf) {
+            if (fscanf(bf, "%d", &frames) == 1 && frames > 0) {
+                run.bench = frames;
+                run.testlevels = 0;
+            }
+            fclose(bf);
+        }
+    }
     /* tools/test_net_hh.py: with NETTEST.TXT ("HOST[:PORT] TICS") beside it the
        console joins that test host (as -testguest) instead of playing the levels,
        and stays until the host ends the game. */

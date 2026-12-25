@@ -130,6 +130,17 @@ void switch_present(const uint8_t *framebuffer, int w, int h, const gfx_color pa
 void ogc_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
                  const uint8_t *dim, uint8_t key, void *xfb);
 void *ogc_back_buffer(void);
+/* The television's mode changed (plat_ogc.c): the renderer's copy to it follows. */
+void ogc_video_changed(void *mode);
+#endif
+
+#ifdef __PS2__
+/* The PlayStation 2's screen (hw_ps2.c), with or without the hardware renderer. */
+void ps2_screen_init(void);
+void ps2_tv_mode(int mode);
+/* As n3ds_present, on the television. */
+void ps2_present(const uint8_t *framebuffer, int w, int h, const uint32_t lut[256], int view_rows,
+                 const uint8_t *dim, uint8_t key, bool vsync);
 #endif
 
 #ifdef FJ_PLATFORM_PS3
@@ -154,6 +165,8 @@ void ps4_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[2
 void dc_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
                 const uint8_t *dim, uint8_t key);
 void dc_screen_lost(void);
+/* Sets the television's mode, 640x480 or 320x240, in the standard chosen (plat_set_tv_mode). */
+void dc_video(bool small);
 #endif
 
 #ifdef __PSP__

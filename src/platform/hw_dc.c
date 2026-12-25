@@ -110,7 +110,7 @@ bool hwb_init(void)
         { PVR_BINSIZE_16, PVR_BINSIZE_0, PVR_BINSIZE_16, PVR_BINSIZE_0, PVR_BINSIZE_16 },
         VERTEX_BYTES, 0 /* no DMA */, 0 /* no antialiasing */, 0 /* the chip sorts what is see-through */, 3, 0
     };
-    vid_set_mode(DM_640x480, PM_RGB565);
+    dc_video(false);
     if (pvr_init(&params) < 0)
         return false;
     pvr_set_pal_format(PVR_PAL_ARGB1555);
@@ -179,11 +179,16 @@ void hwb_begin(const hw_frame_t *f)
     open_scene();
 }
 
+static bool smooth; /* textures: smoothed, not as they are (the menu's Textures) */
+
+void plat_gpu_smooth(bool on) { smooth = on; }
+
 void hwb_draw(const hw_tex_t *t, const hw_vertex_t *v, int count, bool blend)
 {
     pvr_list_t which = blend ? PVR_LIST_TR_POLY : t->holes ? PVR_LIST_PT_POLY : PVR_LIST_OP_POLY;
     pvr_poly_cxt_t cxt;
-    pvr_poly_cxt_txr(&cxt, which, PVR_TXRFMT_PAL8BPP | PVR_TXRFMT_8BPP_PAL(0), t->w, t->h, t->data, PVR_FILTER_NONE);
+    pvr_poly_cxt_txr(&cxt, which, PVR_TXRFMT_PAL8BPP | PVR_TXRFMT_8BPP_PAL(0), t->w, t->h, t->data,
+                     smooth ? PVR_FILTER_BILINEAR : PVR_FILTER_NONE);
     cxt.gen.culling = PVR_CULLING_NONE;
     if (!t->repeat)
         cxt.txr.uv_clamp = PVR_UVCLAMP_UV;

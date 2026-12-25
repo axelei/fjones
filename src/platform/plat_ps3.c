@@ -60,10 +60,56 @@ static int pad_port = -1;
 #define PLAT_NONE_SECOND_SCREEN
 #define PLAT_NONE_WINDOW
 #define PLAT_NONE_OSK
-#define PLAT_NONE_KEYBOARD_MOUSE
 #define PLAT_NONE_USER_NAME
 #define PLAT_NONE_GOODBYE
 #include "plat_none.h"
+#include <sysmodule/sysmodule.h>
+#include <io/kb.h>
+#include <io/mouse.h>
+#include "usbkbd.h"
+
+/* (The keyboard is read in packet mode: each report is all the keys held.) */
+static void read_kbd_mouse(void)
+{
+    KbData k;
+    if (ioKbRead(0, &k) == 0 && k.nb_keycode > 0) {
+        memset(kbd_keys, 0, sizeof kbd_keys);
+        for (int i = 0; i < k.nb_keycode; i++)
+            usb_key_set(k.keycode[i] & 0xFF, true);
+        usb_modifiers(k.mkey._KbMkeyU.mkeys);
+    }
+    static mouseDataList list;
+    if (ioMouseGetDataList(0, &list) == 0)
+        for (u32 i = 0; i < list.count; i++) {
+            mouse_x += list.list[i].x_axis;
+            mouse_y += list.list[i].y_axis;
+            mouse_z += list.list[i].wheel;
+            usb_mouse_button(MOUSE_LEFT, list.list[i].buttons & 1);
+            usb_mouse_button(MOUSE_RIGHT, list.list[i].buttons & 2);
+            usb_mouse_button(MOUSE_MIDDLE, list.list[i].buttons & 4);
+        }
+}
+
+void plat_set_kbd_mouse(bool on)
+{
+    static bool started;
+    if (on && !started) {
+        sysModuleLoad(SYSMODULE_IO);
+        ioKbInit(1);
+        ioKbSetCodeType(0, KB_CODETYPE_RAW);
+        ioKbSetReadMode(0, KB_RMODE_PACKET);
+        ioMouseInit(1);
+        started = true;
+    }
+    if (on != kbd_on)
+        usb_forget();
+    kbd_on = on;
+}
+
+bool plat_has_keyboard(void) { return kbd_on; }
+bool plat_key_down(int key) { return usb_key_down(key); }
+void plat_mouse_capture(bool on) { (void)on; }
+void plat_mouse(plat_mouse_t *m) { usb_mouse(m); }
 
 bool plat_res_needs_confirm(void) { return false; }
 uint32_t plat_free_kb(void) { return UINT32_MAX; }
@@ -427,6 +473,8 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
 
 void plat_poll(void)
 {
+    if (kbd_on)
+        read_kbd_mouse();
     sysUtilCheckCallback();
     if (rumbling && (int32_t)(plat_ticks_ms() - rumble_until) >= 0)
         plat_rumble(0, 0, 0);

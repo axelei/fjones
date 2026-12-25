@@ -7,3 +7,6 @@
 #define FJ_PAD_ONE_STICK 1
 #define FJ_SHOULDERS_UNNUMBERED 1
 #define FJ_FM_ONE_CHIP 1
+#define FJ_WAVE_NAME "SAS"
+#define FJ_CAN_QUIT 0
+#define FJ_GPU_SMOOTH_ONLY 1

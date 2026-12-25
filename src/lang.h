@@ -206,6 +206,10 @@
     X(TXT_OPT_STICKS_NORMAL,  "options.pad_sticks.normal","")  \
     X(TXT_OPT_STICKS_SWAPPED, "options.pad_sticks.swapped","")  \
     X(TXT_OPT_PAD_DEADZONE,   "options.pad_deadzone",     "")  \
+    X(TXT_OPT_MOTION_AIM,     "options.motion_aim",       "")  \
+    X(TXT_OPT_KBD_MOUSE,      "options.kbd_mouse",        "")  \
+    X(TXT_OPT_TOUCH,          "options.touch",            "")  \
+    X(TXT_OPT_PAD_LIGHT,      "options.pad_light",        "")  \
     X(TXT_MENU_GAMEPAD,       "menu.gamepad",             "")  \
     X(TXT_OPT_AUTO_AIM,         "options.auto_aim",         "")  \
     X(TXT_OPT_AUTO_SWITCH,      "options.auto_switch",      "")  \
@@ -216,6 +220,7 @@
     X(TXT_OPT_VSYNC,            "options.vsync",            "")  \
     X(TXT_OPT_FLOORS,           "options.floors",           "")  \
     X(TXT_OPT_WALLS,            "options.walls",            "")  \
+    X(TXT_OPT_TV_MODE,          "options.tv_mode",          "")  \
     X(TXT_OPT_RENDERER,         "options.renderer",         "")  \
     X(TXT_OPT_RENDERER_SW,      "options.renderer.software","")  \
     X(TXT_OPT_RENDERER_HW,      "options.renderer.hardware","")  \

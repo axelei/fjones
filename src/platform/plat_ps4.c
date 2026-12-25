@@ -69,7 +69,10 @@ static void open_log(void)
 #define PLAT_NONE_KEYBOARD_MOUSE
 #define PLAT_NONE_USER_NAME
 #define PLAT_NONE_GOODBYE
+#define PLAT_HAS_MOTION
+#define PLAT_HAS_PAD_LIGHT
 #include "plat_none.h"
+#include "motion.h"
 
 bool plat_res_needs_confirm(void) { return false; }
 void plat_set_vsync(bool on) { (void)on; } /* (a flip is shown at the screen's next refresh, always) */
@@ -486,6 +489,44 @@ bool plat_pad(plat_pad_t *p)
     p->two_sticks = true;
     p->real = true;
     return true;
+}
+
+bool plat_motion_available(void) { return pad_handle >= 0; }
+
+void plat_motion(int *dx, int *dy)
+{
+    static uint32_t before;
+    static bool on;
+    if (!on && pad_handle >= 0) { /* (the header declares it without its arguments) */
+        ((int (*)(int32_t, int))scePadSetMotionSensorState)(pad_handle, 1);
+        on = true;
+    }
+    OrbisPadData data;
+    const uint32_t now = plat_ticks_ms();
+    const float dt = (float)(now - before) * 0.001f;
+    before = now;
+    *dx = *dy = 0;
+    if (pad_handle < 0 || scePadReadState(pad_handle, &data) != 0 || !data.connected)
+        return;
+    motion_counts(data.vel.y, data.vel.x, dt, dx, dy); /* radians a second: x right, y up, z to the player */
+}
+
+void plat_pad_light(int health)
+{
+    static int shown = -1; /* (never touched until asked for) */
+    if (health < 0)
+        health = -1;
+    if (pad_handle < 0 || health == shown)
+        return;
+    shown = health;
+    if (health < 0) { /* the system's blue again */
+        OrbisPadColor blue = { .r = 0, .g = 0, .b = 255, .a = 255 };
+        scePadSetLightBar(pad_handle, &blue);
+        return;
+    }
+    const int h = health < 0 ? 0 : health > 100 ? 100 : health;
+    OrbisPadColor c = { .r = (uint8_t)((100 - h) * 255 / 100), .g = (uint8_t)(h * 255 / 100), .b = 0, .a = 255 };
+    scePadSetLightBar(pad_handle, &c);
 }
 
 /* heavy and light are 0 to 65535: the DualShock's large motor and its small one. */

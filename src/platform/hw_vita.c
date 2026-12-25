@@ -206,8 +206,15 @@ static void draw_now(const hw_tex_t *t, const vita2d_texture_vertex *v, int coun
     vita2d_draw_array_textured(t->tex, SCE_GXM_PRIMITIVE_TRIANGLES, mem, (size_t)count, color);
 }
 
+static bool smooth; /* textures: smoothed, not as they are (the menu's Textures) */
+
+void plat_gpu_smooth(bool on) { smooth = on; }
+
 void hwb_draw(const hw_tex_t *t, const hw_vertex_t *v, int count, bool blend)
 {
+    const SceGxmTextureFilter filter = smooth ? SCE_GXM_TEXTURE_FILTER_LINEAR : SCE_GXM_TEXTURE_FILTER_POINT;
+    sceGxmTextureSetMinFilter(&t->tex->gxm_tex, filter);
+    sceGxmTextureSetMagFilter(&t->tex->gxm_tex, filter);
     enum { RUN = 128 * 3 };
     vita2d_texture_vertex run[RUN];
     int n = 0;

@@ -21,7 +21,11 @@
 #include "music.h"
 #include "opl_synth.h"
 #include "platform.h"
+#include "platform/caps.h"
 #include "third_party/emu8950.h"
+#ifdef FJ_WAVE_NAME
+#include "mus_wave.h"
+#endif
 
 #ifdef __3DS__
 #include <3ds/types.h>
@@ -146,10 +150,13 @@ static uint64_t fm_frac_us;
 static bool fm_half;
 static int32_t fm_last[2];
 
-/* The older 3DS models: at 268 MHz, with the music on the game's own core. */
+/* The older 3DS models (268 MHz) and the PlayStation 2 (294 MHz), where the
+   music is made on the game's own core. */
 static bool slow_machine(void)
 {
-#ifdef __3DS__
+#if defined(__PS2__)
+    return true;
+#elif defined(__3DS__)
     bool new3ds = false;
     APT_CheckNew3DS(&new3ds);
     return !new3ds;
@@ -336,6 +343,10 @@ static void close_midi(void)
 
 bool plat_music_available(int d)
 {
+#ifdef FJ_WAVE_NAME
+    if (d == MUS_WAVE)
+        return mus_wave_available();
+#endif
 #ifdef _WIN32
     if (d == MUS_MIDI)
         return midiOutGetNumDevs() > 0;
@@ -362,6 +373,10 @@ bool plat_music_open(int d)
 #endif
     if (d == MUS_SOUNDFONT)
         ok = open_soundfont();
+#ifdef FJ_WAVE_NAME
+    if (d == MUS_WAVE)
+        ok = mus_wave_open();
+#endif
     if (d == MUS_OPL3 || d == MUS_OPL2)
         ok = open_fm(d == MUS_OPL3);
     device = ok ? d : MUS_NONE;
@@ -370,6 +385,10 @@ bool plat_music_open(int d)
 
 void plat_music_close(void)
 {
+#ifdef FJ_WAVE_NAME
+    if (device == MUS_WAVE)
+        mus_wave_close();
+#endif
 #ifdef _WIN32
     if (device == MUS_MIDI)
         close_midi();
@@ -383,6 +402,10 @@ void plat_music_close(void)
 
 void plat_music_lock(void)
 {
+#ifdef FJ_WAVE_NAME
+    if (device == MUS_WAVE)
+        mus_wave_lock();
+#endif
 #ifdef _WIN32
     if (device == MUS_MIDI)
         SDL_LockMutex(mutex);
@@ -395,6 +418,10 @@ void plat_music_lock(void)
 
 void plat_music_unlock(void)
 {
+#ifdef FJ_WAVE_NAME
+    if (device == MUS_WAVE)
+        mus_wave_unlock();
+#endif
 #ifdef _WIN32
     if (device == MUS_MIDI)
         SDL_UnlockMutex(mutex);
@@ -407,6 +434,12 @@ void plat_music_unlock(void)
 
 void plat_music_send(uint8_t status, uint8_t d1, uint8_t d2)
 {
+#ifdef FJ_WAVE_NAME
+    if (device == MUS_WAVE) {
+        mus_wave_send(status, d1, d2);
+        return;
+    }
+#endif
 #ifdef _WIN32
     if (device == MUS_MIDI) {
         midiOutShortMsg(midi_out, (DWORD)status | (DWORD)d1 << 8 | (DWORD)d2 << 16);

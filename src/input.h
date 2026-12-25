@@ -53,6 +53,9 @@ void input_set_rumble(bool on);
 /* Shakes the gamepad: strength of the heavy and light motors, in percent,
    for `ms` milliseconds. A weaker one doesn't cut a stronger one short. */
 void input_rumble(int heavy, int light, int ms);
+/* The touch controls' drag this tic (FJ_TOUCH_OPTION), in mouse counts; its taps press the actions. */
+void input_touch(int *dx, int *dy);
+
 /* Held, and gone down this tic. */
 bool input_down(int code);
 bool input_pressed(int code);

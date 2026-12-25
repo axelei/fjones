@@ -8,6 +8,9 @@ set(CMAKE_C_EXTENSIONS OFF)
 if(EMSCRIPTEN)
     set(CMAKE_C_EXTENSIONS ON) # SDL's JavaScript snippets need the GNU dialect
 endif()
+if(PS2)
+    set(CMAKE_C_EXTENSIONS ON) # ps2sdk's headers are written in GNU's C
+endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
@@ -134,6 +137,37 @@ if(FJ_PLATFORM STREQUAL "switch" OR FJ_PLATFORM STREQUAL "ogc" OR FJ_PLATFORM ST
          src/platform/audio_${FJ_PLATFORM}.c)
 else()
     list(APPEND fj_sources src/platform/mus_${FJ_PLATFORM}.c src/platform/snd_${FJ_PLATFORM}.c)
+endif()
+# Music on the sound chip of the consoles that have one worth using (wave_synth.h).
+if(FJ_PLATFORM STREQUAL "dc" OR FJ_PLATFORM STREQUAL "ogc")
+    set(fj_wave ${FJ_PLATFORM})
+elseif(PS2)
+    set(fj_wave ps2)
+elseif(NINTENDO_3DS)
+    set(fj_wave 3ds)
+elseif(PSP)
+    set(fj_wave psp)
+endif()
+if(fj_wave)
+    list(APPEND fj_sources src/wave_synth.c src/platform/mus_wave.c src/platform/wave_${fj_wave}.c)
+endif()
+if(PS2)
+    # The sound chip's module for the I/O processor, carried in the program (wave_ps2.c).
+    set(iop "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/ps2iop")
+    add_custom_command(OUTPUT fjspu_irx.c
+        COMMAND make -C "${iop}" "IOP_BIN=${CMAKE_CURRENT_BINARY_DIR}/fjspu.irx"
+                "IOP_OBJS_DIR=${CMAKE_CURRENT_BINARY_DIR}/iop/"
+        COMMAND "$ENV{PS2SDK}/bin/bin2c" fjspu.irx fjspu_irx.c fjspu_irx
+        DEPENDS "${iop}/fjspu.c" "${iop}/fjspu.h" "${iop}/imports.lst" "${iop}/irx_imports.h" "${iop}/Makefile"
+        VERBATIM)
+    list(APPEND fj_sources "${CMAKE_CURRENT_BINARY_DIR}/fjspu_irx.c")
+    # The USB keyboard's and mouse's drivers, ps2sdk's own.
+    foreach(irx usbd ps2kbd ps2mouse)
+        add_custom_command(OUTPUT ${irx}_irx.c
+            COMMAND "$ENV{PS2SDK}/bin/bin2c" "$ENV{PS2SDK}/iop/irx/${irx}.irx" ${irx}_irx.c ${irx}_irx
+            VERBATIM)
+        list(APPEND fj_sources "${CMAKE_CURRENT_BINARY_DIR}/${irx}_irx.c")
+    endforeach()
 endif()
 if(ANDROID)
     # The app's activity loads this as libmain.so (and SDL as libSDL3.so).
@@ -305,9 +339,9 @@ elseif(FJ_OGC)
         # 24 MB of memory: no SoundFont, which would take half of it.
         target_compile_definitions(fjones PRIVATE FJ_NO_SOUNDFONT)
         target_sources(fjones PRIVATE src/platform/gc_disc.c src/platform/gc_card.c src/platform/lz.c)
-        target_link_libraries(fjones PRIVATE fat bba ogc m)
+        target_link_libraries(fjones PRIVATE asnd fat bba ogc m)
     else()
-        target_link_libraries(fjones PRIVATE wiiuse bte fat ogc m)
+        target_link_libraries(fjones PRIVATE asnd wiikeyboard wiiuse bte fat ogc m)
     endif()
     set(FJ_TEST_DIR "" CACHE STRING "Console test build: the folder for its files")
     if(FJ_TEST_DIR)
@@ -411,7 +445,7 @@ else()
     target_link_libraries(fjones PRIVATE SDL3::SDL3)
     # The hardware renderer (SDL_GPU: Vulkan, Metal), for the desktop and Android
     # builds. Shaders: shaders/, built by tools/build_shaders.py.
-    if(NOT EMSCRIPTEN AND NOT PSP AND NOT VITA AND NOT FJ_3DS)
+    if(NOT EMSCRIPTEN AND NOT PSP AND NOT VITA AND NOT FJ_3DS AND NOT PS2)
         target_sources(fjones PRIVATE src/platform/gpu.c)
         target_compile_definitions(fjones PRIVATE FJ_GPU)
         # The compiled shaders are committed: say so if the sources have changed since.
@@ -466,7 +500,7 @@ else()
     elseif(FJ_3DS)
         target_sources(fjones PRIVATE src/platform/crash_3ds.c)
         target_compile_definitions(fjones PRIVATE FJ_CRASH_REPORT)
-    elseif(NOT WIN32 AND NOT VITA AND NOT EMSCRIPTEN)
+    elseif(NOT WIN32 AND NOT VITA AND NOT EMSCRIPTEN AND NOT PS2)
         target_sources(fjones PRIVATE src/platform/crash_posix.c)
         target_link_libraries(fjones PRIVATE ${CMAKE_DL_LIBS})
         if(ANDROID)
@@ -477,7 +511,7 @@ else()
     fj_data_dir(fjones data_dest)
     # The SoundFont synth's instruments (TimGM6mb, GPL v2: see soundfont/).
     # The handhelds have no room for them and play the FM music instead.
-    if(NOT PSP AND NOT VITA AND NOT FJ_3DS)
+    if(NOT PSP AND NOT VITA AND NOT FJ_3DS AND NOT PS2)
         add_custom_command(TARGET fjones POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2"
@@ -507,6 +541,9 @@ else()
     elseif(VITA)
         target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_vita.c)
         target_compile_definitions(fjones PRIVATE FJ_HW)
+    elseif(PS2) # (hw_ps2.c is also its screen)
+        target_sources(fjones PRIVATE src/platform/hw_scene.c src/platform/hw_ps2.c)
+        target_compile_definitions(fjones PRIVATE FJ_HW)
     endif()
     # For tools/test_hardware.py only: a console has no command line, so this
     # build plays the level test by itself, keeping its files in this folder.
@@ -522,6 +559,10 @@ else()
     if(PSP)
         include(PSP)
         fj_psp(fjones)
+    endif()
+    if(PS2)
+        include(PS2)
+        fj_ps2(fjones)
     endif()
     if(VITA)
         target_sources(fjones PRIVATE src/platform/save_vita.c)

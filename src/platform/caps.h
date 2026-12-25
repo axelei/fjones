@@ -15,6 +15,8 @@
 #include "caps/vita.h"
 #elif defined(__3DS__)
 #include "caps/3ds.h"
+#elif defined(__PS2__)
+#include "caps/ps2.h"
 #elif defined(FJ_PLATFORM_SWITCH)
 #include "caps/switch.h"
 #elif defined(FJ_PLATFORM_DC)
