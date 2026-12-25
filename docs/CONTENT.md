@@ -48,8 +48,9 @@ data it can use directly. The full formats are documented at the top of
 Source PNGs can be any kind: grayscale, RGB, RGBA or indexed, 1 to 16 bits
 per channel, interlaced or not. Colors already in the game palette
 (`data/palette.pal`, 16 ramps of 16 shades) are used as they are; any other
-color is dithered to the game palette (Floyd-Steinberg). Art drawn with the
-game palette therefore packs exactly, and any other art is converted
+color is dithered to the game palette (Floyd-Steinberg at half strength,
+matching colors as the eye does, so that there is little grain). Art drawn with
+the game palette therefore packs exactly, and any other art is converted
 automatically. The one exception is an indexed PNG in `gfx/`, which keeps
 its own palette. Only sprites can be transparent; other images are opaque,
 with partly transparent pixels blended onto black.

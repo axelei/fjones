@@ -15,8 +15,9 @@ Some source files are converted while packing. Images can be PNGs of any
 kind: grayscale, RGB, RGBA or indexed, 1 to 16 bits per channel,
 interlaced or not. "Game palette" means data/palette.pal. Colors that are
 in the game palette are used as they are; any other color is dithered to
-it (serpentine Floyd-Steinberg), so art drawn with the game palette packs
-exactly and any other art is converted automatically.
+it (serpentine Floyd-Steinberg at half strength, matching colors as the eye
+does), so art drawn with the game palette packs exactly and any other art is
+converted automatically, without much grain.
 
     gfx/*.png       -> .img   u16 width, u16 height, u8 palette[256 * 3]
                               (8-bit RGB, padded with black), u8
@@ -272,6 +273,22 @@ def write_png(path, width, height, rgba):
         + chunk(b"IEND", b""))
 
 
+# sRGB levels as linear light.
+LINEAR = [v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in range(256)]
+
+
+def oklab(rgb):
+    """A color as (lightness, green-red, blue-yellow), where equal distances
+    look about equally different."""
+    r, g, b = (LINEAR[v] for v in rgb[:3])
+    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
+
+
 class Context:
     """Shared state for converters: the data directory and game palette."""
 
@@ -279,6 +296,7 @@ class Context:
         self.data_dir = data_dir
         self._palette = None
         self._nearest = None
+        self._seen = None
 
     @property
     def palette(self):
@@ -306,9 +324,30 @@ class Context:
         self._nearest[rgb] = best
         return best
 
+    def seen_nearest(self, rgb):
+        """The palette color that looks closest: in OKLab, with a difference of
+        hue or saturation counting twice as much as one of lightness."""
+        if self._seen is None:
+            self._seen = {}
+            for i, c in reversed(list(enumerate(self.palette))):
+                self._seen[c] = i  # exact colors; the first index wins
+            self._labs = [oklab(c) for c in self.palette]
+        best = self._seen.get(rgb)
+        if best is None:
+            l, a, b = oklab(rgb)
+            best_d = 1e9
+            for i, c in enumerate(self._labs):
+                d = (c[0] - l) * (c[0] - l) + 2 * ((c[1] - a) * (c[1] - a) + (c[2] - b) * (c[2] - b))
+                if d < best_d:
+                    best, best_d = i, d
+            self._seen[rgb] = best
+        return best
+
     def dither(self, width, height, rgb, skip):
         """Maps RGB pixels to game palette indices with serpentine
-        Floyd-Steinberg error diffusion. Pixels whose color is in the game
+        Floyd-Steinberg error diffusion that passes on half of each error
+        (all of it gives a harsh grain, with specks of the wrong color; none
+        of it changes the color of whole surfaces). Pixels whose color is in the game
         palette produce no error, so an image drawn in the game palette
         comes out exact. Pixels flagged in skip are left at index 0 and
         neither take nor spread error."""
@@ -323,8 +362,8 @@ class Context:
                 if skip[i]:
                     continue
                 k = 3 * (x + 1)
-                want = [min(255, max(0, rgb[i][c] + (cur[k + c] + 8 >> 4))) for c in range(3)]
-                idx = self.nearest(tuple(want))
+                want = [min(255, max(0, rgb[i][c] + (cur[k + c] + 16 >> 5))) for c in range(3)]
+                idx = self.seen_nearest(tuple(want))
                 out[i] = idx
                 got = self.palette[idx]
                 ahead, behind = k + 3 * step, k - 3 * step
