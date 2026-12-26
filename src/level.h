@@ -193,6 +193,12 @@ typedef struct decal_s {
     int pic, onpic;         /* sprite numbers; onpic -1 if none */
     bool blood;             /* a bloodstain: not drawn with blood off */
     fixed_t x, z;           /* centre: along the side, above its floor */
+    /* On a wall below or above the opening, it goes where that wall goes: the
+       sector beyond whose floor (or ceiling) the wall ends at, NULL if neither,
+       where that was as the level was loaded, and the decal's height then. */
+    const sector_t *rides;
+    fixed_t ride_from, ride_at;
+    bool on_ceiling;
 } decal_t;
 
 typedef struct {

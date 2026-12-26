@@ -609,6 +609,18 @@ const char *level_load(const char *name)
             z_free(names);
             return fail("%s", r_error());
         }
+        const bool behind = d->line->sidenum[0] != (int)side;
+        const sector_t *front = behind ? d->line->backsector : d->line->frontsector;
+        const sector_t *back = behind ? d->line->frontsector : d->line->backsector;
+        d->rides = NULL;
+        if (front && back) {
+            d->ride_at = front->floorheight + d->z;
+            d->on_ceiling = d->ride_at > back->ceilingheight;
+            if (d->on_ceiling || d->ride_at < back->floorheight) {
+                d->rides = back;
+                d->ride_from = d->on_ceiling ? back->ceilingheight : back->floorheight;
+            }
+        }
         side_t *sd = &sides[side];
         if (!sd->decals)
             sd->decals = d;

@@ -116,7 +116,7 @@ static void draw_decals(int column, int lo, int hi)
         int col = u - ((d->x >> FRACBITS) - spr->width / 2);
         if (col < 0 || col >= spr->width)
             continue;
-        draw_stuck_column(spr, col, decalbase + d->z + spr->height / 2 * FRACUNIT, lo, hi);
+        draw_stuck_column(spr, col, r_decal_z(d, frontsector) - viewz + spr->height / 2 * FRACUNIT, lo, hi);
     }
     if ((unsigned)(u - marksleft) >= marksspan)
         return;

@@ -499,6 +499,7 @@ while it is on, and the wall is pegged to the floor so the panel stays at
 chest height. Floors and ceilings move one unit a tic, waiting while
 something is in the way. Saved games keep each switch and button as it was.
 
+A picture on a wall below or above an opening goes with that wall when it moves.
 Decals are pictures over a wall: cracks, stains, signs, the switches. The
 cracks mean a wall that a blast can bring down, so they are used for nothing
 else. An

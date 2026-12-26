@@ -94,7 +94,7 @@ void r_for_each_sticker(const seg_t *sg, void (*fn)(int sprite, int left, fixed_
         const decal_t *d = &sd->decals[i];
         const int pic = r_decal_pic(d);
         if (pic >= 0)
-            fn(pic, (d->x >> FRACBITS) - r_sprite(pic)->width / 2, floor_z + d->z, user);
+            fn(pic, (d->x >> FRACBITS) - r_sprite(pic)->width / 2, r_decal_z(d, sg->frontsector), user);
     }
     for (const mark_t *m = sd->marks; m; m = m->next)
         if (r_mark_shown(m))

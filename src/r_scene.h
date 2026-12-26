@@ -38,6 +38,18 @@ static inline bool r_mark_shown(const mark_t *m)
                           m->other->ceilingheight == m->heights[3]));
 }
 
+/* How high a decal's centre is now, on a side of `front`: above its floor, unless
+   the wall it is on has moved, which it then has gone with. */
+static inline fixed_t r_decal_z(const decal_t *d, const sector_t *front)
+{
+    if (d->rides) {
+        const fixed_t now = d->on_ceiling ? d->rides->ceilingheight : r_real_floor(d->rides);
+        if (now != d->ride_from)
+            return d->ride_at + now - d->ride_from;
+    }
+    return r_real_floor(front) + d->z;
+}
+
 /* The picture a decal shows now, or -1 if it is not to be drawn. */
 static inline int r_decal_pic(const decal_t *d)
 {
