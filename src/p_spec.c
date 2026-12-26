@@ -1029,12 +1029,25 @@ static bool has_card(player_t *pl, int lock)
     return false;
 }
 
+/* Is a floor or ceiling of this tag still on its way? Told to move again, it would
+   not (move_to). */
+static bool tag_moving(int tag)
+{
+    for (int i = 0; i < numsectors; i++)
+        if (sectors[i].tag == tag && sectors[i].mover &&
+            (sectors[i].mover->kind == MV_FLOOR || sectors[i].mover->kind == MV_CEILING))
+            return true;
+    return false;
+}
+
 /* Flips a switch or presses a button: it shows its "on" texture and moves
    every sector of its tag. */
 static void use_switch(player_t *pl, line_t *ld)
 {
     if (ld->switchtics != 0 || !has_card(pl, ld->lock))
         return; /* already on, or a button not yet back; or locked */
+    if (ld->special == SPECIAL_SWITCH && ld->action != ACT_TELEPORT && tag_moving(ld->tag))
+        return; /* works once: not spent while it can't do anything (a pit climbed by steps) */
     bool button = ld->special == SPECIAL_BUTTON;
     sides[ld->sidenum[0]].midtexture = ld->ontexture;
     ld->switchtics = button ? BUTTON_TICS : -1;
@@ -1203,10 +1216,31 @@ static void damage_wall(sector_t *sec, int damage)
     }
 }
 
-/* A bot's use: only a door or a lift just ahead, and never to shut it again. */
+sector_t *p_switch_pit(const mobj_t *mo)
+{
+    sector_t *sec = point_in_subsector(mo->x, mo->y)->sector;
+    if (mo->floorz != sec->floorheight) /* (up on its rim) */
+        return NULL;
+    bool fresh = false;
+    for (int i = 0; i < sec->linecount; i++) {
+        const line_t *ld = sec->lines[i];
+        const sector_t *other = neighbour(ld, sec);
+        if (other && other->floorheight - sec->floorheight <= 24 * FRACUNIT)
+            return NULL;
+        if (LINE_IS_SWITCH(ld) && ld->switchtics == 0 && ld->frontsector == sec)
+            fresh = true;
+    }
+    return fresh ? sec : NULL;
+}
+
+/* A bot's use: a door or a lift just ahead, never to shut it again; in a pit, a switch. */
 void p_open_door(player_t *pl)
 {
     const mobj_t *mo = pl->mo;
+    if (p_switch_pit(mo)) {
+        p_use_lines(pl);
+        return;
+    }
     unsigned fine = mo->angle >> ANGLETOFINESHIFT;
     fixed_t dx = USERANGE * finecosine[fine], dy = USERANGE * finesine[fine];
     sector_t *door = NULL;

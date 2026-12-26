@@ -1378,10 +1378,10 @@
    "ceiltex": "sky",
    "tag": 5,
    "poly": [
-    [512, -448, {"lower": "metal1", "switch": 5, "action": "floor_up32", "decal": null}],
-    [512, -320, {"lower": "metal1", "switch": 5, "action": "floor_up32", "decal": null}],
-    [640, -320, {"lower": "metal1", "switch": 5, "action": "floor_up32", "decal": null}],
-    [640, -448, {"lower": "metal1", "switch": 5, "action": "floor_up32", "decal": null}]
+    [512, -448, {"lower": "metal1", "switch": 5, "action": "floor_up32", "z": 16}],
+    [512, -320, {"lower": "metal1", "switch": 5, "action": "floor_up32", "z": 16}],
+    [640, -320, {"lower": "metal1", "switch": 5, "action": "floor_up32", "z": 16}],
+    [640, -448, {"lower": "metal1", "switch": 5, "action": "floor_up32", "z": 16}]
    ]
   },
   {

@@ -503,7 +503,10 @@ bool p_set_monster_anim(mobj_t *mo, int which, int frame, int tics);
 
 /* p_spec.c */
 void p_use_lines(player_t *pl);
-void p_open_door(player_t *pl); /* (a bot: doors and lifts only) */
+void p_open_door(player_t *pl); /* (a bot: doors and lifts, and switches only to get out of a pit) */
+/* The pit mo stands in, if every way out is too high a step and its walls still have a
+   switch to flip; else NULL. */
+sector_t *p_switch_pit(const mobj_t *mo);
 void p_run_movers(void);
 /* Teleporter lines (SPECIAL_TELEPORT): if the move from (oldx, oldy) crossed
    one, sends mo to the teleportdest in the sector with the line's tag. */

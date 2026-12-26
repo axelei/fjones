@@ -383,7 +383,7 @@ red/yellow banded door and track textures unless the sector names its own.
 
 Switches and buttons move sectors from afar. A sector with `"tag": N` is
 moved by every edge with `"switch": N` or `"button": N` (an edge
-attribute, on a solid wall or on a ledge, a window or a door's face). A switch works once and stays on; a button
+attribute, on a solid wall or on a ledge, a window or a door's face). A switch works once and stays on (pressed while its floor or ceiling is still moving, it does nothing and is not used up); a button
 springs back after a second and works again. Using one shows it switched
 on and moves each sector of its tag: a door
 opens (for good from a switch; from a button it closes again after a while,

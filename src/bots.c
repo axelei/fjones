@@ -1027,6 +1027,40 @@ static mobj_t *look_for_opponent(int self, const mobj_t *mo)
     return best;
 }
 
+/* Down a pit that only its switches get one out of: goes to the nearest not yet flipped,
+   flips it, waits for the floor, and on to the next. */
+static bool climb_out(mobj_t *mo, bot_t *b, ticcmd_t *cmd)
+{
+    const sector_t *sec = p_switch_pit(mo);
+    if (!sec)
+        return false;
+    b->goal_tics = b->path_len = b->stuck = b->unstick = 0; /* (and a new goal once out) */
+    const line_t *best = NULL;
+    fixed_t best_d = 0, x = 0, y = 0;
+    for (int i = 0; i < sec->linecount; i++) {
+        const line_t *ld = sec->lines[i];
+        if (!LINE_IS_SWITCH(ld) || ld->switchtics != 0 || ld->frontsector != sec)
+            continue;
+        fixed_t mx = ld->v1->x + ld->dx / 2, my = ld->v1->y + ld->dy / 2;
+        fixed_t d = approx_distance(mx - mo->x, my - mo->y);
+        if (!best || d < best_d) {
+            best = ld;
+            best_d = d;
+            x = mx;
+            y = my;
+        }
+    }
+    if (!best)
+        return false;
+    angle_t to = vector_to_angle(x - mo->x, y - mo->y);
+    int off = turn_to(cmd, mo, to, DEG(16));
+    if (best_d > 40 * FRACUNIT)
+        walk(cmd, mo, to);
+    else if (!sec->mover && abs(off) < DEG(5) && b->check_tics % 8 == 0)
+        cmd->use = true;
+    return true;
+}
+
 static void think_dm(int i, ticcmd_t *cmd)
 {
     player_t *pl = &players[i];
@@ -1063,6 +1097,9 @@ static void think_dm(int i, ticcmd_t *cmd)
         b->seen_y = b->target->y;
         b->seen_tics = 8 * 35;
     }
+
+    if (climb_out(mo, b, cmd))
+        return;
 
     if (--b->goal_tics <= 0 || !b->has_goal)
         choose_goal(i, mo, b);
