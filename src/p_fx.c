@@ -120,6 +120,24 @@ void p_fx_casing(const mobj_t *shooter, bool shells, int count)
     }
 }
 
+/* Sparks off metal. */
+static void sparks(fixed_t x, fixed_t y, fixed_t z)
+{
+    for (int i = 0; i < 3; i++) {
+        particle_t *p = launch(FLY_SPARK, P_SPARK, x, y, z, 6 + dice(10));
+        p->bright = true;
+        p->vx = scatter(40);
+        p->vy = scatter(40);
+        p->vz = FRACUNIT + scatter(32);
+    }
+}
+
+void p_fx_sparks(fixed_t x, fixed_t y, fixed_t z)
+{
+    if (p_detail_amount >= MARKS_NORMAL)
+        sparks(x, y, z);
+}
+
 void p_fx_wall_hit(const line_t *ld, int side, fixed_t x, fixed_t y, fixed_t z)
 {
     if (p_detail_amount < MARKS_NORMAL || ld->sidenum[side] < 0)
@@ -132,13 +150,7 @@ void p_fx_wall_hit(const line_t *ld, int side, fixed_t x, fixed_t y, fixed_t z)
     }
     if (texture < 0 || !r_texture_is_metal(texture))
         return;
-    for (int i = 0; i < 3; i++) {
-        particle_t *p = launch(FLY_SPARK, P_SPARK, x, y, z, 6 + dice(10));
-        p->bright = true;
-        p->vx = scatter(40);
-        p->vy = scatter(40);
-        p->vz = FRACUNIT + scatter(32);
-    }
+    sparks(x, y, z);
 }
 
 void p_fx_debris(fixed_t x, fixed_t y, fixed_t z, bool stone)

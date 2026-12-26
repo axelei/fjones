@@ -59,6 +59,7 @@ void p_run_fx(void);
    stay where they land. */
 void p_fx_casing(const mobj_t *shooter, bool shells, int count);
 /* A bullet struck a wall of side `side` of the line at (x, y, z). */
+void p_fx_sparks(fixed_t x, fixed_t y, fixed_t z); /* off something of metal */
 void p_fx_wall_hit(const line_t *ld, int side, fixed_t x, fixed_t y, fixed_t z);
 /* Something burst into pieces. `stone`: a wall, else scenery. */
 void p_fx_debris(fixed_t x, fixed_t y, fixed_t z, bool stone);

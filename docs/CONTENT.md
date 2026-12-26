@@ -784,8 +784,8 @@ attacking or dead:
 | Mutant policeman | `cop` | 35 | pistol, any range | 3-15 | 150 | `clip` |
 | Zombie dog | `dog` | 20 | melee (bite) | 3-15 | 100 | - |
 | Gazer | `gazer` | 200 | energy ball, any range | 5-20 | 150 | `plasmapack` |
-| Cyborg | `cyborg` | 120 | pistol, any range | 3-15 | 200 | `clip` |
-| Red cyborg | `cyborgred` | 120 | shotgun, any range: 3 pellets | 2-10 each | 250 | `shells` |
+| Cyborg | `cyborg` | 90 | pistol, any range | 3-15 | 200 | `clip` |
+| Red cyborg | `cyborgred` | 90 | shotgun, any range: 3 pellets | 2-10 each | 250 | `shells` |
 | Beast | `beast` | 250 | claws; acid lobbed from 160-448 units | 7-20; acid 4-9 + splash up to 24 | 400 | - |
 | Grey beast | `beastgrey` | 250 | claws only | 6-18 | 400 | - |
 | Goblin | `goblin` | 60 | hand grenades from 160-768 units, poor aim; now and then at other monsters | blast up to 32 | 150 | `grenades` |
@@ -811,7 +811,7 @@ wounds and drool kept.
 
 20 health is a shotgun blast or two to four pistol shots; the gazer's 200
 is about ten blasts, twenty pistol shots or fourteen plasma bolts; the cyborgs'
-60 about three blasts or six pistol shots; the beast's 250 about twelve
+90 four or five blasts or nine pistol shots; the beast's 250 about twelve
 blasts or twenty-five pistol shots. The beast is bigger, too (radius 24,
 64 tall), walks 9 units a step and claws every 30 tics or so: up close it
 is as deadly as anything in the game. The grey beast is the same beast

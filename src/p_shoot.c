@@ -396,11 +396,16 @@ static int shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
     }
     /* Monsters and the player bleed; a barrel just takes the hit. */
     bool bleeds = hit == HIT_THING && (thing->info->monster || thing->player);
+    /* One half machine: a hit finds flesh or metal. (Thrown with blood on or off:
+       the game's numbers must not depend on a setting.) */
+    const bool metal = bleeds && thing->info->monster && thing->info->monster->metal && (p_random() & 1);
     if (!no_puff)
-        p_spawn_effect(x, y, z, p_find_mobjinfo(!bleeds ? effect : settings.blood ? "blood" : "puff"));
+        p_spawn_effect(x, y, z, p_find_mobjinfo(metal ? "spark" : !bleeds ? effect : settings.blood ? "blood" : "puff"));
     if (shooter->player)
         p_shoot_critters(shooter->x, shooter->y, shooter->z + shooter->height / 2, x, y, z);
-    if (bleeds && settings.blood) {
+    if (metal) {
+        p_fx_sparks(x, y, z);
+    } else if (bleeds && settings.blood) {
         p_mark_blood(x, y, z, angle);
         p_fx_blood(x, y, z, angle, pellets);
     } else if (strcmp(effect, "puff") == 0) { /* a bullet, not the knife */

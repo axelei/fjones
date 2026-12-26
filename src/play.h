@@ -77,6 +77,7 @@ typedef struct monsterinfo_s {
     int damage_min, damage_max;
     bool ranged;        /* shoots (from any distance) instead of hitting */
     int pellets;        /* bullets: this many at once, each its own damage (0 = 1) */
+    bool metal;         /* half machine: hit, it sheds blood or sparks */
     const char *missile; /* ranged: thing type it fires, or NULL for bullets */
     const char *drop;   /* thing type left when it dies, or NULL */
     /* A second attack from mid range: when the target is lob_min to
