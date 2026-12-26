@@ -4,6 +4,10 @@
     python tools/levelpreview.py data/maps/level05.json        # previews/level05.png
     python tools/levelpreview.py --all                         # every data/maps/*.json
     python tools/levelpreview.py level05.json -o out.png --scale 1.5 --heights
+    python tools/levelpreview.py --svg data/maps/level05.json  # previews/level05.svg
+
+With --svg it is a page to open in a browser instead: search for a sector, a
+tag or a thing, click through from a switch to what it moves (see levelsvg.py).
 
 The picture is made from the JSON source (not the .map), is a top-down plan
 with north up, and is for people: it is never part of the game and is not
@@ -378,11 +382,21 @@ def main():
     ap.add_argument("--scale", type=float, help="pixels per map unit (default: fits --max-px)")
     ap.add_argument("--max-px", type=int, default=2600, help="longest side of the plan, pixels")
     ap.add_argument("--heights", action="store_true", help="print floor heights in every sector")
+    ap.add_argument("--svg", action="store_true", help="an SVG to search and click through in a browser")
     args = ap.parse_args()
     paths = sorted(MAPS.glob("*.json")) if args.all else [Path(p) for p in args.maps]
     if not paths:
         ap.error("give level files or --all")
     for p in paths:
+        if args.svg:
+            import levelsvg
+            if args.output and args.output.lower().endswith(".svg") and len(paths) == 1:
+                out = Path(args.output)
+            else:
+                out = Path(args.output or OUT) / (p.stem + ".svg")
+            levelsvg.render(p, out)
+            print(out)
+            continue
         if args.output and len(paths) == 1 and not Path(args.output).is_dir() and \
                 args.output.lower().endswith(".png"):
             out = Path(args.output)
