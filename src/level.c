@@ -178,6 +178,36 @@ static bool link_sector_lines(void)
     return true;
 }
 
+/* What is under a sector's water, where it shows through (the hardware
+   renderers): the floor of the dry land around it (but not a teleporter's
+   pad, which covering the whole pool would look like one). */
+static void find_water_beds(void)
+{
+    for (int i = 0; i < numsectors; i++)
+        sectors[i].bedpic = -1;
+    const int pad = r_flat_find("telepad");
+    for (bool found = true; found;) {
+        found = false;
+        for (int i = 0; i < numsectors; i++) {
+            sector_t *s = &sectors[i];
+            for (int k = 0; s->water != NO_WATER && s->bedpic < 0 && k < s->linecount; k++) {
+                const line_t *ld = s->lines[k];
+                const sector_t *o = ld->frontsector == s ? ld->backsector : ld->frontsector;
+                if (!o || o == s)
+                    continue;
+                const int pic = o->water == NO_WATER ? o->floorpic : o->bedpic;
+                if (pic >= 0 && pic != s->floorpic && pic != pad) {
+                    s->bedpic = (int16_t)pic;
+                    found = true;
+                }
+            }
+        }
+    }
+    for (int i = 0; i < numsectors; i++)
+        if (sectors[i].bedpic < 0)
+            sectors[i].bedpic = (int16_t)sectors[i].floorpic;
+}
+
 static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 /* The cell range of a box, clamped to the map. */
@@ -639,6 +669,7 @@ const char *level_load(const char *name)
         load_routes(&r);
     if (!link_sector_lines() || !build_blockmap())
         return fail("out of memory loading %s", name);
+    find_water_beds();
     if (r_gpu_level)
         r_gpu_level(); /* the hardware renderer builds its atlas and floors */
     return NULL;

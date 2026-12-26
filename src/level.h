@@ -152,6 +152,7 @@ typedef struct sector_s {
     uint8_t darklight;      /* the dimmest room around: where a flickering light drops to */
     fixed_t water;          /* shallow water: the height of its surface, or NO_WATER */
     fixed_t bed;            /* (while drawing) the real floor under that water */
+    int16_t bedpic;         /* what that floor looks like through the water */
     uint16_t friction;      /* how much speed is kept each tic (16.16); 0: as everywhere */
     int8_t windx, windy;    /* pushes what is in it (a current: what stands on its floor) */
     int16_t skypic;         /* the sky over it, when not the level's; -1 */

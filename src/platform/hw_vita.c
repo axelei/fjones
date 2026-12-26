@@ -8,6 +8,7 @@
 
 #include "hw.h"
 
+#include <math.h>
 #include <psp2/display.h>
 #include <psp2/gxm.h>
 #include <stdio.h>
@@ -210,6 +211,16 @@ static bool smooth; /* textures: smoothed, not as they are (the menu's Textures)
 
 void plat_gpu_smooth(bool on) { smooth = on; }
 
+/* Where a triangle drawn last comes in the far to near order: by its middle. A
+   see-through surface (water) goes by its farthest corner: only what is wholly
+   nearer than a thing may be drawn over it, as no depth is written here. */
+static float sort_depth(const hw_tex_t *t, const hw_vertex_t *v)
+{
+    if (t->holes)
+        return v[0].z + v[1].z + v[2].z;
+    return 3.0f * fmaxf(v[0].z, fmaxf(v[1].z, v[2].z));
+}
+
 void hwb_draw(const hw_tex_t *t, const hw_vertex_t *v, int count, bool blend)
 {
     const SceGxmTextureFilter filter = smooth ? SCE_GXM_TEXTURE_FILTER_LINEAR : SCE_GXM_TEXTURE_FILTER_POINT;
@@ -226,7 +237,7 @@ void hwb_draw(const hw_tex_t *t, const hw_vertex_t *v, int count, bool blend)
             tri[k] = (vita2d_texture_vertex){ v[i + k].x, v[i + k].y, v[i + k].z, v[i + k].u, v[i + k].v };
         if (t->holes || blend) {
             if (nlater < MAX_LATER)
-                later[nlater++] = (later_t){ t, v[i].color, v[i].z + v[i + 1].z + v[i + 2].z,
+                later[nlater++] = (later_t){ t, v[i].color, sort_depth(t, v + i),
                                              { tri[0], tri[1], tri[2] } };
             continue;
         }

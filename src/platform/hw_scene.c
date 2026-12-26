@@ -602,6 +602,12 @@ static void wall(const seg_t *sg)
     }
 }
 
+/* Water over this floor, seen from above. */
+static bool wet(const sector_t *s)
+{
+    return s->water != NO_WATER && s->water > s->floorheight && s->water < s->ceilingheight && eye_z > fl(s->water);
+}
+
 static void flats(int subsector)
 {
     int n = poly_count[subsector];
@@ -618,11 +624,40 @@ static void flats(int subsector)
         float z = fl(pass ? sec->ceilingheight : sec->floorheight);
         if (pass ? eye_z > z : eye_z < z)
             continue; /* seen from behind */
+        /* Under water is the bed: the surface comes later (water_surface). */
+        float slide_x = sx, slide_y = sy;
+        int lit = light;
+        if (!pass && wet(sec)) {
+            const entry_t *bed = flat_entry(sec->bedpic);
+            if (bed) {
+                e = bed;
+                slide_x = slide_y = 0.0f;
+                lit = light * 3 / 4;
+            }
+        }
         vert_t v[60];
         for (int k = 0; k < n; k++)
-            v[k] = view(p[k].x, p[k].y, z, p[k].x - sx, -p[k].y + sy);
-        polygon(e, v, n, light, 255);
+            v[k] = view(p[k].x, p[k].y, z, p[k].x - slide_x, -p[k].y + slide_y);
+        polygon(e, v, n, lit, 255);
     }
+}
+
+/* The see-through surface over a subsector's water, after what stands in it. */
+static void water_surface(int subsector)
+{
+    int n = poly_count[subsector];
+    const sector_t *sec = subsectors[subsector].sector;
+    if (n < 3 || n > 60 || !wet(sec))
+        return;
+    const entry_t *e = flat_entry(sec->floorpic);
+    if (!e)
+        return;
+    const r_point_t *p = poly_xy + poly_start[subsector];
+    float sx = fl(r_scroll_offset(sec->scrollx)), sy = fl(r_scroll_offset(sec->scrolly));
+    vert_t v[60];
+    for (int k = 0; k < n; k++)
+        v[k] = view(p[k].x, p[k].y, fl(sec->water), p[k].x - sx, -p[k].y + sy);
+    polygon(e, v, n, sector_light(sec), WATER_ALPHA);
 }
 
 /* --- things -------------------------------------------------------------------------------- */
@@ -869,7 +904,7 @@ static void hw_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look
     wide_k = frame.eye / CONVERGE;
     wide_c = frame.eye;
 
-    r_water_raise(z);
+    r_water_raise(FIXED_MIN); /* the floors stay where they are: the water is drawn see-through */
     nvis_sub = nvis_seg = 0;
     if (stamping) {
         const fixed_t side_x = (fixed_t)(sin_a * frame.eye * 65536.0f), side_y = (fixed_t)(-cos_a * frame.eye * 65536.0f);
@@ -889,6 +924,8 @@ static void hw_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look
     floor_marks();
     ntrans = 0;
     r_for_each_sprite(each_thing, NULL);
+    for (int i = 0; i < nvis_sub; i++)
+        water_surface(vis_sub[i]);
     qsort(trans, (size_t)ntrans, sizeof *trans, far_first);
     for (int i = 0; i < ntrans; i++)
         thing(&trans[i].in);

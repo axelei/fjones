@@ -16,6 +16,9 @@ static inline sector_t *r_wall_back(const seg_t *sg)
     return sg->backsector && sg->linedef->special == SPECIAL_ILLUSORY ? NULL : sg->backsector;
 }
 
+/* How solid the hardware renderers draw shallow water, of 255. */
+#define WATER_ALPHA 150
+
 /* Shallow water is drawn as a floor at its surface, while the eye is above
    it: raise the floors before a frame, and put them back after it. */
 void r_water_raise(fixed_t eye);

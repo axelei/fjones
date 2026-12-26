@@ -68,6 +68,7 @@ typedef struct {
     int n, cap;
 } vlist;
 static vlist world, sprites, trans; /* walls and floors (the level's atlas); sprites, decals and marks (theirs) */
+static vlist water;                 /* the see-through surface of shallow water (the level's atlas) */
 
 #define SPR_ATLAS 2048
 #define SPR_SLOTS (1024 * NUM_ALL_TRANSLATIONS) /* MAX_SPRITES of r_data.c */
@@ -394,7 +395,8 @@ void gpu_shutdown(void)
     free(world.v);
     free(sprites.v);
     free(trans.v);
-    world = sprites = trans = (vlist){ 0 };
+    free(water.v);
+    world = sprites = trans = water = (vlist){ 0 };
     free(sec_mask);
     free(flood_queue);
     sec_mask = NULL;
@@ -1214,6 +1216,24 @@ static void build_walls(void)
     }
 }
 
+/* A subsector's floor or ceiling, at z, its picture slid by (sx, sy). */
+static void emit_flat(vlist *l, int s, int pic, float z, float sx, float sy, float light)
+{
+    const int n = poly_count[s];
+    const float *p = poly_xy + (size_t)poly_start[s] * 2;
+    const rect_f r = flat_rect[pic];
+    vertex_gpu *v = add_verts(l, (n - 2) * 3);
+    if (!v)
+        return;
+    for (int k = 0; k < n - 2; k++) {
+        int idx[3] = { 0, k + 1, k + 2 };
+        for (int c = 0; c < 3; c++) {
+            float x = p[idx[c] * 2], y = p[idx[c] * 2 + 1];
+            put(&v[k * 3 + c], x, y, z, x - sx, -y + sy, r, light);
+        }
+    }
+}
+
 static void build_flats(void)
 {
     if (!poly_xy)
@@ -1223,11 +1243,22 @@ static void build_flats(void)
         if (n < 3)
             continue;
         const sector_t *sec = subsectors[s].sector;
-        const float *p = poly_xy + (size_t)poly_start[s] * 2;
         float light = (float)sector_light(sec);
         float sx = fl(r_scroll_offset(sec->scrollx)), sy = fl(r_scroll_offset(sec->scrolly));
         for (int pass = 0; pass < 2; pass++) {
             int pic = pass ? sec->ceilingpic : sec->floorpic;
+            /* Under water is the bed, and over it the surface, see-through. */
+            const bool wet = !pass && sec->water != NO_WATER && fl(sec->water) > fl(sec->floorheight) &&
+                             sec->water < sec->ceilingheight && eye_z > fl(sec->water);
+            if (wet) {
+                if (pic >= 0 && pic < num_flat_rects) {
+                    put_mask = mask_of(sec);
+                    put_alpha = WATER_ALPHA / 255.0f;
+                    emit_flat(&water, s, pic, fl(sec->water), sx, sy, light);
+                    put_alpha = 1.0f;
+                }
+                pic = sec->bedpic;
+            }
             if (pic < 0 || pic >= num_flat_rects)
                 continue; /* the sky, or a flat that did not load */
             float z = fl(pass ? sec->ceilingheight : sec->floorheight);
@@ -1235,17 +1266,7 @@ static void build_flats(void)
             put_mask = mask_of(sec) + (!pass && sec->damage > 0 ? 65536.0f : 0.0f);
             if (pass ? eye_z > z : eye_z < z)
                 continue; /* seen from behind: a closed door's floor and ceiling are one plane */
-            rect_f r = flat_rect[pic];
-            vertex_gpu *v = add_verts(&world, (n - 2) * 3);
-            if (!v)
-                return;
-            for (int k = 0; k < n - 2; k++) {
-                int idx[3] = { 0, k + 1, k + 2 };
-                for (int c = 0; c < 3; c++) {
-                    float x = p[idx[c] * 2], y = p[idx[c] * 2 + 1];
-                    put(&v[k * 3 + c], x, y, z, x - sx, -y + sy, r, light);
-                }
-            }
+            emit_flat(&world, s, pic, z, wet ? 0.0f : sx, wet ? 0.0f : sy, wet ? light * 0.75f : light);
         }
     }
 }
@@ -1436,7 +1457,7 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
     eye_x = fl(x);
     eye_y = fl(y);
     eye_z = fl(z);
-    world.n = sprites.n = trans.n = 0;
+    world.n = sprites.n = trans.n = water.n = 0;
     ndlights = 0;
     double a = (double)angle * (2.0 * 3.14159265358979 / 4294967296.0);
     billboard_ctx bc = { (float)sin(a), (float)-cos(a), fl(x), fl(y) };
@@ -1453,7 +1474,7 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
                   ds ? ds->sector : NULL);
     }
     settle_lights(); /* (by the real floors) */
-    r_water_raise(z);
+    r_water_raise(FIXED_MIN); /* the floors stay where they are: the water is drawn see-through */
     /* Everything is sent to the card, seen or not: the walk is only for the
        automap, which it marks the walls in sight on. */
     r_walk_visible(no_subsector, no_seg);
@@ -1495,7 +1516,8 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
     Uint32 wbytes = (Uint32)world.n * (Uint32)sizeof(vertex_gpu);
     Uint32 sbytes = (Uint32)sprites.n * (Uint32)sizeof(vertex_gpu);
     Uint32 tbytes = (Uint32)trans.n * (Uint32)sizeof(vertex_gpu);
-    Uint32 bytes = wbytes + sbytes + tbytes;
+    Uint32 abytes = (Uint32)water.n * (Uint32)sizeof(vertex_gpu);
+    Uint32 bytes = wbytes + sbytes + tbytes + abytes;
     if (bytes == 0 || !ensure_vbuf(bytes))
         return;
     void *map = SDL_MapGPUTransferBuffer(device, tbuf, true);
@@ -1507,6 +1529,8 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
         memcpy((char *)map + wbytes, sprites.v, sbytes);
     if (tbytes)
         memcpy((char *)map + wbytes + sbytes, trans.v, tbytes);
+    if (abytes)
+        memcpy((char *)map + wbytes + sbytes + tbytes, water.v, abytes);
     SDL_UnmapGPUTransferBuffer(device, tbuf);
 
     /* the sprites that turned up this frame go into their atlas */
@@ -1640,6 +1664,7 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
     }
     SDL_PushGPUVertexUniformData(cmd, 0, &vu, sizeof vu);
     SDL_PushGPUFragmentUniformData(cmd, 0, &fu, sizeof fu);
+    const frag_uniform world_fu = fu;
     if (world.n)
         SDL_DrawGPUPrimitives(pass, (Uint32)world.n, 1, 0, 0);
     if (sprites.n) {
@@ -1650,8 +1675,19 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
         SDL_PushGPUFragmentUniformData(cmd, 0, &fu, sizeof fu);
         SDL_DrawGPUPrimitives(pass, (Uint32)sprites.n, 1, world.n, 0);
     }
+    if (water.n && blend_pipeline) { /* over the bed and what stands in it */
+        SDL_BindGPUGraphicsPipeline(pass, blend_pipeline);
+        SDL_BindGPUFragmentSamplers(pass, 0, &sb, 1);
+        SDL_PushGPUFragmentUniformData(cmd, 0, &world_fu, sizeof world_fu);
+        SDL_DrawGPUPrimitives(pass, (Uint32)water.n, 1, world.n + sprites.n + trans.n, 0);
+    }
     if (trans.n && blend_pipeline) {
         SDL_BindGPUGraphicsPipeline(pass, blend_pipeline);
+        SDL_GPUTextureSamplerBinding sb3 = { .texture = spr_tex, .sampler = sampler };
+        SDL_BindGPUFragmentSamplers(pass, 0, &sb3, 1);
+        fu.atlas_size[0] = fu.atlas_size[1] = (float)SPR_ATLAS;
+        fu.atlas_size[3] = 0;
+        SDL_PushGPUFragmentUniformData(cmd, 0, &fu, sizeof fu);
         SDL_DrawGPUPrimitives(pass, (Uint32)trans.n, 1, world.n + sprites.n, 0);
     }
     SDL_EndGPURenderPass(pass);

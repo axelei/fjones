@@ -137,6 +137,14 @@ uint8_t r_flat_colour(int flat)
     return flats[flat].colour;
 }
 
+int r_flat_find(const char *name)
+{
+    for (int i = 0; i < numflats; i++)
+        if (strcmp(flats[i].name, name) == 0)
+            return i;
+    return -1;
+}
+
 int r_flat_num(const char *name)
 {
     for (int i = 0; i < numflats; i++)

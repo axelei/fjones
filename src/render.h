@@ -61,6 +61,7 @@ int r_detail(void);
    etc.). Return -1 if missing, with r_error() describing why. */
 int r_texture_num(const char *name);
 int r_flat_num(const char *name);
+int r_flat_find(const char *name); /* a flat already loaded, or -1 */
 int r_sprite_num(const char *name);
 /* What happens to sprites registered from now on: R_SPRITES_KEEP keeps them
    for good (the weapons, the HUD, the effects), R_SPRITES_CHECK only checks
