@@ -14,6 +14,9 @@ boss, six weapons, co-op and deathmatch for up to 16 players over a network (or 
 fill the places or to play alone with, 21 achievements, its own soundtrack, and is in English, Spanish, Portuguese,
 French, German and Italian (Frankie speaks all six), with Dutch, Polish and Catalan as text only.
 
+**The game is unfinished.** The maps still have rough edges, and some may be impossible to
+finish: you can get stuck, or find no way on to the exit.
+
 ## Screenshots
 
 From the Windows version at 800x600.
