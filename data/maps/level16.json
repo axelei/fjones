@@ -6242,7 +6242,7 @@
    "poly": [
     [149, 245, {"unpeg_upper": true, "unpeg_lower": true, "secretline": true, "nomap": true}],
     [160, 256, {"tex": "tech1"}],
-    [166, 250, {"tex": "tech1", "xoff": 24, "yoff": 72, "shoot": 24, "action": "floor_ceiling"}],
+    [166, 250, {"tex": "tech1", "xoff": 24, "yoff": 72, "decals": {"pic": "button", "z": 32}, "shoot": 24, "action": "floor_ceiling"}],
     [154, 239, {"tex": "tech1", "secretline": true}]
    ]
   },
