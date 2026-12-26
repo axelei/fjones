@@ -4268,8 +4268,8 @@
     [1024, -152, {"lower": "brick1", "monsterteleport_once": 23}],
     [1408, -152, {"tex": "pipes1", "decals": {"pic": "fusebox1", "x": 123, "z": 47}}],
     [1408, -1152, {"tex": "pipes1", "decals": {"pic": "graffiti1", "x": 108, "z": 57}}],
-    [1248, -1152, {"lower": "brick1", "switch": 24, "action": "floor_lowest", "decal": null}],
-    [1216, -1096, {"lower": "brick1", "switch": 24, "action": "floor_lowest", "decal": null}],
+    [1248, -1152, {"lower": "dooryel", "switch": 24, "action": "floor_lowest", "lock": "yellow"}],
+    [1216, -1096, {"lower": "dooryel", "switch": 24, "action": "floor_lowest", "lock": "yellow"}],
     [1184, -1152, {"tex": "pipes1", "xoff": 80}]
    ],
    "holes": [[[1200, -944], [1264, -944], [1264, -1008], [1200, -1008]]]
