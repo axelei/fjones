@@ -3842,8 +3842,8 @@
    "tag": 30,
    "poly": [
     [1760, 224, {"nomap": true}],
-    [1760, 96, {"tex": "brick1", "decals": {"pic": "vent1", "x": 24, "z": 57}}],
-    [1696, 96, {"nomap": true}],
+    [1760, 160, {"lower": "lift2"}],
+    [1696, 160, {"nomap": true}],
     [1696, 224, {"tex": "brick1"}]
    ]
   },
@@ -3855,8 +3855,8 @@
    "ceiltex": "ceil1",
    "tag": 30,
    "poly": [
-    [1952, 224, {"tex": "brick1"}],
-    [2016, 224, {"nomap": true}],
+    [1952, 160, {"lower": "lift2"}],
+    [2016, 160, {"nomap": true}],
     [2016, 96, {"tex": "brick1"}],
     [1952, 96, {"nomap": true}]
    ]
@@ -4128,6 +4128,28 @@
    "ceiltex": "ceil1",
    "light": 144,
    "poly": [[1178, 314], [1178, 334], [1198, 334], [1198, 314]]
+  },
+  {
+   "floor": 208,
+   "ceil": 304,
+   "floortex": "liftflr",
+   "light": 112,
+   "ceiltex": "ceil1",
+   "type": "lift",
+   "upper": "lift2",
+   "lower": "lift2",
+   "poly": [[1760, 160, {"nomap": true}], [1760, 96], [1696, 96], [1696, 160]]
+  },
+  {
+   "floor": 208,
+   "ceil": 304,
+   "floortex": "liftflr",
+   "light": 112,
+   "ceiltex": "ceil1",
+   "type": "lift",
+   "upper": "lift2",
+   "lower": "lift2",
+   "poly": [[2016, 224, {"nomap": true}], [2016, 160], [1952, 160], [1952, 224]]
   }
  ],
  "things": [

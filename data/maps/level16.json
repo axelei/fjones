@@ -2143,7 +2143,7 @@
   {
    "floor": 24,
    "ceil": 288,
-   "floortex": "floor2",
+   "floortex": "lava1",
    "light": 192,
    "ceiltex": "sky",
    "damage": 10,
@@ -6242,7 +6242,11 @@
    "poly": [
     [149, 245, {"unpeg_upper": true, "unpeg_lower": true, "secretline": true, "nomap": true}],
     [160, 256, {"tex": "tech1"}],
-    [166, 250, {"tex": "tech1", "xoff": 24, "yoff": 72, "z": 32, "button": 24, "action": "floor_ceiling"}],
+    [
+     166,
+     250,
+     {"tex": "tech1", "xoff": 24, "yoff": 72, "z": 32, "button": 24, "action": "floor_ceiling"}
+    ],
     [154, 239, {"tex": "tech1", "secretline": true}]
    ]
   },

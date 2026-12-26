@@ -2254,7 +2254,7 @@
   {
    "floor": 40,
    "ceil": 168,
-   "floortex": "floor1",
+   "floortex": "lava1",
    "light": 255,
    "ceiltex": "lightpnl",
    "damage": 10,

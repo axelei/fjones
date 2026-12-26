@@ -3574,7 +3574,10 @@
     [-192, -2080, {"lower": "brick1", "xoff": 30}],
     [48, -2096, {"lower": "brick1", "xoff": 15}],
     [240, -1984, {"lower": "brick1", "xoff": 237}],
-    [480, -1680, {"lower": "brick1", "xoff": 112}],
+    [480, -1680, {"lower": "lift2"}],
+    [498, -1725, {"lower": "lift2"}],
+    [582, -1692, {"lower": "lift2"}],
+    [564, -1647, {"lower": "brick1", "xoff": 112}],
     [928, -1504, {"lower": "brick1", "xoff": 83, "secretline": true}],
     [896, -1728, {"lower": "brick1", "xoff": 325, "secretline": true}],
     [960, -1952, {"lower": "brick1", "xoff": 117, "secretline": true}],
@@ -4584,6 +4587,22 @@
    "wall": "tech1",
    "poly": [[968, -328], [1032, -328], [1032, -264], [968, -264]],
    "tag": 28
+  },
+  {
+   "floor": -24,
+   "ceil": 264,
+   "floortex": "liftflr",
+   "light": 255,
+   "ceiltex": "sky",
+   "type": "lift",
+   "upper": "lift2",
+   "lower": "lift2",
+   "poly": [
+    [480, -1680, {"lower": "brick1", "xoff": 112}],
+    [564, -1647],
+    [582, -1692],
+    [498, -1725]
+   ]
   }
  ],
  "things": [

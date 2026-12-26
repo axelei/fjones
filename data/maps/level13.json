@@ -1810,7 +1810,9 @@
     [-2336, -544, {"lower": "metal1"}],
     [-2272, -544, {"lower": "metal1"}],
     [-2272, -480, {"lower": "tech1"}],
-    [-2080, -480, {"lower": "metal1"}],
+    [-2144, -480, {"lower": "lift2"}],
+    [-2144, -528, {"lower": "lift2"}],
+    [-2080, -528, {"lower": "metal1"}],
     [-2080, -544, {"lower": "metal1"}]
    ],
    "holes": [
@@ -4318,14 +4320,7 @@
     [
      784,
      -848,
-     {
-      "tex": "tech1",
-      "yoff": 64,
-      "unpeg_lower": true,
-      "z": 40,
-      "button": 6,
-      "action": "door_open"
-     }
+     {"tex": "tech1", "yoff": 64, "unpeg_lower": true, "z": 40, "button": 6, "action": "door_open"}
     ],
     [720, -848, {"tex": "metal1", "unpeg_lower": true}],
     [544, -848, {"tex": "metal1", "unpeg_lower": true}],
@@ -5365,6 +5360,17 @@
    "wall": "tech1",
    "poly": [[-2416, -744], [-2352, -744], [-2352, -680], [-2416, -680]],
    "tag": 24
+  },
+  {
+   "floor": 112,
+   "ceil": 184,
+   "floortex": "liftflr",
+   "light": 255,
+   "ceiltex": "lightpnl",
+   "type": "lift",
+   "upper": "lift2",
+   "lower": "lift2",
+   "poly": [[-2144, -480, {"lower": "tech1"}], [-2080, -480], [-2080, -528], [-2144, -528]]
   }
  ],
  "things": [

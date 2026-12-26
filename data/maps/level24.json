@@ -11859,13 +11859,17 @@
    ],
    "holes": [
     [
-     [-4208, -3072, {"nomap": true}],
+     [-4208, -3072, {"lower": "lift2"}],
+     [-4208, -3024, {"lower": "lift2"}],
+     [-4272, -3024, {"lower": "lift2"}],
      [-4272, -3072, {"nomap": true}],
      [-4272, -3136, {"nomap": true}],
      [-4208, -3136, {"nomap": true}]
     ],
     [
-     [-4192, -3712, {"nomap": true}],
+     [-4192, -3712, {"lower": "lift2"}],
+     [-4192, -3664, {"lower": "lift2"}],
+     [-4256, -3664, {"lower": "lift2"}],
      [-4256, -3712, {"nomap": true}],
      [-4256, -3776, {"nomap": true}],
      [-4192, -3776, {"nomap": true}]
@@ -12620,6 +12624,28 @@
    "wall": "tech1",
    "poly": [[2656, 1680], [2720, 1680], [2720, 1744], [2656, 1744]],
    "tag": 42
+  },
+  {
+   "floor": -8,
+   "ceil": 296,
+   "floortex": "liftflr",
+   "light": 128,
+   "ceiltex": "ceil2",
+   "type": "lift",
+   "upper": "lift2",
+   "lower": "lift2",
+   "poly": [[-4208, -3072, {"nomap": true}], [-4272, -3072], [-4272, -3024], [-4208, -3024]]
+  },
+  {
+   "floor": -8,
+   "ceil": 296,
+   "floortex": "liftflr",
+   "light": 128,
+   "ceiltex": "ceil2",
+   "type": "lift",
+   "upper": "lift2",
+   "lower": "lift2",
+   "poly": [[-4192, -3712, {"nomap": true}], [-4256, -3712], [-4256, -3664], [-4192, -3664]]
   }
  ],
  "things": [

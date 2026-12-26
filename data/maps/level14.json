@@ -746,7 +746,7 @@
   {
    "floor": -8,
    "ceil": 80,
-   "floortex": "lino1",
+   "floortex": "hotrock1",
    "light": 208,
    "ceiltex": "lightpnl",
    "damage": 10,
@@ -844,7 +844,7 @@
   {
    "floor": -8,
    "ceil": 80,
-   "floortex": "lino1",
+   "floortex": "hotrock1",
    "light": 208,
    "ceiltex": "lightpnl",
    "damage": 10,
@@ -959,7 +959,7 @@
   {
    "floor": -8,
    "ceil": 80,
-   "floortex": "lino1",
+   "floortex": "hotrock1",
    "light": 208,
    "ceiltex": "lightpnl",
    "damage": 10,
@@ -2712,7 +2712,9 @@
     [1768, -1368, {"tex": "stone1"}],
     [1760, -1376, {"tex": "stone1"}],
     [1696, -1376, {"lower": "stone1"}],
-    [1696, -1184, {"lower": "stone1"}],
+    [1696, -1216, {"lower": "stone1"}],
+    [1760, -1216, {"lower": "stone1"}],
+    [1760, -1184, {"lower": "stone1"}],
     [1856, -1184, {"tex": "stone1", "unpeg_upper": true}],
     [1856, -1280, {"tex": "stone1"}]
    ]
@@ -4664,7 +4666,8 @@
     [1472, -1376, {"tex": "stone1"}],
     [1472, -1088, {"lower": "stone1"}],
     [1568, -1184, {"lower": "stone1"}],
-    [1632, -1184, {"lower": "stone1"}],
+    [1568, -1216, {"lower": "stone1"}],
+    [1632, -1216, {"lower": "stone1"}],
     [1632, -1376, {"tex": "stone1"}],
     [1576, -1376, {"upper": "door1", "lower": "door1", "unpeg_upper": true, "unpeg_lower": true}],
     [1496, -1376, {"tex": "stone1"}]
@@ -5823,6 +5826,32 @@
    "wall": "tech1",
    "poly": [[288, -992], [352, -992], [352, -928], [288, -928]],
    "tag": 16
+  },
+  {
+   "floor": -24,
+   "ceil": 136,
+   "floortex": "grate1",
+   "light": 160,
+   "ceiltex": "ceil2",
+   "poly": [
+    [1568, -1216],
+    [1568, -1184, {"lower": "stone1"}],
+    [1632, -1184, {"lower": "stone1"}],
+    [1632, -1216]
+   ]
+  },
+  {
+   "floor": -24,
+   "ceil": 136,
+   "floortex": "grate1",
+   "light": 160,
+   "ceiltex": "ceil2",
+   "poly": [
+    [1696, -1216, {"lower": "stone1"}],
+    [1696, -1184, {"lower": "stone1"}],
+    [1760, -1184, {}],
+    [1760, -1216]
+   ]
   }
  ],
  "things": [

@@ -4400,7 +4400,9 @@
    "ceiltex": "ceil1",
    "tag": 22,
    "poly": [
-    [-176, -240, {"upper": "tech1", "lower": "tech1"}],
+    [-128, -240, {"lower": "lift2"}],
+    [-128, -176, {"lower": "lift2"}],
+    [-176, -176, {"upper": "tech1", "lower": "tech1"}],
     [-176, -80, {"upper": "tech1", "lower": "tech1"}],
     [-16, -80, {"upper": "tech1", "lower": "tech1"}],
     [-16, -240, {"upper": "tech1", "lower": "tech1"}]
@@ -11048,6 +11050,22 @@
    "ceiltex": "ceil1",
    "light": 160,
    "poly": [[-1146, 982], [-1146, 1002], [-1126, 1002], [-1126, 982]]
+  },
+  {
+   "floor": 64,
+   "ceil": 208,
+   "floortex": "liftflr",
+   "light": 144,
+   "ceiltex": "ceil1",
+   "type": "lift",
+   "upper": "lift2",
+   "lower": "lift2",
+   "poly": [
+    [-176, -240, {"upper": "tech1", "lower": "tech1"}],
+    [-176, -176],
+    [-128, -176],
+    [-128, -240]
+   ]
   }
  ],
  "things": [

@@ -7349,7 +7349,7 @@
   {
    "floor": -48,
    "ceil": 320,
-   "floortex": "concflr",
+   "floortex": "slime1",
    "light": 224,
    "ceiltex": "rustceil",
    "damage": 10,
@@ -13735,7 +13735,7 @@
   {
    "floor": -32,
    "ceil": 320,
-   "floortex": "concflr",
+   "floortex": "slime1",
    "light": 192,
    "ceiltex": "rustceil",
    "damage": 5,
@@ -14139,8 +14139,8 @@
    "poly": [
     [-3488, 7520, {"lower": "sandstn1"}],
     [-3424, 7520, {"mid": "mid_bars", "block": true, "unpeg_lower": true}],
-    [-3424, 7136, {"lower": "sandstn1"}],
-    [-3488, 7136, {"mid": "mid_bars", "block": true, "unpeg_lower": true}]
+    [-3424, 7184, {"lower": "lift2"}],
+    [-3488, 7184, {"mid": "mid_bars", "block": true, "unpeg_lower": true}]
    ]
   },
   {
@@ -14265,6 +14265,17 @@
    "wall": "tech1",
    "poly": [[-400, 3640], [-336, 3640], [-336, 3704], [-400, 3704]],
    "tag": 66
+  },
+  {
+   "floor": 64,
+   "ceil": 448,
+   "floortex": "liftflr",
+   "light": 255,
+   "ceiltex": "sky",
+   "type": "lift",
+   "upper": "lift2",
+   "lower": "lift2",
+   "poly": [[-3424, 7136, {"lower": "sandstn1"}], [-3488, 7136], [-3488, 7184], [-3424, 7184]]
   }
  ],
  "things": [
