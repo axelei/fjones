@@ -1259,16 +1259,18 @@ void p_open_door(player_t *pl)
         activate(pl, door);
 }
 
-/* Uses the nearest usable thing in front of the player, if any. */
-static bool use_things(fixed_t px, fixed_t py, fixed_t cosa, fixed_t sina)
+/* Uses the nearest usable thing in front of the player, if any. Not one higher or
+   lower than the player is tall: an exit up on a block waits for the block to come down. */
+static bool use_things(const mobj_t *mo, fixed_t cosa, fixed_t sina)
 {
+    const fixed_t px = mo->x, py = mo->y;
     const mobj_t *best = NULL;
     fixed_t best_along = 0;
     thingiter_t ti;
     thingiter_box(&ti, px - USERANGE * FRACUNIT, py - USERANGE * FRACUNIT,
                   px + USERANGE * FRACUNIT, py + USERANGE * FRACUNIT);
     for (const mobj_t *t; (t = thingiter_next(&ti));) {
-        if (!(t->flags & MF_EXIT))
+        if (!(t->flags & MF_EXIT) || abs(t->z - mo->z) > mo->height)
             continue;
         fixed_t dx = t->x - px, dy = t->y - py;
         fixed_t radius = t->radius;
@@ -1295,7 +1297,7 @@ void p_use_lines(player_t *pl)
     unsigned fine = mo->angle >> ANGLETOFINESHIFT;
     fixed_t px = mo->x, py = mo->y;
     fixed_t cosa = finecosine[fine], sina = finesine[fine];
-    if (use_things(px, py, cosa, sina))
+    if (use_things(mo, cosa, sina))
         return;
     fixed_t dx = USERANGE * cosa;
     fixed_t dy = USERANGE * sina;

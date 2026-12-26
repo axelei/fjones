@@ -612,8 +612,8 @@
     [352, -736],
     [224, -736, {"tex": "tech1", "xoff": 96, "unpeg_lower": true}]
    ],
-   "upper": "doorred",
-   "lower": "doorred"
+   "upper": "door1",
+   "lower": "door1"
   },
   {
    "floor": 0,
@@ -624,7 +624,7 @@
    "poly": [
     [352, -768, {"yoff": -65, "unpeg_upper": true}],
     [224, -768, {"tex": "computer1", "xoff": 64, "yoff": 16}],
-    [224, -736, {"upper": "doorred", "lower": "doorred"}],
+    [224, -736, {"upper": "door1", "lower": "door1"}],
     [352, -736, {"tex": "computer1", "xoff": 32, "yoff": 16}]
    ],
    "effect": "blink"
@@ -2546,7 +2546,7 @@
    "ceiltex": "ceil2",
    "poly": [
     [352, -672, {"tex": "computer1", "xoff": 96, "yoff": 16}],
-    [352, -704, {"upper": "doorred", "lower": "doorred"}],
+    [352, -704, {"upper": "door1", "lower": "door1"}],
     [224, -704, {"tex": "computer1", "yoff": 16}],
     [224, -672, {"nomap": true}]
    ],
