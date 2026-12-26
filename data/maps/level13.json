@@ -2052,7 +2052,7 @@
     [-1216, -1008, {"upper": "tech1"}],
     [-1216, -880, {"tex": "doortrak"}],
     [-1216, -872, {"tex": "tech1"}],
-    [-1216, -784, {"upper": "tech1", "unpeg_upper": true, "unpeg_lower": true}],
+    [-1216, -784, {"upper": "dooryel", "lower": "dooryel"}],
     [-1216, -720, {"tex": "tech1", "decals": {"pic": "poster1", "x": 36, "z": 60}}],
     [-1216, -656, {"tex": "doortrak"}],
     [-1208, -656, {"tex": "tech1", "switch": 17, "action": "floor_highest"}],
@@ -2083,10 +2083,14 @@
    "ceiltex": "ceil2",
    "poly": [
     [-1216, -720, {"unpeg_upper": true, "unpeg_lower": true}],
-    [-1216, -784, {"tex": "door1", "xoff": 64}],
+    [-1216, -784, {"tex": "doortrak", "unpeg_lower": true}],
     [-1232, -784, {"upper": "door1", "lower": "door1"}],
-    [-1232, -720, {"tex": "door1", "xoff": 88}]
-   ]
+    [-1232, -720, {"tex": "doortrak", "unpeg_lower": true}]
+   ],
+   "type": "door",
+   "lock": "yellow",
+   "upper": "dooryel",
+   "lower": "dooryel"
   },
   {
    "floor": 128,
@@ -2096,7 +2100,7 @@
    "ceiltex": "ceil2",
    "poly": [
     [-1264, -688, {"tex": "computer1"}],
-    [-1264, -720, {"upper": "computer1"}],
+    [-1264, -720, {"upper": "doorblue", "lower": "doorblue"}],
     [-1264, -784, {"tex": "computer1"}],
     [-1264, -816, {"tex": "tech1"}],
     [-1328, -816, {"tex": "tech1"}],
@@ -2117,14 +2121,18 @@
    "floor": 128,
    "ceil": 200,
    "floortex": "grate1",
-   "light": 255,
+   "light": 176,
    "ceiltex": "ceil2",
    "poly": [
-    [-1264, -720, {"tex": "door1", "xoff": 64}],
+    [-1264, -720, {"tex": "doortrak", "unpeg_lower": true}],
     [-1248, -720, {"upper": "door1", "lower": "door1"}],
-    [-1248, -784, {"tex": "door1", "xoff": 88}],
+    [-1248, -784, {"tex": "doortrak", "unpeg_lower": true}],
     [-1264, -784]
-   ]
+   ],
+   "type": "door",
+   "lock": "blue",
+   "upper": "doorblue",
+   "lower": "doorblue"
   },
   {
    "floor": 128,
@@ -2132,15 +2140,12 @@
    "floortex": "grate1",
    "light": 176,
    "ceiltex": "lightpnl",
-   "type": "door",
    "poly": [
-    [-1248, -720, {"tex": "doortrak", "unpeg_lower": true}],
-    [-1232, -720],
-    [-1232, -784, {"tex": "doortrak", "unpeg_lower": true}],
-    [-1248, -784]
-   ],
-   "upper": "door1",
-   "lower": "door1"
+    [-1248, -720, {"tex": "tech1"}],
+    [-1232, -720, {"upper": "dooryel", "lower": "dooryel"}],
+    [-1232, -784, {"tex": "tech1"}],
+    [-1248, -784, {"upper": "doorblue", "lower": "doorblue"}]
+   ]
   },
   {
    "floor": 56,
@@ -4310,7 +4315,18 @@
    "tag": 5,
    "poly": [
     [928, -848, {"tex": "metal1", "unpeg_lower": true}],
-    [784, -848, {"tex": "tech1", "yoff": 64, "unpeg_lower": true, "decals": {"pic": "button", "z": 40}, "shoot": 6, "action": "door_open"}],
+    [
+     784,
+     -848,
+     {
+      "tex": "tech1",
+      "yoff": 64,
+      "unpeg_lower": true,
+      "z": 40,
+      "button": 6,
+      "action": "door_open"
+     }
+    ],
     [720, -848, {"tex": "metal1", "unpeg_lower": true}],
     [544, -848, {"tex": "metal1", "unpeg_lower": true}],
     [544, -792, {"upper": "door1", "lower": "door1"}],
