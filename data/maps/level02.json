@@ -326,7 +326,11 @@
    "ceiltex": "ceil1",
    "tag": 18,
    "poly": [
-    [2389, 4231, {"lower": "concrete1", "yoff": 32}],
+    [
+     2389,
+     4231,
+     {"lower": "concrete1", "yoff": 32, "decals": [{"pic": "exitsign1", "x": 64, "z": 48}]}
+    ],
     [2298, 4321, {"tex": "concrete1", "xoff": 119, "yoff": 32}],
     [2378, 4400, {"lower": "brick1", "unpeg_upper": true}],
     [2468, 4310, {"tex": "concrete1", "xoff": 6, "yoff": 32}]
@@ -2664,7 +2668,7 @@
   {
    "floor": 128,
    "ceil": 488,
-   "floortex": "floor1",
+   "floortex": "liftflr",
    "light": 160,
    "ceiltex": "sky",
    "tag": 19,
@@ -2677,7 +2681,8 @@
      4310,
      {"upper": "concrete1", "xoff": 6, "unpeg_upper": true, "walk": 16, "action": "floor_lowest"}
     ]
-   ]
+   ],
+   "pulse": 24
   },
   {
    "floor": 64,
