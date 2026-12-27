@@ -2445,15 +2445,16 @@
   },
   {
    "floor": 48,
-   "ceil": 488,
-   "floortex": "lava1",
+   "ceil": 144,
+   "floortex": "grate1",
+   "ceiltex": "ceil2",
    "light": 192,
-   "ceiltex": "sky",
+   "upper": "brick1",
    "poly": [
-    [-960, 1072, {"tex": "marble1", "xoff": 11}],
+    [-960, 1016, {"tex": "marble1", "xoff": 11}],
     [-960, 1008, {"upper": "marble1", "xoff": -214, "unpeg_upper": true, "nomap": true}],
     [-1008, 960, {"tex": "marble1", "xoff": -190}],
-    [-1072, 960, {"nomap": true}]
+    [-1016, 960]
    ]
   },
   {
@@ -7730,6 +7731,99 @@
    "ceiltex": "ceil2",
    "light": 96,
    "poly": [[1862, -354], [1862, -334], [1882, -334], [1882, -354]]
+  },
+  {
+   "floor": 48,
+   "ceil": 144,
+   "floortex": "grate1",
+   "ceiltex": "ceil2",
+   "light": 192,
+   "upper": "doorblue",
+   "poly": [
+    [-960, 1028, {"tex": "doortrak", "unpeg_lower": true}],
+    [-960, 1016],
+    [-1016, 960, {"tex": "doortrak", "unpeg_lower": true}],
+    [-1028, 960]
+   ],
+   "type": "door",
+   "lock": "blue",
+   "lower": "doorblue"
+  },
+  {
+   "floor": 48,
+   "ceil": 144,
+   "floortex": "grate1",
+   "ceiltex": "ceil2",
+   "light": 192,
+   "upper": "brick1",
+   "poly": [
+    [-960, 1036, {"tex": "marble1", "xoff": 11}],
+    [-960, 1028],
+    [-1028, 960, {"tex": "marble1", "xoff": -190}],
+    [-1036, 960]
+   ]
+  },
+  {
+   "floor": 48,
+   "ceil": 144,
+   "floortex": "grate1",
+   "ceiltex": "ceil2",
+   "light": 192,
+   "upper": "dooryel",
+   "poly": [
+    [-960, 1048, {"tex": "doortrak", "unpeg_lower": true}],
+    [-960, 1036],
+    [-1036, 960, {"tex": "doortrak", "unpeg_lower": true}],
+    [-1048, 960]
+   ],
+   "type": "door",
+   "lock": "yellow",
+   "lower": "dooryel"
+  },
+  {
+   "floor": 48,
+   "ceil": 144,
+   "floortex": "grate1",
+   "ceiltex": "ceil2",
+   "light": 192,
+   "upper": "brick1",
+   "poly": [
+    [-960, 1056, {"tex": "marble1", "xoff": 11}],
+    [-960, 1048],
+    [-1048, 960, {"tex": "marble1", "xoff": -190}],
+    [-1056, 960]
+   ]
+  },
+  {
+   "floor": 48,
+   "ceil": 144,
+   "floortex": "grate1",
+   "ceiltex": "ceil2",
+   "light": 192,
+   "upper": "doorred",
+   "poly": [
+    [-960, 1068, {"tex": "doortrak", "unpeg_lower": true}],
+    [-960, 1056],
+    [-1056, 960, {"tex": "doortrak", "unpeg_lower": true}],
+    [-1068, 960]
+   ],
+   "type": "door",
+   "lock": "red",
+   "lower": "doorred"
+  },
+  {
+   "floor": 48,
+   "ceil": 144,
+   "floortex": "grate1",
+   "ceiltex": "ceil2",
+   "light": 192,
+   "upper": "brick1",
+   "poly": [
+    [-960, 1072, {"tex": "marble1", "xoff": 11}],
+    [-960, 1068],
+    [-1068, 960, {"tex": "marble1", "xoff": -190}],
+    [-1072, 960, {"nomap": true}]
+   ]
   }
  ],
  "things": [

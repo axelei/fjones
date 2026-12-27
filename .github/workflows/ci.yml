@@ -56,6 +56,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, target: windows }
+          - { os: windows-latest, target: winxp, name: windows-xp }
           - { os: ubuntu-24.04,    target: linux }
           - { os: ubuntu-24.04-arm, target: linux, name: linux-arm64 }
           - { os: macos-latest,   target: macos }
@@ -106,12 +107,24 @@ jobs:
         run: brew install ninja
 
       - name: Install dependencies (Windows)
-        if: matrix.target == 'windows'
+        if: matrix.target == 'windows' || matrix.target == 'winxp'
         run: choco install ninja -y --no-progress
 
       - name: Set up MSVC
         if: matrix.target == 'windows'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+
+      # Windows XP's compiler: a 32-bit MinGW-w64 on the old C runtime (cmake/WindowsXP.cmake).
+      - name: Get MinGW-w64 (Windows XP)
+        if: matrix.target == 'winxp'
+        shell: bash
+        run: |
+          temp=$(cygpath -u "$RUNNER_TEMP")
+          curl -fsSL -o "$temp/mingw.7z" \
+            https://github.com/niXman/mingw-builds-binaries/releases/download/13.2.0-rt_v11-rev1/i686-13.2.0-release-win32-dwarf-msvcrt-rt_v11-rev1.7z
+          echo "7184ebadd550bfa34b5060f8c3c8ccaa7427d7b838e52aaacc3b4f31a037d284  $temp/mingw.7z" | sha256sum -c -
+          7z x -o"$(cygpath -m "$RUNNER_TEMP")/mingw32-xp" "$temp/mingw.7z" > /dev/null
+          echo "FJ_MINGW32=$(cygpath -m "$RUNNER_TEMP")/mingw32-xp/mingw32" >> "$GITHUB_ENV"
 
       # The DOS memory server comes from DJGPP's site, which has been down before: kept
       # between runs. (A tag's run only sees caches made on main: see docs/BUILDING.md.)
@@ -889,7 +902,7 @@ jobs:
             fi
           done
           missing=""
-          for p in windows:'*-windows.zip' linux:'*-linux.AppImage' linux-arm64:'*-linux-arm64.AppImage' \
+          for p in windows:'*-windows.zip' windows-xp:'*-windows-xp.zip' linux:'*-linux.AppImage' linux-arm64:'*-linux-arm64.AppImage' \
                    macos:'*-macos*.tar.gz' freebsd:'*-freebsd.tar.gz' \
                    dos-486dx:'*-dos-486dx.zip' dos-pentium:'*-dos-pentium.zip' dos-386:'*-dos-386.zip' \
                    android:'*-android.apk' vita:'*-vita.vpk' psp:'*-psp.zip' 3ds:'*-3ds.zip' 3ds-cia:'*-3ds-cia.zip' switch:'*-switch.zip' wii:'*-wii.zip' gamecube:'*-gamecube.zip' dreamcast:'*-dreamcast.zip' ps3:'*-ps3.zip' ps4:'*-ps4.pkg' web:'*-web.zip'; do

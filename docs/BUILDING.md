@@ -373,6 +373,8 @@ cmake --build build/winxp
 ```
 
 The game is `build/winxp/fjones.exe` with `DATA.PAK`, `TIMGM6MB.SF2` and `gamecontrollerdb.txt` beside it.
+`cmake -P scripts/package.cmake winxp` builds it and makes `dist/fjones-<version>-windows-xp.zip`, which CI
+does too, for the release.
 The card needs its maker's OpenGL driver: with only Windows' own ("GDI Generic") the game stays in software.
 Software rendering asks nothing of the card. **Not yet tried on Windows XP or an old card**: only on
 Windows 11, where the OpenGL renderer drew all 32 levels as the software one does (160 views, median
