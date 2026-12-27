@@ -7284,7 +7284,7 @@
    "floortex": "floor2",
    "light": 192,
    "ceiltex": "lightpnl",
-   "tag": 32,
+   "tag": 66,
    "poly": [
     [1624, -312],
     [1568, -284],
@@ -8693,10 +8693,10 @@
      [1856, -352, {"upper": "step1", "lower": "step1", "xoff": 15, "teleport": 27}]
     ],
     [
-     [1862, -334, {"teleport": 32}],
-     [1862, -354, {"teleport": 32}],
-     [1882, -354, {"teleport": 32}],
-     [1882, -334, {"teleport": 32}]
+     [1862, -334, {"teleport": 66}],
+     [1862, -354, {"teleport": 66}],
+     [1882, -354, {"teleport": 66}],
+     [1882, -334, {"teleport": 66}]
     ]
    ],
    "tag": 65

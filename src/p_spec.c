@@ -1252,10 +1252,11 @@ void p_open_door(player_t *pl)
             t < 0 || t > FRACUNIT || u < 0 || u > FRACUNIT)
             continue;
         sector_t *next = point_on_line_side(mo->x, mo->y, ld) == 0 ? ld->backsector : ld->frontsector;
-        if (usable(next))
+        /* (one already open or opening is passed: there may be a shut one behind) */
+        if (usable(next) && (!next->mover || (next->mover->kind == MV_DOOR && next->mover->state == MOVE_CLOSING)))
             door = next;
     }
-    if (door && (!door->mover || (door->mover->kind == MV_DOOR && door->mover->state == MOVE_CLOSING)))
+    if (door)
         activate(pl, door);
 }
 
@@ -1303,8 +1304,8 @@ void p_use_lines(player_t *pl)
     fixed_t dy = USERANGE * sina;
 
     /* Walk the lines crossed by the use ray, nearest first. An open door
-       or lowered lift on the way is only used if there is no switch past it:
-       some switches sit just inside a doorway. */
+       or lowered lift on the way is only used if there is nothing past it: a
+       switch (some sit just inside a doorway) or a shut door close behind. */
     fixed_t last = 0;
     sector_t *passed = NULL;
     for (;;) {
@@ -1339,8 +1340,7 @@ void p_use_lines(player_t *pl)
                                  : !back_moves  ? front
                                  : point_on_line_side(mo->x, mo->y, best) == 0 ? back : front;
                 if (line_opening(best).range < mo->height) {
-                    if (!passed)
-                        passed = moving;
+                    passed = moving; /* shut: it, not an open one before it */
                     break;
                 }
                 if (!passed)
