@@ -267,8 +267,8 @@ class Map:
         return out
 
     def takers(self, x, y):
-        """The sectors a pickup at x, y can be taken from: its own, and any beside it low
-        enough for the player to grab it from below (a card on a pedestal)."""
+        """The sectors a card at x, y can be taken from: its own, and any beside it no
+        more than a step above or below (the engine wants the player level with it)."""
         si = self.sector_at(x, y)
         if si is None:
             return []
@@ -276,7 +276,7 @@ class Map:
         top = self.secs[si]["floor"]
         for dx, dy in ((30, 0), (-30, 0), (0, 30), (0, -30), (22, 22), (-22, 22), (22, -22), (-22, -22)):
             j = self.sector_at(x + dx, y + dy)
-            if j is not None and j not in out and j in self.neigh[si] and 0 < top - self.secs[j]["floor"] <= PLAYER_H:
+            if j is not None and j not in out and j in self.neigh[si] and abs(top - self.secs[j]["floor"]) <= STEP:
                 out.append(j)
         return out
 

@@ -129,6 +129,11 @@ static void touch_special(mobj_t *toucher, mobj_t *special)
     }
     if (pl->bot && !bots_may_take(pl, info))
         return;
+    /* A keycard is only taken by walking into it: not from the foot of its pole,
+       nor from a ledge over it. */
+    if ((info->pickup == PICKUP_REDCARD || info->pickup == PICKUP_YELLOWCARD || info->pickup == PICKUP_BLUECARD) &&
+        abs(special->z - toucher->floorz) > MAXSTEP)
+        return;
     if (!p_give_pickup(pl, info))
         return; /* not needed now: leave it for later */
     pl->stats.score += info->score;
@@ -158,7 +163,7 @@ static void touch_special(mobj_t *toucher, mobj_t *special)
 }
 
 /* Walking into a ledge too high to climb still picks up what lies on it, if it
-   is no higher than the player's head: keys on pedestals are taken that way. */
+   is no higher than the player's head (keycards excepted, see touch_special). */
 static void grab_from_below(mobj_t *mo)
 {
     mobj_t *touched[MAX_SPECIAL];
