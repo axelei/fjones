@@ -8627,8 +8627,8 @@
    "light": 160,
    "ceiltex": "ceil1",
    "poly": [
-    [1056, -416, {"xoff": 64, "unpeg_upper": true}],
-    [928, -416, {"tex": "metal1"}],
+    [1056, -368],
+    [928, -368, {"tex": "metal1"}],
     [928, -352, {"unpeg_upper": true}],
     [1056, -352, {"tex": "metal1"}]
    ]
@@ -11066,6 +11066,53 @@
     [-128, -176],
     [-128, -240]
    ]
+  },
+  {
+   "floor": 48,
+   "ceil": 144,
+   "floortex": "floor2",
+   "light": 160,
+   "ceiltex": "ceil1",
+   "poly": [
+    [1056, -384],
+    [928, -384, {"tex": "doortrak", "unpeg_lower": true}],
+    [928, -368],
+    [1056, -368, {"tex": "doortrak", "unpeg_lower": true}]
+   ],
+   "type": "door",
+   "lock": "yellow",
+   "upper": "dooryel",
+   "lower": "dooryel"
+  },
+  {
+   "floor": 48,
+   "ceil": 144,
+   "floortex": "floor2",
+   "light": 160,
+   "ceiltex": "ceil1",
+   "poly": [
+    [1056, -400],
+    [928, -400, {"tex": "metal1"}],
+    [928, -384],
+    [1056, -384, {"tex": "metal1"}]
+   ]
+  },
+  {
+   "floor": 48,
+   "ceil": 144,
+   "floortex": "floor2",
+   "light": 160,
+   "ceiltex": "ceil1",
+   "poly": [
+    [1056, -416, {"xoff": 64, "unpeg_upper": true}],
+    [928, -416, {"tex": "doortrak", "unpeg_lower": true}],
+    [928, -400],
+    [1056, -400, {"tex": "doortrak", "unpeg_lower": true}]
+   ],
+   "type": "door",
+   "lock": "red",
+   "upper": "doorred",
+   "lower": "doorred"
   }
  ],
  "things": [

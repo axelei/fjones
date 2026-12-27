@@ -158,7 +158,7 @@
    "ceil": 384,
    "floortex": "dirt1",
    "light": 192,
-   "ceiltex": "sky",
+   "ceiltex": "rustceil",
    "tag": 1,
    "poly": [
     [
@@ -197,7 +197,8 @@
      88,
      {"upper": "computer1", "lower": "brick1", "blockmonsters": true, "xoff": -11, "nomap": true}
     ]
-   ]
+   ],
+   "upper": "computer1"
   },
   {
    "floor": 120,
@@ -298,7 +299,7 @@
    "ceil": 448,
    "floortex": "dirt1",
    "light": 192,
-   "ceiltex": "sky",
+   "ceiltex": "rustceil",
    "tag": 1,
    "poly": [
     [-296, 128, {"upper": "computer1", "lower": "brick1", "blockmonsters": true, "nomap": true}],
@@ -337,14 +338,15 @@
      88,
      {"upper": "computer1", "lower": "brick1", "blockmonsters": true, "xoff": -57, "nomap": true}
     ]
-   ]
+   ],
+   "upper": "computer1"
   },
   {
    "floor": 112,
    "ceil": 320,
    "floortex": "dirt1",
    "light": 192,
-   "ceiltex": "sky",
+   "ceiltex": "rustceil",
    "tag": 1,
    "poly": [
     [
@@ -383,14 +385,15 @@
      376,
      {"upper": "computer1", "lower": "brick1", "blockmonsters": true, "xoff": -41, "nomap": true}
     ]
-   ]
+   ],
+   "upper": "computer1"
   },
   {
    "floor": 112,
    "ceil": 384,
    "floortex": "dirt1",
    "light": 192,
-   "ceiltex": "sky",
+   "ceiltex": "rustceil",
    "tag": 1,
    "poly": [
     [
@@ -429,7 +432,8 @@
      -200,
      {"upper": "computer1", "lower": "brick1", "blockmonsters": true, "xoff": -41, "nomap": true}
     ]
-   ]
+   ],
+   "upper": "computer1"
   },
   {
    "floor": -400,
@@ -1471,7 +1475,7 @@
    "ceil": 448,
    "floortex": "dirt1",
    "light": 192,
-   "ceiltex": "sky",
+   "ceiltex": "rustceil",
    "tag": 1,
    "poly": [
     [144, -888, {"upper": "computer1", "lower": "computer1", "xoff": 336, "nomap": true}],
@@ -1482,7 +1486,8 @@
     [-8, -736, {"upper": "computer1", "lower": "computer1", "nomap": true}],
     [104, -736, {"upper": "computer1", "lower": "computer1", "xoff": 248, "nomap": true}],
     [144, -776, {"upper": "computer1", "lower": "computer1", "xoff": 296, "nomap": true}]
-   ]
+   ],
+   "upper": "computer1"
   },
   {
    "floor": 112,
@@ -1833,7 +1838,7 @@
    "ceil": 384,
    "floortex": "dirt1",
    "light": 192,
-   "ceiltex": "sky",
+   "ceiltex": "rustceil",
    "tag": 1,
    "poly": [
     [-48, -488, {"upper": "computer1", "lower": "computer1", "blockmonsters": true, "nomap": true}],
@@ -1856,7 +1861,8 @@
      -600,
      {"upper": "computer1", "lower": "computer1", "blockmonsters": true, "xoff": 752, "nomap": true}
     ]
-   ]
+   ],
+   "upper": "computer1"
   },
   {
    "floor": 224,

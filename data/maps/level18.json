@@ -6656,7 +6656,7 @@
   {"type": "newsbox", "x": 3272, "y": -2392},
   {"type": "oak", "x": 2936, "y": -2328},
   {"type": "oak", "x": 2680, "y": -2064},
-  {"type": "garbage", "x": -312, "y": -680},
+  {"type": "garbage", "x": -212, "y": -660},
   {"type": "bluecard", "x": 1184, "y": -2208},
   {"type": "redcard", "x": 1984, "y": 96},
   {"type": "exit", "x": 2816, "y": 544},
