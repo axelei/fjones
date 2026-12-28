@@ -14,7 +14,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "levelgen"))
 import reach  # noqa: E402
 
-TRIGGERS = ("switch", "button", "shoot", "walk", "rewalk", "teleport")
+TRIGGERS = ("switch", "button", "shoot", "walk", "rewalk", "teleport", "monsterteleport",
+            "monsterteleport_once", "tolines")
 
 
 def inside_point(m, si):
@@ -87,6 +88,12 @@ svg { background:#181a1e; }
 .mark { fill:none; stroke:#fff; stroke-width:5; vector-effect:non-scaling-stroke; pointer-events:none; }
 .tied { fill:none; stroke:#f4c; stroke-width:4; stroke-dasharray:8 5; vector-effect:non-scaling-stroke;
         pointer-events:none; }
+.jump { stroke:#3ef; stroke-width:3; stroke-dasharray:10 7; vector-effect:non-scaling-stroke;
+        pointer-events:none; animation:flow 0.7s linear infinite; }
+.jump.monster { stroke:#f96; }
+.end { fill:none; stroke:#3ef; stroke-width:3; vector-effect:non-scaling-stroke; pointer-events:none; }
+.end.monster { stroke:#f96; }
+@keyframes flow { to { stroke-dashoffset:-17; } } /* the dashes run from origin to destination */
 """
 
 SCRIPT = r"""
@@ -94,7 +101,8 @@ const NS = 'http://www.w3.org/2000/svg';
 const map = document.getElementById('map'), layer = document.getElementById('over');
 const panel = document.getElementById('panel'), info = document.getElementById('info');
 const S = D.sectors, E = D.edges, T = D.things;
-const COLORS = {switch:'#f4c', button:'#f4c', shoot:'#fa3', walk:'#7e7', rewalk:'#7e7', teleport:'#3ef'};
+const COLORS = {switch:'#f4c', button:'#f4c', shoot:'#fa3', walk:'#7e7', rewalk:'#7e7', teleport:'#3ef',
+    monsterteleport:'#c74', monsterteleport_once:'#c74', tolines:'#3ef'};
 const CARDS = {redcard:'#e62828', yellowcard:'#f0dc28', bluecard:'#466ef5'};
 const MONSTERS = 'zombie cop dog cyborg cyborgred gazer beast beastgrey goblin goblinred charger turret turretsmg turretgren demon'.split(' ');
 
@@ -124,7 +132,9 @@ function describe(i) {
     if (s.secret) t += '  secret';
     return t;
 }
-const centre = i => S[i].at;
+const isTele = e => /teleport|tolines/.test(e.kind) || e.action === 'teleport';
+const isMonsters = e => e.kind.startsWith('monster');
+const mid = e => [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
 const boxAround = (x, y, r) => [x - r, y - r, x + r, y + r];
 
 /* the plan */
@@ -139,6 +149,11 @@ S.forEach((s, i) => {
 E.forEach((e, n) => el(gTrig, 'line', {x1:e.a[0], y1:-e.a[1], x2:e.b[0], y2:-e.b[1], stroke:COLORS[e.kind],
     class:'trig', 'data-go':'E' + n}, `${e.kind} T${e.tag} ${e.action || ''} (S${e.s})`));
 T.forEach((t, n) => {
+    if (t.type === 'teleportdest') { /* a diamond, not a dot */
+        el(gThing, 'path', {d:`M${t.x} ${-t.y - 14}l14 14l-14 14l-14 -14Z`, fill:'#3ef', class:'thing', 'data-go':'O' + n},
+           `teleport destination (S${t.s}${t.s === null || !S[t.s].tag ? '' : ' T' + S[t.s].tag})`);
+        return;
+    }
     const special = t.type === 'player' || t.type === 'exit' || t.type in CARDS;
     const fill = t.type === 'player' ? '#3cff5a' : t.type === 'exit' ? '#fff' : CARDS[t.type]
         || (MONSTERS.includes(t.type) ? '#eb3232' : '#999');
@@ -195,6 +210,38 @@ function join(boxes) {
 const edgeBox = e => boxAround((e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2, 8);
 const triggerLine = (e, n) => `${link('E' + n, e.kind)} T${e.tag} ${e.action || ''}${e.lock ? ' (' + e.lock + ' card)' : ''} in ${sec(e.s)}`;
 
+/* Where a teleporter line sends: the destinations in a sector of its tag, or the other lines of it. */
+function destinations(e) {
+    if (e.kind === 'tolines')
+        return E.filter(o => o !== e && o.tag === e.tag).map(mid);
+    const d = T.filter(t => t.type === 'teleportdest' && t.s !== null && S[t.s].tag === e.tag);
+    return d.length ? [[d[0].x, d[0].y]] : [];
+}
+/* Draws origin -> destination for these teleporter lines, one arrow to a pad; returns what it covers. */
+function jumps(edges) {
+    const pads = new Map();
+    edges.filter(isTele).forEach(e => {
+        const key = e.kind + ' ' + e.tag + ' ' + e.s;
+        if (!pads.has(key)) pads.set(key, []);
+        pads.get(key).push(e);
+    });
+    const boxes = [];
+    pads.forEach(lines => {
+        const e = lines[0], cls = isMonsters(e) ? ' monster' : '';
+        const from = lines.map(mid).reduce((a, p) => [a[0] + p[0] / lines.length, a[1] + p[1] / lines.length], [0, 0]);
+        destinations(e).forEach(to => {
+            el(layer, 'line', {x1:from[0], y1:-from[1], x2:to[0], y2:-to[1], class:'jump' + cls});
+            el(layer, 'circle', {cx:from[0], cy:-from[1], r:12, class:'end' + cls});
+            el(layer, 'path', {d:`M${to[0]} ${-to[1] - 22}l22 22l-22 22l-22 -22Z`, class:'end' + cls});
+            boxes.push(boxAround(from[0], from[1], 40), boxAround(to[0], to[1], 40));
+        });
+    });
+    return boxes;
+}
+/* The teleporter lines that arrive in sector i. */
+const arriving = i => S[i].tag && T.some(t => t.type === 'teleportdest' && t.s === i)
+    ? E.filter(e => isTele(e) && e.kind !== 'tolines' && e.tag === S[i].tag) : [];
+
 function go(name, stay) {
     layer.textContent = '';
     let box = null, text = '', least = 600, m;
@@ -205,30 +252,40 @@ function go(name, stay) {
         text = describe(i) + `\nat ${s.at[0]}, ${s.at[1]}\nnext to: ${list(s.near)}`;
         E.forEach((e, n) => { if (e.s === i) { markEdge(e, 'tied'); text += `\nhas ${triggerLine(e, n)} → ${list(tagged(e.tag))}`; } });
         if (s.tag) {
-            E.forEach((e, n) => { if (e.tag === s.tag && e.kind !== 'teleport') { markEdge(e, 'tied'); text += `\nmoved by ${triggerLine(e, n)}`; } });
-            E.forEach((e, n) => { if (e.tag === s.tag && e.kind === 'teleport') { markEdge(e, 'tied'); text += `\nreached by ${triggerLine(e, n)}`; } });
+            E.forEach((e, n) => { if (e.tag === s.tag && !isTele(e)) { markEdge(e, 'tied'); text += `\nmoved by ${triggerLine(e, n)}`; } });
+            E.forEach((e, n) => { if (e.tag === s.tag && isTele(e)) { markEdge(e, 'tied'); text += `\nreached by ${triggerLine(e, n)}`; } });
         }
         const here = T.filter(t => t.s === i).map(t => t.type);
         if (here.length) text += '\nholds: ' + here.join(', ');
+        const hops = jumps(E.filter(e => e.s === i).concat(arriving(i)));
+        if (hops.length) box = join([box].concat(hops));
     } else if ((m = /^T(\d+)$/i.exec(name))) {
         const tag = +m[1], ss = tagged(tag), es = E.filter(e => e.tag === tag);
         ss.forEach(i => mark(i, 'mark'));
         es.forEach(e => markEdge(e, 'tied'));
-        if (ss.length || es.length) box = join(ss.map(i => S[i].box).concat(es.map(edgeBox)));
+        const hops = jumps(es);
+        if (ss.length || es.length) box = join(ss.map(i => S[i].box).concat(es.map(edgeBox), hops));
         text = `T${tag}\nmoves or receives: ${list(ss)}`;
         E.forEach((e, n) => { if (e.tag === tag) text += '\n' + triggerLine(e, n); });
     } else if ((m = /^E(\d+)$/i.exec(name)) && E[+m[1]]) {
         const e = E[+m[1]], ss = tagged(e.tag);
         markEdge(e, 'mark');
         ss.forEach(i => mark(i, 'tied'));
-        box = edgeBox(e);
+        const hops = jumps(E.filter(o => o.kind === e.kind && o.tag === e.tag && o.s === e.s));
+        box = hops.length ? join([edgeBox(e)].concat(hops)) : edgeBox(e);
         text = `${triggerLine(e, +m[1])}\nat ${Math.round((e.a[0] + e.b[0]) / 2)}, ${Math.round((e.a[1] + e.b[1]) / 2)}\n`
-             + `${e.kind === 'teleport' ? 'sends to' : 'moves'} (${link('T' + e.tag, 'T' + e.tag)}): ${list(ss)}`;
+             + `${isTele(e) ? 'sends to' : 'moves'} (${link('T' + e.tag, 'T' + e.tag)}): ${list(ss)}`;
     } else if ((m = /^O(\d+)$/i.exec(name)) && T[+m[1]]) {
         const t = T[+m[1]];
         el(layer, 'circle', {cx:t.x, cy:-t.y, r:24, class:'mark'});
         box = boxAround(t.x, t.y, 8);
         text = `${t.type} at ${t.x}, ${t.y} in ${sec(t.s)}` + (t.tag ? `  ${link('T' + t.tag, 'T' + t.tag)}` : '');
+        if (t.type === 'teleportdest' && t.s !== null) {
+            const from = arriving(t.s), hops = jumps(from);
+            if (hops.length) box = join([box].concat(hops));
+            E.forEach((e, n) => { if (from.includes(e) && from.findIndex(o => o.s === e.s && o.kind === e.kind) === from.indexOf(e))
+                text += '\nreached from ' + triggerLine(e, n); });
+        }
     } else if ((m = /^(-?\d+)[ ,]+(-?\d+)$/.exec(name))) {
         el(layer, 'circle', {cx:+m[1], cy:-m[2], r:24, class:'mark'});
         box = boxAround(+m[1], +m[2], 8);
@@ -274,7 +331,9 @@ document.getElementById('lists').innerHTML =
         .map(p => `${link('O' + p[1], p[0].type === 'player' ? 'start' : p[0].type)} in ${sec(p[0].s)}`)) +
     section('Cards', things(t => t.type in CARDS).map(p => `${link('O' + p[1], p[0].type)} in ${sec(p[0].s)}`)) +
     section('Switches and buttons', rowsOf(['switch', 'button', 'shoot'])) +
-    section('Teleporters', rowsOf(['teleport'])) +
+    section('Teleporters', rowsOf(['teleport', 'tolines']).concat(
+        rowsOf(['switch', 'button', 'walk', 'rewalk']).filter(r => / teleport/.test(r)))) +
+    section('Monster teleporters', rowsOf(['monsterteleport', 'monsterteleport_once'])) +
     section('Walk-over lines', rowsOf(['walk', 'rewalk'])) +
     section('Locked doors', sectors(s => s.lock).map(p => `${sec(p[1])} ${p[0].lock}`)) +
     section('Lifts', sectors(s => s.type === 'lift').map(p => sec(p[1]) + (p[0].tag ? ' T' + p[0].tag : ''))) +
