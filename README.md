@@ -242,6 +242,19 @@ games keep the map. Solid walls are light grey, steps brown, changes in
 ceiling height dark grey; what can be used is green (doors, lifts, the
 exit), and doors locked by a keycard are red, yellow or blue.
 
+**Map hints** (*Options > Game*, on to begin with) add, for what has been seen:
+
+| On the map | Meaning |
+|------------|---------|
+| orange square | a switch; dull once used; in a card's colour if it needs one |
+| orange line | a door, lift or wall opened from somewhere else |
+| dark red line | the edge of a floor that hurts |
+| diamond | a keycard lying there |
+| purple | a teleporter; once taken, a line to where it goes |
+| blinking blue-green | what a switch has just moved |
+
+Press use on a shut way that opens from somewhere else, and its switch blinks on the map, if you have seen it.
+
 | Key | On the map |
 |-----|------------|
 | W, A, S, D | move the map (faster with Shift) |

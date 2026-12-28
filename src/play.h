@@ -222,6 +222,11 @@ int p_skill_speed(int speed);
 int p_skill_damage(int damage);
 
 /* Cheats on now (they last until switched off, a new game or a load). */
+/* How far Use reaches. */
+#define USERANGE   64
+/* The highest step that is walked up. */
+#define MAXSTEP     (24 * FRACUNIT)
+
 enum { CHEAT_GOD = 1, CHEAT_NOCLIP = 2 };
 extern int p_cheats;
 
@@ -508,6 +513,9 @@ bool p_set_monster_anim(mobj_t *mo, int which, int frame, int tics);
 
 /* p_spec.c */
 void p_use_lines(player_t *pl);
+/* Whether `sec`, in the way (its floor too high, if `high`), is opened from somewhere else and may be said so. */
+bool p_opens_elsewhere(const sector_t *sec, bool high);
+extern int p_level_serial; /* counts the levels set up */
 void p_open_door(player_t *pl); /* (a bot: doors and lifts, and switches only to get out of a pit) */
 /* The pit mo stands in, if every way out is too high a step and its walls still have a
    switch to flip; else NULL. */

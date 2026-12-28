@@ -121,6 +121,7 @@
     X(TXT_DOOR_NEED_RED,      "door.need_red",            "")    \
     X(TXT_DOOR_NEED_YELLOW,   "door.need_yellow",         "")    \
     X(TXT_DOOR_NEED_BLUE,     "door.need_blue",           "")    \
+    X(TXT_DOOR_ELSEWHERE,     "door.elsewhere",           "")    \
     X(TXT_DEATH,              "death.restart",            "")  \
     X(TXT_MENU_RESUME,        "menu.resume",              "")  \
     X(TXT_MENU_NEW,           "menu.new_game",            "")  \
@@ -300,6 +301,7 @@
     X(TXT_OPT_MARKS_HIGH,     "options.marks.high",     "")  \
     X(TXT_OPT_RUN,            "options.always_run",     "")  \
     X(TXT_OPT_FPS,            "options.show_fps",       "")  \
+    X(TXT_OPT_MAP_HINTS,      "options.map_hints",      "")  \
     X(TXT_OPT_FULLSCREEN,     "options.fullscreen",     "")  \
     X(TXT_OPT_ON,             "options.on",             "")  \
     X(TXT_OPT_OFF,            "options.off",            "")  \

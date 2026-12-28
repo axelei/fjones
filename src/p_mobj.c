@@ -850,11 +850,14 @@ static const start_t *pick_dm_start(int me, bool level_start);
 static void start_deathmatch(int i);
 static void move_to_start(mobj_t *mo, const start_t *st);
 
+int p_level_serial;
+
 const char *p_setup_level(const char *map, const player_stats_t *carry)
 {
     static char error[96];
 
     p_free_level();
+    p_level_serial++;
     r_purge_level();
     p_clear_backpacks();
     al_reset();

@@ -100,6 +100,7 @@ typedef struct {
     int detail;        /* DETAIL_HIGH .. DETAIL_POTATO */
     bool always_run;
     bool show_fps;
+    bool map_hints;    /* marks on the map for switches, cards, teleporters... */
     bool fullscreen;
     int music_device;  /* music_device (music.h) */
     int music_volume;  /* 0..MUSIC_VOLUME_MAX */

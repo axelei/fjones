@@ -205,6 +205,7 @@ settings_t settings = {
     .pad_deadzone = 4,
     .auto_aim = true,
     .auto_switch = true,
+    .map_hints = true,
     .blood = true,
     .net_name = "PLAYER",
     .marks = MARKS_NORMAL,
@@ -813,6 +814,8 @@ static void load_settings(void)
                 settings.detail = v;
             else if (sscanf(line, "always_run = %d", &v) == 1)
                 settings.always_run = v != 0;
+            else if (sscanf(line, "map_hints = %d", &v) == 1)
+                settings.map_hints = v != 0;
             else if (sscanf(line, "show_fps = %d", &v) == 1)
                 settings.show_fps = v != 0;
             else if (sscanf(line, "fullscreen = %d", &v) == 1)
@@ -1085,6 +1088,7 @@ void game_apply_settings(void)
                    "gamma = %d\nfov = %d\nvsync = %d\nfps_cap = %d\nfloor_textures = %d\nwall_textures = %d\n",
                 settings.crosshair_color, settings.auto_aim, settings.auto_switch, settings.blood,
                 settings.gamma, settings.fov, settings.vsync, settings.fps_cap, settings.floor_textures, settings.wall_textures);
+        fprintf(f, "map_hints = %d\n", settings.map_hints);
         fprintf(f, "tv_mode = %d\n", saved_tv >= 0 ? saved_tv : settings.tv_mode);
         fprintf(f, "marks = %d\nhardware = %d\nsmooth_textures = %d\ntextures = %d\nmipmaps = %d\neffects = %d\nantialias = %d\nmotionblur = %d\n",
                 settings.marks, settings.hardware, settings.smooth_textures, settings.textures, settings.mipmaps, settings.effects,
@@ -2385,6 +2389,7 @@ bool game_update(void)
             menu_open();
         break;
     case SCENE_PLAY:
+        am_tick(am_active());
         if (am_active()) {
             /* The map: alone (bots or not) the game waits; with other people it goes on. */
             if (!chat_typing) { /* (its letters are the chat's) */

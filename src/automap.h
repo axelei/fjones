@@ -15,6 +15,8 @@
 void am_open(void);
 void am_close(void);
 bool am_active(void);
+/* Every tic of play, map open (`looking`) or not: keeps track of what the hints show. */
+void am_tick(bool looking);
 /* One game tic of input: keys just pressed and keys held (by key code). */
 void am_update(const bool *pressed, const bool *down);
 /* Draws the whole screen: the map, and the level's name and stats over it. */

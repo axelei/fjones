@@ -9,7 +9,6 @@
 #include <string.h>
 #include "net_hooks.h"
 
-#define MAXSTEP     (24 * FRACUNIT)
 #define MAX_SPECIAL 8
 
 fixed_t tmfloorz, tmceilingz;

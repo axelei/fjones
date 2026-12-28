@@ -24,6 +24,7 @@
 #define ML_MAPPED        256 /* seen by the player: drawn on the map */
 #define ML_TRANSLUCENT   512 /* its grate picture is see-through */
 #define ML_PREMAPPED     1024 /* on the map from the start */
+#define ML_TELEUSED      2048 /* a teleporter the player has taken: the map shows where to */
 
 /* Sector types. Floors and ceilings move only from a switch or button. */
 enum { SECTOR_NORMAL, SECTOR_DOOR, SECTOR_LIFT, SECTOR_FLOOR, SECTOR_CEILING };

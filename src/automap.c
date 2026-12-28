@@ -6,6 +6,13 @@
  * ceiling height changes dark grey, and what the player can use green:
  * doors, lifts and the exit. Doors locked by a keycard are in its colour.
  *
+ * With map hints on (settings.map_hints), of what has been seen: switches are
+ * small squares (orange, dimmed once used, or the card's colour), what opens
+ * from somewhere else is orange, floors that hurt are outlined in dark red,
+ * keycards are diamonds, teleporter pads purple (with a line to where they
+ * go, once taken). What a switch has just moved blinks, and so does the
+ * switch of a shut way that has been tried.
+ *
  * Sizes are in pixels of the 320x200 page, scaled to the screen like the
  * HUD's "exact" setting, so the map looks the same at every resolution.
  */
@@ -14,12 +21,14 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "font.h"
 #include "game.h"
 #include "hud.h"
 #include "input.h"
 #include "lang.h"
+#include "menu.h"
 #include "padicons.h"
 #include "level.h"
 #include "platform.h"
@@ -61,6 +70,163 @@ static void clamp_view(void)
     if (cy > maxy) cy = maxy;
 }
 
+/* --- hints: what has been going on ---------------------------------------- */
+
+#define RECENT_TICS (5 * 35) /* of looking at the map */
+
+static int serial = -1;       /* the level these are of (p_level_serial) */
+static int hintlines, hintsectors;
+static int16_t *was_switch;   /* each line's switchtics, to see one thrown */
+static uint16_t *recent;      /* each sector: tics of blinking left */
+static uint8_t *elsewhere;    /* each sector: 1 opens from elsewhere, 2 the same for too high a floor */
+static unsigned hintclock, judged;
+static const sector_t *asked; /* the shut way last tried: its switches blink */
+static const char *was_message;
+static fixed_t was_x, was_y;
+
+static bool teleport_line(const line_t *ld)
+{
+    return ld->special == SPECIAL_TELEPORT ||
+           (ld->action == ACT_TELEPORT &&
+            (LINE_IS_SWITCH(ld) || ld->special == SPECIAL_WALK || ld->special == SPECIAL_REWALK));
+}
+
+static bool switch_line(const line_t *ld)
+{
+    return LINE_IS_SWITCH(ld) || (ld->special == SPECIAL_SHOOT && !ld->backsector);
+}
+
+static void judge(void)
+{
+    for (int i = 0; i < numsectors; i++)
+        elsewhere[i] = sectors[i].tag
+                     ? (uint8_t)((p_opens_elsewhere(&sectors[i], false) ? 1 : 0) |
+                                 (p_opens_elsewhere(&sectors[i], true) ? 2 : 0))
+                     : 0;
+    judged = hintclock;
+}
+
+/* Whether `sec` shuts the way from `from`, and is opened from somewhere else. */
+static bool shut_elsewhere(const sector_t *sec, const sector_t *from)
+{
+    fixed_t top = sec->ceilingheight < from->ceilingheight ? sec->ceilingheight : from->ceilingheight;
+    fixed_t bottom = sec->floorheight > from->floorheight ? sec->floorheight : from->floorheight;
+    bool high = sec->floorheight - from->floorheight > MAXSTEP;
+    return (high || top - bottom < 56 * FRACUNIT) && (elsewhere[sec - sectors] & (high ? 2 : 1));
+}
+
+/* The shut way ahead of the player, if there is one close. */
+static const sector_t *facing_shut(const mobj_t *mo)
+{
+    unsigned fine = mo->angle >> ANGLETOFINESHIFT;
+    fixed_t dx = USERANGE * finecosine[fine], dy = USERANGE * finesine[fine];
+    lineiter_t li;
+    lineiter_segment(&li, mo->x, mo->y, mo->x + dx, mo->y + dy);
+    for (line_t *ld; (ld = lineiter_next(&li));) {
+        fixed_t t, u;
+        if (!ld->backsector || !fixed_ray_line(dx, dy, ld->v1->x - mo->x, ld->v1->y - mo->y, ld->dx, ld->dy, &t, &u) ||
+            t < 0 || t > FRACUNIT || u < 0 || u > FRACUNIT)
+            continue;
+        bool front = point_on_line_side(mo->x, mo->y, ld) == 0;
+        const sector_t *near = front ? ld->frontsector : ld->backsector;
+        const sector_t *far = front ? ld->backsector : ld->frontsector;
+        if (shut_elsewhere(far, near))
+            return far;
+    }
+    return NULL;
+}
+
+/* The player has been moved a long way: mark the pad that did it. */
+static void note_teleport(void)
+{
+    line_t *best = NULL;
+    int64_t best_d = (int64_t)96 * 96;
+    for (int i = 0; i < numlines; i++) {
+        line_t *ld = &lines[i];
+        if (!teleport_line(ld))
+            continue;
+        int64_t x = ((int64_t)ld->v1->x + ld->dx / 2 - was_x) >> FRACBITS;
+        int64_t y = ((int64_t)ld->v1->y + ld->dy / 2 - was_y) >> FRACBITS;
+        if (x * x + y * y < best_d) {
+            best_d = x * x + y * y;
+            best = ld;
+        }
+    }
+    if (best)
+        best->flags |= ML_TELEUSED;
+}
+
+static bool hints_reset(const mobj_t *mo)
+{
+    if (serial == p_level_serial && hintlines == numlines && hintsectors == numsectors)
+        return true;
+    serial = -1;
+    int16_t *s = realloc(was_switch, (size_t)numlines * sizeof *s);
+    if (s)
+        was_switch = s;
+    uint16_t *r = realloc(recent, (size_t)numsectors * sizeof *r);
+    if (r)
+        recent = r;
+    uint8_t *e = realloc(elsewhere, (size_t)numsectors);
+    if (e)
+        elsewhere = e;
+    if (!s || !r || !e)
+        return false; /* (no room: no hints) */
+    hintlines = numlines;
+    hintsectors = numsectors;
+    serial = p_level_serial;
+    for (int i = 0; i < numlines; i++)
+        was_switch[i] = lines[i].switchtics;
+    memset(recent, 0, (size_t)numsectors * sizeof *recent);
+    asked = NULL;
+    was_message = NULL;
+    was_x = mo->x;
+    was_y = mo->y;
+    judge();
+    return true;
+}
+
+void am_tick(bool looking)
+{
+    const mobj_t *mo = VIEWPLAYER->mo;
+    if (!mo || numsectors <= 0 || !hints_reset(mo))
+        return;
+    hintclock++;
+    if (looking) {
+        for (int i = 0; i < numsectors; i++)
+            if (recent[i])
+                recent[i]--;
+        if (hintclock - judged >= 35)
+            judge();
+    }
+    for (int i = 0; i < numlines; i++) {
+        const line_t *ld = &lines[i];
+        if (ld->switchtics == was_switch[i])
+            continue;
+        bool thrown = !was_switch[i] && switch_line(ld) && ld->tag && ld->action != ACT_TELEPORT;
+        was_switch[i] = ld->switchtics;
+        if (!thrown)
+            continue;
+        for (int k = 0; k < numsectors; k++)
+            if (sectors[k].tag == ld->tag && !(sectors[k].flags & SF_SECRET))
+                recent[k] = RECENT_TICS;
+        judge();
+    }
+    const char *message = VIEWPLAYER->message;
+    if (message != was_message && message == T(TXT_DOOR_ELSEWHERE)) {
+        judge();
+        const sector_t *found = facing_shut(mo);
+        if (found)
+            asked = found;
+    }
+    was_message = message;
+    int64_t dx = ((int64_t)mo->x - was_x) >> FRACBITS, dy = ((int64_t)mo->y - was_y) >> FRACBITS;
+    if (dx * dx + dy * dy > 100 * 100)
+        note_teleport();
+    was_x = mo->x;
+    was_y = mo->y;
+}
+
 static void centre_on_player(void)
 {
     cx = VIEWPLAYER->mo->x;
@@ -82,6 +248,8 @@ void am_open(void)
     }
     centre_on_player();
     clamp_view();
+    if (hints_reset(VIEWPLAYER->mo))
+        judge();
     active = true;
 }
 
@@ -319,6 +487,94 @@ static void draw_text(int level, const char *level_name)
     gfx_ui_anchor(1, 1);
 }
 
+/* A filled square (or a diamond) round a map position, r page pixels out. */
+static void marker(fixed_t x, fixed_t y, int r, uint8_t c, bool diamond)
+{
+    int64_t sx = to_sx(x), sy = to_sy(y), reach = (int64_t)r * unit;
+    for (int64_t j = -reach; j <= reach; j += (int64_t)brush << FRACBITS) {
+        int64_t half = diamond ? reach - (j < 0 ? -j : j) : reach;
+        screen_line(sx - half, sy + j, sx + half, sy + j, c);
+    }
+}
+
+/* Where a teleporter line sends to. */
+static bool teleport_goes(const line_t *ld, fixed_t *x, fixed_t *y)
+{
+    for (int i = 0; i < nummapthings; i++) {
+        const mapthing_t *t = &mapthings[i];
+        if (strcmp(t->type, "teleportdest") == 0 &&
+            point_in_subsector(t->x, t->y)->sector->tag == ld->tag) {
+            *x = t->x;
+            *y = t->y;
+            return true;
+        }
+    }
+    for (int i = 0; i < numlines; i++) /* a line to line teleporter */
+        if (&lines[i] != ld && lines[i].special == SPECIAL_NONE && lines[i].tag == ld->tag) {
+            *x = lines[i].v1->x + lines[i].dx / 2;
+            *y = lines[i].v1->y + lines[i].dy / 2;
+            return true;
+        }
+    return false;
+}
+
+static uint8_t card_colour(int lock, uint8_t red, uint8_t yellow, uint8_t blue)
+{
+    return lock == LOCK_RED ? red : lock == LOCK_YELLOW ? yellow : blue;
+}
+
+/* The marks on top of the walls. */
+static void draw_hints(const gfx_color *pal)
+{
+    const uint8_t col_red = (uint8_t)nearest(pal, 235, 40, 40);
+    const uint8_t col_yellow = (uint8_t)nearest(pal, 245, 215, 50);
+    const uint8_t col_blue = (uint8_t)nearest(pal, 70, 110, 245);
+    const uint8_t col_switch = (uint8_t)nearest(pal, 255, 140, 30);
+    const uint8_t col_used = (uint8_t)nearest(pal, 120, 85, 55);
+    const uint8_t col_tele = (uint8_t)nearest(pal, 190, 80, 230);
+    const uint8_t col_blink = (uint8_t)nearest(pal, 80, 235, 235);
+    const bool blink = (hintclock / 9) & 1;
+
+    for (int i = 0; i < numlines; i++) {
+        const line_t *ld = &lines[i];
+        if (ld->flags & ML_SECRET)
+            continue;
+        fixed_t mx = ld->v1->x + ld->dx / 2, my = ld->v1->y + ld->dy / 2;
+        /* what was just moved */
+        if (blink && (ld->flags & ML_MAPPED) && !(ld->flags & ML_DONTDRAW) &&
+            (recent[ld->frontsector - sectors] || (ld->backsector && recent[ld->backsector - sectors])))
+            map_line(ld->v1->x, ld->v1->y, ld->v2->x, ld->v2->y, col_blink);
+        /* pads: flat ones are not walls the renderer marks, so by their room */
+        if (teleport_line(ld) && !switch_line(ld) && sector_seen(ld->frontsector)) {
+            map_line(ld->v1->x, ld->v1->y, ld->v2->x, ld->v2->y, col_tele);
+            marker(mx, my, 1, col_tele, false);
+        }
+        fixed_t tx, ty;
+        if ((ld->flags & ML_TELEUSED) && teleport_goes(ld, &tx, &ty)) {
+            map_line(mx, my, tx, ty, col_tele);
+            marker(tx, ty, 2, col_tele, true);
+        }
+        if (switch_line(ld) && (ld->flags & ML_MAPPED)) {
+            bool wanted = asked && ld->tag == asked->tag && ld->switchtics == 0;
+            uint8_t c = ld->switchtics != 0 ? col_used
+                      : ld->lock ? card_colour(ld->lock, col_red, col_yellow, col_blue)
+                      : ld->action == ACT_TELEPORT ? col_tele : col_switch;
+            if (wanted && blink) {
+                marker(mx, my, 3, col_blink, false);
+                c = col_switch;
+            }
+            marker(mx, my, 1, c, false);
+        }
+    }
+    for (const mobj_t *mo = mobjs; mo; mo = mo->next) {
+        int lock = mo->info->pickup == PICKUP_REDCARD ? LOCK_RED
+                 : mo->info->pickup == PICKUP_YELLOWCARD ? LOCK_YELLOW
+                 : mo->info->pickup == PICKUP_BLUECARD ? LOCK_BLUE : LOCK_NONE;
+        if (lock && mo->subsector && sector_seen(mo->subsector->sector))
+            marker(mo->x, mo->y, 2, card_colour(lock, col_red, col_yellow, col_blue), true);
+    }
+}
+
 static void draw_map(const gfx_color *pal)
 {
     const uint8_t col_wall = (uint8_t)nearest(pal, 200, 200, 200);
@@ -329,6 +585,9 @@ static void draw_map(const gfx_color *pal)
     const uint8_t col_yellow = (uint8_t)nearest(pal, 245, 215, 50);
     const uint8_t col_blue = (uint8_t)nearest(pal, 70, 110, 245);
     const uint8_t col_player = (uint8_t)nearest(pal, 255, 255, 255);
+    const uint8_t col_far = (uint8_t)nearest(pal, 255, 140, 30);
+    const uint8_t col_hurt = (uint8_t)nearest(pal, 150, 30, 30);
+    const bool hints = settings.map_hints && VIEWPLAYER->mo && hints_reset(VIEWPLAYER->mo);
 
     fixed_t ux = fixed_div(gfx_width * FRACUNIT, SCREEN_W * FRACUNIT);
     fixed_t uy = fixed_div(gfx_height * FRACUNIT, SCREEN_H * FRACUNIT);
@@ -354,6 +613,7 @@ static void draw_map(const gfx_color *pal)
            map until it has been opened. */
         bool disguised = moving && (moving->flags & (SF_HIDDEN | SF_BREAKABLE)) &&
                          !moving->mover && moving->ceilingheight <= moving->floorheight;
+        bool shut = hints && back && (shut_elsewhere(back, front) || shut_elsewhere(front, back));
         uint8_t c;
         if (disguised || ld->special == SPECIAL_ILLUSORY)
             c = col_wall;
@@ -361,9 +621,16 @@ static void draw_map(const gfx_color *pal)
             c = ld->lock == LOCK_RED ? col_red : ld->lock == LOCK_YELLOW ? col_yellow : col_blue;
         else if (moving)
             c = moving->lock == LOCK_RED ? col_red : moving->lock == LOCK_YELLOW ? col_yellow
-              : moving->lock == LOCK_BLUE ? col_blue : col_use;
+              : moving->lock == LOCK_BLUE ? col_blue
+              : hints && (shut || ((moving->flags & SF_REMOTE) &&
+                                   (moving->type == SECTOR_DOOR || moving->type == SECTOR_LIFT))) ? col_far
+              : col_use;
+        else if (shut)
+            c = col_far;
         else if (!back)
             c = col_wall;
+        else if (hints && (front->damage > 0) != (back->damage > 0))
+            c = col_hurt;
         else if (front->floorheight != back->floorheight)
             c = col_step;
         else if (front->ceilingheight != back->ceilingheight)
@@ -372,6 +639,9 @@ static void draw_map(const gfx_color *pal)
             continue; /* nothing changes there: no line, as in Doom */
         map_line(ld->v1->x, ld->v1->y, ld->v2->x, ld->v2->y, c);
     }
+
+    if (hints)
+        draw_hints(pal);
 
     /* The exit, once the room it is in has been seen. */
     for (const mobj_t *mo = mobjs; mo; mo = mo->next) {

@@ -41,6 +41,7 @@
 #define BOOTS_TAG    "BTS1" /* optional, after it: tics of asbestos boots left */
 #define ARMOR_TAG    "ARM1" /* optional: is the armour the heavy one, now and as the level was entered */
 #define INVULN_TAG   "INV1" /* optional: tics of invulnerability left */
+#define TELE_TAG     "TPU1" /* optional, after ACH_TAG: the teleporters taken (for the map) */
 #define BOTS_TAG     "BOT1" /* optional, after ACH_TAG: the bots of a game played with them alone */
 
 saved_bots_t p_saved_bots;
@@ -250,6 +251,14 @@ bool p_save_game(const char *path, const char *description, int level,
     w32(players[0].invulntics);
     wbytes(ACH_TAG, 4);
     w32((int32_t)ach_level_flags());
+    int taken = 0;
+    for (int i = 0; i < numlines; i++)
+        taken += (lines[i].flags & ML_TELEUSED) != 0;
+    wbytes(TELE_TAG, 4);
+    w32(taken);
+    for (int i = 0; i < numlines; i++)
+        if (lines[i].flags & ML_TELEUSED)
+            w32(i);
     n = 0;
     for (int i = 1; i < MAXPLAYERS; i++)
         n += playeringame[i] && players[i].bot;
@@ -664,6 +673,19 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
     if (read_ok && in_end - in >= 8 && memcmp(in, ACH_TAG, 4) == 0) {
         in += 4;
         ach_level_start((unsigned)r32() & (ACHF_HURT | ACHF_SHOT | ACHF_RETRY));
+    }
+    if (read_ok && in_end - in >= 8 && memcmp(in, TELE_TAG, 4) == 0) {
+        in += 4;
+        int taken = r32();
+        if (taken < 0 || taken > numlines)
+            read_ok = false;
+        for (int k = 0; k < taken && read_ok; k++) {
+            int i = r32();
+            if (i < 0 || i >= numlines)
+                read_ok = false;
+            else
+                lines[i].flags |= ML_TELEUSED;
+        }
     }
     memset(&p_saved_bots, 0, sizeof p_saved_bots);
     if (read_ok && in_end - in >= 8 && memcmp(in, BOTS_TAG, 4) == 0) {

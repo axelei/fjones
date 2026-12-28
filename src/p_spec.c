@@ -10,7 +10,6 @@
 #include <string.h>
 #include "net_hooks.h"
 
-#define USERANGE   64
 #define DOOR_SPEED (2 * FRACUNIT)
 #define DOOR_WAIT  150 /* tics */
 #define LIFT_SPEED (4 * FRACUNIT)
@@ -1260,6 +1259,68 @@ void p_open_door(player_t *pl)
         activate(pl, door);
 }
 
+/* Whether something would open a shut way through `sec` (its floor too high
+   to step on, if `high`) from somewhere else: a switch, button, walk-over or
+   shot line not yet spent, or the death of a monster. */
+static bool can_open(const sector_t *sec, int action, bool high)
+{
+    switch (action & ~ACT_FAST) {
+    case ACT_DEFAULT:
+        if (sec->type == SECTOR_FLOOR)
+            return (sec->floorheight == sec->altheight ? sec->baseheight : sec->altheight) < sec->floorheight;
+        return sec->type == SECTOR_DOOR || sec->type == SECTOR_LIFT || sec->type == SECTOR_CEILING;
+    case ACT_DOOR:
+    case ACT_DOOR_OPEN:
+    case ACT_CEILING_HIGHEST:
+        return !high;
+    case ACT_LIFT:
+    case ACT_FLOOR_LOWEST:
+    case ACT_FLOOR_HIGHEST:
+    case ACT_FLOOR_TURBO:
+    case ACT_FLOOR_PREV:
+    case ACT_FLOOR_TO:
+    case ACT_PLATFORM_START:
+    case ACT_DONUT:
+        return high;
+    default:
+        return false;
+    }
+}
+
+/* Whether to say that `sec`, in the way, opens from somewhere else. Never for
+   what would give a secret or an ambush away: a wall in disguise, anything
+   next to a secret or to a monster closet, or a wall with monsters behind. */
+bool p_opens_elsewhere(const sector_t *sec, bool high)
+{
+    const int quiet = SF_SECRET | SF_CLOSET | SF_HIDDEN | SF_BREAKABLE;
+    if (usable(sec) || sec->mover || (sec->flags & quiet) || !sec->tag)
+        return false;
+    for (int i = 0; i < sec->linecount; i++) {
+        const sector_t *other = neighbour(sec->lines[i], sec);
+        if (!other)
+            continue;
+        if (other->flags & (SF_SECRET | SF_CLOSET))
+            return false;
+        if (sec->type != SECTOR_DOOR)
+            for (const mobj_t *mo = mobjs; mo; mo = mo->next)
+                if (mo->info->monster && mo->health > 0 && mo->subsector->sector == other)
+                    return false;
+    }
+    for (int i = 0; i < numlines; i++) {
+        const line_t *ld = &lines[i];
+        if (ld->tag != sec->tag || !can_open(sec, ld->action, high))
+            continue;
+        if (ld->special == SPECIAL_BUTTON || ld->special == SPECIAL_REWALK ||
+            ((ld->special == SPECIAL_SWITCH || ld->special == SPECIAL_WALK || ld->special == SPECIAL_SHOOT) &&
+             ld->switchtics == 0))
+            return true;
+    }
+    for (int i = 0; i < nummapthings; i++)
+        if (mapthings[i].tag == sec->tag && can_open(sec, ACT_DEFAULT, high))
+            return true; /* a monster's death */
+    return false;
+}
+
 /* Uses the nearest usable thing in front of the player, if any. Not one higher or
    lower than the player is tall: an exit up on a block waits for the block to come down. */
 static bool use_things(const mobj_t *mo, fixed_t cosa, fixed_t sina)
@@ -1308,6 +1369,7 @@ void p_use_lines(player_t *pl)
        switch (some sit just inside a doorway) or a shut door close behind. */
     fixed_t last = 0;
     sector_t *passed = NULL;
+    bool elsewhere = false; /* something in the way is opened from somewhere else */
     for (;;) {
         line_t *best = NULL;
         fixed_t best_t = 2 * FRACUNIT;
@@ -1345,10 +1407,16 @@ void p_use_lines(player_t *pl)
                 }
                 if (!passed)
                     passed = moving;
-            } else if (line_opening(best).range <= 0) {
-                if (!passed)
-                    sound_start(mo, SFX_OOF); /* nothing to use */
-                break;
+            } else {
+                const sector_t *far = point_on_line_side(mo->x, mo->y, best) == 0 ? back : front;
+                bool high = far->floorheight - mo->floorz > MAXSTEP;
+                if (!passed && (high || line_opening(best).range < mo->height) && p_opens_elsewhere(far, high))
+                    elsewhere = true; /* (looked past: there may be a switch beyond) */
+                if (line_opening(best).range <= 0) {
+                    if (!passed)
+                        sound_start(mo, SFX_OOF); /* nothing to use */
+                    break;
+                }
             }
         } else {
             if (LINE_IS_SWITCH(best) && point_on_line_side(mo->x, mo->y, best) == 0) {
@@ -1363,4 +1431,8 @@ void p_use_lines(player_t *pl)
     }
     if (passed)
         activate(pl, passed);
+    else if (elsewhere) {
+        pl->message = T(TXT_DOOR_ELSEWHERE);
+        pl->message_tics = 2 * 35;
+    }
 }
