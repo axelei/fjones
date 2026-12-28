@@ -396,9 +396,11 @@ static int shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
     }
     /* Monsters and the player bleed; a barrel just takes the hit. */
     bool bleeds = hit == HIT_THING && (thing->info->monster || thing->player);
-    /* One half machine: a hit finds flesh or metal. (Thrown with blood on or off:
-       the game's numbers must not depend on a setting.) */
-    const bool metal = bleeds && thing->info->monster && thing->info->monster->metal && (p_random() & 1);
+    /* A turret is all machine: sparks. One half machine: a hit finds flesh or
+       metal. (Thrown with blood on or off: the game's numbers must not depend on
+       a setting.) */
+    const bool turret = bleeds && thing->info->monster && thing->info->monster->turret;
+    const bool metal = turret || (bleeds && thing->info->monster && thing->info->monster->metal && (p_random() & 1));
     if (!no_puff)
         p_spawn_effect(x, y, z, p_find_mobjinfo(metal ? "spark" : !bleeds ? effect : settings.blood ? "blood" : "puff"));
     if (shooter->player)
@@ -418,7 +420,7 @@ static int shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
     }
     if (hit == HIT_THING && (thing->flags & MF_SHOOTABLE))
         p_damage_mobj(thing, shooter, damage);
-    return bleeds ? 1 : 0;
+    return bleeds && !turret ? 1 : 0; /* (the knife rings on a turret as on a wall) */
 }
 
 void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage)
