@@ -21,7 +21,7 @@
   {
    "floor": -8,
    "ceil": 512,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 115,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -43,7 +43,7 @@
   {
    "floor": -8,
    "ceil": 96,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 115,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -104,7 +104,7 @@
   {
    "floor": -8,
    "ceil": 96,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 145,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -118,7 +118,7 @@
   {
    "floor": -8,
    "ceil": 112,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 225,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -132,7 +132,7 @@
   {
    "floor": -8,
    "ceil": 96,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 145,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -146,7 +146,7 @@
   {
    "floor": -8,
    "ceil": 96,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 115,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -1460,7 +1460,7 @@
   {
    "floor": -16,
    "ceil": 64,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 90,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -1482,7 +1482,7 @@
   {
    "floor": -16,
    "ceil": 256,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 90,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -1528,7 +1528,7 @@
   {
    "floor": -8,
    "ceil": 80,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 165,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -1645,7 +1645,7 @@
   {
    "floor": -8,
    "ceil": 56,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 145,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -1928,7 +1928,7 @@
   {
    "floor": -8,
    "ceil": 128,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 115,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -1973,7 +1973,7 @@
   {
    "floor": -192,
    "ceil": 128,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 115,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -2037,7 +2037,7 @@
   {
    "floor": -192,
    "ceil": -128,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 85,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -2149,7 +2149,7 @@
   {
    "floor": -136,
    "ceil": 0,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 95,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -2289,7 +2289,7 @@
   {
    "floor": -8,
    "ceil": 96,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 145,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -2315,7 +2315,7 @@
   {
    "floor": -8,
    "ceil": 112,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 185,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -2329,7 +2329,7 @@
   {
    "floor": -8,
    "ceil": 112,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 185,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -2343,7 +2343,7 @@
   {
    "floor": -8,
    "ceil": 56,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -2360,7 +2360,7 @@
   {
    "floor": -8,
    "ceil": 56,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -2377,7 +2377,7 @@
   {
    "floor": -8,
    "ceil": 56,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 95,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -2457,7 +2457,7 @@
   {
    "floor": -16,
    "ceil": 128,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 135,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -2527,7 +2527,7 @@
   {
    "floor": 0,
    "ceil": 112,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 105,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -2579,7 +2579,7 @@
   {
    "floor": 0,
    "ceil": 112,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 105,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -2643,7 +2643,7 @@
   {
    "floor": -16,
    "ceil": 112,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -2681,7 +2681,7 @@
   {
    "floor": -16,
    "ceil": 112,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -2703,7 +2703,7 @@
   {
    "floor": -16,
    "ceil": 112,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -2725,7 +2725,7 @@
   {
    "floor": 0,
    "ceil": 112,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 105,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -3212,7 +3212,7 @@
   {
    "floor": -8,
    "ceil": 96,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 105,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -3227,7 +3227,7 @@
   {
    "floor": -8,
    "ceil": 96,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 145,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -3236,7 +3236,7 @@
   {
    "floor": -8,
    "ceil": 112,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 225,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -3250,7 +3250,7 @@
   {
    "floor": -8,
    "ceil": 96,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 145,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -3264,7 +3264,7 @@
   {
    "floor": -8,
    "ceil": 96,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 115,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -3314,7 +3314,7 @@
   {
    "floor": -8,
    "ceil": 224,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 105,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -3840,7 +3840,7 @@
   {
    "floor": -136,
    "ceil": 0,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 105,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -3923,7 +3923,7 @@
   {
    "floor": -136,
    "ceil": 0,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 105,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -3941,7 +3941,7 @@
   {
    "floor": -136,
    "ceil": -56,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 175,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -3957,7 +3957,7 @@
   {
    "floor": -136,
    "ceil": -32,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 155,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -3971,7 +3971,7 @@
   {
    "floor": -136,
    "ceil": -32,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 155,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -4013,7 +4013,7 @@
   {
    "floor": -136,
    "ceil": 0,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 120,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -4124,7 +4124,7 @@
   {
    "floor": -132,
    "ceil": -56,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 175,
    "ceiltex": "slime1",
    "damage": 5,
@@ -4138,7 +4138,7 @@
   {
    "floor": -160,
    "ceil": -72,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 65,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -4152,7 +4152,7 @@
   {
    "floor": -176,
    "ceil": -120,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -4167,7 +4167,7 @@
   {
    "floor": -176,
    "ceil": 0,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -4196,7 +4196,7 @@
   {
    "floor": -176,
    "ceil": 32,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 165,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -4260,7 +4260,7 @@
   {
    "floor": -64,
    "ceil": 72,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 135,
    "ceiltex": "dirt1",
    "damage": 5,
@@ -4532,7 +4532,7 @@
   {
    "floor": -64,
    "ceil": 32,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 135,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -4550,7 +4550,7 @@
   {
    "floor": -64,
    "ceil": 32,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 135,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -4568,7 +4568,7 @@
   {
    "floor": -64,
    "ceil": 32,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 135,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -4586,7 +4586,7 @@
   {
    "floor": -64,
    "ceil": 32,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 135,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -4604,7 +4604,7 @@
   {
    "floor": -64,
    "ceil": 32,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 135,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -4678,7 +4678,7 @@
   {
    "floor": -64,
    "ceil": 128,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -4767,7 +4767,7 @@
   {
    "floor": -64,
    "ceil": 256,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -4785,7 +4785,7 @@
   {
    "floor": -64,
    "ceil": 256,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -4803,7 +4803,7 @@
   {
    "floor": -64,
    "ceil": 256,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -4821,7 +4821,7 @@
   {
    "floor": -64,
    "ceil": 256,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -4839,7 +4839,7 @@
   {
    "floor": -64,
    "ceil": 256,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -4857,7 +4857,7 @@
   {
    "floor": -64,
    "ceil": 256,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -4875,7 +4875,7 @@
   {
    "floor": -64,
    "ceil": 256,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -4893,7 +4893,7 @@
   {
    "floor": -64,
    "ceil": 256,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -5287,7 +5287,7 @@
   {
    "floor": -64,
    "ceil": 16,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 105,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -5324,7 +5324,7 @@
   {
    "floor": -132,
    "ceil": 0,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 175,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -5384,7 +5384,7 @@
   {
    "floor": -24,
    "ceil": 112,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -5408,7 +5408,7 @@
   {
    "floor": -24,
    "ceil": 144,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -5430,7 +5430,7 @@
   {
    "floor": -24,
    "ceil": 128,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 125,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -5444,7 +5444,7 @@
   {
    "floor": -24,
    "ceil": 40,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 55,
    "ceiltex": "ceil1",
    "damage": 5,

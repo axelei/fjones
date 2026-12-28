@@ -1764,7 +1764,7 @@
   {
    "floor": 128,
    "ceil": 256,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 160,
    "ceiltex": "lightpnl",
    "damage": 5,

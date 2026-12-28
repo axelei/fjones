@@ -1628,7 +1628,7 @@
   {
    "floor": 192,
    "ceil": 320,
-   "floortex": "concflr",
+   "floortex": "sludge1",
    "light": 192,
    "ceiltex": "rustceil",
    "damage": 5,
@@ -2957,7 +2957,7 @@
   {
    "floor": 56,
    "ceil": 192,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 255,
    "ceiltex": "rustceil",
    "damage": 10,
@@ -7349,7 +7349,7 @@
   {
    "floor": -48,
    "ceil": 320,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 224,
    "ceiltex": "rustceil",
    "damage": 10,
@@ -7403,7 +7403,7 @@
   {
    "floor": 192,
    "ceil": 320,
-   "floortex": "concflr",
+   "floortex": "sludge1",
    "light": 224,
    "ceiltex": "rustceil",
    "damage": 10,
@@ -9025,7 +9025,7 @@
   {
    "floor": 56,
    "ceil": 192,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 192,
    "ceiltex": "rustceil",
    "damage": 10,
@@ -10299,7 +10299,7 @@
   {
    "floor": 56,
    "ceil": 224,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 224,
    "ceiltex": "ceil1",
    "damage": 10,
@@ -10370,7 +10370,7 @@
   {
    "floor": 56,
    "ceil": 224,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 255,
    "ceiltex": "lightpnl",
    "damage": 10,
@@ -13735,7 +13735,7 @@
   {
    "floor": -32,
    "ceil": 320,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 192,
    "ceiltex": "rustceil",
    "damage": 5,
@@ -13789,7 +13789,7 @@
   {
    "floor": -64,
    "ceil": 320,
-   "floortex": "slime1",
+   "floortex": "sludge1",
    "light": 255,
    "ceiltex": "rustceil",
    "damage": 20,
