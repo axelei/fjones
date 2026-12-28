@@ -1430,6 +1430,10 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
 {
     if (!(target->flags & MF_SHOOTABLE))
         return;
+    /* The berserker's time starts with the first hit on a monster or another player. */
+    if (source && source->player && source != target && source->player->berserktics == BERSERK_TICS &&
+        (target->player || target->info->monster))
+        source->player->berserktics--;
     if (target->player) {
         player_t *pl = target->player;
         if (pl->dead || pl->invulntics > 0 || (p_cheats & CHEAT_GOD))

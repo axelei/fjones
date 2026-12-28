@@ -496,11 +496,12 @@ Everything that is not about playing is in `docs/`:
 - [PS4GL_GNM](https://github.com/markabrazuk336-maker/PS4GL_GNM), the PS4's OpenGL ES driver — MIT
   (`src/third_party/ps4gl/`).
 - [font8x8](https://github.com/dhepper/font8x8) by Daniel Hepper — public domain.
-- The renderer follows the design of id Software's Doom engine (GPL) and
-  borrows ideas from [FastDoom](https://github.com/viti95/FastDoom); the code
-  and the art here are original.
-- Levels 1-31 are built from freely licensed community Doom maps; each one's
-  authors and license are in [`CREDITS.txt`](CREDITS.txt).
+- The engine code is original; some parts of it were inspired by id Software's
+  Doom engine (GPL), and the renderer also borrows ideas from
+  [FastDoom](https://github.com/viti95/FastDoom). The art is this game's own.
+- Levels 1-31 and the deathmatch maps are built from community Doom maps whose
+  authors allow reuse. These maps are not under the GPL: each stays under its
+  authors' license or permission, listed in [`CREDITS.txt`](CREDITS.txt).
 - The fonts are based on those of [Freedoom](https://freedoom.github.io) (BSD).
 - [CWSDPMI](http://sandmann.dotster.com/cwsdpmi/) by Charles W. Sandmann —
   free to redistribute unmodified with programs.

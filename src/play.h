@@ -225,12 +225,16 @@ int p_skill_damage(int damage);
 enum { CHEAT_GOD = 1, CHEAT_NOCLIP = 2 };
 extern int p_cheats;
 
-/* The berserker lasts this long (to the end of the level at most); the
-   player then runs at 3/2 the speed, the knife swings take a third of
+/* The timed power-ups work from the moment they are taken, but their time
+   only starts to run with their first use: a counter still full is waiting. */
+
+/* The berserker lasts this long from the first hit on a monster or another
+   player (to the end of the level at most); the player then runs at 3/2 the speed, the knife swings take a third of
    the time and all damage taken is halved. */
-#define BERSERK_TICS (20 * 35)
-/* The asbestos boots last this long (to the end of the level at most). */
-#define BOOTS_TICS (40 * 35)
+#define BERSERK_TICS (40 * 35)
+/* The asbestos boots last this long from the first hurting floor stood on
+   (to the end of the level at most). */
+#define BOOTS_TICS (60 * 35)
 
 /* Armour, as in Doom: the green vest gives ARMOR_LIGHT points and takes a
    third of each hit, the blue one ARMOR_HEAVY and takes half; what it takes

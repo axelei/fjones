@@ -679,9 +679,9 @@ bool guest_tick(const ticcmd_t *cmd)
             pl->damagecount--;
         if (pl->bonustics > 0)
             pl->bonustics--;
-        if (pl->berserktics > 0)
+        if (pl->berserktics > 0 && pl->berserktics < BERSERK_TICS)
             pl->berserktics--;
-        if (pl->bootstics > 0)
+        if (pl->bootstics > 0 && pl->bootstics < BOOTS_TICS)
             pl->bootstics--;
         if (pl->invulntics > 0)
             pl->invulntics--;

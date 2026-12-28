@@ -41,8 +41,13 @@ static void check_hazard(player_t *pl)
 {
     mobj_t *mo = pl->mo;
     const sector_t *sec = mo->subsector->sector;
-    if (sec->damage <= 0 || mo->z > sec->floorheight || pl->bootstics > 0)
+    if (sec->damage <= 0 || mo->z > sec->floorheight)
         return;
+    if (pl->bootstics > 0) {
+        if (pl->bootstics == BOOTS_TICS)
+            pl->bootstics--; /* first use: the time starts to run */
+        return;
+    }
     if (leveltime % 35 == 0) {
         if (sec->flags2 & SF2_ENDHURT) { /* Doom's way out: it can't kill, and ends the level */
             p_cheats &= ~CHEAT_GOD;
@@ -244,9 +249,9 @@ static void player_after(player_t *pl)
     }
     if (pl->bonustics > 0)
         pl->bonustics--;
-    if (pl->berserktics > 0)
+    if (pl->berserktics > 0 && pl->berserktics < BERSERK_TICS)
         pl->berserktics--;
-    if (pl->bootstics > 0)
+    if (pl->bootstics > 0 && pl->bootstics < BOOTS_TICS)
         pl->bootstics--;
     if (pl->invulntics > 0)
         pl->invulntics--;

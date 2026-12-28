@@ -285,9 +285,9 @@ warehouse, a drive-in and waterpark, the Core bunker).
 
 The *geometry* of levels 1-31 (rooms, outdoor areas,
 caves, stairs, lifts, doors, switches, teleporters, scrolling walls) comes from the
-maps of freely licensed community WADs from the idgames archive (CC BY, CC BY-SA or
+maps of community WADs from the idgames archive whose authors allow reuse (CC BY, CC BY-SA or
 "authors may use as a base"; the source map, authors and license of each level are in
-`CREDITS.txt`), converted by `tools/levelgen/from_wad.py` (`python tools/levelgen/from_wad.py a.wad b.wad
+`CREDITS.txt`; the maps stay under those terms, not the GPL), converted by `tools/levelgen/from_wad.py` (`python tools/levelgen/from_wad.py a.wad b.wad
 --auto 31`: it takes the maps of the given WADs, leaves out boss maps, maps with more
 than 1300 sectors and maps that cannot be finished, orders the rest by size and turns them into
 levels 1..31; any Doom-format WAD works, whose author's license allows it). `tools/wad2json.py` does
@@ -475,7 +475,7 @@ any rate up to 255; the damage is halved for the berserker and still
 counts as the player's own wounds (it can kill). A hazard also glows: its sector and the next ones are lit like a fire's
 (2 light steps for a slow burn, up to 4 for 10 a second or more). The floors `lava1` (molten
 lava), `sludge1` (toxic sludge) and `hotrock1` (cracked, glowing rock) were
-drawn for it, but any floor will do. Asbestos boots (`boots`, 40 seconds or
+drawn for it, but any floor will do. Asbestos boots (`boots`, 60 seconds from the first hurting floor stood on, or
 to the end of the level, kept in saves) turn the damage away, and show an
 icon at the top right of the view, blinking for the last 5 seconds. The
 hazard hurts the monsters too, each a hit a second on its own beat (they don't avoid it, and a kill counts as yours): only the gazer, which hovers, is safe. The boots are the player's only. Converted maps keep their pickups where the original WAD had them (health bonus and armour shard: beer; stimpack and medikit: turkey; armour: armour, at most two green and one blue a level), thinned: health is scarce (at most one turkey per 220 points of monster health, 24 a level, and 20 beers). Level rule: boots are only placed near a hazard, within 512 units of a damaging floor (the generators follow it and `check.py` reports any that don't).
@@ -535,7 +535,7 @@ shells), `shotgun` (the weapon plus 8 shells, or just the shells if already
 owned), `smg` (the submachine gun plus 20 bullets, or just the bullets),
 `glauncher` (the grenade launcher plus 5 grenades, or just the
 grenades), `grenades` (5), `plasmagun` (the plasma blaster plus 40 plasma,
-or just the plasma), `plasmapack` (20 plasma), `boots` (asbestos boots, 50 points: floors that hurt do no harm for 40 seconds), `armor` (green body armour, 50 points: 100 points of armour that take a third of each hit) and `megaarmor` (blue heavy armour, 100 points: 200 points that take half), `lifeforce` (a floating green orb, rare: health to 200%, the only way above 100; 250 points; taking it plays the weapon pickup sound, lights the room and sends up sparkles), `berserker` (a floating red orb: for 20 seconds, or to the end of the level, you run half as fast again, swing the knife three times as fast, do double damage with it and take half the damage, the picture is tinted red, and the knife is drawn; 50 points), `redcard`, `yellowcard`, `bluecard`. See `data/maps/level01.json` and the
+or just the plasma), `plasmapack` (20 plasma), `boots` (asbestos boots, 50 points: floors that hurt do no harm for 60 seconds, counted from the first one stood on), `armor` (green body armour, 50 points: 100 points of armour that take a third of each hit) and `megaarmor` (blue heavy armour, 100 points: 200 points that take half), `lifeforce` (a floating green orb, rare: health to 200%, the only way above 100; 250 points; taking it plays the weapon pickup sound, lights the room and sends up sparkles), `berserker` (a floating red orb: until 40 seconds after your first hit on a monster or player, or to the end of the level, you run half as fast again, swing the knife three times as fast, do double damage with it and take half the damage, the picture is tinted red, and the knife is drawn; 50 points), `redcard`, `yellowcard`, `bluecard`. See `data/maps/level01.json` and the
 docstring of `tools/mapbuild.py` for all options.
 
 `sky` picks the sky shown over sectors whose ceiling is `"sky"`: any

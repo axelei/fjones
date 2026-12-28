@@ -2,7 +2,15 @@ Frankie Jones 3D credits and third-party notices
 ================================================
 
 Frankie Jones 3D (fjones) is free software under the GNU GPL v3 (see LICENSE). It includes the
-following work by others.
+following work by others. The levels converted from community maps are not under the GPL: see
+"Community levels" and "Deathmatch maps" below.
+
+Doom engine
+-----------
+
+The engine code is original. Some parts of it were inspired by id Software's Doom, whose source
+code is under the GNU GPL. No Doom data (maps, graphics, sounds or music of the original games) is
+included.
 
 Additional permission (3dfx Glide)
 ----------------------------------
@@ -185,8 +193,9 @@ information; the driver follows the Linux kernel's EMU8000 driver.
 Community levels (levels 1-31)
 -------------------------------
 
-Levels 1-31 are built from maps of freely licensed Doom community WADs published on the
-idgames archive, chosen by popularity among those whose license allows reuse. Each level
+Levels 1-31 are built from maps of Doom community WADs published on the idgames archive,
+chosen by popularity among those whose authors allow reuse. These maps are not under the GPL:
+each stays under the license or permission of its authors, given with its entry below. Each level
 is credited to the WAD's author(s) below, and to the author of the individual map where
 the readme names one.
 
@@ -355,7 +364,8 @@ attacking) were made with the PixelLab pixel art service (https://pixellab.ai). 
 Deathmatch maps (dm01-dm08)
 ---------------------------
 
-The eight deathmatch maps are built from maps of two community WADs by Doomkid (Adam P.) published on the
+The eight deathmatch maps are not under the GPL: they stay under their author's permission,
+given below. They are built from maps of two community WADs by Doomkid (Adam P.) published on the
 idgames archive: "Doomkid's Deathmatch!" (dk_dm_13) and "Doomkid's Deathmatch 2!" (dk_dm_2). Their readmes
 allow the maps to be used as a base, with credit. The maps were converted by tools/levelgen/dm_from_wad.py
 (built by tools/levelgen/build_dm.py) and CHANGED: their layout, doors, lifts, teleporters, deathmatch starts
