@@ -250,7 +250,7 @@ exit), and doors locked by a keycard are red, yellow or blue.
 | orange line | a door, lift or wall opened from somewhere else |
 | dark red line | the edge of a floor that hurts |
 | diamond | a keycard lying there |
-| purple | a teleporter; once taken, a line to where it goes |
+| dim purple | a teleporter pad; once taken, also a small diamond where it sends you |
 | blinking blue-green | what a switch has just moved |
 
 Press use on a shut way that opens from somewhere else, and its switch blinks on the map, if you have seen it.

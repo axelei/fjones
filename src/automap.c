@@ -9,8 +9,8 @@
  * With map hints on (settings.map_hints), of what has been seen: switches are
  * small squares (orange, dimmed once used, or the card's colour), what opens
  * from somewhere else is orange, floors that hurt are outlined in dark red,
- * keycards are diamonds, teleporter pads purple (with a line to where they
- * go, once taken). What a switch has just moved blinks, and so does the
+ * keycards are diamonds, teleporter pads outlined in a dim purple (with a
+ * dot where they send to, once taken). What a switch has just moved blinks, and so does the
  * switch of a shut way that has been tried.
  *
  * Sizes are in pixels of the 320x200 page, scaled to the screen like the
@@ -531,7 +531,7 @@ static void draw_hints(const gfx_color *pal)
     const uint8_t col_blue = (uint8_t)nearest(pal, 70, 110, 245);
     const uint8_t col_switch = (uint8_t)nearest(pal, 255, 140, 30);
     const uint8_t col_used = (uint8_t)nearest(pal, 120, 85, 55);
-    const uint8_t col_tele = (uint8_t)nearest(pal, 190, 80, 230);
+    const uint8_t col_tele = (uint8_t)nearest(pal, 125, 80, 150);
     const uint8_t col_blink = (uint8_t)nearest(pal, 80, 235, 235);
     const bool blink = (hintclock / 9) & 1;
 
@@ -547,12 +547,10 @@ static void draw_hints(const gfx_color *pal)
         /* pads: flat ones are not walls the renderer marks, so by their room */
         if (teleport_line(ld) && !switch_line(ld) && sector_seen(ld->frontsector)) {
             map_line(ld->v1->x, ld->v1->y, ld->v2->x, ld->v2->y, col_tele);
-            marker(mx, my, 1, col_tele, false);
         }
         fixed_t tx, ty;
         if ((ld->flags & ML_TELEUSED) && teleport_goes(ld, &tx, &ty)) {
-            map_line(mx, my, tx, ty, col_tele);
-            marker(tx, ty, 2, col_tele, true);
+            marker(tx, ty, 1, col_tele, true);
         }
         if (switch_line(ld) && (ld->flags & ML_MAPPED)) {
             bool wanted = asked && ld->tag == asked->tag && ld->switchtics == 0;
