@@ -71,11 +71,12 @@ style. Single pictures (textures, flats, pickups) go straight into `data/`.
 Art that needs arranging has its sources in `art/`, and
 `python tools/build_art.py` builds it into `data/`:
 
-- `art/icon/icon.png`: the hero's face at 128x128 for the program icon.
-  `python tools/build_icon.py` turns it into `res/fjones.ico` and
-  `res/fjones.icns`, using the status bar face (`art/faces/base.png`,
-  without its background) for 16 to 32 pixels, where it reads better, and
-  whole-number enlargements for the large sizes.
+- `art/icon/icon.png`, `icon_256.png`, `icon_512.png`: the hero's face at
+  128x128, 256x256 and 512x512 for the program icon.
+  `python tools/build_icon.py` turns them into `res/fjones.ico`,
+  `res/fjones.icns` and the icons of Android and every console, using the
+  status bar face (`art/faces/base.png`, without its background) for 16 to
+  32 pixels, where it reads better.
 - `art/faces/`: the hero's 32x32 portrait (`base.png`), grin, rage, four
   injured versions and dead, made by editing the portrait so he stays the
   same. The script builds the 26 status bar frames: looking left and right

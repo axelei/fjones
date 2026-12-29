@@ -4,17 +4,18 @@
     python tools/build_icon.py
 
 Sources:
-  art/icon/icon.png   128x128 portrait (PixelLab), for 48 pixels and up
+  art/icon/icon.png   128x128 portrait (PixelLab)
+  art/icon/icon_256.png, icon_512.png
+                      the same portrait drawn larger, for the large sizes
   art/faces/base.png  the 32x32 status bar face, for 32 and 16 (it reads
                       better that small); its flat background is removed
 
 Writes res/fjones.ico (Windows, linked into the executable through
-res/fjones.rc), res/fjones.icns (the macOS app bundle), res/ps4/icon0.png, res/ps3/ICON0.PNG and
-src/platform/gc_icon.h and dc_icon.h (the GameCube's memory card screen
-and the Dreamcast's memory unit). Large sizes are
-whole-number pixel enlargements, so the pixels stay sharp.
+res/fjones.rc), res/fjones.icns (the macOS app bundle), Android's launcher icons, the pictures of the
+PS3, PS4, PSP, Vita, Switch, 3DS and Wii in res/, and src/platform/gc_icon.h and dc_icon.h (the
+GameCube's memory card screen and the Dreamcast's memory unit).
 
-Every icon of the game is made from art/icon/icon.png, never from another icon.
+Every icon of the game is made from these portraits, never from another icon.
 
 Needs Pillow.
 """
@@ -45,12 +46,17 @@ def without_background(img):
     return img
 
 
-def sized(big, small, n):
-    if n <= small.width:
-        return small.resize((n, n), Image.BOX)
-    if n % big.width == 0:
-        return big.resize((n, n), Image.NEAREST)
-    return big.resize((n, n), Image.BOX if n < big.width else Image.NEAREST)
+def portrait(bigs, n):
+    """The portrait n pixels wide: as drawn if there is one of that size, else the
+    next larger one reduced; past the largest, that one enlarged with sharp pixels."""
+    for img in bigs:
+        if img.width >= n:
+            return img.copy() if img.width == n else img.resize((n, n), Image.LANCZOS)
+    return bigs[-1].resize((n, n), Image.NEAREST)
+
+
+def sized(bigs, small, n):
+    return small.resize((n, n), Image.BOX) if n <= small.width else portrait(bigs, n)
 
 
 def on(colour, img):
@@ -58,6 +64,13 @@ def on(colour, img):
     back = Image.new("RGBA", img.size, colour)
     back.alpha_composite(img)
     return back.convert("RGB")
+
+
+def placed(size, colour, img, at):
+    """The picture at a place of a flat background."""
+    back = Image.new("RGBA", size, colour)
+    back.alpha_composite(img, at)
+    return back
 
 
 def gamecube(big, path):
@@ -98,28 +111,37 @@ def dreamcast(big, path):
 
 
 def main():
-    big = Image.open(ROOT / "art/icon/icon.png").convert("RGBA")
+    bigs = [Image.open(ROOT / "art/icon" / name).convert("RGBA")
+            for name in ("icon.png", "icon_256.png", "icon_512.png")]
+    big = bigs[0]
     small = without_background(Image.open(ROOT / "art/faces/base.png"))
     out = ROOT / "res"
     out.mkdir(exist_ok=True)
 
     ico_sizes = [16, 24, 32, 48, 64, 128, 256]
-    ico = [sized(big, small, n) for n in ico_sizes]
+    ico = [sized(bigs, small, n) for n in ico_sizes]
     ico[-1].save(out / "fjones.ico", format="ICO",
                  sizes=[(n, n) for n in ico_sizes], append_images=ico[:-1])
 
     icns_sizes = [16, 32, 64, 128, 256, 512, 1024]
-    icns = [sized(big, small, n) for n in icns_sizes]
+    icns = [sized(bigs, small, n) for n in icns_sizes]
     icns[-1].save(out / "fjones.icns", format="ICNS", append_images=icns[:-1])
-    (out / "ps4").mkdir(exist_ok=True)
-    on((34, 22, 26, 255), big).resize((512, 512), Image.NEAREST).save(out / "ps4" / "icon0.png")
-    (out / "ps3").mkdir(exist_ok=True)
-    wide = Image.new("RGBA", (320, 176), (34, 22, 26, 255))
-    wide.alpha_composite(big.resize((176, 176), Image.LANCZOS), (72, 0))
-    wide.convert("RGB").save(out / "ps3" / "ICON0.PNG")
+    dark, night = (34, 22, 26, 255), (16, 16, 24, 255)
+    for folder in ("ps4", "ps3", "vita", "wii"):
+        (out / folder).mkdir(exist_ok=True)
+    on(dark, portrait(bigs, 512)).save(out / "ps4" / "icon0.png")
+    placed((320, 176), dark, portrait(bigs, 176), (72, 0)).convert("RGB").save(out / "ps3" / "ICON0.PNG")
+    placed((144, 80), night, portrait(bigs, 80), (32, 0)).convert("RGB").save(out / "psp_icon0.png")
+    placed((128, 128), night, portrait(bigs, 112), (8, 8)).convert("RGB").save(out / "vita" / "icon0.png")
+    placed((840, 500), night, portrait(bigs, 300), (270, 100)).convert("RGB").save(out / "vita" / "bg0.png")
+    on(dark, portrait(bigs, 256)).save(out / "switch_icon.jpg", quality=95, subsampling=0)
+    on(night, portrait(bigs, 48)).save(out / "n3ds_icon.png")
+    placed((128, 48), (24, 12, 20, 255), portrait(bigs, 48), (40, 0)).save(out / "wii" / "icon.png")
+    for density, n in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+        portrait(bigs, n).save(ROOT / "android" / "res" / f"mipmap-{density}" / "ic_launcher.png")
     gamecube(big, ROOT / "src" / "platform" / "gc_icon.h")
     dreamcast(big, ROOT / "src" / "platform" / "dc_icon.h")
-    print("wrote the Windows, macOS, PS3, PS4, GameCube and Dreamcast icons")
+    print("wrote the Windows, macOS, Android and console icons")
 
 
 if __name__ == "__main__":
