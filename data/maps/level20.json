@@ -2426,11 +2426,11 @@
    "light": 245,
    "ceiltex": "ceil1",
    "poly": [
-    [816, -1344, {"block": true, "unpeg_upper": true, "unpeg_lower": true}],
+    [816, -1344, {"block": true, "unpeg_upper": true, "unpeg_lower": true, "mid": "mid_bars"}],
     [736, -1344, {"tex": "neon1"}],
     [736, -1312, {"unpeg_upper": true, "unpeg_lower": true}],
     [864, -1312, {"tex": "neon1"}],
-    [864, -1344, {"block": true, "unpeg_upper": true, "unpeg_lower": true}]
+    [864, -1344, {"block": true, "unpeg_upper": true, "unpeg_lower": true, "mid": "mid_bars"}]
    ],
    "effect": "fire"
   },
@@ -2441,7 +2441,7 @@
    "light": 145,
    "ceiltex": "ceil1",
    "poly": [
-    [992, -1344, {"block": true, "unpeg_upper": true, "unpeg_lower": true}],
+    [992, -1344, {"block": true, "unpeg_upper": true, "unpeg_lower": true, "mid": "mid_bars"}],
     [928, -1344, {"tex": "neon1"}],
     [928, -1312, {"unpeg_upper": true, "unpeg_lower": true}],
     [992, -1312, {"tex": "neon1"}]
@@ -2454,7 +2454,7 @@
    "light": 145,
    "ceiltex": "ceil1",
    "poly": [
-    [1184, -1344, {"block": true, "unpeg_upper": true, "unpeg_lower": true}],
+    [1184, -1344, {"block": true, "unpeg_upper": true, "unpeg_lower": true, "mid": "mid_bars"}],
     [1056, -1344, {"tex": "neon1"}],
     [1056, -1312, {"unpeg_upper": true, "unpeg_lower": true}],
     [1184, -1312, {"tex": "neon1"}]
@@ -2563,7 +2563,8 @@
       "block": true,
       "yoff": -16,
       "unpeg_upper": true,
-      "unpeg_lower": true
+      "unpeg_lower": true,
+      "mid": "mid_bars"
      }
     ]
    ],
@@ -2607,7 +2608,8 @@
       "block": true,
       "yoff": -16,
       "unpeg_upper": true,
-      "unpeg_lower": true
+      "unpeg_lower": true,
+      "mid": "mid_bars"
      }
     ],
     [864, -1344, {"tex": "brick1", "yoff": -16}],
@@ -2620,7 +2622,8 @@
       "block": true,
       "yoff": -16,
       "unpeg_upper": true,
-      "unpeg_lower": true
+      "unpeg_lower": true,
+      "mid": "mid_bars"
      }
     ]
    ],
@@ -2719,7 +2722,8 @@
       "block": true,
       "yoff": -16,
       "unpeg_upper": true,
-      "unpeg_lower": true
+      "unpeg_lower": true,
+      "mid": "mid_bars"
      }
     ],
     [816, -1344],
@@ -2915,7 +2919,8 @@
       "block": true,
       "yoff": -16,
       "unpeg_upper": true,
-      "unpeg_lower": true
+      "unpeg_lower": true,
+      "mid": "mid_bars"
      }
     ],
     [1728, -256, {"tex": "brick1", "yoff": -16}],
@@ -2957,7 +2962,7 @@
    "light": 145,
    "ceiltex": "ceil1",
    "poly": [
-    [1728, -256, {"block": true, "unpeg_upper": true, "unpeg_lower": true}],
+    [1728, -256, {"block": true, "unpeg_upper": true, "unpeg_lower": true, "mid": "mid_bars"}],
     [1728, -384, {"tex": "neon1"}],
     [1696, -384, {"unpeg_upper": true, "unpeg_lower": true}],
     [1696, -256, {"tex": "neon1"}]

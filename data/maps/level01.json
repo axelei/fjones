@@ -4406,7 +4406,7 @@
    "ceiltex": "ceil1",
    "poly": [
     [575, 1473, {"lower": "brick1", "xoff": 92}],
-    [321, 1473, {"lower": "brick1", "block": true, "xoff": 90, "yoff": -128}],
+    [321, 1473, {"lower": "brick1", "block": true, "xoff": 90, "yoff": -128, "mid": "mid_bars"}],
     [321, 1599, {"lower": "tech1", "mid": "mid_bars", "block": true, "xoff": -62, "yoff": -184}],
     [432, 1599, {"upper": "step1", "xoff": 18}],
     [432, 1544, {"upper": "doortrak"}],
@@ -4966,7 +4966,7 @@
     [384, 1600, {"yoff": -184}],
     [432, 1600, {"upper": "step1", "xoff": 46, "yoff": -184}],
     [432, 1599, {"mid": "mid_bars", "block": true, "xoff": -15, "yoff": -184}],
-    [321, 1599, {"block": true, "xoff": 127, "yoff": -184}]
+    [321, 1599, {"block": true, "xoff": 127, "yoff": -184, "mid": "mid_bars"}]
    ]
   },
   {
@@ -4977,8 +4977,8 @@
    "ceiltex": "ceil1",
    "poly": [
     [320, 1600, {"lower": "crates1", "mid": "mid_bars", "block": true, "xoff": 32, "yoff": -128}],
-    [321, 1600, {"block": true, "xoff": 181, "yoff": -184}],
-    [321, 1599, {"block": true, "xoff": 182, "yoff": -184}],
+    [321, 1600, {"block": true, "xoff": 181, "yoff": -184, "mid": "mid_bars"}],
+    [321, 1599, {"block": true, "xoff": 182, "yoff": -184, "mid": "mid_bars"}],
     [321, 1473, {"xoff": 127}],
     [320, 1472, {"tex": "brick1"}]
    ]

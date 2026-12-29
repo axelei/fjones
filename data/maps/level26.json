@@ -13220,7 +13220,7 @@
     [2864, -1776],
     [2896, -1584],
     [2908, -1616, {"upper": "stone1", "xoff": 146}],
-    [2880, -1792, {"lower": "stone1", "block": true}],
+    [2880, -1792, {"lower": "stone1", "block": true, "mid": "mid_bars"}],
     [2816, -1856, {"lower": "stone1"}],
     [2728, -1856, {"tex": "stone1", "xoff": 64}],
     [2688, -1856, {"upper": "brick1"}],
@@ -13415,7 +13415,7 @@
    "poly": [
     [2728, -1944, {"tex": "stone1", "nomap": true}],
     [2728, -1856],
-    [2816, -1856, {"block": true}],
+    [2816, -1856, {"block": true, "mid": "mid_bars"}],
     [
      2880,
      -1792,

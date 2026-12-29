@@ -1352,7 +1352,7 @@
    "poly": [
     [-896, 448, {"upper": "computer1"}],
     [-1032, 448, {"upper": "brick1", "xoff": -24}],
-    [-1080, 448, {"upper": "brick1", "lower": "neon1", "block": true}],
+    [-1080, 448, {"upper": "brick1", "lower": "neon1", "block": true, "mid": "mid_bars"}],
     [-1080, 704, {"upper": "brick1", "xoff": 24, "unpeg_upper": true}],
     [-1024, 704, {"lower": "brick1", "xoff": 16}],
     [-992, 704, {"xoff": 136}],
@@ -2090,7 +2090,7 @@
     [-1088, 448, {"upper": "neon1", "unpeg_upper": true}],
     [-1088, 656, {"upper": "neon1", "xoff": 16, "unpeg_upper": true}],
     [-1088, 704, {"lower": "brick1", "xoff": 16}],
-    [-1080, 704, {"block": true}]
+    [-1080, 704, {"block": true, "mid": "mid_bars"}]
    ]
   },
   {
