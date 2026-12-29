@@ -2242,14 +2242,7 @@
     [
      -1472,
      -784,
-     {
-      "upper": "doorblue",
-      "switch": 31,
-      "action": "door_open_fast",
-      "lock": "blue",
-      "decal": null,
-      "lower": "doorblue"
-     }
+     {"upper": "door1", "switch": 31, "action": "door_open_fast", "decal": null, "lower": "door1"}
     ],
     [-1344, -784, {"tex": "sandstn1"}],
     [-1344, -832],
@@ -4410,7 +4403,6 @@
    "floortex": "lino1",
    "light": 192,
    "ceiltex": "ceil1",
-   "tag": 13,
    "sound": 164,
    "poly": [
     [896, -704, {"tex": "bathtile", "yoff": 64}],
@@ -4455,7 +4447,6 @@
    "floortex": "cobble1",
    "light": 255,
    "ceiltex": "ceil1",
-   "tag": 13,
    "sound": 168,
    "poly": [
     [608, -800, {"upper": "bathtile", "lower": "bathtile", "xoff": 32, "unpeg_upper": true}],
@@ -4472,7 +4463,7 @@
    "ceiltex": "rustceil",
    "poly": [
     [576, -736, {"tex": "sandstn1"}],
-    [608, -736, {"unpeg_upper": true, "rewalk": 13, "action": "floor_ceiling"}],
+    [608, -736, {"unpeg_upper": true}],
     [608, -800, {"tex": "sandstn1"}],
     [576, -800]
    ]
@@ -5838,7 +5829,7 @@
     [-1344, 3136, {"tex": "bathtile", "xoff": 64}],
     [-1344, 3072, {"tex": "bathtile"}],
     [-1344, 2960, {"tex": "sandstn1"}],
-    [-1344, 2928, {"upper": "door1", "lower": "door1"}]
+    [-1344, 2928, {"upper": "door1", "lower": "door1", "button": 25, "decal": null}]
    ],
    "holes": [[[-1440, 3120], [-1440, 2944], [-1376, 2944], [-1376, 3120]]]
   },
@@ -12279,14 +12270,7 @@
     [
      -896,
      -1096,
-     {
-      "upper": "doorblue",
-      "switch": 59,
-      "action": "door_open_fast",
-      "lock": "blue",
-      "decal": null,
-      "lower": "doorblue"
-     }
+     {"upper": "door1", "switch": 59, "action": "door_open_fast", "decal": null, "lower": "door1"}
     ],
     [-768, -1096, {"tex": "neon1"}],
     [-768, -1128],
@@ -14178,7 +14162,7 @@
   {"type": "bluecard", "x": -736, "y": 2304},
   {"type": "yellowcard", "x": 640, "y": -768},
   {"type": "redcard", "x": -1697, "y": -1988},
-  {"type": "exit", "x": 1280, "y": 2296},
+  {"type": "exit", "x": 1312, "y": 2288},
   {"type": "teleportdest", "x": -1408, "y": 320, "angle": 180},
   {"type": "charger", "x": -400, "y": -768, "angle": 180, "deaf": true},
   {"type": "charger", "x": -1600, "y": 2176, "angle": 0, "deaf": true},
