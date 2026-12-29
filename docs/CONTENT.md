@@ -791,10 +791,10 @@ attacking or dead:
 | Grey beast | `beastgrey` | 250 | claws only | 6-18 | 400 | - |
 | Goblin | `goblin` | 60 | hand grenades from 160-768 units, poor aim; now and then at other monsters | blast up to 32 | 150 | `grenades` |
 | Red goblin | `goblinred` | 60 | hand grenades from 160-768 units, poorer aim | blast up to 32 | 150 | `grenades` |
-| Charger | `charger` | 90 | claws; a charge from 192-704 units | 5-14; charge 10-28 | 250 | - |
+| Charger | `charger` | 225 | claws; a charge from 192-704 units | 5-14; charge 10-28 | 250 | - |
 | Pistol turret | `turret` | 80 | pistol rounds, any range, never moves | 3-15 | 150 | - |
 | Red turret | `turretsmg` | 100 | bursts of 4 shots a second or so, any range | 2-6 each | 200 | - |
-| Green turret | `turretgren` | 120 | grenades from 160-768 units | blast up to 32 | 250 | - |
+| Green turret | `turretgren` | 120 | a grenade every 4 s or so, from 160-768 units | blast up to 32 | 250 | - |
 | Demon (boss) | `demon` | 8000 | plasma volleys, any range; acid lobbed from 160-512 units | 5-14 a ball; acid 5-11 + splash up to 24 | 5000 | - |
 
 The red cyborg has no sprites of its own: it is the cyborg drawn with a

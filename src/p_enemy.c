@@ -90,6 +90,9 @@
    fire for BURST_PAUSE tics (about 4 shots every 1.1 s, not a stream). */
 #define BURST_SHOTS  4
 #define BURST_PAUSE  20
+/* A grenade turret holds its fire this long after each grenade (one every
+   4 s or so). */
+#define GRENADE_PAUSE 105
 #define PAIN_MAX     150 /* out of 256 */
 
 monsterinfo_t zombie_info = {
@@ -254,7 +257,7 @@ monsterinfo_t goblinred_info = {
    once it runs; see monsterinfo_t.charger. Its claws do damage_min to
    damage_max, and a charge twice that. */
 monsterinfo_t charger_info = {
-    .health = 90, .speed = 9, .attack_frame = 2, .damage_min = 5, .damage_max = 14,
+    .health = 225, .speed = 9, .attack_frame = 2, .damage_min = 5, .damage_max = 14,
     .charger = true,
     .idle   = { "chg_idle",   4, 10, true },
     .walk   = { "chg_walk",   4, 5,  true },
@@ -1218,6 +1221,8 @@ static void frame_action(mobj_t *mo)
                 }
                 p_throw_grenade(mo, at, m->aim_error);
                 mo->movecount = 4 + (p_random() & 7);
+                if (m->turret)
+                    mo->waittics = GRENADE_PAUSE;
             } else if (m->missile) {
                 p_spawn_missile(mo, mo->target, p_find_mobjinfo(m->missile), damage);
                 mo->movecount = 2 + (p_random() & 7);
