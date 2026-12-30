@@ -385,6 +385,12 @@ seconds, or on Esc, so a mode the monitor can't show is never kept.
 VESA modes use the linear framebuffer when the card offers one, otherwise
 64 KB banks.
 
+On DOS **16 MB of memory is recommended for 640x400 and above**. On 8 MB they
+work, but the biggest levels don't fit: measured on an 8 MB 486, 640x480 ran
+out of memory at level 27 and 800x600 at level 26, and from there the disk is
+used as memory, which is very slow. The question about keeping the mode says
+so when the PC has less than 16 MB.
+
 **Page flipping.** Where the card's memory holds the screen twice (Mode X, and
 the VESA modes of a card with room: 640x480 takes 600 KB of it, 800x600 about
 940 KB), with V-SYNC on the game draws on the page that isn't shown and moves

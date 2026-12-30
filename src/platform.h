@@ -277,6 +277,11 @@ bool plat_set_res(int res);
 /* True if a monitor might not show a new resolution even though the card
    has it (DOS): the game asks to keep it, and goes back if not answered. */
 bool plat_res_needs_confirm(void);
+#if FJ_LOW_MEMORY
+/* Less than the 16 MB recommended for hosting a network game and for the
+   resolutions above 320x240 (known once plat_boot_hardware() has run). */
+bool plat_memory_is_short(void);
+#endif
 /* Size to draw at now: the resolution's, or the window's for
    RES_ADAPTIVE (width a multiple of 4, at least 320x200). */
 void plat_screen_size(int *w, int *h);

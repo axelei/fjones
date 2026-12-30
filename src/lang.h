@@ -332,6 +332,7 @@
     X(TXT_OPT_SCALE_EXACT,    "options.hud_scale.exact",  "") \
     X(TXT_MENU_CONFIRM_RES,   "menu.confirm_res",         "")  \
     X(TXT_MENU_CONFIRM_RES_KEYS, "menu.confirm_res_keys", "d") \
+    X(TXT_MENU_RES_MEMORY,    "menu.res_memory",          "")  \
     X(TXT_MAP_KILLS,            "map.kills", "dd") \
     X(TXT_MAP_ITEMS,            "map.items", "dd") \
     X(TXT_SECRET_FOUND,         "message.secret", "") \

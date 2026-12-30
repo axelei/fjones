@@ -508,8 +508,8 @@ later (a 486SX has no maths coprocessor, which the game uses).
 a plain setup (`HIMEM.SYS`, a CD-ROM driver and sound card utilities are
 fine). **Don't load SMARTDRV** or other disk caches on 8 MB: they take up to
 2 MB, and the game then says there isn't enough memory and quits. Under 8 MB
-it won't run. The 640x400 and higher resolutions are only offered on a
-Pentium or better.
+it won't run. For the 640x400 and higher resolutions 16 MB is recommended: on
+8 MB the biggest levels don't fit and the disk is used as memory.
 
 There are two DOS builds of the same game to play: `dos-486dx`, compiled for the 486
 (`-march=i486`), and `dos-pentium` (`-march=pentium`), which orders its

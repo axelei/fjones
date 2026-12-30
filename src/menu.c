@@ -2532,9 +2532,26 @@ static void draw_confirm_res(void)
     int w = font_width(FONT_SMALL, question);
     if (padhint_width(FONT_SMALL, keys) > w)
         w = padhint_width(FONT_SMALL, keys);
-    dim_box((SCREEN_W - w) / 2 - 12, 80, w + 24, 40);
-    font_draw_centered(FONT_SMALL, 90, question, TINT_CHROME);
-    padhint_draw_centered(FONT_SMALL, 106, keys, TINT_GOLD);
+    int y = 90, n = 0;
+    const int step = font_line_height(FONT_SMALL) + 2;
+#if FJ_LOW_MEMORY
+    /* The bigger ones take some 1 MB more: on 8 MB the last levels don't fit, and the disk is used as memory. */
+    char note[QUESTION_LINES][LINE_BYTES];
+    if (!confirm_tv && plat_memory_is_short() && settings.resolution != RES_320X200 && settings.resolution != RES_320X240)
+        n = wrap(T(TXT_MENU_RES_MEMORY), SCREEN_W - 40, note);
+    for (int i = 0; i < n; i++)
+        if (font_width(FONT_SMALL, note[i]) > w)
+            w = font_width(FONT_SMALL, note[i]);
+#endif
+    const int more = n ? n * step + 6 : 0;
+    y -= more / 2;
+    dim_box((SCREEN_W - w) / 2 - 12, y - 10, w + 24, 40 + more);
+    font_draw_centered(FONT_SMALL, y, question, TINT_CHROME);
+#if FJ_LOW_MEMORY
+    for (int i = 0; i < n; i++)
+        font_draw_centered(FONT_SMALL, y + 16 + i * step, note[i], TINT_RED);
+#endif
+    padhint_draw_centered(FONT_SMALL, y + 16 + more, keys, TINT_GOLD);
 }
 
 static void draw_page(void)
