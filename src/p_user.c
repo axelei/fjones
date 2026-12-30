@@ -32,7 +32,7 @@ static void thrust(mobj_t *mo, angle_t angle, fixed_t move)
     mo->momy += fixed_mul(move, finesine[angle]);
 }
 
-/* A damaging floor (toxic sludge, lava) hurts whoever stands on it, the
+/* A damaging floor (lava) hurts whoever stands on it, the
    floor's rate a second, in one hit a second; asbestos boots turn it away.
    Standing on it means resting on that sector's own floor: someone whose centre
    is over the pool but who rests on a higher ledge at its rim (the feet's

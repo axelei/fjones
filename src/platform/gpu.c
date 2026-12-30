@@ -1262,7 +1262,7 @@ static void build_flats(void)
             if (pic < 0 || pic >= num_flat_rects)
                 continue; /* the sky, or a flat that did not load */
             float z = fl(pass ? sec->ceilingheight : sec->floorheight);
-            /* bit 16: a floor that hurts (lava, sludge) shimmers */
+            /* bit 16: a floor that hurts (lava) shimmers */
             put_mask = mask_of(sec) + (!pass && sec->damage > 0 ? 65536.0f : 0.0f);
             if (pass ? eye_z > z : eye_z < z)
                 continue; /* seen from behind: a closed door's floor and ceiling are one plane */

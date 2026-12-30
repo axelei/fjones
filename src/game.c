@@ -2659,7 +2659,7 @@ static void light_glows(bool on)
             light = light * (176 + (int)(80 * (int64_t)finesine[pulse_angle((unsigned)(t->x >> 14))] >> 16)) / 256;
         add_glow(added, t->subsector->sector, light);
     }
-    /* Floors that hurt (lava, sludge) glow: more the worse they are, up to
+    /* Floors that hurt (lava) glow: more the worse they are, up to
        the light of a fire. */
     for (int i = 0; i < numsectors; i++)
         if (sectors[i].damage > 0) {

@@ -1388,7 +1388,7 @@
   {
    "floor": 0,
    "ceil": 296,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 160,
    "ceiltex": "sky",
    "damage": 5,
@@ -2406,7 +2406,7 @@
   {
    "floor": 0,
    "ceil": 96,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 128,
    "ceiltex": "ceil1",
    "damage": 5,
@@ -2544,7 +2544,7 @@
   {
    "floor": 0,
    "ceil": 296,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 160,
    "ceiltex": "sky",
    "damage": 5,

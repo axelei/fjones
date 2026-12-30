@@ -151,7 +151,7 @@ Wall textures, flats: `brick1`, `door1`, `lift1`, `metal1`, `stone1`,
 `cave1` (dark rock), `neon1` (black tiles with a blue neon strip),
 `crates1` (stacked crates), `sandstn1` (sandstone blocks) and `leather1`
 (padded leather) are walls; the floors and ceilings are `floor1`, `floor2`,
-`ceil1`, `ceil2`, `dirt1`, `grass1`, `slime1`, `liftflr`, the hazards `lava1`, `sludge1` and `hotrock1` and the newer
+`ceil1`, `ceil2`, `dirt1`, `grass1`, `slime1`, `liftflr`, the hazard `lava1`, `sludge1`, `hotrock1` and the newer
 `concflr` (concrete with yellow lines), `grate1` (steel grate), `lino1`
 (green and cream linoleum), `cobble1` (wet cobblestones), `lightpnl`
 (fluorescent light panels) and `rustceil` (rusty riveted plates). The
@@ -335,7 +335,7 @@ each wing) and the rules in `build.py`. How a level is made: the map is cut
 by BSP into cells, each holding a room (rectangle, L, cross, octagon, or a
 Perlin-noise cave from level 8), joined by routed corridors into a spanning
 tree plus loops; then pillars, raised platforms, cave terraces and
-lava or sludge pools (from level 10, with boots lying upstream), floors of
+lava pools (from level 10, with boots lying upstream), floors of
 different heights (stairs or lifts between them), plain doors, keycard doors
 (red from 3, yellow from 7) and switch-opened doors (from 10) on bridges of the
 path to the exit, with every key or switch on the near side (the generator floods
@@ -474,9 +474,11 @@ A sector can be a hazard: `"damage": 5` hurts whoever stands on its floor
 (in the air above it is safe), 5 health a second, in a hit a second, at
 any rate up to 255; the damage is halved for the berserker and still
 counts as the player's own wounds (it can kill). A hazard also glows: its sector and the next ones are lit like a fire's
-(2 light steps for a slow burn, up to 4 for 10 a second or more). The floors `lava1` (molten
-lava), `sludge1` (toxic sludge) and `hotrock1` (cracked, glowing rock) were
-drawn for it, but any floor will do. Asbestos boots (`boots`, 60 seconds from the first hurting floor stood on, or
+(2 light steps for a slow burn, up to 4 for 10 a second or more). Level rule: every floor
+that hurts is `lava1` (molten lava), and `lava1` is nowhere else, neither on a harmless
+floor nor on a ceiling (`python tools/levelgen/lava.py` sees to it, and `check.py` reports
+what breaks it). `sludge1` (green
+sludge) and `hotrock1` (cracked, glowing rock) are harmless, only there for looks. Asbestos boots (`boots`, 60 seconds from the first hurting floor stood on, or
 to the end of the level, kept in saves) turn the damage away, and show an
 icon at the top right of the view, blinking for the last 5 seconds. The
 hazard hurts the monsters too, each a hit a second on its own beat (they don't avoid it, and a kill counts as yours): only the gazer, which hovers, is safe. The boots are the player's only. Converted maps keep their pickups where the original WAD had them (health bonus and armour shard: beer; stimpack and medikit: turkey; armour: armour, at most two green and one blue a level), thinned: health is scarce (at most one turkey per 220 points of monster health, 24 a level, and 20 beers). Level rule: boots are only placed near a hazard, within 512 units of a damaging floor (the generators follow it and `check.py` reports any that don't).

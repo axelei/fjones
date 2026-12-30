@@ -22,6 +22,7 @@ sys.path.insert(0, str(HERE.parent))
 
 import check  # noqa: E402
 import decorate  # noqa: E402
+import lava  # noqa: E402
 import fit_switches  # noqa: E402
 import populate  # noqa: E402
 import themes  # noqa: E402
@@ -64,6 +65,7 @@ def convert_one(wad, mapname, n, name=None, own_art=None):
 def run_one(level, n, mapname, out, pop=None):
     pop = pop or populate.populate(level, n)
     decorate.decorate(level, n)
+    lava.fix(level)
     fit_switches.fit(level)
     req, sup = check.ammo_check(level)
     probs = check.geometry_check(level) + pop.problems + check.playability_check(level)
@@ -120,6 +122,7 @@ def auto(wads, first, count, out, max_sectors):
             except mapbuild.MapError as e:
                 print("  %s %s rejected: %s" % (wn, mapname, e))
                 continue
+            lava.fix(level)
             if len(level["sectors"]) < 50 or check.playability_check(level) or pop.problems:
                 print("  %s %s dropped: %d sectors, %s" % (wn, mapname, len(level["sectors"]),
                                                           "; ".join((pop.problems + check.playability_check(level))[:2])))

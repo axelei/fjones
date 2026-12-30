@@ -19,7 +19,7 @@ kept in DATA.PAK, which is the same as the DOS one; with them on, surfaces seen
 at a slant are filtered anisotropically), EFFECTS (ambient occlusion in corners
 and where things meet the floor, a glow round very bright things, a vignette) and
 ANTI-ALIASING (4 samples a pixel, if the card can) and MOTION BLUR (off by default: a smear
-along quick turns of the view). Floors that hurt (lava, sludge) also shimmer, as part of EFFECTS. `-gpu` and `-gpusmooth`
+along quick turns of the view). Floors that hurt (lava) also shimmer, as part of EFFECTS. `-gpu` and `-gpusmooth`
 start the game with it on. If the machine has no usable GPU the ordinary
 renderer stays.
 The PSP, PS Vita and 3DS builds have a plainer renderer of their own

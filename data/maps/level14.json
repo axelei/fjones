@@ -746,7 +746,7 @@
   {
    "floor": -8,
    "ceil": 80,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 208,
    "ceiltex": "lightpnl",
    "damage": 10,
@@ -844,7 +844,7 @@
   {
    "floor": -8,
    "ceil": 80,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 208,
    "ceiltex": "lightpnl",
    "damage": 10,
@@ -959,7 +959,7 @@
   {
    "floor": -8,
    "ceil": 80,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 208,
    "ceiltex": "lightpnl",
    "damage": 10,
@@ -2703,7 +2703,7 @@
   {
    "floor": -48,
    "ceil": 136,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 160,
    "ceiltex": "ceil2",
    "damage": 10,
@@ -4089,7 +4089,7 @@
   {
    "floor": -16,
    "ceil": 208,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 208,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -4576,7 +4576,7 @@
   {
    "floor": 32,
    "ceil": 136,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 176,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -4658,7 +4658,7 @@
   {
    "floor": -48,
    "ceil": 136,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 160,
    "ceiltex": "ceil2",
    "damage": 10,
@@ -5031,7 +5031,7 @@
   {
    "floor": 0,
    "ceil": 128,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 224,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -5075,7 +5075,7 @@
   {
    "floor": 0,
    "ceil": 128,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 224,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -5115,7 +5115,7 @@
   {
    "floor": 0,
    "ceil": 128,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 224,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -5249,7 +5249,7 @@
   {
    "floor": -48,
    "ceil": 136,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 160,
    "ceiltex": "ceil2",
    "damage": 10,
@@ -5407,7 +5407,7 @@
   {
    "floor": 0,
    "ceil": 128,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 224,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -5421,7 +5421,7 @@
   {
    "floor": 0,
    "ceil": 128,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 224,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -5448,7 +5448,7 @@
   {
    "floor": 0,
    "ceil": 128,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 224,
    "ceiltex": "lightpnl",
    "damage": 5,

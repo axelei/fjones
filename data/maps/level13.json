@@ -1045,7 +1045,7 @@
   {
    "floor": 112,
    "ceil": 1024,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 160,
    "ceiltex": "lightpnl",
    "damage": 5,
@@ -3640,7 +3640,7 @@
   {
    "floor": 16,
    "ceil": 256,
-   "floortex": "sludge1",
+   "floortex": "lava1",
    "light": 144,
    "ceiltex": "ceil2",
    "damage": 5,
@@ -4950,9 +4950,9 @@
   {
    "floor": -384,
    "ceil": 64,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 192,
-   "ceiltex": "lava1",
+   "ceiltex": "ceil2",
    "damage": 20,
    "poly": [
     [1216, -896, {"tex": "metal1"}],
@@ -5075,7 +5075,7 @@
   {
    "floor": -384,
    "ceil": -64,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 192,
    "ceiltex": "ceil2",
    "damage": 20,
@@ -5084,7 +5084,7 @@
   {
    "floor": -384,
    "ceil": -64,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 192,
    "ceiltex": "ceil2",
    "damage": 20,
@@ -5098,9 +5098,9 @@
   {
    "floor": -64,
    "ceil": 64,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 192,
-   "ceiltex": "lava1",
+   "ceiltex": "ceil2",
    "damage": 20,
    "type": "door",
    "remote": true,
@@ -5117,7 +5117,7 @@
   {
    "floor": -384,
    "ceil": -64,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 192,
    "ceiltex": "ceil2",
    "damage": 20,
@@ -5126,7 +5126,7 @@
   {
    "floor": -384,
    "ceil": -64,
-   "floortex": "hotrock1",
+   "floortex": "lava1",
    "light": 192,
    "ceiltex": "ceil2",
    "damage": 20,
@@ -5135,9 +5135,9 @@
   {
    "floor": -384,
    "ceil": 64,
-   "floortex": "telepad",
+   "floortex": "lava1",
    "light": 192,
-   "ceiltex": "lava1",
+   "ceiltex": "ceil2",
    "damage": 20,
    "tag": 7,
    "poly": [
@@ -5259,7 +5259,7 @@
    "ceil": 64,
    "floortex": "lino1",
    "light": 192,
-   "ceiltex": "lava1",
+   "ceiltex": "ceil2",
    "poly": [
     [2112, -704, {"upper": "metal1", "walk": 21, "action": "door_open_fast"}],
     [2112, -768],
@@ -5303,7 +5303,7 @@
    "ceil": 64,
    "floortex": "grate1",
    "light": 192,
-   "ceiltex": "lava1",
+   "ceiltex": "ceil2",
    "poly": [[1920, -800, {"tex": "metal1", "unpeg_lower": true}], [1920, -704], [1968, -752]]
   },
   {

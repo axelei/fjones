@@ -287,7 +287,7 @@ class Builder:
         return out
 
     def make_pool(self, a, inner3):
-        """A pool of lava or sludge in the middle of a room: it hurts to walk through."""
+        """A pool of lava in the middle of a room: it hurts to walk through."""
         rng, g = self.rng, self.grid
         x, y = rng.choice(sorted(inner3))
         want = rng.randint(6, 30)
@@ -610,9 +610,8 @@ class Builder:
                 at.update(floor=a.floor + 16 * r.level, lower="step1")
                 r.attrs = at
         for a, r in self.pools:
-            lava = self.W["name"] in ("rave warehouse", "core") or rng.random() < 0.4
             r.attrs = dict(a.region.attrs)
-            r.attrs.update(floor=a.floor - 8, floortex="lava1" if lava else "sludge1", damage=5 if self.n < 20 else 10,
+            r.attrs.update(floor=a.floor - 8, floortex="lava1", damage=5 if self.n < 20 else 10,
                            lower="step1")
         self.apply_doors()
         sectors = []

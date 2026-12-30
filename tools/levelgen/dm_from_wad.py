@@ -27,6 +27,7 @@ import themes  # noqa: E402
 import wad2json  # noqa: E402
 import mapbuild  # noqa: E402
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+import lava  # noqa: E402
 import mapfmt  # noqa: E402
 
 WEAPONS = ("shotgun", "smg", "glauncher", "plasmagun")
@@ -57,10 +58,7 @@ def convert(wad, mapname, wing=1, name=None):
                 for k in wad2json.TELEPORT_KEYS:
                     if len(pt) > 2 and k in pt[2] and pt[2][k] not in good:
                         del pt[2][k]
-    # A floor that hurts has to look like it: lava (slime is a mild green, and a custom flat says nothing)
-    for sec in level["sectors"]:
-        if sec.get("damage"):
-            sec["floortex"] = "lava1"
+    lava.fix(level)                          # a floor that hurts has to look like it
     # Doom's deathmatch maps give ammunition mostly through the weapons themselves; here a weapon lying
     # somewhere comes with a pickup of its ammunition beside it (in the same sector)
     AMMO = {"shotgun": "shells", "smg": "clip", "glauncher": "grenades", "plasmagun": "plasmapack"}

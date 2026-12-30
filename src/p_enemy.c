@@ -1271,7 +1271,7 @@ void p_run_monsters(void)
     for (mobj_t *mo = mobjs; mo; mo = mo->next) {
         if (!mo->info->monster)
             continue;
-        /* A damaging floor (toxic sludge, lava) hurts what walks on it, as it
+        /* A damaging floor (lava) hurts what walks on it, as it
            does the player (p_user.c): a hit a second, each monster on its own
            beat. Boots are for the player only; hovering monsters are safe. */
         if (mo->mstate != MS_DEAD && !mo->info->monster->floats && mo->subsector &&

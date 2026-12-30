@@ -24,6 +24,7 @@ sys.path.insert(0, HERE)
 import build  # noqa: E402
 import check  # noqa: E402
 import decorate  # noqa: E402
+import lava  # noqa: E402
 import squads  # noqa: E402
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
 import mapfmt  # noqa: E402
@@ -45,6 +46,7 @@ def main():
         level = b.run()
         squads.mix_cops(level["things"], n)
         decorate.decorate(level, n)
+        lava.fix(level)
         req, sup = check.ammo_check(level)
         problems = check.geometry_check(level) + b.problems
         mons = sum(1 for t in level["things"] if t["type"] in build.MONSTERS)

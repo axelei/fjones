@@ -169,7 +169,7 @@ class Nav:
                     continue
                 if dx and dy and not (free(cur[0] + dx, cur[1]) and free(cur[0], cur[1] + dy)):
                     continue
-                ng = gc + cost + (40 if hurts(*nx) else 0)   # round the sludge if there is a way
+                ng = gc + cost + (40 if hurts(*nx) else 0)   # round the lava if there is a way
                 if ng < best.get(nx, 1e18):
                     best[nx] = ng
                     h = math.hypot(g[0] - nx[0], g[1] - nx[1])

@@ -180,4 +180,8 @@ def playability_check(level):
             out.append("switch %s is out of reach before what it moves" % tag)
     for tag in sorted(targets - set(M.by_tag)):
         out.append("tag %s has no switch" % tag)
+    import lava
+    for i, key in lava.problems(level):
+        out.append("S%d: %s" % (i, "a floor that hurts without the lava texture" if level["sectors"][i].get("damage")
+                                and key == "floortex" else "lava that hurts nobody"))
     return out + boots_check(level)
