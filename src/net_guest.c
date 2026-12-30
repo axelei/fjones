@@ -316,7 +316,7 @@ static void update(gent_t *ge, const netent_t *e, bool created, bool own, uint32
         ge->vx = ge->vy = ge->vz = 0;
         if (!created && dt >= 1 && dt <= 8) { /* its speed, from where it was last said to be */
             fixed_t vx = (ntx - ge->tx) / (fixed_t)dt, vy = (nty - ge->ty) / (fixed_t)dt, vz = (ntz - ge->tz) / (fixed_t)dt;
-            if (abs(vx) < 40 * FRACUNIT && abs(vy) < 40 * FRACUNIT && abs(vz) < 40 * FRACUNIT) {
+            if (abs(vx) < 64 * FRACUNIT && abs(vy) < 64 * FRACUNIT && abs(vz) < 64 * FRACUNIT) {
                 ge->vx = vx;
                 ge->vy = vy;
                 ge->vz = vz;
