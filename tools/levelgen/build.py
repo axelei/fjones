@@ -438,7 +438,7 @@ class Builder:
             at["lower"] = "step1"
             at["ceil"] = max(a.floor, b.floor) + corr_h
         if kind == "lift":
-            at.update(type="lift", floortex="liftflr", lower="lift1", wall="brick1")
+            at.update(type="lift", floortex="liftflr", lower="lift2", wall="brick1")
         r.attrs = at
         return r
 
