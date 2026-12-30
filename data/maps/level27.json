@@ -8402,8 +8402,8 @@
     [416, 128],
     [416, 0],
     [624, 0],
-    [736, 80],
-    [736, 516],
+    [736, 80, {"walk": 2, "action": "door_open_fast"}],
+    [736, 516, {"walk": 2, "action": "door_open_fast"}],
     [768, 528, {"upper": "brick1", "xoff": 43, "unpeg_upper": true}],
     [768, 144, {"tex": "brick1", "xoff": 43}],
     [768, 64, {"tex": "brick1", "xoff": 123}]
@@ -8510,9 +8510,9 @@
    "ceiltex": "rustceil",
    "poly": [
     [256, 704, {"upper": "brick1", "xoff": -88, "unpeg_upper": true}],
-    [640, 704],
-    [620, 672],
-    [269, 672]
+    [640, 704, {"walk": 2, "action": "door_open_fast"}],
+    [620, 672, {"walk": 2, "action": "door_open_fast"}],
+    [269, 672, {"walk": 2, "action": "door_open_fast"}]
    ]
   },
   {
@@ -9366,7 +9366,8 @@
   {"a": [4920, 3200], "b": [4712, 3040], "mid": "mid_chain"},
   {"a": [4648, 2976], "b": [4504, 2866], "mid": "mid_chain"},
   {"a": [5076, 750], "b": [5114, 736], "mid": "mid_chain"},
-  {"a": [4581, 928], "b": [5062, 755], "mid": "mid_chain"}
+  {"a": [4581, 928], "b": [5062, 755], "mid": "mid_chain"},
+  {"a": [737, 100], "b": [767, 100], "walk": 2, "action": "door_open_fast"}
  ],
  "decorated": true
 }
