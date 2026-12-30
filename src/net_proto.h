@@ -12,7 +12,8 @@
 #include "net_chan.h"
 #include "play.h"
 
-#define NET_PROTOCOL 4
+#define NET_PROTOCOL 5
+#define NET_VERSION_LEN 32 /* what is told of the game's version, with its end */
 #define NET_PASSWORD_LEN 12 /* the longest game password */
 /* The most a move can ask: what the controls give at a run (game.c: forwardmove[1], sidemove[1]). The host
    takes no more from a guest. */
@@ -24,14 +25,20 @@
 /* --- outside any channel (connecting; net_chan.h) ------------------------------------------ */
 
 enum {
-    OOB_GETCHALLENGE = 1, /* guest: u8 protocol */
+    OOB_GETCHALLENGE = 1, /* guest: version (net_write_version) */
     OOB_CHALLENGE,        /* host: u32 number to send back */
-    OOB_CONNECT,          /* guest: u8 protocol, u32 challenge, u16 qport, string name, u8 colour, string password */
+    OOB_CONNECT,          /* guest: version, u32 challenge, u16 qport, string name, u8 colour, string password */
     OOB_ACCEPT,           /* host: (then the channel starts) */
     OOB_REJECT,           /* host: string why */
     OOB_INFO,             /* guest: asks about the game (finding games) */
-    OOB_INFO_REPLY        /* host: string name, u8 players, u8 max, u8 mode, u8 level, u8 protocol */
+    OOB_INFO_REPLY        /* host: string name, u8 players, u8 max, u8 mode, version */
 };
+
+/* Only the same version of the game can play together (levels, monsters and weapons differ between
+   versions, and a guest works out much of it by itself): u8 protocol, string FJ_VERSION. */
+void net_write_version(netmsg_t *m);
+/* Reads what net_write_version wrote: whether it is this version. */
+bool net_read_same_version(netmsg_t *m);
 
 /* --- from the host --------------------------------------------------------------------- */
 

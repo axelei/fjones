@@ -1,6 +1,32 @@
 #include "net_proto.h"
 
+#include <stdio.h>
 #include <string.h>
+
+#ifndef FJ_VERSION
+#define FJ_VERSION "dev"
+#endif
+
+static const char *version(void)
+{
+    static char v[NET_VERSION_LEN];
+    snprintf(v, sizeof v, "%s", FJ_VERSION); /* (a longer one is cut, the same on both sides) */
+    return v;
+}
+
+void net_write_version(netmsg_t *m)
+{
+    msg_write_u8(m, NET_PROTOCOL);
+    msg_write_string(m, version());
+}
+
+bool net_read_same_version(netmsg_t *m)
+{
+    char theirs[NET_VERSION_LEN];
+    unsigned protocol = msg_read_u8(m);
+    msg_read_string(m, theirs, sizeof theirs);
+    return !m->badread && protocol == NET_PROTOCOL && strcmp(theirs, version()) == 0;
+}
 
 void net_write_info(netmsg_t *m, const sv_info_t *i)
 {

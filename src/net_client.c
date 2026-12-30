@@ -54,15 +54,15 @@ static void connect_tick(net_client_t *c)
     if ((int32_t)(now - c->last_try) < RETRY_MS)
         return;
     c->last_try = now;
-    uint8_t b[64];
+    uint8_t b[96];
     netmsg_t m;
     msg_init(&m, b, sizeof b);
     if (c->state == CL_CHALLENGING) {
         msg_write_u8(&m, OOB_GETCHALLENGE);
-        msg_write_u8(&m, NET_PROTOCOL);
+        net_write_version(&m);
     } else if (c->state == CL_CONNECTING) {
         msg_write_u8(&m, OOB_CONNECT);
-        msg_write_u8(&m, NET_PROTOCOL);
+        net_write_version(&m);
         msg_write_u32(&m, c->challenge);
         msg_write_u16(&m, c->qport);
         msg_write_string(&m, c->name);

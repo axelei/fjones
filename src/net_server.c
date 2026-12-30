@@ -472,7 +472,7 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
     uint32_t now = net_now();
 
     if (what == OOB_GETCHALLENGE) {
-        if (msg_read_u8(&r) != NET_PROTOCOL) {
+        if (!net_read_same_version(&r)) {
             reject(from, "other version of the game");
             return;
         }
@@ -498,7 +498,10 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         msg_write_u32(&m, slot->number);
         oob_reply(from, b, m.cursize);
     } else if (what == OOB_CONNECT) {
-        unsigned proto = msg_read_u8(&r);
+        if (!net_read_same_version(&r)) {
+            reject(from, "other version of the game");
+            return;
+        }
         uint32_t number = msg_read_u32(&r);
         unsigned qport = msg_read_u16(&r);
         char name[PLAYER_NAME_LEN];
@@ -508,10 +511,6 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         msg_read_string(&r, password, sizeof password);
         if (r.badread)
             return;
-        if (proto != NET_PROTOCOL) {
-            reject(from, "other version of the game");
-            return;
-        }
         /* One already in: its answer was lost, say it again. */
         for (int i = 0; i < MAXPLAYERS; i++) {
             client_t *c = &sv->clients[i];
@@ -584,7 +583,7 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         msg_write_u8(&m, (unsigned)n);
         msg_write_u8(&m, (unsigned)sv->info.max_players);
         msg_write_u8(&m, (unsigned)sv->info.mode);
-        msg_write_u8(&m, NET_PROTOCOL);
+        net_write_version(&m);
         oob_reply(from, b, m.cursize);
     }
 }

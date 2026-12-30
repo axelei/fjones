@@ -191,7 +191,9 @@ address (the port does not count), until the host's game ends (cable guests have
 TCP 24701 for browsers); behind a router those two ports have to be forwarded. On Windows, Linux, macOS,
 the BSDs and Android, *Open router port* in *Host game* (off to begin with) asks the router to do it (UPnP) and
 shows the address to give friends; a router with a port-forwarding rule of its own for that port, or with
-UPnP off, refuses. Connections that send nothing are dropped, and chat is rationed. A guest that hears nothing from the host gives up
+UPnP off, refuses. **Everybody needs the same version of the game** (the one on the title screen):
+a guest with another is turned away ("the host has another version of the game"), and *Find games* doesn't list its
+games. Connections that send nothing are dropped, and chat is rationed. A guest that hears nothing from the host gives up
 after 20 seconds ("Lost contact with the host"), or after 30 when the host never answers at all, and goes back to the title screen; loading a saved game
 is not offered in a network game. On a slow line (a serial cable at 9600 baud or less) the things that are only to look at (bullet holes,
 stains, debris, shell casings) are sent last and dropped when there is no room, so sounds, blood, hurt and messages are not held up behind them.

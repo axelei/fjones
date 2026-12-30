@@ -55,7 +55,7 @@ def main():
     print("run folder:", run)
     up = ta.Guest(port)  # (the host takes a while to start)
     for _ in range(300):
-        up.oob(ta.OOB_GETCHALLENGE, bytes([ta.PROTOCOL]))
+        up.oob(ta.OOB_GETCHALLENGE, up.version)
         dd = up.recv()
         if dd and dd[:4] == ta.OOB:
             break
@@ -67,6 +67,19 @@ def main():
             problems.append(what)
 
     try:
+        same = ta.version(port)
+        for what, said in (("an older protocol", bytes([ta.PROTOCOL - 1])), ("another version", same[:1] + b"0.0.1\0"),
+                           ("a version that only begins the same", same[:-1] + b"x\0"), ("no version", same[:1])):
+            other = ta.Guest(port, name=b"Other", password=b"SECRET", version_said=said)
+            check(what + " is turned away", not other.connect(tries=60) and other.reason == b"other version of the game")
+            # and at the second step, having said the right one at the first
+            other = ta.Guest(port, name=b"Other", password=b"SECRET", version_said=said)
+            other.oob(ta.OOB_CONNECT, said + b"\0" * 20)
+            dd = None
+            for _ in range(20):
+                dd = dd or other.recv()
+            check(what + " is turned away when it connects", dd is not None and dd[4] == ta.OOB_REJECT and
+                  dd[5:].split(b"\0")[0] == b"other version of the game")
         none = ta.Guest(port, name=b"NoPass")
         r = none.connect(tries=60); check("no password is turned away", not r and none.reason == b"wrong password")
         wrong = ta.Guest(port, name=b"Wrong", password=b"SECRE")
@@ -88,14 +101,14 @@ def main():
         problems.append("the test failed: %r" % (e,))
         print("FAIL ", problems[-1])
     probe = ta.Guest(port)
-    probe.oob(ta.OOB_GETCHALLENGE, bytes([ta.PROTOCOL]))
+    probe.oob(ta.OOB_GETCHALLENGE, probe.version)
     answered = False
     for _ in range(20):
         dd = probe.recv()
         if dd and dd[:4] == ta.OOB and dd[4] == ta.OOB_CHALLENGE:
             answered = True
             break
-        probe.oob(ta.OOB_GETCHALLENGE, bytes([ta.PROTOCOL]))
+        probe.oob(ta.OOB_GETCHALLENGE, probe.version)
     check("the host still answers", answered)
     try:
         code = host.wait(120)

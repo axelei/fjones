@@ -33,9 +33,35 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ["fjones.exe", "fjones", "DATA.PAK", "TIMGM6MB.SF2", "gamecontrollerdb.txt"]
 OOB = b"\xff\xff\xff\xff"
-PROTOCOL = 4
+PROTOCOL = 5
 (OOB_GETCHALLENGE, OOB_CHALLENGE, OOB_CONNECT, OOB_ACCEPT, OOB_REJECT, OOB_INFO, OOB_INFO_REPLY) = range(1, 8)
 (CLC_NOP, CLC_DISCONNECT, CLC_MOVE, CLC_READY, CLC_NAME, CLC_SAY) = range(6)
+
+
+_version = {}
+
+
+def version(port):
+    """What a guest says of its version (u8 protocol, string): the host's own, asked of it."""
+    if port not in _version:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(0.1)
+        for _ in range(300):  # (the host takes a while to start)
+            try:
+                s.sendto(OOB + bytes([OOB_INFO]), ("127.0.0.1", port))
+                d = s.recvfrom(2048)[0]
+            except (socket.timeout, ConnectionResetError):
+                time.sleep(0.05)
+                continue
+            if d[:5] == OOB + bytes([OOB_INFO_REPLY]):
+                after = d[5:].split(b"\0", 1)[1][3:]  # (past the name, players, max, mode)
+                assert after[0] == PROTOCOL, "the host speaks protocol %d" % after[0]
+                _version[port] = after
+                break
+        else:
+            raise RuntimeError("the host does not say which version it is")
+        s.close()
+    return _version[port]
 
 
 def uvar(v):
@@ -57,8 +83,9 @@ def svar(v):
 class Guest:
     """One end of a channel, as src/net_chan.c's client."""
 
-    def __init__(self, port, qport=None, name=b"Mallory", password=b""):
+    def __init__(self, port, qport=None, name=b"Mallory", password=b"", version_said=None):
         self.addr = ("127.0.0.1", port)
+        self.version = version_said if version_said is not None else version(port)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))
         self.sock.settimeout(0.05)
@@ -91,10 +118,10 @@ class Guest:
         number = None
         for _ in range(tries):
             if number is None:
-                self.oob(OOB_GETCHALLENGE, bytes([PROTOCOL]))
+                self.oob(OOB_GETCHALLENGE, self.version)
             else:
                 n = number if challenge_override is None else challenge_override
-                self.oob(OOB_CONNECT, bytes([PROTOCOL]) + struct.pack("<IH", n, self.qport) + self.name + b"\0" + bytes([3]) + self.password + b"\0")
+                self.oob(OOB_CONNECT, self.version + struct.pack("<IH", n, self.qport) + self.name + b"\0" + bytes([3]) + self.password + b"\0")
             for _ in range(4):
                 d = self.recv()
                 if d and d[:4] == OOB and len(d) > 4:
@@ -290,18 +317,20 @@ def attack(port, rounds=1):
     socks = []
     for k in range(60):
         h = Guest(port)
-        h.oob(OOB_GETCHALLENGE, bytes([PROTOCOL]))
+        h.oob(OOB_GETCHALLENGE, h.version)
         socks.append(h)
     for h in socks:
         d = h.recv()
         if d and d[:4] == OOB and len(d) >= 9 and d[4] == OOB_CHALLENGE:
-            h.oob(OOB_CONNECT, bytes([PROTOCOL]) + d[5:9] + struct.pack("<H", h.qport) + b"Flood\0" + bytes([200]) + b"\0")
+            h.oob(OOB_CONNECT, h.version + d[5:9] + struct.pack("<H", h.qport) + b"Flood\0" + bytes([200]) + b"\0")
     wrong = Guest(port)
     wrong.connect(challenge_override=0xDEADBEEF, tries=4)
     odd = Guest(port)
     odd.oob(OOB_GETCHALLENGE, bytes([99]))
     odd.oob(OOB_CONNECT, b"")
     odd.oob(OOB_CONNECT, bytes([PROTOCOL]))
+    odd.oob(OOB_CONNECT, odd.version)
+    odd.oob(OOB_GETCHALLENGE, bytes([PROTOCOL]) + b"9" * 300)
     odd.oob(OOB_INFO)
     odd.oob(200, b"junk")
     notes.append("connect flood")
@@ -350,13 +379,13 @@ def main():
     answered = False
     if alive:
         probe = Guest(port)
-        probe.oob(OOB_GETCHALLENGE, bytes([PROTOCOL]))
+        probe.oob(OOB_GETCHALLENGE, probe.version)
         for _ in range(20):
             dd = probe.recv()
             if dd and dd[:4] == OOB and dd[4] == OOB_CHALLENGE:
                 answered = True
                 break
-            probe.oob(OOB_GETCHALLENGE, bytes([PROTOCOL]))
+            probe.oob(OOB_GETCHALLENGE, probe.version)
         if not answered:
             problems.append("the host does not answer a new challenge after the attack")
     try:

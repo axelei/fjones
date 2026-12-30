@@ -68,8 +68,7 @@ void browse_poll(void)
         g.players = (int)msg_read_u8(&r);
         g.max = (int)msg_read_u8(&r);
         g.mode = (int)msg_read_u8(&r);
-        unsigned protocol = msg_read_u8(&r);
-        if (r.badread || protocol != NET_PROTOCOL)
+        if (!net_read_same_version(&r))
             continue; /* (another version: it could not be joined) */
         g.addr = from;
         g.seen = now;
