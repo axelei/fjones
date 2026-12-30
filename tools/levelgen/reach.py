@@ -15,6 +15,7 @@ A "trigger" is (tag, action, lock): what a switch or line does, as in mapbuild.p
 
 import math
 from collections import defaultdict
+from itertools import combinations
 
 STEP = 24
 PLAYER_H = 56
@@ -190,10 +191,16 @@ class Map:
                 if si is not None and secs[si].get("tag"):
                     self.dest_by_tag[secs[si]["tag"]].add(si)
         self.tele_links = defaultdict(set)
+        self.tele_over = defaultdict(set)        # (from, to) -> the sectors past its lines
         for si, tag, p, q in self.teleport_edges:
             targets = self.dest_by_tag.get(tag, set())
             if targets:
                 self.tele_links[si] |= targets
+                # what has to be stepped onto to cross the line (None: a line inside the room)
+                pts = split(p, q)
+                over = {directed.get((b, a)) for a, b in zip(pts, pts[1:])}
+                for t in targets:
+                    self.tele_over[(si, t)] |= over
 
     def openings(self, blocked, teleporting):
         """{(a, b): the widest way from sector a into b}: the longest unbroken stretch of a's
@@ -378,8 +385,10 @@ class Map:
                 return False
         if sb.get("type") == "door" and sb.get("hidden") and not self.hidden_ok:
             return False
-        if b in self.tele_links.get(a, ()):
-            return True
+        if b in self.tele_links.get(a, ()) and any(
+                o is None or min(self.heights(o, thrown)) - max(self.heights(a, thrown)) <= STEP
+                for o in self.tele_over[(a, b)]):
+            return True                       # (a pad on a ledge too high to step on sends nobody)
         return self.can_step(a, b, thrown)
 
     def reach(self, start, keys=(), thrown=()):
@@ -544,6 +553,36 @@ class Map:
                 if not any(e in seen2 for e in exits):
                     where = self.trigger_at.get(trig) or [(0, 0)]
                     out.append((trig, r, where[0][0], where[0][1]))
+        return out
+
+    def card_traps(self, start, key_sectors, exits):
+        """Places the player can get into before having every card, with no way on from there
+        to the exit or to a card still missing: a teleporter to behind a locked door.
+        Returns {cards held: [sectors]}."""
+        out = {}
+        exits = set(exits)
+        for n in range(len(key_sectors)):
+            for held in combinations(sorted(key_sectors), n):
+                seen, keys, thrown = self.solve(start, {c: key_sectors[c] for c in held})
+                if keys != set(held):
+                    continue                  # (these can't be had without another first)
+                goals = exits.union(*(ss for c, ss in key_sectors.items() if c not in keys))
+                good = set()
+                for r in sorted(seen):
+                    if r not in good and goals & self.play(r, keys, thrown)[0]:
+                        # whoever can get to r can go on too
+                        good.add(r)
+                        stack = [r]
+                        while stack:
+                            b = stack.pop()
+                            for a in seen:
+                                if (a not in good and (b in self.neigh[a] or b in self.tele_links.get(a, ()))
+                                        and self.passable(a, b, keys, thrown)):
+                                    good.add(a)
+                                    stack.append(a)
+                bad = [r for r in sorted(seen - good) if self.holds(r)]
+                if bad:
+                    out[held] = bad
         return out
 
     def solve(self, start, key_sectors):

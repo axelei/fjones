@@ -899,8 +899,7 @@
    "light": 112,
    "ceiltex": "rustceil",
    "poly": [
-    [0, 128, {"tex": "doortrak"}],
-    [0, 144, {"tex": "concrete1", "xoff": 24}],
+    [0, 160, {"tex": "concrete1", "xoff": 40}],
     [0, 248],
     [2, 247, {"xoff": 2}],
     [8, 248],
@@ -913,8 +912,7 @@
     [248, 248],
     [254, 247, {"xoff": 6}],
     [256, 248, {"tex": "concrete1", "xoff": 145}],
-    [256, 144, {"tex": "doortrak", "xoff": 232}],
-    [256, 128]
+    [256, 160, {"lower": "step1"}]
    ]
   },
   {
@@ -7542,6 +7540,32 @@
    "wall": "tech1",
    "poly": [[-1160, -64], [-1096, -64], [-1096, 0], [-1160, 0]],
    "tag": 23
+  },
+  {
+   "floor": 19,
+   "ceil": 128,
+   "floortex": "grate1",
+   "light": 112,
+   "ceiltex": "rustceil",
+   "poly": [
+    [0, 144, {"tex": "concrete1", "xoff": 24}],
+    [0, 160],
+    [256, 160, {"tex": "concrete1", "xoff": 233}],
+    [256, 144, {"lower": "step1"}]
+   ]
+  },
+  {
+   "floor": 38,
+   "ceil": 128,
+   "floortex": "grate1",
+   "light": 112,
+   "ceiltex": "rustceil",
+   "poly": [
+    [0, 128, {"tex": "doortrak"}],
+    [0, 144],
+    [256, 144, {"tex": "doortrak", "xoff": 232}],
+    [256, 128, {"lower": "step1"}]
+   ]
   }
  ],
  "things": [

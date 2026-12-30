@@ -4272,7 +4272,15 @@
     [1216, -1096, {"lower": "dooryel", "switch": 24, "action": "floor_lowest", "lock": "yellow"}],
     [1184, -1152, {"tex": "pipes1", "xoff": 80}]
    ],
-   "holes": [[[1200, -944], [1264, -944], [1264, -1008], [1200, -1008]]]
+   "holes": [
+    [[1200, -944], [1264, -944], [1264, -1008], [1200, -1008]],
+    [
+     [1040, -1072, {"teleport": 26, "blockmonsters": true}],
+     [1104, -1072, {"teleport": 26, "blockmonsters": true}],
+     [1104, -1136, {"teleport": 26, "blockmonsters": true}],
+     [1040, -1136, {"teleport": 26, "blockmonsters": true}]
+    ]
+   ]
   },
   {
    "floor": 88,
@@ -4328,7 +4336,8 @@
    "light": 255,
    "pulse": 16,
    "wall": "tech1",
-   "poly": [[296, 1512], [360, 1512], [360, 1576], [296, 1576]]
+   "poly": [[296, 1512], [360, 1512], [360, 1576], [296, 1576]],
+   "tag": 26
   },
   {
    "floor": 64,
@@ -4340,6 +4349,16 @@
    "wall": "tech1",
    "poly": [[1200, -1008], [1264, -1008], [1264, -944], [1200, -944]],
    "tag": 25
+  },
+  {
+   "floor": 64,
+   "ceil": 192,
+   "floortex": "telepad",
+   "ceiltex": "ceil1",
+   "light": 255,
+   "pulse": 16,
+   "wall": "tech1",
+   "poly": [[1040, -1136], [1104, -1136], [1104, -1072], [1040, -1072]]
   }
  ],
  "things": [
@@ -4596,7 +4615,8 @@
   {"type": "goldbar", "x": -1136, "y": 912},
   {"type": "player2", "x": 0, "y": -336, "angle": 90},
   {"type": "player3", "x": -64, "y": -368, "angle": 90},
-  {"type": "player4", "x": 64, "y": -368, "angle": 90}
+  {"type": "player4", "x": 64, "y": -368, "angle": 90},
+  {"type": "teleportdest", "x": 328, "y": 1544, "angle": 270}
  ],
  "lines": [
   {"a": [2057, 3590], "b": [2057, 3360], "blockmonsters": true},

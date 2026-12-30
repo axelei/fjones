@@ -155,6 +155,9 @@ def playability_check(level):
         for tag, where in M.strandings(start, held, exits).items():
             out.append("can get stuck before setting off tag %s: no way on from %d sectors (S%d, ...)"
                        % (tag, len(where), where[0]))
+        for cards, where in M.card_traps(start, keys, exits).items():
+            out.append("can get stuck with %s: no way on from %d sectors (S%d, ...)"
+                       % (" and ".join(cards) + " only" if cards else "no card", len(where), where[0]))
     # a door that closes behind the player and nothing on their side opens again
     shut = {}
     for trig, sector, x, y in M.lock_ins(start, held, exits):
