@@ -208,7 +208,7 @@ static const mobjinfo_t mobjinfo[] = {
     { .name = "plasmabolt", .sprite = "plas1", .radius = 6, .height = 8,
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = plasma_anim, .numanim = 2, .anim_tics = 2,
-      .speed = 40, .burst = "plasmaboom", .burst_sound = SFX_PLASMA_HIT, .splash = 32, .glow = 2, .alpha = 200 },
+      .speed = 32, .burst = "plasmaboom", .burst_sound = SFX_PLASMA_HIT, .splash = 32, .glow = 2, .alpha = 200 },
     /* The demon's plasma: big, red and slow enough to dodge; it bursts in
        the plasma blaster's blast, drawn red. */
     { .name = "demonball", .sprite = "dball1", .radius = 10, .height = 16,

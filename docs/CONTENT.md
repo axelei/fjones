@@ -696,7 +696,7 @@ blow up in turn. Monsters killed by a barrel the player set off count for
 the player's score.
 
 The plasma blaster fires a bolt of plasma every 3 tics (almost 12 a
-second), one plasma each: a missile flying 40 units a tic (much faster than
+second), one plasma each: a missile flying 32 units a tic (faster than
 the gazer's ball), tilted up or down by auto-aim. It bursts like the
 gazer's ball, hurting what it hits by 5-20, and the burst (`pboom1-4`) is a
 small blast like a barrel's, 32 points at its centre and gone at 32 units,
