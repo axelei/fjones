@@ -207,6 +207,8 @@ static int checked(const char *what, const char *bad, const char *good)
 
 int test_run(int skill)
 {
+    if (!test_wanted())
+        return -1; /* the game itself: every start of it comes through here */
     ach_disable(); /* (a test run unlocks nothing) */
     int res = run.res, detail = run.detail;
 #ifdef FJ_ASM
