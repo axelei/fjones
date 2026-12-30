@@ -881,7 +881,7 @@ class Builder:
             u = (t[0] + dx, t[1] + dy)
             if u in a.tiles and u not in self.used:
                 self.put("column", a, tile=u)
-        for kind, count in (("plasmapack", 14), ("grenades", 20), ("shells", 17), ("clip", 17)):
+        for kind, count in (("plasmapack", 17), ("grenades", 36), ("shells", 37), ("clip", 36)):
             for _ in range(count):
                 self.put(kind, a, jitter=10)
         for _ in range(8):
