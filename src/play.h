@@ -29,7 +29,7 @@
 #define MF_BREAKABLE  0x800 /* scenery that can be smashed (with MF_SHOOTABLE) */
 #define MF_AMBUSH     0x1000 /* a deaf monster: hearing a gun, it still waits until it sees the player */
 #define MF_HEARD      0x2000 /* a deaf monster that has heard: it will notice the player from any side */
-#define MF_SUMMONED   0x4000 /* a monster the boss called up: in no count, and worth no points */
+#define MF_SUMMONED   0x4000 /* a monster the boss called up, or that died with it: in no count, and worth no points */
 #define MF_LOBBED     0x400 /* a missile that falls as it flies, like a grenade (acid) */
 
 typedef enum {

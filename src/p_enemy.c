@@ -1408,6 +1408,31 @@ void p_run_monsters(void)
 
 /* --- damage --------------------------------------------------------------------- */
 
+/* It falls: no more in the way, its death shown and heard. */
+static void drop_dead(mobj_t *mo)
+{
+    mo->flags &= ~(MF_SOLID | MF_SHOOTABLE);
+    mo->mstate = MS_DEAD;
+    mo->target = NULL;
+    set_anim(mo, &mo->info->monster->death);
+    if (mo->info->monster->turret) /* it blows up, leaving the wreck */
+        p_spawn_effect(mo->x, mo->y, mo->z + 20 * FRACUNIT, p_find_mobjinfo("explosion"));
+    sound_start(mo, (sfx_id)mo->info->monster->death_sound);
+    if (settings.blood && !mo->info->monster->turret)
+        p_mark_floor(mo->x, mo->y, MARK_POOL);
+}
+
+/* The boss takes all the other monsters of the level with it: nobody's kills, in no count. */
+static void kill_the_rest(const mobj_t *boss)
+{
+    for (mobj_t *mo = mobjs; mo; mo = mo->next)
+        if (mo != boss && mo->info->monster && !mo->info->monster->boss && mo->mstate != MS_DEAD) {
+            mo->flags |= MF_SUMMONED;
+            mo->health = 0;
+            drop_dead(mo);
+        }
+}
+
 static void kill(mobj_t *mo, mobj_t *source)
 {
     if (mo->info->monster->boss) {
@@ -1417,17 +1442,11 @@ static void kill(mobj_t *mo, mobj_t *source)
     } else if (source && source->player) {
         frankie_player_kill(source->player);
     }
-    mo->flags &= ~(MF_SOLID | MF_SHOOTABLE);
-    mo->mstate = MS_DEAD;
-    mo->target = NULL;
-    if (mo->info->monster->boss)
+    if (mo->info->monster->boss) {
         mo->waittics = BOSS_EXIT_TICS; /* counts down to the end of the level */
-    set_anim(mo, &mo->info->monster->death);
-    if (mo->info->monster->turret) /* it blows up, leaving the wreck */
-        p_spawn_effect(mo->x, mo->y, mo->z + 20 * FRACUNIT, p_find_mobjinfo("explosion"));
-    sound_start(mo, (sfx_id)mo->info->monster->death_sound);
-    if (settings.blood && !mo->info->monster->turret)
-        p_mark_floor(mo->x, mo->y, MARK_POOL);
+        kill_the_rest(mo);
+    }
+    drop_dead(mo); /* (the boss last, so that its own sound is the one heard) */
     if (!(mo->flags & MF_SUMMONED))
         p_monster_died(mo);
     /* The kill is the shooter's; what no player did (monsters fighting, the floor) goes to the

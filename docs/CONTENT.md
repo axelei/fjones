@@ -696,7 +696,7 @@ blow up in turn. Monsters killed by a barrel the player set off count for
 the player's score.
 
 The plasma blaster fires a bolt of plasma every 3 tics (almost 12 a
-second), one plasma each: a missile flying 25 units a tic (much faster than
+second), one plasma each: a missile flying 40 units a tic (much faster than
 the gazer's ball), tilted up or down by auto-aim. It bursts like the
 gazer's ball, hurting what it hits by 5-20, and the burst (`pboom1-4`) is a
 small blast like a barrel's, 32 points at its centre and gone at 32 units,
@@ -840,7 +840,8 @@ of them (10 on normal, 15 on hard) are alive at a time, and 60 come in all; they
 count for no kills or points, and they and the demon don't hurt each other
 with missiles or fight each other. Blasts don't push it, and it groans only at one hit in six.
 8000 health is about 230 bolts of the plasma blaster (20 seconds of
-fire, most of a full load). Five seconds after it dies the level is over
+fire, most of a full load). Every other monster of the
+level dies with it (no points, no kills). Five seconds after it dies the level is over
 (`boss` in its monster info; the countdown is kept in saves), and on the
 last level that is the end of the game.
 
