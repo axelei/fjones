@@ -422,6 +422,12 @@ extern fixed_t tmfloorz, tmceilingz;
 
 /* p_shoot.c */
 #define MELEERANGE   (64 * FRACUNIT)
+/* A blow lands only on what stands about as high: two steps of ordinary stairs, not up or down a ledge. */
+#define MELEEHEIGHT  (32 * FRACUNIT)
+static inline bool p_melee_level(const mobj_t *a, const mobj_t *b)
+{
+    return abs(a->z - b->z) <= MELEEHEIGHT;
+}
 #define MISSILERANGE (2048 * FRACUNIT)
 /* What a shot does at the end of its trace. */
 typedef enum { HIT_NONE, HIT_WALL, HIT_THING, HIT_FLOOR, HIT_CEILING, HIT_SKY } hit_t;

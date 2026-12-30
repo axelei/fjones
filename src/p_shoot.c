@@ -204,6 +204,8 @@ static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *sl
         reach = 5 * FRACUNIT / 32;
     else
         look = 0; /* as good as level */
+    if (range <= MELEERANGE)
+        reach = 2 * FRACUNIT; /* the knife: steeper, as what it strikes is close (p_melee_level says how far up or down) */
     *slope = look;
     /* Without auto-aim the player's shots go where they look. (The knife
        still finds what is within reach.) */
@@ -246,6 +248,11 @@ static bool aim(const mobj_t *shooter, angle_t angle, fixed_t range, fixed_t *sl
             t = top;
         if (b < bottom)
             b = bottom;
+        if (range <= MELEERANGE) { /* a step down: the knife goes for what is above the floor the player is on */
+            fixed_t ground = fixed_div(shooter->z + FRACUNIT - z0, d);
+            if (b < ground && ground < t)
+                b = ground;
+        }
         if (mo->flags & MF_BREAKABLE) {
             if (shooter->player && !found_scenery) {
                 scenery = (t + b) / 2;
@@ -387,6 +394,8 @@ static int shoot(mobj_t *shooter, angle_t angle, fixed_t slope, fixed_t range,
     hit_t hit = p_trace_shot(shooter, angle, slope, range, &x, &y, &z, &thing);
     if (hit == HIT_NONE || hit == HIT_SKY)
         return -1;
+    if (hit == HIT_THING && range <= MELEERANGE && !p_melee_level(shooter, thing))
+        return -1; /* the knife, at something up or down a ledge: it cuts the air */
     if (shooter->player) {
         /* a little past where it landed, which is just short of a wall */
         unsigned fine = angle >> ANGLETOFINESHIFT;

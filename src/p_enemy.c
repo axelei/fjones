@@ -760,7 +760,7 @@ static bool in_reach(const mobj_t *mo)
 {
     const mobj_t *t = mo->target;
     return approx_distance(t->x - mo->x, t->y - mo->y) < REACH + t->radius &&
-           p_check_sight(mo, t);
+           p_melee_level(mo, t) && p_check_sight(mo, t);
 }
 
 /* Another monster up and about (chasing or attacking, not idle or
@@ -877,7 +877,7 @@ static void charge_tick(mobj_t *mo)
         mobj_t *c = playeringame[i] ? players[i].mo : NULL;
         if (c && !players[i].dead && abs(c->x - x) < mo->radius + c->radius &&
             abs(c->y - y) < mo->radius + c->radius &&
-            c->z < mo->z + mo->height && mo->z < c->z + c->height)
+            c->z < mo->z + mo->height && mo->z < c->z + c->height && p_melee_level(mo, c))
             pmo = c;
     }
     if (pmo) {
@@ -897,9 +897,10 @@ static void charge_tick(mobj_t *mo)
     }
     /* Stopped dead. */
     mobj_t *hit = blocker_at(mo, x, y);
-    if (hit && (hit->flags & MF_SHOOTABLE))
-        p_damage_mobj(hit, mo, SLAM_DAMAGE);
-    else if (!hit)
+    if (hit && (hit->flags & MF_SHOOTABLE)) {
+        if (!hit->player || p_melee_level(mo, hit)) /* (a player up or down a ledge is only in the way) */
+            p_damage_mobj(hit, mo, SLAM_DAMAGE);
+    } else if (!hit)
         p_hit_wall(x, y, 24, 2 * SLAM_DAMAGE); /* a breakable wall gives way */
     sound_start(mo, SFX_FLOOR_STOP);
     p_spawn_effect(mo->x + fixed_mul(mo->radius, finecosine[fine]),

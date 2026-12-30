@@ -610,7 +610,8 @@ submachine gun (inspired by the MP5) is the same with the same bullets, but
 fires one every 4 tics (almost 9 a second) where the pistol manages 2; the
 shotgun fires 10 pellets spread sideways and a little up and down. Each
 bullet or pellet leaves a puff of smoke where it hits (nothing in the sky).
-The knife reaches 64 units and strikes a spark on whatever it hits. Puffs
+The knife reaches 64 units, and only things at about the player's height (32
+units up or down at most), and strikes a spark on whatever it hits. Puffs
 and sparks are short animated things (`puff1-4`, `spark1-4`) that remove
 themselves. A shotgun blast takes up to about 5 ms on the 486 profile.
 Bullets, pellets and the knife hurt monsters instead, with a splat of blood
@@ -740,7 +741,9 @@ attacking or dead:
   directions, trying another when blocked and keeping one for a few steps.
   It moves a whole step on each walking frame.
 - A melee attacker swings when within reach, and the blow lands on the
-  attack's fourth frame if the player is still in reach. A shooter decides
+  attack's fourth frame if the player is still in reach. In reach means about
+  as high, too: up to 32 units above or below (`MELEEHEIGHT`), so not up or down
+  a ledge; the charger's rush is the same. A shooter decides
   to fire now and then while chasing (as Doom's P_CheckMissileRange: only
   in sight, more readily the closer it is, and not again straight away);
   the bullet is an instant trace aimed at the player with up to about 20
