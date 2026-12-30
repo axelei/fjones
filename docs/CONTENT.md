@@ -798,7 +798,7 @@ attacking or dead:
 | Pistol turret | `turret` | 80 | pistol rounds, any range, never moves | 3-15 | 150 | - |
 | Red turret | `turretsmg` | 100 | bursts of 4 shots a second or so, any range | 2-6 each | 200 | - |
 | Green turret | `turretgren` | 120 | a grenade every 4 s or so, from 160-768 units | blast up to 32 | 250 | - |
-| Demon (boss) | `demon` | 8000 | plasma volleys, any range; acid lobbed from 160-512 units | 5-14 a ball; acid 5-11 + splash up to 24 | 5000 | - |
+| Demon (boss) | `demon` | 8000 | plasma volleys, any range; acid lobbed from 160-512 units; calls up monsters | 5-14 a ball; acid 5-11 + splash up to 24 | 5000 | - |
 
 The red cyborg has no sprites of its own: it is the cyborg drawn with a
 colour swap. The swap is a precomputed 256-byte table: mkpak.py builds
@@ -832,8 +832,13 @@ and shoots big, slow (13 units a tic) balls of red plasma in volleys,
 picking one pattern each time: a fan of five spread 11.25 degrees apart,
 three aimed one after the other (each at where you are then), or a ring
 of 16 all around it, one of them straight at you. It volleys about every
-three seconds at any range and from mid range sometimes lobs the beast's
-acid instead. Blasts don't push it, and it groans only at one hit in six.
+two seconds at any range and from mid range sometimes lobs the beast's
+acid instead. About one time in five it calls up a charger, a goblin or a
+beast instead of firing: it turns and points at a random spot 112 to 320
+units away, which flares up, and there the monster appears. No more than 5
+of them (10 on normal, 15 on hard) are alive at a time, and 60 come in all; they
+count for no kills or points, and they and the demon don't hurt each other
+with missiles or fight each other. Blasts don't push it, and it groans only at one hit in six.
 8000 health is about 230 bolts of the plasma blaster (20 seconds of
 fire, most of a full load). Five seconds after it dies the level is over
 (`boss` in its monster info; the countdown is kept in saves), and on the

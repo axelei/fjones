@@ -646,7 +646,7 @@ void p_level_counts(int *kills, int *total_k, int *items, int *total_i)
 {
     int dead = 0, left = 0;
     for (const mobj_t *mo = mobjs; mo; mo = mo->next) {
-        if (mo->info->monster && mo->mstate == MS_DEAD)
+        if (mo->info->monster && mo->mstate == MS_DEAD && !(mo->flags & MF_SUMMONED))
             dead++;
         if (mo->flags & MF_COUNTITEM)
             left++;

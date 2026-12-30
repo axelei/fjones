@@ -74,6 +74,13 @@
 #define STUN_TICS    70  /* dazed after hitting something */
 #define TIRED_TICS   35  /* ...or after running out of breath */
 #define SLAM_DAMAGE  25  /* what it does to itself and to what it hits (a wall: breakable ones fall) */
+/* The boss calls up a monster instead of firing, SUMMONCHANCE times in 256,
+   somewhere from SUMMON_MIN to SUMMON_MAX units away from it, while fewer than
+   its share are alive (by difficulty) and SUMMON_TOTAL have not come yet. */
+#define SUMMONCHANCE 56
+#define SUMMON_MIN   112
+#define SUMMON_MAX   320
+#define SUMMON_TOTAL 60
 #define REACH        (MELEERANGE - 20 * FRACUNIT) /* plus the target's radius */
 #define GRAVITY      ((800 << FRACBITS) / (35 * 35)) /* grenades and lobbed missiles */
 #define LOB_ARC_SPEED 17 /* a lobbed missile's arc is a grenade's, thrown this fast */
@@ -204,7 +211,7 @@ monsterinfo_t beastgrey_info = {
 /* The demon: the final boss, a winged and horned red giant. It fires
    balls of plasma in volleys (a fan of five, three aimed one after the
    other, or a ring all around), lobs acid like the beast from mid range,
-   and takes a whole load of the plasma blaster to bring down. A few
+   calls up chargers, goblins and beasts near it, and takes a whole load of the plasma blaster to bring down. A few
    seconds after it dies the level is over. */
 monsterinfo_t demon_info = {
     .health = 8000, .speed = 12, .attack_frame = 4, .damage_min = 5, .damage_max = 14,
@@ -459,6 +466,15 @@ static bool same_kind(const mobj_t *a, const mobj_t *b)
     return k >= 0 && k == kind_of(b);
 }
 
+/* The boss and those it called up, who don't fight one another. */
+static bool in_league(const mobj_t *a, const mobj_t *b)
+{
+    if (!a || !b || !a->info->monster || !b->info->monster)
+        return false;
+    const bool sa = (a->flags & MF_SUMMONED) != 0, sb = (b->flags & MF_SUMMONED) != 0;
+    return (sa || a->info->monster->boss) && (sb || b->info->monster->boss);
+}
+
 /* One step in movedir; false if blocked. */
 static bool step(mobj_t *mo)
 {
@@ -636,7 +652,7 @@ static mobj_t *rival(const mobj_t *mo)
     thingiter_box(&ti, mo->x - RIVALRANGE, mo->y - RIVALRANGE, mo->x + RIVALRANGE,
                   mo->y + RIVALRANGE);
     for (mobj_t *t; (t = thingiter_next(&ti));)
-        if (t != mo && t->info->monster && (t->mstate == MS_CHASE || t->mstate == MS_ATTACK) &&
+        if (t != mo && t->info->monster && !in_league(mo, t) && (t->mstate == MS_CHASE || t->mstate == MS_ATTACK) &&
             t->target && t->target->player && approx_distance(t->x - mo->x, t->y - mo->y) < RIVALRANGE &&
             p_check_sight(mo, t))
             return t;
@@ -729,7 +745,7 @@ static bool wants_to_shoot(const mobj_t *mo)
     if (dist > MISSILERANGE)
         return false;
     if (mo->info->monster->boss)
-        return p_random() < 160; /* volleys at any range, most of the time */
+        return p_random() < 192; /* volleys at any range, most of the time */
     if (mo->info->monster->turret && !mo->info->monster->aim_error)
         return true; /* bolted down: it shoots as long as it sees you */
     if (mo->info->monster->aim_error) /* a grenadier: in throwing range, half the time */
@@ -758,7 +774,7 @@ static const mobj_t *active_other(const mobj_t *mo)
     thingiter_box(&ti, mo->x - THROW_MAX * FRACUNIT, mo->y - THROW_MAX * FRACUNIT,
                   mo->x + THROW_MAX * FRACUNIT, mo->y + THROW_MAX * FRACUNIT);
     for (const mobj_t *t; (t = thingiter_next(&ti));) {
-        if (t == mo || !t->info->monster || !alive(t) ||
+        if (t == mo || !t->info->monster || !alive(t) || in_league(mo, t) ||
             (t->mstate != MS_CHASE && t->mstate != MS_ATTACK))
             continue;
         fixed_t dist = approx_distance(t->x - mo->x, t->y - mo->y);
@@ -1069,7 +1085,7 @@ void p_spawn_monster(mobj_t *mo)
 }
 
 /* The boss's volleys: what it fires on each frame of its attack. */
-enum { VOLLEY_FAN, VOLLEY_BURST, VOLLEY_RING, NUM_VOLLEYS };
+enum { VOLLEY_FAN, VOLLEY_BURST, VOLLEY_RING, NUM_VOLLEYS, SUMMON = NUM_VOLLEYS };
 #define FAN_BALLS  5
 #define FAN_STEP   (ANG45 / 4)     /* between balls of the fan: 11.25 degrees */
 #define RING_BALLS 16
@@ -1105,7 +1121,72 @@ static void volley(mobj_t *mo)
         break;
     }
     sound_start(mo, (sfx_id)m->attack_sound);
-    mo->movecount = 4 + (p_random() & 7); /* walks a bit before the next volley */
+    mo->movecount = 1 + (p_random() & 3); /* walks a few steps before the next volley */
+}
+
+/* Is there room for any of those the boss calls up at (x, y), on its own floor and in its sight? */
+static bool summon_fits(const mobj_t *boss, fixed_t x, fixed_t y)
+{
+    mobj_t probe = { .x = x, .y = y, .radius = 26 * FRACUNIT, .height = 64 * FRACUNIT,
+                     .info = p_find_mobjinfo("beast"), .flags = MF_SOLID };
+    probe.subsector = point_in_subsector(x, y);
+    const sector_t *sec = probe.subsector->sector;
+    probe.z = probe.floorz = sec->floorheight;
+    probe.ceilingz = sec->ceilingheight;
+    return abs(sec->floorheight - boss->floorz) <= MAXSTEP && sec->damage <= 0 &&
+           sec->ceilingheight - sec->floorheight >= probe.height &&
+           p_check_position(&probe, x, y) && p_check_sight(boss, &probe);
+}
+
+/* The boss may call one up now: picks where (goalx, goaly). */
+static bool wants_to_summon(mobj_t *mo)
+{
+    static const int most[NUM_SKILLS] = { 5, 10, 15 };
+    if (p_random() >= SUMMONCHANCE)
+        return false;
+    int living = 0, all = 0;
+    for (const mobj_t *t = mobjs; t; t = t->next)
+        if (t->flags & MF_SUMMONED) {
+            all++;
+            living += t->mstate != MS_DEAD;
+        }
+    if (living >= most[p_skill] || all >= SUMMON_TOTAL)
+        return false;
+    for (int tries = 0; tries < 12; tries++) {
+        unsigned an = ((unsigned)p_random() << 24) >> ANGLETOFINESHIFT;
+        fixed_t dist = (SUMMON_MIN + p_random() * (SUMMON_MAX - SUMMON_MIN) / 255) * FRACUNIT;
+        fixed_t x = mo->x + fixed_mul(dist, finecosine[an]), y = mo->y + fixed_mul(dist, finesine[an]);
+        if (!summon_fits(mo, x, y))
+            continue;
+        mo->goalx = x;
+        mo->goaly = y;
+        return true;
+    }
+    return false;
+}
+
+/* It points at the place, which flares up, and on the blow a monster stands there. */
+static void summon(mobj_t *mo)
+{
+    static const char *const kinds_called[] = { "charger", "goblin", "beast" };
+    const monsterinfo_t *m = mo->info->monster;
+    mo->angle = vector_to_angle(mo->goalx - mo->x, mo->goaly - mo->y);
+    if (mo->frame != 1 && mo->frame != m->attack_frame)
+        return;
+    p_spawn_effect(mo->goalx, mo->goaly, mo->floorz + 32 * FRACUNIT, p_find_mobjinfo("demonboom"));
+    if (mo->frame != m->attack_frame)
+        return;
+    sound_start(mo, (sfx_id)m->attack_sound);
+    mo->movecount = 1 + (p_random() & 3);
+    if (!summon_fits(mo, mo->goalx, mo->goaly))
+        return; /* someone has stepped in there meanwhile */
+    mobj_t *born = p_spawn_mobj(mo->goalx, mo->goaly, p_find_mobjinfo(kinds_called[p_random() % 3]));
+    if (!born)
+        return;
+    born->flags |= MF_SUMMONED;
+    p_spawn_monster(born);
+    sound_start(born, SFX_TELEPORT);
+    go_for(born, mo->target);
 }
 
 /* Called when an animation frame starts. */
@@ -1159,9 +1240,12 @@ static void frame_action(mobj_t *mo)
             (m->ranged ? mo->movecount <= 0 && wants_to_shoot(mo) : in_reach(mo))) {
             mo->mstate = MS_ATTACK;
             face(mo, mo->target);
+            if (m->boss) { /* which pattern (idle's counter) */
+                mo->waittics = wants_to_summon(mo) ? SUMMON : p_random() % NUM_VOLLEYS;
+                if (mo->waittics == SUMMON)
+                    mo->angle = vector_to_angle(mo->goalx - mo->x, mo->goaly - mo->y);
+            }
             set_anim(mo, &m->attack);
-            if (m->boss)
-                mo->waittics = p_random() % NUM_VOLLEYS; /* which pattern (idle's counter) */
             break;
         }
         if (m->charger && mo->target && mo->target->player && wants_to_charge(mo)) {
@@ -1195,7 +1279,9 @@ static void frame_action(mobj_t *mo)
             break;
         }
         if (m->boss) {
-            if (alive(mo->target))
+            if (alive(mo->target) && mo->waittics == SUMMON)
+                summon(mo);
+            else if (alive(mo->target))
                 volley(mo);
             break;
         }
@@ -1342,7 +1428,8 @@ static void kill(mobj_t *mo, mobj_t *source)
     sound_start(mo, (sfx_id)mo->info->monster->death_sound);
     if (settings.blood && !mo->info->monster->turret)
         p_mark_floor(mo->x, mo->y, MARK_POOL);
-    p_monster_died(mo);
+    if (!(mo->flags & MF_SUMMONED))
+        p_monster_died(mo);
     /* The kill is the shooter's; what no player did (monsters fighting, the floor) goes to the
        player there is, if only one. */
     player_t *credit = source && source->player ? source->player : NULL;
@@ -1351,7 +1438,8 @@ static void kill(mobj_t *mo, mobj_t *source)
             if (playeringame[i])
                 credit = &players[i];
     if (credit) {
-        credit->stats.score += mo->info->score;
+        if (!(mo->flags & MF_SUMMONED))
+            credit->stats.score += mo->info->score;
         credit->kills++;
         if (credit == CONPLAYER && !p_guest_level)
             ach_kill();
@@ -1531,7 +1619,7 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
     /* It turns on whoever hurt it: the player, or another monster (not
        itself, as with its own acid's splash). */
     if (source && source != target && (source->player || alive(source)) &&
-        (source->player || source->info->monster))
+        (source->player || source->info->monster) && !in_league(target, source))
         go_for(target, source);
     /* The flinch: not a boss, a turret or a charger in the middle of its rush. */
     const monsterinfo_t *mi = target->info->monster;
@@ -1573,7 +1661,7 @@ static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
         fixed_t dist = (dx > dy ? dx : dy) - mo->radius;
         int d = dist > 0 ? dist >> FRACBITS : 0;
         if (d >= damage || !p_check_sight(bomb, mo) ||
-            ((bomb->flags & MF_MISSILE) && same_kind(source, mo)))
+            ((bomb->flags & MF_MISSILE) && (same_kind(source, mo) || in_league(source, mo))))
             continue;
         /* Thrown away from the blast as in Doom (P_DamageMobj, mass 100):
            1/8 unit per tic for each point of damage. */
@@ -1721,7 +1809,7 @@ static void burst(mobj_t *mo, mobj_t *hit)
 {
     if (!hit && mo->target && mo->target->player)
         p_hit_wall(mo->x, mo->y, 32, mo->health); /* the player's missile ended on a wall */
-    if (hit && (hit->flags & MF_SHOOTABLE) && !same_kind(mo->target, hit))
+    if (hit && (hit->flags & MF_SHOOTABLE) && !same_kind(mo->target, hit) && !in_league(mo->target, hit))
         p_damage_mobj(hit, mo->target, mo->health);
     /* An energy ball scorches what it ends on; acid doesn't burn. */
     if (!hit && !(mo->info->burst && strcmp(mo->info->burst, "acidsplash") == 0))

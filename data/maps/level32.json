@@ -137,7 +137,7 @@
   },
   {
    "floor": -192,
-   "ceil": -64,
+   "ceil": 320,
    "floortex": "floor2",
    "ceiltex": "rustceil",
    "wall": "metal1",

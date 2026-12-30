@@ -955,7 +955,7 @@ void p_monster_died(const mobj_t *dead)
     if (!tag)
         return;
     for (const mobj_t *mo = mobjs; mo; mo = mo->next)
-        if (mo != dead && mo->info->monster && mo->health > 0 && death_tag(mo->spawnx, mo->spawny) == tag)
+        if (mo != dead && mo->info->monster && mo->health > 0 && !(mo->flags & MF_SUMMONED) && death_tag(mo->spawnx, mo->spawny) == tag)
             return; /* one of them still stands */
     fire_tag(tag, ACT_DEFAULT, true, true);
 }
