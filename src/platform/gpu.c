@@ -70,12 +70,16 @@ typedef struct {
 static vlist world, sprites, trans; /* walls and floors (the level's atlas); sprites, decals and marks (theirs) */
 static vlist water;                 /* the see-through surface of shallow water (the level's atlas) */
 
+/* The monsters' pictures don't all fit (they are some 1.3 times this, and more in
+   their other colours): when it is full it is emptied and begun again with what is
+   in view. A larger one costs hundreds of megabytes in the driver's 64 MB blocks. */
 #define SPR_ATLAS 2048
-#define SPR_SLOTS (1024 * NUM_ALL_TRANSLATIONS) /* MAX_SPRITES of r_data.c */
+#define SPR_SLOTS (MAX_SPRITES * NUM_ALL_TRANSLATIONS)
 static unsigned spr_reset_count;
 static SDL_GPUTexture *spr_tex;
 static rect_f spr_rect[SPR_SLOTS];   /* by sprite number * NUM_ALL_TRANSLATIONS + translation: w == 0: not in yet */
 static int spr_x, spr_y, spr_row;    /* where the next sprite goes in the atlas */
+static bool spr_full;                /* a sprite of this frame found no room */
 typedef struct {
     int x, y, w, h;
     uint32_t *pixels;
@@ -777,6 +781,7 @@ static void sprites_reset(void)
     spr_reset_count++;
     memset(spr_rect, 0, sizeof spr_rect);
     spr_x = spr_y = spr_row = 0;
+    spr_full = false;
     for (int i = 0; i < num_pend; i++)
         free(pend[i].pixels);
     num_pend = 0;
@@ -801,8 +806,10 @@ static const rect_f *sprite_slot(int num, int tr)
         spr_y += spr_row;
         spr_row = 0;
     }
-    if (spr_y + ch > SPR_ATLAS)
+    if (spr_y + ch > SPR_ATLAS) {
+        spr_full = true;
         return NULL;
+    }
     if (num_pend == max_pend) {
         int cap = max_pend ? max_pend * 2 : 64;
         pending_t *np = realloc(pend, (size_t)cap * sizeof *np);
@@ -851,13 +858,13 @@ typedef struct {
 #define MAX_CANDIDATES 96
 static dlight dlights[MAX_CANDIDATES];
 static int ndlights;
-static float light_rgb[1024][3]; /* the colour a sprite shines, found once */
-static bool light_rgb_done[1024];
+static float light_rgb[MAX_SPRITES][3]; /* the colour a sprite shines, found once */
+static bool light_rgb_done[MAX_SPRITES];
 
 /* The colour a thing shines: its brightest pixels' colour. */
 static void sprite_shine(int num, float out[3])
 {
-    if (num < 0 || num >= 1024) {
+    if (num < 0 || num >= MAX_SPRITES) {
         out[0] = out[1] = out[2] = 1;
         return;
     }
@@ -1059,8 +1066,10 @@ static const rect_f *solid_slot(uint32_t colour)
         spr_y += spr_row;
         spr_row = 0;
     }
-    if (spr_y + 4 > SPR_ATLAS)
+    if (spr_y + 4 > SPR_ATLAS) {
+        spr_full = true;
         return NULL;
+    }
     if (num_pend == max_pend) {
         int cap = max_pend ? max_pend * 2 : 64;
         pending_t *np = realloc(pend, (size_t)cap * sizeof *np);
@@ -1457,6 +1466,8 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
     eye_x = fl(x);
     eye_y = fl(y);
     eye_z = fl(z);
+    bool again = false;
+make_lists:
     world.n = sprites.n = trans.n = water.n = 0;
     ndlights = 0;
     double a = (double)angle * (2.0 * 3.14159265358979 / 4294967296.0);
@@ -1513,6 +1524,17 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
         emit_weather(&bc);
     }
     r_water_restore();
+    if (spr_full) {
+        /* The atlas is full: emptied, and the frame made again with only the
+           sprites in it now. (Nothing missing, unless they alone don't fit.) */
+        if (!again) {
+            again = true;
+            sprites_reset();
+            goto make_lists;
+        }
+        spr_full = false;
+        r_overflow_sprites++;
+    }
     Uint32 wbytes = (Uint32)world.n * (Uint32)sizeof(vertex_gpu);
     Uint32 sbytes = (Uint32)sprites.n * (Uint32)sizeof(vertex_gpu);
     Uint32 tbytes = (Uint32)trans.n * (Uint32)sizeof(vertex_gpu);

@@ -52,10 +52,9 @@ static bool level_dirty = true;
 
 static entry_t *wall_tex, *flat_tex, *grate_tex;
 /* Each sprite's colour swaps, made as the sprite is first seen. */
-static entry_t *sprite_tex[1024]; /* MAX_SPRITES of r_data.c */
+static entry_t *sprite_tex[MAX_SPRITES];
 static entry_t sky_tex, drop_tex;
 static int num_wall_tex, num_flat_tex;
-#define SPRITES 1024
 
 static void flush(void);
 
@@ -183,7 +182,7 @@ static const entry_t *flat_entry(int num)
 /* A sprite (without SPR_FLIP) in a colour swap. */
 static const entry_t *sprite_entry(int num, int tr, int kind)
 {
-    if (num < 0 || tr < 0 || tr >= NUM_ALL_TRANSLATIONS || num >= SPRITES)
+    if (num < 0 || tr < 0 || tr >= NUM_ALL_TRANSLATIONS || num >= MAX_SPRITES)
         return NULL;
     if (kind != TEX_GRATE && !sprite_tex[num] &&
         !(sprite_tex[num] = calloc(NUM_ALL_TRANSLATIONS, sizeof **sprite_tex)))
@@ -239,12 +238,12 @@ static void free_level(void)
 {
     free_entries(wall_tex, num_wall_tex);
     free_entries(flat_tex, num_flat_tex);
-    for (int i = 0; i < SPRITES; i++) {
+    for (int i = 0; i < MAX_SPRITES; i++) {
         free_entries(sprite_tex[i], NUM_ALL_TRANSLATIONS);
         free(sprite_tex[i]);
         sprite_tex[i] = NULL;
     }
-    free_entries(grate_tex, SPRITES);
+    free_entries(grate_tex, MAX_SPRITES);
     free_entries(&sky_tex, 1);
     free_entries(&drop_tex, 1);
     free(wall_tex);
@@ -301,7 +300,7 @@ static bool build_level(void)
     num_flat_tex = r_flat_count();
     wall_tex = calloc((size_t)(num_wall_tex + 1), sizeof *wall_tex);
     flat_tex = calloc((size_t)(num_flat_tex + 1), sizeof *flat_tex);
-    grate_tex = calloc(SPRITES, sizeof *grate_tex);
+    grate_tex = calloc(MAX_SPRITES, sizeof *grate_tex);
     poly_start = calloc((size_t)numsubsectors + 1, sizeof *poly_start);
     poly_count = calloc((size_t)numsubsectors + 1, sizeof *poly_count);
     sector_seen = calloc((size_t)numsectors + 1, sizeof *sector_seen);

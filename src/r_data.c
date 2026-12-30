@@ -12,11 +12,6 @@
 
 #define MAX_TEXTURES 192
 #define MAX_FLATS    128
-#if FJ_LOW_MEMORY
-#define MAX_SPRITES  1152 /* (the 8 MB machine counts every KB; there are some 900) */
-#else
-#define MAX_SPRITES  1536
-#endif
 #define FLAT_SIZE    (64 * 64)
 
 typedef struct {

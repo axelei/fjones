@@ -26,6 +26,13 @@
 #define TABLE_SIZE(name, n) (free(name), (name = calloc((size_t)(n), sizeof *name)) != NULL)
 #endif
 
+/* The most sprites there can be (the hardware renderers have tables of them too). */
+#if FJ_LOW_MEMORY
+#define MAX_SPRITES 1152 /* (the 8 MB machine counts every KB; there are some 900) */
+#else
+#define MAX_SPRITES 1536
+#endif
+
 /* Lighting */
 #define LIGHTLEVELS     16
 #define LIGHTSEGSHIFT   4
