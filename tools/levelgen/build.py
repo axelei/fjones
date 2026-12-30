@@ -876,15 +876,14 @@ class Builder:
         x, y = self.tile_pos(t)
         self.things.append(dict(type="demon", x=x, y=y, angle=270, _area=a))
         self.boss_area = a
-        # a ring of columns round it, and the ammo for it: plasma and grenades in and round the arena
+        # a ring of columns round it, and the ammo for it: some of every kind in and round the arena
         for dx, dy in ((-5, -5), (5, -5), (-5, 5), (5, 5)):
             u = (t[0] + dx, t[1] + dy)
             if u in a.tiles and u not in self.used:
                 self.put("column", a, tile=u)
-        for _ in range(40):
-            self.put("plasmapack", a, jitter=10)
-        for _ in range(12):
-            self.put("grenades", a, jitter=10)
+        for kind, count in (("plasmapack", 14), ("grenades", 20), ("shells", 17), ("clip", 17)):
+            for _ in range(count):
+                self.put(kind, a, jitter=10)
         for _ in range(8):
             self.put("turkey", a, jitter=10)
 
