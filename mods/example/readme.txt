@@ -9,6 +9,9 @@ name (8 letters at most, for DOS) and put your files in it:
   mods/mymod/maps/arena.map     a new deathmatch arena
   mods/mymod/textures/...       new or redrawn wall pictures
 
+Playing with mods, 16 MB of memory is recommended on DOS (the game itself
+needs 8 MB). The other systems have enough.
+
 Turn mods on and off, and set their order, in Options > Mods. Changes
 count the next time the game starts. You can delete this folder.
 

@@ -39,6 +39,12 @@ A folder of the same name in both places is read from the save folder.
 The game comes with `mods/example/`, a mod that changes nothing: copy it to
 start your own.
 
+## Memory
+
+The game itself needs an 8 MB PC. **With mods, 16 MB is recommended** on DOS:
+what a mod adds takes memory, and on 8 MB there is very little to spare. The
+game says so on the title screen and on the Mods page.
+
 ## The converter
 
 It needs Python 3, `DATA.PAK` from the same version of the game, and from

@@ -777,6 +777,7 @@ foreach(target IN LISTS targets)
             ""
             ${warning}
             "Requirements: ${cpu} or better, VGA, a DPMI host (CWSDPMI.EXE is included)."
+            "8 MB of memory; 16 MB is recommended for playing with mods (the mods folder)."
             ""
             "Keep FJONES.EXE, CWSDPMI.EXE and DATA.PAK in the same directory"
             "and run FJONES. Arrows move, Ctrl fires, Space opens doors, Esc opens the menu (Help lists all keys)."

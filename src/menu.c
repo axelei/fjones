@@ -2047,6 +2047,8 @@ static void draw_mods(void)
     font_draw_centered(FONT_SMALL, 143, m->author, TINT_GRAY);
     if (mods_changed())
         font_draw_centered(FONT_SMALL, 160, T(TXT_MODS_RESTART), TINT_RED);
+    if (mods_short_of_memory())
+        font_draw_centered(FONT_SMALL, 171, T(TXT_MODS_MEMORY), TINT_RED);
     padhint_draw_centered(FONT_SMALL, 183, T(TXT_MODS_HINT), TINT_GRAY);
 }
 

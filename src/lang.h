@@ -314,6 +314,7 @@
     X(TXT_OPT_MODS,           "options.mods",             "") \
     X(TXT_MODS_HINT,          "mods.hint",                "") \
     X(TXT_MODS_RESTART,       "mods.restart",             "") \
+    X(TXT_MODS_MEMORY,        "mods.memory",              "") \
     X(TXT_OPT_MUSIC,          "options.music",            "") \
     X(TXT_OPT_MUSIC_VOLUME,   "options.music_volume",     "") \
     X(TXT_OPT_MUSIC_AUTO,     "options.music.auto",       "") \

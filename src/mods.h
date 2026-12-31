@@ -35,6 +35,12 @@ const char *mods_file(const char *name, char *path, size_t size);
    share. Pictures, sounds and texts don't count. */
 uint32_t mods_hash(void);
 
+/* A PC with less than the 16 MB that is recommended for playing with mods,
+   and mods that change something (DOS only). Told at the start how much
+   memory there was. */
+void mods_note_memory(uint32_t free_kb);
+bool mods_short_of_memory(void);
+
 /* What a guest without them is given: the mods' maps and rules, and the
    textures, flats and decals they add, in one piece. The host's is made once
    and kept; NULL if it would be over MODS_BUNDLE_MAX. */

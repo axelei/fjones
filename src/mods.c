@@ -89,8 +89,8 @@ static const char *font(const uint8_t *d, uint32_t size)
 static const char *check(const char *name, const uint8_t *d, uint32_t size, const uint8_t *head,
                          uint32_t orig_size)
 {
-    if (strcmp(name, "mod.ini") == 0)
-        return ""; /* (about the mod, not of the game) */
+    if (strcmp(name, "mod.ini") == 0 || strcmp(name, "readme.txt") == 0)
+        return ""; /* (about the mod, not of the game: it takes no memory) */
     const char *ext = strrchr(name, '.');
     if (!ext || strchr(ext, '/'))
         return "";
@@ -596,4 +596,23 @@ void mods_cache_save(uint32_t of, const uint8_t *data, uint32_t size)
     if (!ok)
         remove(part);
     plat_save_sync();
+}
+
+static bool small_pc;
+
+void mods_note_memory(uint32_t free_kb)
+{
+#ifdef FJ_PLATFORM_DOS
+    small_pc = free_kb < 10000; /* (8 MB leaves under 5000 KB, 16 MB nearly 13000) */
+#else
+    (void)free_kb;
+#endif
+}
+
+bool mods_short_of_memory(void)
+{
+    for (int i = 0; small_pc && i < pak_count(); i++)
+        if (pak_is_loose(i))
+            return true;
+    return false;
 }

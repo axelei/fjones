@@ -1497,6 +1497,7 @@ static const char *check_memory(void)
 {
     static char msg[240];
     uint32_t have = plat_free_kb();
+    mods_note_memory(have);
     if (have >= NEEDED_KB)
         return NULL;
     snprintf(msg, sizeof msg, T(TXT_ERR_MEMORY), (unsigned)NEEDED_KB, (unsigned)have);
@@ -2622,6 +2623,8 @@ static void draw_title(void)
             snprintf(line, sizeof line, "%s", bad_mod);
         font_draw_centered(FONT_SMALL, 148, T(TXT_MOD_NOT_USED), TINT_RED);
         font_draw_centered(FONT_SMALL, 158, line, TINT_RED);
+    } else if (mods_short_of_memory() && !menu_active()) {
+        font_draw_centered(FONT_SMALL, 158, T(TXT_MODS_MEMORY), TINT_RED);
     }
     if (title_note && !menu_active())
         font_draw_centered(FONT_SMALL, 170, title_note, TINT_RED);

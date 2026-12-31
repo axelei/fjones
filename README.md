@@ -390,6 +390,10 @@ seconds, or on Esc, so a mode the monitor can't show is never kept.
 VESA modes use the linear framebuffer when the card offers one, otherwise
 64 KB banks.
 
+On DOS, **16 MB is also recommended for playing with mods** (see
+[docs/MODDING.md](docs/MODDING.md)): the game itself needs 8 MB, with little to
+spare, and what a mod adds takes memory.
+
 On DOS **16 MB of memory is recommended for 640x400 and above**. On 8 MB they
 work, but the biggest levels don't fit: measured on an 8 MB 486, 640x480 ran
 out of memory at level 27 and 800x600 at level 26, and from there the disk is
