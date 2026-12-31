@@ -341,6 +341,7 @@ jobs:
           # Unzip into ms0:/PSP/GAME/
           mkdir -p dist/fjones
           cp build/psp/EBOOT.PBP build/psp/DATA.PAK dist/fjones/
+          mkdir -p dist/fjones/mods && cp -r mods/example dist/fjones/mods/
           cp LICENSE dist/fjones/LICENSE.txt
           cp CREDITS.txt dist/fjones/CREDITS.txt
           cp licenses/NEWLIB.txt dist/fjones/NEWLIB-LICENSE.txt
@@ -388,6 +389,7 @@ jobs:
           # Unzip into sdmc:/switch/
           mkdir -p dist/fjones
           cp build/switch/fjones.nro build/switch/DATA.PAK build/switch/TIMGM6MB.SF2 dist/fjones/
+          mkdir -p dist/fjones/mods && cp -r mods/example dist/fjones/mods/
           cp LICENSE dist/fjones/LICENSE.txt
           cp CREDITS.txt dist/fjones/CREDITS.txt
           cp licenses/NEWLIB.txt dist/fjones/NEWLIB-LICENSE.txt
@@ -440,6 +442,7 @@ jobs:
           # Unzip onto the SD card
           mkdir -p dist/apps/fjones
           cp build/wii/boot.dol build/wii/meta.xml build/wii/icon.png build/wii/DATA.PAK build/wii/TIMGM6MB.SF2 dist/apps/fjones/
+          mkdir -p dist/apps/fjones/mods && cp -r mods/example dist/apps/fjones/mods/
           cp soundfont/COPYING.GPL2.txt dist/apps/fjones/TIMGM6MB-LICENSE.txt
           cp LICENSE dist/apps/fjones/LICENSE.txt
           cp CREDITS.txt dist/apps/fjones/CREDITS.txt
@@ -698,6 +701,7 @@ jobs:
           # Unzip into sdmc:/3ds/
           mkdir -p dist/fjones
           cp build/3ds/fjones.3dsx build/3ds/DATA.PAK dist/fjones/
+          mkdir -p dist/fjones/mods && cp -r mods/example dist/fjones/mods/
           cp LICENSE dist/fjones/LICENSE.txt
           cp CREDITS.txt dist/fjones/CREDITS.txt
           cp licenses/NEWLIB.txt dist/fjones/NEWLIB-LICENSE.txt

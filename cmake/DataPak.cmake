@@ -79,6 +79,8 @@ function(fj_add_data_pak target data_dir)
     add_custom_target(${target}_data ALL
         COMMAND ${CMAKE_COMMAND} -E make_directory "${dest}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${pak}" "${dest}/DATA.PAK"
+        # The example mod, which shows where players' mods go.
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/mods/example" "${dest}/mods/example"
         DEPENDS "${pak}"
         VERBATIM
     )

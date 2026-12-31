@@ -7,3 +7,4 @@
 *.pak binary
 *.ico binary
 *.icns binary
+mods/** text eol=crlf

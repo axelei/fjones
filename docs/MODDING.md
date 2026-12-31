@@ -25,6 +25,9 @@ description = Twelve new levels
 The game loads **compiled files**; you make them from your PNG, WAV, MIDI and
 JSON with `tools/mkmod.py`.
 
+The game comes with `mods/example/`, a mod that changes nothing: copy it to
+start your own.
+
 ## The converter
 
 It needs Python 3, `DATA.PAK` from the same version of the game, and from
