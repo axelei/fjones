@@ -18,6 +18,7 @@
 #include <SDL3/SDL.h>
 #include <stdio.h>
 
+#include "../mods.h"
 #include "music.h"
 #include "opl_synth.h"
 #include "platform.h"
@@ -76,8 +77,7 @@ static void SDLCALL audio_callback(void *userdata, SDL_AudioStream *s, int addit
 static bool open_soundfont(void)
 {
     char path[1024];
-    SDL_snprintf(path, sizeof path, "%smods/%s", plat_base_dir(), SOUNDFONT); /* a player's own */
-    synth = tsf_load_filename(path);
+    synth = mods_file(SOUNDFONT, path, sizeof path) ? tsf_load_filename(path) : NULL; /* a mod's */
     if (!synth) {
         SDL_snprintf(path, sizeof path, "%s%s", plat_base_dir(), SOUNDFONT);
         synth = tsf_load_filename(path);

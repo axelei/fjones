@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../mods.h"
 #include "audio_mixed.h"
 #include "music.h"
 #include "opl_synth.h"
@@ -56,8 +57,7 @@ static void sf_fill(int16_t *out, int frames)
 static bool open_soundfont(void)
 {
     char path[1024];
-    snprintf(path, sizeof path, "%smods/%s", plat_base_dir(), SOUNDFONT); /* a player's own */
-    synth = tsf_load_filename(path);
+    synth = mods_file(SOUNDFONT, path, sizeof path) ? tsf_load_filename(path) : NULL; /* a mod's */
     if (!synth) {
         snprintf(path, sizeof path, "%s%s", plat_base_dir(), SOUNDFONT);
         synth = tsf_load_filename(path);

@@ -1,9 +1,29 @@
 # Making a mod
 
-A mod is a folder named `mods` next to the game. A file in it replaces the
-game's file of the same name, or adds a new one. The game loads **compiled
-files**; you make them from your PNG, WAV, MIDI and JSON with
-`tools/mkmod.py`.
+A mod is a folder of its own inside `mods/`, next to the game:
+
+```
+mods/
+    hellpack/       mod.ini, maps/, textures/, rules.ini...
+    mytext/         lang/
+```
+
+A file in a mod replaces the game's file of the same name, or adds a new one.
+Players turn each mod on or off and set their order under Options, Mods; a new
+one is on. Where two mods change the same file the later one wins, except for
+texts and `rules.ini`, which apply line by line, one mod after another. Changes
+count from the next start.
+
+`mod.ini` says what the list shows (all optional):
+
+```ini
+name = Hell pack
+author = you
+description = Twelve new levels
+```
+
+The game loads **compiled files**; you make them from your PNG, WAV, MIDI and
+JSON with `tools/mkmod.py`.
 
 ## The converter
 
@@ -11,7 +31,7 @@ It needs Python 3, `DATA.PAK` from the same version of the game, and from
 `tools/`: `mkmod.py`, `mkpak.py`, `mapbuild.py`, `shortnames.py`.
 
 ```sh
-python tools/mkmod.py mymod-src mods --game DATA.PAK
+python tools/mkmod.py mymod-src mods/mymod --game DATA.PAK
 ```
 
 `mymod-src` is laid out like the game's `data/` folder (which is the best
@@ -28,7 +48,8 @@ source of examples: every file there is something you can replace).
 | `maps/*.json` | `.map` | levels; the format is at the top of `tools/mapbuild.py` |
 | `lang/XX.ini` | `.ini` | texts: only the lines you change |
 | `fonts/NAME/` | `.fnt` | a font |
-| `rules.ini` | `rules.ini` | gameplay values, see below |
+| `rules.ini` | `rules.ini` | gameplay values ([MODS.md](MODS.md)) |
+| `mod.ini` | `mod.ini` | the mod's name, author and description |
 
 - Colours are fitted to the game's palette.
 - A map of yours can use the game's textures, flats and decals as well as your

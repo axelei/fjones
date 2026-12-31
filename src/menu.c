@@ -1,3 +1,4 @@
+#include "mods.h"
 #include "achievements.h"
 #include "game.h"
 #include "bots.h"
@@ -42,7 +43,7 @@ enum { COL_PANEL = 13 * 16 + 2 };
 typedef enum {
     M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONTROLS, M_CONFIRM_NEW,
     M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD, M_CONFIRM_LOAD, M_CONFIRM_OVER, M_SCORES,
-    M_GAME, M_KEYS, M_PAD, M_LEVELS, M_MULTI, M_HOST, M_NETEDIT, M_BROWSE, M_KICK
+    M_GAME, M_KEYS, M_PAD, M_LEVELS, M_MULTI, M_HOST, M_NETEDIT, M_BROWSE, M_KICK, M_MODS
 } menu_state;
 
 typedef enum {
@@ -52,7 +53,7 @@ typedef enum {
 typedef enum {
     OPT_DETAIL, OPT_RUN, OPT_FPS, OPT_FULLSCREEN, OPT_SOUND_SETUP,
     OPT_MUSIC, OPT_MUSIC_VOLUME, OPT_SOUND, OPT_SOUND_VOLUME, OPT_SOUND_CHANNELS, OPT_SOUND_RATE,
-    OPT_SOUND_STEREO, OPT_VIDEO_SETUP, OPT_RESOLUTION, OPT_TV_MODE, OPT_HUD_SCALE, OPT_LANGUAGE,
+    OPT_SOUND_STEREO, OPT_VIDEO_SETUP, OPT_RESOLUTION, OPT_TV_MODE, OPT_HUD_SCALE, OPT_LANGUAGE, OPT_MODS,
     OPT_CONTROLS_SETUP, OPT_MOUSE, OPT_MOUSE_LOOK, OPT_SENSITIVITY, OPT_MOUSE_INVERT, OPT_CROSSHAIR,
     OPT_FRANKIE, OPT_GAME_SETUP, OPT_KEYS, OPT_GAMEPAD, OPT_PAD_SENSITIVITY, OPT_AUTO_AIM,
     OPT_AUTO_SWITCH, OPT_CROSSHAIR_COLOR, OPT_BLOOD, OPT_MAP_HINTS, OPT_GAMMA, OPT_FOV, OPT_VSYNC, OPT_FPS_CAP,
@@ -68,7 +69,10 @@ typedef enum {
 #define OPTION_ROWS 8 /* of a long page, shown at once */
 #define KEY_ROWS    12
 
+#define MOD_ROWS 6 /* of the list of mods, shown at once */
+
 static menu_state state;
+static int mod_sel;
 static item_id items[ITEM_KICK + 1]; /* (every item at once) */
 static int numitems, item;
 static option_id options[NUM_OPTIONS];
@@ -183,7 +187,7 @@ bool menu_active(void)
 
 bool menu_fullscreen(void)
 {
-    return state == M_TEXT || state == M_SCORES || state == M_KEYS;
+    return state == M_TEXT || state == M_SCORES || state == M_KEYS || state == M_MODS;
 }
 
 bool menu_capturing(void)
@@ -1063,6 +1067,10 @@ static void change_option(int dir)
         settings.music_device = d;
         break;
     }
+    case OPT_MODS:
+        state = M_MODS;
+        mod_sel = 0;
+        return;
     case OPT_LANGUAGE: {
         /* The next language in DATA.PAK. */
         int n = lang_count(), i = 0;
@@ -1412,6 +1420,8 @@ static void choose_options(void)
     options[numoptions++] = OPT_GAME_SETUP;
     if (lang_count() > 1)
         options[numoptions++] = OPT_LANGUAGE;
+    if (mods_count() > 0)
+        options[numoptions++] = OPT_MODS;
     option = 0;
     state = M_OPTIONS;
 }
@@ -1485,11 +1495,11 @@ void menu_update(const bool *pressed, const bool *down)
        back. (Changing an option sounds in change_option.) */
     menu_state was = state;
     int was_item = item, was_slot = slot, was_option = option, was_skill = skill_sel;
-    int was_key = key_sel;
+    int was_key = key_sel, was_mod = mod_sel;
     update_state(pressed, down);
     if (state != was)
         sound_start(NULL, pressed[KEY_ESCAPE] ? SFX_MENU_BACK : SFX_MENU_SELECT);
-    else if (item != was_item || slot != was_slot || skill_sel != was_skill || key_sel != was_key ||
+    else if (item != was_item || slot != was_slot || skill_sel != was_skill || key_sel != was_key || mod_sel != was_mod ||
              ((state == M_OPTIONS || state == M_SOUND || state == M_VIDEO || state == M_CONTROLS ||
                state == M_GAME || state == M_PAD || state == M_MULTI || state == M_HOST) &&
               option != was_option)) {
@@ -1601,6 +1611,25 @@ static void update_state(const bool *pressed, const bool *down)
             change_net_option(-1);
         else if (hit(KEY_RIGHT) || accept())
             change_net_option(1);
+        break;
+    case M_MODS:
+        if (pressed[KEY_ESCAPE]) {
+            state = M_OPTIONS;
+            break;
+        }
+        move_cursor(&mod_sel, mods_count());
+        if (hit(KEY_LEFT) && mod_sel > 0) {
+            mods_move(mod_sel, -1);
+            mod_sel--;
+            sound_start(NULL, SFX_MENU_CHANGE);
+        } else if (hit(KEY_RIGHT) && mod_sel + 1 < mods_count()) {
+            mods_move(mod_sel, 1);
+            mod_sel++;
+            sound_start(NULL, SFX_MENU_CHANGE);
+        } else if (accept()) {
+            mods_toggle(mod_sel);
+            sound_start(NULL, SFX_MENU_CHANGE);
+        }
         break;
     case M_OPTIONS:
         if (pressed[KEY_ESCAPE]) {
@@ -1997,6 +2026,30 @@ static void draw_kick(void)
     }
 }
 
+static void draw_right(int x, int y, const char *text, tint_id tint);
+
+/* The mods, in their order: the later ones go over the earlier. */
+static void draw_mods(void)
+{
+    enum { ROW_Y = 44, ROW_H = 13 };
+    draw_heading(18, TXT_OPT_MODS);
+    dim_box(16, ROW_Y - 6, SCREEN_W - 32, MOD_ROWS * ROW_H + 8);
+    int top = mod_sel >= MOD_ROWS ? mod_sel - MOD_ROWS + 1 : 0;
+    for (int i = top; i < mods_count() && i < top + MOD_ROWS; i++) {
+        const mod_t *m = mods_get(i);
+        int y = ROW_Y + (i - top) * ROW_H;
+        tint_id tint = i == mod_sel ? TINT_GOLD : m->on ? TINT_CHROME : TINT_GRAY;
+        font_draw(FONT_SMALL, 24, y, m->name, tint);
+        draw_right(SCREEN_W - 24, y, T(m->on ? TXT_OPT_ON : TXT_OPT_OFF), m->on ? TINT_RED : TINT_GRAY);
+    }
+    const mod_t *m = mods_get(mod_sel);
+    font_draw_centered(FONT_SMALL, 132, m->description, TINT_CHROME);
+    font_draw_centered(FONT_SMALL, 143, m->author, TINT_GRAY);
+    if (mods_changed())
+        font_draw_centered(FONT_SMALL, 160, T(TXT_MODS_RESTART), TINT_RED);
+    padhint_draw_centered(FONT_SMALL, 183, T(TXT_MODS_HINT), TINT_GRAY);
+}
+
 static void draw_osk_hint(int y)
 {
     const char *hint = T(TXT_MENU_OSK_HINT);
@@ -2118,6 +2171,7 @@ static const char *option_value(option_id id)
     case OPT_GAME_SETUP:
     case OPT_KEYS:
     case OPT_PAD_SETUP:
+    case OPT_MODS:
         return "";
     case OPT_PAD_LOOK:
         snprintf(buf, sizeof buf, "%d", settings.pad_look);
@@ -2391,7 +2445,7 @@ static void draw_options(void)
         TXT_OPT_DETAIL, TXT_OPT_RUN, TXT_OPT_FPS, TXT_OPT_FULLSCREEN, TXT_OPT_SOUND_SETUP,
         TXT_OPT_MUSIC, TXT_OPT_MUSIC_VOLUME, TXT_OPT_SOUND, TXT_OPT_SOUND_VOLUME,
         TXT_OPT_SOUND_CHANNELS, TXT_OPT_SOUND_RATE, TXT_OPT_SOUND_STEREO, TXT_OPT_VIDEO_SETUP,
-        TXT_OPT_RESOLUTION, TXT_OPT_TV_MODE, TXT_OPT_HUD_SCALE, TXT_OPT_LANGUAGE, TXT_OPT_CONTROLS_SETUP,
+        TXT_OPT_RESOLUTION, TXT_OPT_TV_MODE, TXT_OPT_HUD_SCALE, TXT_OPT_LANGUAGE, TXT_OPT_MODS, TXT_OPT_CONTROLS_SETUP,
         TXT_OPT_MOUSE, TXT_OPT_MOUSE_LOOK, TXT_OPT_SENSITIVITY, TXT_OPT_MOUSE_INVERT,
         TXT_OPT_CROSSHAIR, TXT_OPT_FRANKIE, TXT_OPT_GAME_SETUP, TXT_OPT_KEYS, TXT_OPT_GAMEPAD,
         TXT_OPT_PAD_SENSITIVITY, TXT_OPT_AUTO_AIM, TXT_OPT_AUTO_SWITCH, TXT_OPT_CROSSHAIR_COLOR,
@@ -2835,6 +2889,9 @@ void menu_draw(const gfx_color *palette)
         break;
     case M_KICK:
         draw_kick();
+        break;
+    case M_MODS:
+        draw_mods();
         break;
     case M_KEYS:
         draw_keys();

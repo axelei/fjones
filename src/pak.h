@@ -42,20 +42,27 @@ void *pak_load(const char *name, uint32_t *size);
 #define PAK_FORMAT_HEADER  4
 bool pak_has_header(const char *name);
 
-/* Loose files under `dir` (the mods/ folder) stand for the PAK's entries of
-   the same names, or are added to them. `check` says why a file can't be
-   used (NULL if it can, "" to pass over it in silence); `head` is the start
-   of the entry it would replace, or NULL. Call once, after pak_open. */
+/* Loose files under `dir` (a mod's folder) stand for the entries of the same
+   names, or are added to them; a folder added later goes over the ones before.
+   `label` names the mod in messages and must last. `check` says why a file
+   can't be used (NULL if it can, "" to pass over it in silence); `head` is
+   the start of the PAK's own entry of that name, or NULL. After pak_open. */
 typedef const char *(*pak_check_t)(const char *name, const uint8_t *data, uint32_t size,
                                    const uint8_t *head, uint32_t orig_size);
-void pak_add_dir(const char *dir, pak_check_t check);
-/* The first loose file not used, "name (why)", and how many; NULL if none. */
+void pak_add_dir(const char *dir, const char *label, pak_check_t check);
+/* Every name in a folder but the ones starting with a dot. */
+typedef void (*pak_found_t)(void *ctx, const char *name, bool folder);
+void pak_list(const char *dir, pak_found_t found, void *ctx);
+/* The first thing of a mod's not used, "name (why)", and how many; NULL if none. */
 const char *pak_warning(int *count);
 /* Goes back to the PAK's own entry, when a loose file proves bad later.
    False if there was no loose file over one. */
 bool pak_reject(int index, const char *why);
-/* The PAK's own file behind a loose one (free it); NULL if there is none. */
-void *pak_load_base(const char *name, uint32_t *size);
+/* A text entry is made of layers: the PAK's own, then each mod's that has the
+   file, in order (only .ini files keep the earlier mods'). Each is loaded on
+   its own (free it); *label is its mod, NULL for the PAK's. */
+int pak_layers(int index);
+void *pak_load_layer(int index, int layer, uint32_t *size, const char **label);
 bool pak_has_loose_maps(void);
 bool pak_is_loose(int index);
 /* Adds to what pak_warning tells: "name (why)". */

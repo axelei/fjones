@@ -16,11 +16,20 @@
 #define PAK_ENTRY_SIZE  64
 #define PAK_NAME_SIZE   56
 
+struct layer {
+    char *path;
+    uint32_t size;
+    const char *label;
+    struct layer *under;
+};
+
 typedef struct {
     uint32_t offset;
     uint32_t size;
     char name[PAK_NAME_SIZE];
     char *path;                      /* a loose file that stands for it; NULL: the one in the PAK */
+    const char *label;               /* the mod it is from */
+    struct layer *under;             /* texts: the earlier mods' files of the name, which still count */
     uint32_t base_offset, base_size; /* what it replaces, if in_pak */
     bool in_pak;
 } pak_entry;
@@ -129,6 +138,16 @@ static void loose_close(void)
     loose_path = NULL;
 }
 
+static void drop_layers(pak_entry *e)
+{
+    while (e->under) {
+        struct layer *l = e->under;
+        e->under = l->under;
+        free(l->path);
+        free(l);
+    }
+}
+
 bool pak_is_loose(int index)
 {
     return index >= 0 && entries[index].path != NULL;
@@ -139,8 +158,10 @@ void pak_close(void)
     if (file)
         fclose(file);
     loose_close();
-    for (uint32_t i = 0; i < entry_count; i++)
+    for (uint32_t i = 0; i < entry_count; i++) {
+        drop_layers(&entries[i]);
         free(entries[i].path);
+    }
     warnings = 0;
     entry_room = 0;
     free(entries);
@@ -259,7 +280,7 @@ void *pak_load(const char *name, uint32_t *size)
 
 void pak_warn(const char *name, const char *why)
 {
-    fprintf(stderr, "mods/%s: not used (%s)\n", name, why);
+    fprintf(stderr, "mods: %s: not used (%s)\n", name, why);
     if (!warnings++)
         snprintf(warning, sizeof warning, "%s (%s)", name, why);
 }
@@ -270,13 +291,78 @@ const char *pak_warning(int *count)
     return warnings ? warning : NULL;
 }
 
-/* Reads and checks one loose file and, if it is good, puts it over the PAK's
+static void warn_in(const char *label, const char *name, const char *why)
+{
+    char at[96];
+    snprintf(at, sizeof at, "%s/%s", label, name);
+    pak_warn(at, why);
+}
+
+void pak_list(const char *dir, pak_found_t found, void *ctx)
+{
+#ifdef _WIN32
+    char pattern[640];
+    WIN32_FIND_DATAA d;
+    if (snprintf(pattern, sizeof pattern, "%s/*", dir) >= (int)sizeof pattern)
+        return;
+    HANDLE h = FindFirstFileA(pattern, &d);
+    if (h == INVALID_HANDLE_VALUE)
+        return;
+    do
+        if (d.cFileName[0] != '.')
+            found(ctx, d.cFileName, (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0);
+    while (FindNextFileA(h, &d));
+    FindClose(h);
+#else
+    DIR *h = opendir(dir);
+    if (!h)
+        return;
+    struct dirent *d;
+    while ((d = readdir(h)) != NULL) {
+        if (d->d_name[0] == '.')
+            continue;
+        /* Not every system says what a name is: a folder is what opens as one. */
+        char path[640];
+        DIR *sub = NULL;
+        if (snprintf(path, sizeof path, "%s/%s", dir, d->d_name) < (int)sizeof path)
+            sub = opendir(path);
+        if (sub)
+            closedir(sub);
+        found(ctx, d->d_name, sub != NULL);
+    }
+    closedir(h);
+#endif
+}
+
+/* Reads from what the PAK itself has for an entry, under any loose file. */
+static bool read_original(const pak_entry *e, uint32_t n, void *dst)
+{
+    return fseek(file, (long)(e->path ? e->base_offset : e->offset), SEEK_SET) == 0 &&
+           (n == 0 || fread(dst, n, 1, file) == 1);
+}
+
+static bool is_text(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    return dot && strcmp(dot, ".ini") == 0;
+}
+
+typedef struct {
+    pak_check_t check;
+    const char *label;
+    uint32_t sorted; /* how many entries there were: the sorted ones */
+    const char *dir;
+    char rel[PAK_NAME_SIZE];
+    int depth;
+} scan_t;
+
+/* Reads and checks one loose file and, if it is good, puts it over the
    entry of that name or after the last one. `name` is lowercase. */
-static void add_loose(const char *path, const char *name, pak_check_t check, uint32_t in_pak)
+static void add_loose(const scan_t *scan, const char *path, const char *name)
 {
     FILE *f = fopen(path, "rb");
     if (!f) {
-        pak_warn(name, "cannot be read");
+        warn_in(scan->label, name, "cannot be read");
         return;
     }
     long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
@@ -286,40 +372,37 @@ static void add_loose(const char *path, const char *name, pak_check_t check, uin
     fclose(f);
     if (!read) {
         free(data);
-        pak_warn(name, "cannot be read");
+        warn_in(scan->label, name, "cannot be read");
         return;
     }
 
-    /* Only the PAK's own part of the list is sorted while files are added. */
+    /* Only what was there before this folder is sorted. */
     uint32_t count = entry_count;
-    entry_count = in_pak;
+    entry_count = scan->sorted;
     int index = find_exact(name);
     entry_count = count;
 
     uint8_t head[16] = { 0 };
     uint32_t orig = 0;
-    if (index >= 0) {
-        orig = entries[index].size;
-        uint32_t n = orig < sizeof head ? orig : (uint32_t)sizeof head;
-        if (!pak_read_part(index, 0, n, head))
+    if (index >= 0 && entries[index].in_pak) {
+        const pak_entry *e = &entries[index];
+        orig = e->path ? e->base_size : e->size;
+        if (!read_original(e, orig < sizeof head ? orig : (uint32_t)sizeof head, head))
             orig = 0;
     }
-    const char *why = check(name, data, (uint32_t)size, index >= 0 ? head : NULL, orig);
+    const char *why = scan->check(name, data, (uint32_t)size,
+                                  index >= 0 && entries[index].in_pak ? head : NULL, orig);
     free(data);
     if (why) {
         if (*why) /* "": not one of the game's kinds of file */
-            pak_warn(name, why);
+            warn_in(scan->label, name, why);
         return;
     }
     char *copy = malloc(strlen(path) + 1);
     if (!copy)
         return;
     strcpy(copy, path);
-    if (index >= 0) {
-        pak_entry *e = &entries[index];
-        e->base_offset = e->offset;
-        e->base_size = e->size;
-    } else {
+    if (index < 0) {
         if (entry_count == entry_room) {
             uint32_t room = entry_room + 64;
             pak_entry *more = realloc(entries, room * sizeof *entries);
@@ -334,70 +417,49 @@ static void add_loose(const char *path, const char *name, pak_check_t check, uin
         memset(&entries[index], 0, sizeof entries[index]);
         strcpy(entries[index].name, name);
     }
-    entries[index].path = copy;
+    pak_entry *e = &entries[index];
     const uint32_t skip = pak_has_header(name) ? PAK_FORMAT_HEADER : 0; /* (checked) */
-    entries[index].offset = skip;
-    entries[index].size = (uint32_t)size - skip;
+    if (!e->path) {
+        e->base_offset = e->offset;
+        e->base_size = e->size;
+    } else {
+        loose_close(); /* (it may be the one open) */
+        struct layer *l = is_text(name) ? malloc(sizeof *l) : NULL;
+        if (l) {
+            *l = (struct layer){ e->path, e->size, e->label, e->under };
+            e->under = l;
+        } else {
+            free(e->path);
+        }
+    }
+    e->path = copy;
+    e->label = scan->label;
+    e->offset = skip;
+    e->size = (uint32_t)size - skip;
 }
 
-static void scan(const char *dir, const char *rel, int depth, pak_check_t check, uint32_t in_pak);
-
-/* One name found in `dir`: a folder is gone into, a file added. */
-static void found(const char *dir, const char *rel, const char *leaf, bool folder, int depth,
-                  pak_check_t check, uint32_t in_pak)
+/* One name found in a mod's folder: a folder is gone into, a file added. */
+static void found_one(void *ctx, const char *leaf, bool folder)
 {
+    const scan_t *scan = ctx;
     char path[640], name[PAK_NAME_SIZE];
-    if (leaf[0] == '.')
-        return;
-    if (snprintf(path, sizeof path, "%s/%s", dir, leaf) >= (int)sizeof path ||
-        snprintf(name, sizeof name, "%s%s", rel, leaf) >= (int)sizeof name - 1) {
-        pak_warn(leaf, "name too long");
+    if (snprintf(path, sizeof path, "%s/%s", scan->dir, leaf) >= (int)sizeof path ||
+        snprintf(name, sizeof name, "%s%s", scan->rel, leaf) >= (int)sizeof name - 1) {
+        warn_in(scan->label, leaf, "name too long");
         return;
     }
     for (char *c = name; *c; c++)
         if (*c >= 'A' && *c <= 'Z')
             *c = (char)(*c - 'A' + 'a');
-    if (folder) {
-        if (depth < LOOSE_DEPTH) {
-            strcat(name, "/");
-            scan(path, name, depth + 1, check, in_pak);
-        }
-    } else {
-        add_loose(path, name, check, in_pak);
+    if (!folder) {
+        add_loose(scan, path, name);
+    } else if (scan->depth < LOOSE_DEPTH) {
+        scan_t sub = *scan;
+        sub.dir = path;
+        sub.depth++;
+        snprintf(sub.rel, sizeof sub.rel, "%s/", name);
+        pak_list(path, found_one, &sub);
     }
-}
-
-static void scan(const char *dir, const char *rel, int depth, pak_check_t check, uint32_t in_pak)
-{
-#ifdef _WIN32
-    char pattern[640];
-    WIN32_FIND_DATAA d;
-    if (snprintf(pattern, sizeof pattern, "%s/*", dir) >= (int)sizeof pattern)
-        return;
-    HANDLE h = FindFirstFileA(pattern, &d);
-    if (h == INVALID_HANDLE_VALUE)
-        return;
-    do
-        found(dir, rel, d.cFileName, (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0, depth, check, in_pak);
-    while (FindNextFileA(h, &d));
-    FindClose(h);
-#else
-    DIR *h = opendir(dir);
-    if (!h)
-        return;
-    struct dirent *d;
-    while ((d = readdir(h)) != NULL) {
-        /* Not every system says what a name is: a folder is what opens as one. */
-        char path[640];
-        DIR *sub = NULL;
-        if (d->d_name[0] != '.' && snprintf(path, sizeof path, "%s/%s", dir, d->d_name) < (int)sizeof path)
-            sub = opendir(path);
-        if (sub)
-            closedir(sub);
-        found(dir, rel, d->d_name, sub != NULL, depth, check, in_pak);
-    }
-    closedir(h);
-#endif
 }
 
 static int by_name(const void *a, const void *b)
@@ -405,10 +467,11 @@ static int by_name(const void *a, const void *b)
     return strcmp(((const pak_entry *)a)->name, ((const pak_entry *)b)->name);
 }
 
-void pak_add_dir(const char *dir, pak_check_t check)
+void pak_add_dir(const char *dir, const char *label, pak_check_t check)
 {
     entry_room = entry_count;
-    scan(dir, "", 1, check, entry_count);
+    scan_t scan = { .check = check, .label = label, .sorted = entry_count, .dir = dir, .depth = 1 };
+    pak_list(dir, found_one, &scan);
     qsort(entries, entry_count, sizeof *entries, by_name);
 }
 
@@ -417,8 +480,9 @@ bool pak_reject(int index, const char *why)
     if (index < 0 || !entries[index].path || !entries[index].in_pak)
         return false;
     pak_entry *e = &entries[index];
-    pak_warn(e->name, why);
+    warn_in(e->label, e->name, why);
     loose_close();
+    drop_layers(e);
     free(e->path);
     e->path = NULL;
     e->offset = e->base_offset;
@@ -426,19 +490,50 @@ bool pak_reject(int index, const char *why)
     return true;
 }
 
-void *pak_load_base(const char *name, uint32_t *size)
+int pak_layers(int index)
 {
-    int index = pak_find(name);
-    if (index < 0 || !entries[index].path || !entries[index].in_pak)
-        return NULL;
     const pak_entry *e = &entries[index];
-    void *buf = malloc((size_t)e->base_size + 1);
-    if (!buf || fseek(file, (long)e->base_offset, SEEK_SET) != 0 ||
-        (e->base_size && fread(buf, e->base_size, 1, file) != 1)) {
-        free(buf);
+    int n = e->in_pak + (e->path != NULL);
+    for (const struct layer *l = e->under; l; l = l->under)
+        n++;
+    return n;
+}
+
+void *pak_load_layer(int index, int layer, uint32_t *size, const char **label)
+{
+    const pak_entry *e = &entries[index];
+    const int count = pak_layers(index);
+    if (layer < 0 || layer >= count)
         return NULL;
+    *label = NULL;
+    if (e->in_pak && layer == 0) {
+        *size = e->path ? e->base_size : e->size;
+        void *buf = malloc((size_t)*size + 1);
+        if (buf && !read_original(e, *size, buf)) {
+            free(buf);
+            buf = NULL;
+        }
+        return buf;
     }
-    *size = e->base_size;
+    /* The chain goes from the last mod back to the first. */
+    const char *path = e->path;
+    uint32_t n = e->size;
+    *label = e->label;
+    const struct layer *l = e->under;
+    for (int down = count - 1 - layer; down > 0; down--, l = l->under) {
+        path = l->path;
+        n = l->size;
+        *label = l->label;
+    }
+    FILE *f = fopen(path, "rb");
+    void *buf = f ? malloc((size_t)n + 1) : NULL;
+    if (buf && n && fread(buf, n, 1, f) != 1) {
+        free(buf);
+        buf = NULL;
+    }
+    if (f)
+        fclose(f);
+    *size = n;
     return buf;
 }
 

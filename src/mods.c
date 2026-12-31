@@ -1,12 +1,15 @@
-/* Checks the players' loose files (mods/) before they are used: the loaders
-   were written for DATA.PAK, so nothing that could lead one of them outside
-   its data gets to them. See docs/MODS.md. */
+/* The mods (see mods.h): which there are, which are on, and the check of each
+   of their files before it is used: the loaders were written for DATA.PAK, so
+   nothing that could lead one of them outside its data gets to them. */
 #include "mods.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "level.h"
 #include "pak.h"
+#include "platform.h"
 
 #define DAMAGED "damaged"
 
@@ -75,9 +78,11 @@ static const char *font(const uint8_t *d, uint32_t size)
     return NULL;
 }
 
-const char *mods_check(const char *name, const uint8_t *d, uint32_t size, const uint8_t *head,
-                       uint32_t orig_size)
+static const char *check(const char *name, const uint8_t *d, uint32_t size, const uint8_t *head,
+                         uint32_t orig_size)
 {
+    if (strcmp(name, "mod.ini") == 0)
+        return ""; /* (about the mod, not of the game) */
     const char *ext = strrchr(name, '.');
     if (!ext || strchr(ext, '/'))
         return "";
@@ -133,6 +138,208 @@ const char *mods_check(const char *name, const uint8_t *d, uint32_t size, const 
             return DAMAGED;
     } else {
         return ""; /* (sources, readmes) */
+    }
+    return NULL;
+}
+
+/* ---- the list ---------------------------------------------------------- */
+
+#define MAX_MODS 32
+
+static mod_t mods[MAX_MODS], loaded[MAX_MODS]; /* as chosen; as at the start */
+static int count;
+
+int mods_count(void)
+{
+    return count;
+}
+
+const mod_t *mods_get(int i)
+{
+    return &mods[i];
+}
+
+static void mods_dir(char *path, size_t size)
+{
+    snprintf(path, size, "%smods", plat_base_dir());
+}
+
+static void config_path(char *path, size_t size)
+{
+    snprintf(path, size, "%sFJMODS.CFG", plat_save_dir());
+}
+
+/* "on folder" or "off folder" a line, in the mods' order. */
+static void save(void)
+{
+    char path[512];
+    config_path(path, sizeof path);
+    FILE *f = fopen(path, "w");
+    if (!f)
+        return;
+    for (int i = 0; i < count; i++)
+        fprintf(f, "%s %s\n", mods[i].on ? "on" : "off", mods[i].folder);
+    fclose(f);
+    plat_save_committed(path, NULL);
+}
+
+void mods_toggle(int i)
+{
+    if (i >= 0 && i < count) {
+        mods[i].on = !mods[i].on;
+        save();
+    }
+}
+
+void mods_move(int i, int by)
+{
+    if (i >= 0 && i < count && i + by >= 0 && i + by < count) {
+        mod_t t = mods[i];
+        mods[i] = mods[i + by];
+        mods[i + by] = t;
+        save();
+    }
+}
+
+bool mods_changed(void)
+{
+    /* Only those on matter, and their order. */
+    int a = 0, b = 0;
+    for (;;) {
+        while (a < count && !mods[a].on)
+            a++;
+        while (b < count && !loaded[b].on)
+            b++;
+        if (a == count || b == count)
+            return a != b;
+        if (strcmp(mods[a++].folder, loaded[b++].folder) != 0)
+            return true;
+    }
+}
+
+/* name, author and description of a mod's mod.ini. */
+static void about(mod_t *m)
+{
+    char path[640], line[128];
+    mods_dir(path, sizeof path);
+    size_t n = strlen(path);
+    snprintf(path + n, sizeof path - n, "/%s/mod.ini", m->folder);
+    FILE *f = fopen(path, "r");
+    while (f && fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = '\0';
+        char *eq = strchr(line, '=');
+        if (!eq)
+            continue;
+        char *key_end = eq, *value = eq + 1;
+        while (key_end > line && key_end[-1] == ' ')
+            key_end--;
+        *key_end = '\0';
+        while (*value == ' ')
+            value++;
+        if (strcmp(line, "name") == 0 && *value)
+            snprintf(m->name, sizeof m->name, "%s", value);
+        else if (strcmp(line, "author") == 0)
+            snprintf(m->author, sizeof m->author, "%s", value);
+        else if (strcmp(line, "description") == 0)
+            snprintf(m->description, sizeof m->description, "%s", value);
+    }
+    if (f)
+        fclose(f);
+}
+
+/* A folder of the game's own files left in mods/ itself: it needs a mod's
+   folder round it. */
+static bool loose_part(const char *name)
+{
+    static const char *const parts[] = { "maps", "textures", "flats", "sprites", "sounds", "music",
+                                         "hud", "gfx", "lang", "fonts", "trans", "text", "rules.ini" };
+    for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
+        const char *a = name, *b = parts[i];
+        while (*a && (*a | 32) == *b)
+            a++, b++;
+        if (!*a && !*b)
+            return true;
+    }
+    return false;
+}
+
+static void found_mod(void *ctx, const char *name, bool folder)
+{
+    (void)ctx;
+    if (loose_part(name)) {
+        pak_warn(name, "not in a mod's folder");
+    } else if (folder && count < MAX_MODS && strlen(name) < sizeof mods[0].folder) {
+        mod_t *m = &mods[count++];
+        memset(m, 0, sizeof *m);
+        strcpy(m->folder, name);
+        snprintf(m->name, sizeof m->name, "%s", name);
+        m->on = true; /* (a new one: dropping it in is enough) */
+    } else if (folder) {
+        pak_warn(name, count < MAX_MODS ? "name too long" : "too many mods");
+    }
+}
+
+static int by_folder(const void *a, const void *b)
+{
+    return strcmp(((const mod_t *)a)->folder, ((const mod_t *)b)->folder);
+}
+
+void mods_load(void)
+{
+    char dir[512], path[640];
+    mods_dir(dir, sizeof dir);
+    count = 0;
+    pak_list(dir, found_mod, NULL);
+    qsort(mods, (size_t)count, sizeof mods[0], by_folder);
+
+    /* The order and the choices kept from before come first; new ones after. */
+    config_path(path, sizeof path);
+    FILE *f = fopen(path, "r");
+    int placed = 0;
+    char line[64];
+    while (f && fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = '\0';
+        char *folder = strchr(line, ' ');
+        if (!folder)
+            continue;
+        *folder++ = '\0';
+        for (int i = placed; i < count; i++) {
+            if (strcmp(mods[i].folder, folder) != 0)
+                continue;
+            mod_t t = mods[i];
+            memmove(&mods[placed + 1], &mods[placed], (size_t)(i - placed) * sizeof t);
+            t.on = strcmp(line, "off") != 0;
+            mods[placed++] = t;
+            break;
+        }
+    }
+    if (f)
+        fclose(f);
+
+    for (int i = 0; i < count; i++)
+        about(&mods[i]);
+    memcpy(loaded, mods, sizeof mods);
+    for (int i = 0; i < count; i++) {
+        if (!loaded[i].on)
+            continue;
+        snprintf(path, sizeof path, "%s/%s", dir, loaded[i].folder);
+        pak_add_dir(path, loaded[i].folder, check); /* (`loaded` stays as it is) */
+    }
+}
+
+const char *mods_file(const char *name, char *path, size_t size)
+{
+    for (int i = count - 1; i >= 0; i--) {
+        if (!loaded[i].on)
+            continue;
+        mods_dir(path, size);
+        size_t n = strlen(path);
+        snprintf(path + n, size - n, "/%s/%s", loaded[i].folder, name);
+        FILE *f = fopen(path, "rb");
+        if (f) {
+            fclose(f);
+            return path;
+        }
     }
     return NULL;
 }

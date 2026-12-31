@@ -72,7 +72,7 @@ def outputs(source):
                 yield path.parent, f"fonts/{parts[1]}.fnt", mkpak.convert_fnt
         elif len(parts) == 2 and parts[0] == "lang" and ext == ".ini":
             yield path, "/".join(parts), check_lang
-        elif ext in AS_IS or rel.as_posix().lower() == "rules.ini":
+        elif ext in AS_IS or rel.as_posix().lower() in ("rules.ini", "mod.ini"):
             yield path, "/".join(parts), None
         elif ext == ".midi":
             yield path, "/".join(parts)[:-len(ext)] + ".mid", None

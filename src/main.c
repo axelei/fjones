@@ -202,8 +202,6 @@ int main(int argc, char *argv[])
         plat_error(pak_error());
         return 1;
     }
-    snprintf(pak_path, sizeof pak_path, "%smods", plat_base_dir());
-    pak_add_dir(pak_path, mods_check);
 
     if (!plat_init("Frankie Jones 3D")) {
         pak_close();
@@ -213,6 +211,7 @@ int main(int argc, char *argv[])
     crash_install(game_describe);
 #endif
     plat_save_sync(); /* the system's save data, where there is such a thing */
+    mods_load();      /* (which are on is kept there) */
 
     const char *err = game_init(lang);
     if (err) {

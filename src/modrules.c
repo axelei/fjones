@@ -205,20 +205,11 @@ static char *trim(char *s)
     return s;
 }
 
-void modrules_load(void)
+/* One mod's rules.ini, `text` ending in a NUL. */
+static void read_rules(char *text, const char *mod)
 {
-    if (pak_find(FILE_NAME) < 0)
-        return;
-    uint32_t size;
-    char *raw = pak_load(FILE_NAME, &size);
-    char *text = raw ? malloc((size_t)size + 1) : NULL;
-    if (!text) {
-        free(raw);
-        return;
-    }
-    memcpy(text, raw, size);
-    text[size] = '\0';
-    free(raw);
+    char file[64];
+    snprintf(file, sizeof file, "%s/" FILE_NAME, mod);
 
     char section[48] = "";
     int number_of_line = 0;
@@ -251,7 +242,7 @@ void modrules_load(void)
             if (!*section && !strcmp(key, "version")) {
                 int v;
                 if (!number(value, 1, 9999, &v) || v > 1) {
-                    pak_warn(FILE_NAME, "made for a newer version");
+                    pak_warn(file, "made for a newer version");
                     break;
                 }
             } else {
@@ -260,10 +251,24 @@ void modrules_load(void)
             }
         }
         if (why) {
-            char where[48];
-            snprintf(where, sizeof where, FILE_NAME " line %d", number_of_line);
+            char where[80];
+            snprintf(where, sizeof where, "%s line %d", file, number_of_line);
             pak_warn(where, why);
         }
     }
-    free(text);
+}
+
+void modrules_load(void)
+{
+    int index = pak_find(FILE_NAME);
+    for (int layer = 0; index >= 0 && layer < pak_layers(index); layer++) {
+        uint32_t size;
+        const char *mod;
+        char *text = pak_load_layer(index, layer, &size, &mod);
+        if (!text)
+            continue;
+        text[size] = '\0';
+        read_rules(text, mod ? mod : "game");
+        free(text);
+    }
 }

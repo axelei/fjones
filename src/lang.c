@@ -64,33 +64,30 @@ static char *trim(char *s, char *end)
 static bool load_file(langfile_t *f, const char *lang)
 {
     char name[32];
-    uint32_t size;
+    uint32_t size = 0;
     memset(f, 0, sizeof *f);
     if (snprintf(name, sizeof name, "lang/%s.ini", lang) >= (int)sizeof name)
         return false;
-    char *raw = pak_load(name, &size);
-    if (!raw)
+    /* Ours, then each mod's: theirs need only have the lines they change. */
+    int index = pak_find(name);
+    if (index < 0)
         return false;
-    /* A player's file (mods/) goes after ours: it need only have the lines it changes. */
-    uint32_t base_size = 0;
-    char *base = pak_load_base(name, &base_size);
-    f->data = malloc((size_t)base_size + 1 + size + 1);
-    if (!f->data) {
+    for (int layer = 0; layer < pak_layers(index); layer++) {
+        uint32_t n;
+        const char *mod;
+        char *raw = pak_load_layer(index, layer, &n, &mod);
+        char *more = raw ? realloc(f->data, (size_t)size + n + 2) : NULL;
+        if (more) {
+            f->data = more;
+            memcpy(f->data + size, raw, n);
+            size += n;
+            f->data[size++] = '\n';
+        }
         free(raw);
-        free(base);
+    }
+    if (!f->data)
         return false;
-    }
-    uint32_t at = 0;
-    if (base) {
-        memcpy(f->data, base, base_size);
-        at = base_size;
-        f->data[at++] = '\n';
-        free(base);
-    }
-    memcpy(f->data + at, raw, size);
-    size += at;
     f->data[size] = '\0';
-    free(raw);
 
     int lines = 1;
     for (uint32_t i = 0; i < size; i++)

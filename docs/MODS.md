@@ -19,17 +19,26 @@ write to.
 FJONES/
     DATA.PAK
     mods/
-        rules.ini           optional
-        maps/level05.map    replaces level 5
-        textures/marble.tex new, usable by any map
-        sprites/....spr
-        sounds/....snd
-        lang/es.ini         only the lines that change
+        hellpack/           one folder a mod
+            mod.ini             name, author, description (optional)
+            rules.ini           optional
+            maps/level05.map    replaces level 5
+            textures/marble.tex new, usable by any map
+            sprites/....spr
+            sounds/....snd
+            lang/es.ini         only the lines that change
 ```
+
+- The game lists the mods under Options, where each is turned on or off and
+  moved up or down. A new one is on. The choice is kept with the settings
+  (`FJMODS.CFG`) and counts from the next start: nothing is reloaded mid-game.
+- Later mods go over earlier ones. Texts and `rules.ini` apply line by line,
+  mod after mod; any other file, the last one wins.
+- Loose files straight in `mods/` are not read, and the title screen says so.
 
 ## Loading
 
-- A file in `mods/` replaces the entry of the same name; a new one is added.
+- A file in a mod replaces the entry of the same name; a new one is added.
 - A file that can't be used (damaged, or of another version of its format) is
   named on screen with the reason, and the original is used.
 - A translation file replaces only the lines it has.
@@ -71,8 +80,8 @@ have 3 characters.
 
 ## RULES.INI
 
-`mods/rules.ini`: in the same folder as the rest, so a mod is one folder and a
-guest downloads it like any other file. Only what it mentions changes. Lines
+`rules.ini` in a mod's folder, so a mod is one folder and a guest downloads it
+like any other file. Only what it mentions changes. Lines
 are `key = value` under `[section]` headings; `#` and `;` start a comment. A
 line that means nothing (unknown section or key, value out of range) is left
 out and named on the title screen, with its number; the rest applies.
@@ -126,12 +135,12 @@ weather33 = rain          # clear, rain or snow (any level, ours too)
 ## Network games
 
 - **Map selection for deathmatch** is a menu that lists the levels by file
-  name: ours, and those in `mods/maps/`.
+  name: ours, and those of the mods.
 - The host's map and rules apply. A guest who lacks them downloads the map,
   the textures it needs and the rules.
 - Downloads go to `downloads/`, never into `mods/`: a host can't overwrite a
   player's files. They are told apart by hash.
-- Sprites, sounds and translations in a player's `mods/` stay their own.
+- Sprites, sounds and translations in a player's mods stay their own.
 
 ## Other effects
 
@@ -143,7 +152,7 @@ weather33 = rain          # clear, rain or snow (any level, ours too)
 ## Order of work
 
 1. Rename the data to 8.3. (done)
-2. Loose files in `mods/` win over `DATA.PAK`, with the loaders checking
+2. The files of the mods in `mods/` win over `DATA.PAK`, with the loaders checking
    them. (done)
 3. The modder's converter. (done: `tools/mkmod.py`, `docs/MODDING.md`)
 4. New levels and `[levels]`, then the rest of `RULES.INI`. (done: `src/modrules.c`)
