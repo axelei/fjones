@@ -2032,7 +2032,8 @@ static void draw_right(int x, int y, const char *text, tint_id tint);
 static void draw_mods(void)
 {
     enum { ROW_Y = 44, ROW_H = 13 };
-    draw_heading(18, TXT_OPT_MODS);
+    gfx_clear(COL_PANEL); /* a page of its own (menu_fullscreen): nothing under it is in its colours */
+    font_draw_centered(FONT_MEDIUM, 18, T(TXT_OPT_MODS), TINT_GOLD);
     dim_box(16, ROW_Y - 6, SCREEN_W - 32, MOD_ROWS * ROW_H + 8);
     int top = mod_sel >= MOD_ROWS ? mod_sel - MOD_ROWS + 1 : 0;
     for (int i = top; i < mods_count() && i < top + MOD_ROWS; i++) {
