@@ -1,7 +1,8 @@
 # Builds release packages into dist/.
 #
 #   cmake -P scripts/package.cmake [dos-486dx|dos-pentium|dos-386|windows|winxp|linux|macos|
-#                                   web|psp|vita|3ds|switch|wii|ps3|ps4|android|all]...
+#                                   web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps2|ps3|ps4|
+#                                   android|all]...
 #
 # (or scripts/package.cmd / scripts/package.sh, which call this). With no
 # target, or "all", it packages everything this machine can build: the host
@@ -34,6 +35,7 @@
 #   dist/fjones-<version>-wii.zip         apps/fjones/boot.dol, DATA.PAK, ...: unzip onto the SD card
 #   dist/fjones-<version>-gamecube.zip    fjones/fjones.iso, a bootable disc image
 #   dist/fjones-<version>-dreamcast.zip   fjones/fjones.cdi, a self-booting disc image
+#   dist/fjones-<version>-ps2.zip         fjones/fjones.iso, a disc image
 #   dist/fjones-<version>-ps3.zip         fjones/fjones.pkg, to install on a PS3 that takes homebrew
 #   dist/fjones-<version>-ps4.pkg         to install on a PS4 that takes homebrew
 #   dist/fjones-<version>-android.apk     signed with a debug key (sideload)
@@ -81,7 +83,7 @@ find_program(djgpp_gcc i586-pc-msdosdjgpp-gcc
 # Found from the environment (EMSDK, PSPDEV, VITASDK, DEVKITPRO, ANDROID_HOME)
 # or in ~/fj-toolchains (Android: or where its SDK is usually installed). Each sets its variables for the commands run below.
 set(tc_home "$ENV{HOME}/fj-toolchains")
-set(cross_targets web psp vita 3ds switch wii gamecube dreamcast ps3 ps4 android)
+set(cross_targets web psp vita 3ds switch wii gamecube dreamcast ps2 ps3 ps4 android)
 set(have_web OFF)
 set(have_psp OFF)
 set(have_vita OFF)
@@ -91,6 +93,7 @@ set(have_wii OFF)
 set(have_gamecube OFF)
 set(have_android OFF)
 set(have_dreamcast OFF)
+set(have_ps2 OFF)
 set(have_ps3 OFF)
 set(have_ps4 OFF)
 
@@ -158,6 +161,20 @@ if(EXISTS "${kos}/environ.sh" AND EXISTS "${kos}/lib/dreamcast/libkallisti.a")
     if(NOT "$ENV{MKDCDISC}" STREQUAL "" OR mkdcdisc)
         set(have_dreamcast ON)
     endif()
+endif()
+
+# The PS2: ps2dev ($PS2DEV), unpacked from one of its releases.
+set(ps2dev "$ENV{PS2DEV}")
+if(ps2dev STREQUAL "")
+    set(ps2dev "${tc_home}/ps2dev")
+endif()
+if(EXISTS "${ps2dev}/share/ps2dev.cmake")
+    set(have_ps2 ON)
+    set(ps2_toolchain "${ps2dev}/share/ps2dev.cmake")
+    set(ENV{PS2DEV} "${ps2dev}")
+    set(ENV{PS2SDK} "${ps2dev}/ps2sdk")
+    set(ENV{GSKIT} "${ps2dev}/gsKit")
+    set(ENV{PATH} "${ps2dev}/bin:${ps2dev}/ee/bin:${ps2dev}/iop/bin:${ps2dev}/dvp/bin:${ps2dev}/ps2sdk/bin:$ENV{PATH}")
 endif()
 
 # The PS3: ps3toolchain's compiler and PSL1GHT, both under $PS3DEV.
@@ -252,15 +269,15 @@ foreach(t IN LISTS requested)
         endforeach()
         if(CMAKE_HOST_WIN32)
             if(wsl_ready)
-                list(APPEND wsl_targets linux web psp vita 3ds switch wii gamecube dreamcast ps3 ps4)
+                list(APPEND wsl_targets linux web psp vita 3ds switch wii gamecube dreamcast ps2 ps3 ps4)
                 if(NOT have_android)
                     list(APPEND wsl_targets android)
                 endif()
             else()
-                message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps3 and ps4 packages.")
+                message(STATUS "No WSL with the toolchains; skipping the linux, web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps2, ps3 and ps4 packages.")
             endif()
         endif()
-    elseif(t MATCHES "^(web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps3|ps4|android)$")
+    elseif(t MATCHES "^(web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps2|ps3|ps4|android)$")
         if(have_${t})
             list(APPEND targets ${t})
         elseif(CMAKE_HOST_WIN32 AND wsl_ready)
@@ -286,7 +303,7 @@ foreach(t IN LISTS requested)
         endif()
         list(APPEND targets ${t})
     else()
-        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, winxp, linux, macos, freebsd, openbsd, netbsd, web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps3, ps4, android or all.")
+        message(FATAL_ERROR "Unknown target '${t}'. Use dos-486dx, dos-pentium, dos-386, windows, winxp, linux, macos, freebsd, openbsd, netbsd, web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps2, ps3, ps4, android or all.")
     endif()
 endforeach()
 list(REMOVE_DUPLICATES targets)
@@ -480,7 +497,30 @@ function(package_3ds_cia build out_var)
     set(${out_var} "${cia_name}" PARENT_SCOPE)
 endfunction()
 
-# The packages built with a cross toolchain: web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps3, ps4 and android.
+# ps2dev ships SDL2 only: SDL3, the release cmake/SDL3.cmake pins, is built with
+# its toolchain first, into build/ps2-sdl3.
+function(build_ps2_sdl3 out_var)
+    file(READ "${root}/cmake/SDL3.cmake" text)
+    string(REGEX MATCH "FJ_SDL3_VERSION ([0-9.]+)" found "${text}")
+    set(sdl_version "${CMAKE_MATCH_1}")
+    string(REGEX MATCH "SHA256=([0-9a-f]+)" found "${text}")
+    set(sdl_hash "${CMAKE_MATCH_1}")
+    set(dir "${root}/build/ps2-sdl3")
+    set(tarball "${dir}/SDL3-${sdl_version}.tar.gz")
+    file(DOWNLOAD "https://github.com/libsdl-org/SDL/releases/download/release-${sdl_version}/SDL3-${sdl_version}.tar.gz"
+        "${tarball}" EXPECTED_HASH SHA256=${sdl_hash} TLS_VERIFY ON)
+    if(NOT EXISTS "${dir}/SDL3-${sdl_version}/CMakeLists.txt")
+        file(ARCHIVE_EXTRACT INPUT "${tarball}" DESTINATION "${dir}")
+    endif()
+    run("${CMAKE_COMMAND}" -S "${dir}/SDL3-${sdl_version}" -B "${dir}/build-${sdl_version}" -G Ninja
+        -DCMAKE_BUILD_TYPE=Release "-DCMAKE_TOOLCHAIN_FILE=${ps2_toolchain}" "-DCMAKE_INSTALL_PREFIX=${dir}/prefix"
+        -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF)
+    run("${CMAKE_COMMAND}" --build "${dir}/build-${sdl_version}")
+    run("${CMAKE_COMMAND}" --install "${dir}/build-${sdl_version}")
+    set(${out_var} "${dir}/prefix/lib/cmake/SDL3" PARENT_SCOPE)
+endfunction()
+
+# The packages built with a cross toolchain: web, psp, vita, 3ds, switch, wii, gamecube, dreamcast, ps2, ps3, ps4 and android.
 function(package_cross target)
     set(cia_archive)
     set(build "${root}/build/${target}")
@@ -505,6 +545,10 @@ function(package_cross target)
     else()
         if(target STREQUAL "dreamcast") # (KallistiOS's settings are a shell script's)
             run(bash -c ". '${kos}/environ.sh' && '${CMAKE_COMMAND}' -S '${root}' -B '${build}' -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=$KOS_CMAKE_TOOLCHAIN && '${CMAKE_COMMAND}' --build '${build}'")
+        elseif(target STREQUAL "ps2")
+            build_ps2_sdl3(sdl3_dir)
+            run("${CMAKE_COMMAND}" -S "${root}" -B "${build}" -G Ninja -DCMAKE_BUILD_TYPE=Release
+                "-DCMAKE_TOOLCHAIN_FILE=${ps2_toolchain}" "-DSDL3_DIR=${sdl3_dir}")
         elseif(target STREQUAL "web")
             run("${emcmake}" "${CMAKE_COMMAND}" -S "${root}" -B "${build}" -G Ninja -DCMAKE_BUILD_TYPE=Release)
         else()
@@ -547,6 +591,11 @@ function(package_cross target)
             set(files fjones.cdi)
             set(where "fjones.cdi is a self-booting disc image: burn it to a CD-R, or start it from a disc drive emulator or in an emulator such as Flycast. Saves and settings go to the memory unit (VMU). Tested only in an emulator so far, not on a console.")
             set(extra "Built with KallistiOS (see its licence: https://github.com/KallistiOS/KallistiOS). Music samples from TimGM6mb (GPL v2).")
+        elseif(target STREQUAL "ps2")
+            set(folder fjones)
+            set(files fjones.iso)
+            set(where "fjones.iso is a disc image: start it in the PCSX2 emulator, or on a PS2 that runs homebrew. Saves and settings go to the memory card. Tested only in an emulator so far, not on a console.")
+            set(extra "Built with ps2dev's ps2sdk and gsKit (https://github.com/ps2dev). The music samples in DATA.PAK are from TimGM6mb (GPL v2, see TIMGM6MB-LICENSE.txt).")
         elseif(target STREQUAL "ps3")
             set(folder fjones)
             set(files fjones.pkg)

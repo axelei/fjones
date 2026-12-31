@@ -40,6 +40,7 @@ CHANNELS = [
     ("3ds", ["*-3ds.zip"]),
     ("3ds-cia", ["*-3ds-cia.zip"]),
     ("dreamcast", ["*-dreamcast.zip"]),
+    ("ps2", ["*-ps2.zip"]),
     ("ps3", ["*-ps3.zip"]),
     ("ps4-untested", ["*-ps4.pkg"]),
     ("psp", ["*-psp.zip"]),

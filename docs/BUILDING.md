@@ -87,11 +87,13 @@ same steps work on a Linux machine, with the commands below.
   (`pspdev-ubuntu-latest-x86_64.tar.gz`) into `~/fj-toolchains`, then
   `export PSPDEV=~/fj-toolchains/pspdev` and add `$PSPDEV/bin` to the `PATH`. The
   CI uses the `ghcr.io/pspdev/pspdev` container instead.
-- **PS2** (early, not in releases yet): ps2dev, a release of
-  <https://github.com/ps2dev/ps2dev/releases> unpacked into `~/fj-toolchains`, with
-  `PS2DEV`, `PS2SDK` (`$PS2DEV/ps2sdk`) and `GSKIT` (`$PS2DEV/gsKit`) set and its
-  `bin`, `ee/bin` and `ps2sdk/bin` on the `PATH`. It ships SDL2 only, so SDL3 is
-  built first, from the source of the version `cmake/SDL3.cmake` names:
+- **PS2:** ps2dev, a release of
+  <https://github.com/ps2dev/ps2dev/releases> unpacked into `~/fj-toolchains` (the
+  CI uses v2.0.0), and Python with Pillow. `scripts/package.sh ps2` does the rest.
+  To build by hand, set `PS2DEV`, `PS2SDK` (`$PS2DEV/ps2sdk`) and `GSKIT`
+  (`$PS2DEV/gsKit`) and put its `bin`, `ee/bin` and `ps2sdk/bin` on the `PATH`. It
+  ships SDL2 only, so SDL3 is built first, from the source of the version
+  `cmake/SDL3.cmake` names:
   ```sh
   cmake -S SDL3-3.4.20 -B sdl3-ps2 -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE=$PS2DEV/share/ps2dev.cmake -DCMAKE_INSTALL_PREFIX=$HOME/sdl3-ps2-prefix
@@ -211,7 +213,7 @@ toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
 | Web (browser) | `emcmake cmake -S . -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release` | `cmake --build build/web` | `build/web/fjones.html` (+ `.js`, `.wasm`, `.data`) |
 | Android | | `python scripts/build-android.py` | `dist/fjones-<ver>-android.apk` |
 | PS Vita (vitasdk) | `cmake -S . -B build/vita -G Ninja -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake` | `cmake --build build/vita` | `build/vita/fjones.vpk` |
-| PS2 (ps2dev, early) | `cmake -S . -B build/ps2 -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PS2DEV/share/ps2dev.cmake -DSDL3_DIR=$HOME/sdl3-ps2-prefix/lib/cmake/SDL3` | `cmake --build build/ps2` | `build/ps2/fjones.iso` |
+| PS2 (ps2dev) | `cmake -S . -B build/ps2 -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PS2DEV/share/ps2dev.cmake -DSDL3_DIR=$HOME/sdl3-ps2-prefix/lib/cmake/SDL3` | `cmake --build build/ps2` | `build/ps2/fjones.iso` |
 | PSP (pspdev) | `cmake -S . -B build/psp -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PSPDEV/psp/share/pspdev.cmake` | `cmake --build build/psp` | `build/psp/EBOOT.PBP` + `DATA.PAK` |
 | Nintendo Switch (devkitPro, homebrew) | `cmake -S . -B build/switch -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake` | `cmake --build build/switch` | `build/switch/fjones.nro` + `DATA.PAK` + `TIMGM6MB.SF2` |
 | Nintendo 3DS (devkitPro) | `cmake -S . -B build/3ds -G Ninja -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/3DS.cmake` | `cmake --build build/3ds` | `build/3ds/fjones.3dsx` + `DATA.PAK` |
@@ -219,8 +221,8 @@ toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
 **How far each one has been tested** (December 2026): Windows, DOS (DOSBox-X's 486 and Pentium profiles, and
 86Box, where Print Screen and Pause were also pressed for real) and Linux x86-64 are played and tested level by level
 (see Testing), and Linux ARM64 runs those checks under QEMU. The 32-level test also passes in emulators for the Wii
-and PSP, PS Vita and 3DS (each with both renderers), the GameCube, Dreamcast and PS3, and the Switch (software
-renderer, in Eden). The web build was played in headless Chrome. On real hardware: the Switch, hardware renderer
+and PSP, PS Vita and 3DS (each with both renderers), the GameCube, Dreamcast and PS3, the PS2 (both renderers,
+in PCSX2) and the Switch (software renderer, in Eden). The web build was played in headless Chrome. On real hardware: the Switch, hardware renderer
 included, and Android, on a phone. The PS4 build has never run anywhere. macOS is built by the CI and FreeBSD too,
 but nobody has run them.
 
@@ -386,11 +388,11 @@ The package scripts do a Release build and create distributable archives in
 `dist/`:
 
 ```bat
-scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps3|ps4|android|all]
+scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps2|ps3|ps4|android|all]
 ```
 
 ```sh
-scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps3|ps4|android|all]
+scripts/package.sh [dos-486dx|dos-pentium|dos-386|windows|linux|macos|freebsd|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps2|ps3|ps4|android|all]
 ```
 
 Both call `cmake -P scripts/package.cmake`. With no target (or `all`) they
@@ -418,6 +420,7 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 | Wii     | `fjones-<ver>-wii.zip`          | `apps/fjones/boot.dol`, `meta.xml`, `icon.png`, `DATA.PAK`, `TIMGM6MB.SF2` |
 | GameCube | `fjones-<ver>-gamecube.zip`    | `fjones/fjones.iso` (`DATA.PAK` is inside it) |
 | Dreamcast | `fjones-<ver>-dreamcast.zip`  | `fjones/fjones.cdi` (`DATA.PAK` is inside it) |
+| PS2 | `fjones-<ver>-ps2.zip` | `fjones/fjones.iso` (`DATA.PAK` is inside it) |
 | PS3 | `fjones-<ver>-ps3.zip` | `fjones/fjones.pkg` (everything is inside it) |
 | PS4 | `fjones-<ver>-ps4.pkg` | released as untested |
 
@@ -430,6 +433,7 @@ nothing), or by hand (**Actions > CI > Run workflow**), which builds everything 
 3DS CIA job fails in such a run, as it needs a version number). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
 macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita, 3DS, Switch, Wii and
 GameCube builds (in the toolchains' own containers; the 3DS comes twice, as a `.3dsx` and as a CIA), the
+PS2 (with a release of ps2dev), the
 Dreamcast and PS3 (each in an image of its own, `scripts/docker/*.Dockerfile`, which the first run builds and keeps in
 the repository's container registry: their compilers take long), and publishes them as a GitHub Release named
 after the tag. A platform whose build fails is left out and the release notes say which. The web

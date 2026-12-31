@@ -569,6 +569,41 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
+  # The PS2 (ps2dev's prebuilt toolchain, the release the port was made with; SDL3 is
+  # built with it by the package script). A disc image; run only in an emulator so far.
+  ps2:
+    name: ps2
+    needs: pak
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: data-pak
+          path: pak
+
+      - name: Get ps2dev
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build python3-pil libmpc3
+          curl -sSfL -o "$RUNNER_TEMP/ps2dev.tar.gz" \
+            https://github.com/ps2dev/ps2dev/releases/download/v2.0.0/ps2dev-ubuntu-latest.tar.gz
+          echo "c8e5dedccf62084d476894e88cd0451b57f1ed288e741eb3c1263010aaffc028  $RUNNER_TEMP/ps2dev.tar.gz" \
+            | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/ps2dev.tar.gz" -C "$RUNNER_TEMP"
+          echo "PS2DEV=$RUNNER_TEMP/ps2dev" >> "$GITHUB_ENV"
+
+      - name: Package
+        run: cmake -P scripts/package.cmake ps2
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: package-ps2
+          path: dist/*.zip
+          if-no-files-found: error
+
   ps3-tools:
     name: ps3-tools
     continue-on-error: true
@@ -837,7 +872,7 @@ jobs:
   # environment's, which only version tags may use.
   itch:
     name: itch
-    needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, switch, wii, gamecube, dreamcast, ps3, ps4, web]
+    needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, switch, wii, gamecube, dreamcast, ps2, ps3, ps4, web]
     if: ${{ !cancelled() && github.event_name == 'push' && vars.ITCH_PUBLISH == 'true' && needs.web.result == 'success' }}
     runs-on: ubuntu-latest
     environment: itch
@@ -873,7 +908,7 @@ jobs:
           python3 scripts/itch.py --push "$ITCH_GAME" --version "$FJ_VERSION" --butler "$RUNNER_TEMP/butler/butler"
 
   release:
-    needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, switch, wii, gamecube, dreamcast, ps3, ps4, web]
+    needs: [pak, package, freebsd, android, vita, psp, n3ds, n3ds-cia, switch, wii, gamecube, dreamcast, ps2, ps3, ps4, web]
     if: ${{ !cancelled() && github.event_name == 'push' && needs.pak.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
@@ -905,7 +940,7 @@ jobs:
           for p in windows:'*-windows.zip' windows-xp:'*-windows-xp.zip' linux:'*-linux.AppImage' linux-arm64:'*-linux-arm64.AppImage' \
                    macos:'*-macos*.tar.gz' freebsd:'*-freebsd.tar.gz' \
                    dos-486dx:'*-dos-486dx.zip' dos-pentium:'*-dos-pentium.zip' dos-386:'*-dos-386.zip' \
-                   android:'*-android.apk' vita:'*-vita.vpk' psp:'*-psp.zip' 3ds:'*-3ds.zip' 3ds-cia:'*-3ds-cia.zip' switch:'*-switch.zip' wii:'*-wii.zip' gamecube:'*-gamecube.zip' dreamcast:'*-dreamcast.zip' ps3:'*-ps3.zip' ps4:'*-ps4.pkg' web:'*-web.zip'; do
+                   android:'*-android.apk' vita:'*-vita.vpk' psp:'*-psp.zip' 3ds:'*-3ds.zip' 3ds-cia:'*-3ds-cia.zip' switch:'*-switch.zip' wii:'*-wii.zip' gamecube:'*-gamecube.zip' dreamcast:'*-dreamcast.zip' ps2:'*-ps2.zip' ps3:'*-ps3.zip' ps4:'*-ps4.pkg' web:'*-web.zip'; do
             name=${p%%:*}; pattern=${p#*:}
             if ! compgen -G "dist/$pattern" >/dev/null; then
               missing="$missing $name"

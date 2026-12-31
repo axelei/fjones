@@ -2,13 +2,13 @@
 # Builds the packages that need Linux's toolchains, for scripts/package.cmake
 # when it runs on Windows (it calls this through WSL), or by hand in Linux:
 #
-#   scripts/package-wsl.sh [linux|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps3|ps4|android]...
+#   scripts/package-wsl.sh [linux|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps2|ps3|ps4|android]...
 #
 # The sources are copied to ~/fj-src/fjones first (reading and building on
 # Windows' disk from WSL is several times slower), and built in the copy's
 # build/ folder, which stays between runs. The packages go to dist/ in this
 # repository. The toolchains are looked for in the environment (PSPDEV,
-# VITASDK, DEVKITPRO, EMSDK) and else in ~/fj-toolchains.
+# VITASDK, DEVKITPRO, EMSDK, PS2DEV, ...) and else in ~/fj-toolchains.
 set -eu
 
 src=$(cd "$(dirname "$0")/.." && pwd)
