@@ -154,7 +154,7 @@ static const char *check(const char *name, const uint8_t *d, uint32_t size, cons
 
 #define MAX_MODS 32
 
-static mod_t mods[MAX_MODS], loaded[MAX_MODS]; /* as chosen; as at the start */
+static mod_t *mods, *loaded; /* as chosen; as at the start: allocated if there are any */
 static int count;
 
 int mods_count(void)
@@ -274,6 +274,16 @@ static bool loose_part(const char *name)
     return false;
 }
 
+static bool room(void)
+{
+    if (!mods) {
+        mods = calloc(2 * MAX_MODS, sizeof *mods);
+        if (mods)
+            loaded = mods + MAX_MODS;
+    }
+    return mods != NULL;
+}
+
 static void found_mod(void *ctx, const char *name, bool folder)
 {
     const bool in_save = *(const bool *)ctx;
@@ -284,7 +294,7 @@ static void found_mod(void *ctx, const char *name, bool folder)
         }
     if (loose_part(name)) {
         pak_warn(name, "not in a mod's folder");
-    } else if (folder && count < MAX_MODS && strlen(name) < sizeof mods[0].folder) {
+    } else if (folder && count < MAX_MODS && strlen(name) < sizeof mods[0].folder && room()) {
         mod_t *m = &mods[count++];
         memset(m, 0, sizeof *m);
         strcpy(m->folder, name);
@@ -335,7 +345,8 @@ void mods_load(void)
         make_own_folder(dir);
         pak_list(dir, found_mod, &in_save);
     }
-    qsort(mods, (size_t)count, sizeof mods[0], by_folder);
+    if (count)
+        qsort(mods, (size_t)count, sizeof mods[0], by_folder);
 
     /* The order and the choices kept from before come first; new ones after. */
     config_path(path, sizeof path);
@@ -363,7 +374,8 @@ void mods_load(void)
 
     for (int i = 0; i < count; i++)
         about(&mods[i]);
-    memcpy(loaded, mods, sizeof mods);
+    if (count > 0 && mods)
+        memcpy(loaded, mods, (size_t)count * sizeof *mods);
     for (int i = 0; i < count; i++) {
         if (!loaded[i].on)
             continue;

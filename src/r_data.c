@@ -10,8 +10,13 @@
 #include "pak.h"
 #include "zone.h"
 
+#ifdef FJ_PLATFORM_DOS /* (8 MB; a level of ours has under 100 of each) */
+#define MAX_TEXTURES 256
+#define MAX_FLATS    160
+#else
 #define MAX_TEXTURES 512
 #define MAX_FLATS    256
+#endif
 #define FLAT_SIZE    (64 * 64)
 
 typedef struct {

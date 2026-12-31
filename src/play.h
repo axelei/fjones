@@ -387,7 +387,7 @@ void p_unset_thing_position(mobj_t *mo);
 const mobjinfo_t *p_find_mobjinfo(const char *name);
 /* The same, to be changed by a mod's rules.ini. */
 /* The table as it was before any rules.ini, and back to that. */
-void p_rules_save(void);
+bool p_rules_save(void); /* false: no memory */
 void p_rules_restore(void);
 mobjinfo_t *p_rules_thing(const char *name);
 /* The kinds of thing are numbered 0, 1, ... in a fixed order, the same in every build: what a

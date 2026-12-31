@@ -264,11 +264,14 @@ static bool saved;
 
 void modrules_load(void)
 {
+    if (pak_find(FILE_NAME) < 0)
+        return; /* (nothing to change: nothing to keep a copy of) */
     if (!saved) {
+        if (!p_rules_save())
+            return;
         saved = true;
         memcpy(first_weapon, weaponinfo, sizeof first_weapon);
         memcpy(first_ammo, maxammo, sizeof first_ammo);
-        p_rules_save();
     }
     int index = pak_find(FILE_NAME);
     for (int layer = 0; index >= 0 && layer < pak_layers(index); layer++) {

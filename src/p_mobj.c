@@ -271,23 +271,37 @@ const mobjinfo_t *p_mobjinfo_at(int index)
 }
 
 #define NUM_INFO (sizeof mobjinfo / sizeof mobjinfo[0])
-static mobjinfo_t first_info[NUM_INFO];
-static monsterinfo_t first_monster[NUM_INFO];
+/* (allocated only when there are rules to apply: an 8 MB PC has no room to spare) */
+static mobjinfo_t *first_info;
+static monsterinfo_t *first_monster; /* one for each entry with a monster, in order */
 
-void p_rules_save(void)
+bool p_rules_save(void)
 {
-    memcpy(first_info, mobjinfo, sizeof mobjinfo);
+    size_t monsters = 0;
     for (size_t i = 0; i < NUM_INFO; i++)
+        monsters += mobjinfo[i].monster != NULL;
+    first_info = malloc(sizeof mobjinfo);
+    first_monster = malloc(monsters * sizeof *first_monster);
+    if (!first_info || !first_monster) {
+        free(first_info);
+        free(first_monster);
+        first_info = NULL;
+        first_monster = NULL;
+        return false;
+    }
+    memcpy(first_info, mobjinfo, sizeof mobjinfo);
+    for (size_t i = 0, m = 0; i < NUM_INFO; i++)
         if (mobjinfo[i].monster)
-            first_monster[i] = *mobjinfo[i].monster;
+            first_monster[m++] = *mobjinfo[i].monster;
+    return true;
 }
 
 void p_rules_restore(void)
 {
     memcpy(mobjinfo, first_info, sizeof mobjinfo);
-    for (size_t i = 0; i < NUM_INFO; i++)
+    for (size_t i = 0, m = 0; i < NUM_INFO; i++)
         if (mobjinfo[i].monster)
-            *mobjinfo[i].monster = first_monster[i];
+            *mobjinfo[i].monster = first_monster[m++];
 }
 
 int p_num_mobjinfo(void)
