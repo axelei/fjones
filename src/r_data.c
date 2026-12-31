@@ -10,8 +10,8 @@
 #include "pak.h"
 #include "zone.h"
 
-#define MAX_TEXTURES 192
-#define MAX_FLATS    128
+#define MAX_TEXTURES 512
+#define MAX_FLATS    256
 #define FLAT_SIZE    (64 * 64)
 
 typedef struct {

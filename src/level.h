@@ -12,6 +12,8 @@
 #include "fixed.h"
 #include "tables.h"
 
+#define MAP_VERSION 10 /* of the .map files (tools/mapbuild.py) */
+
 /* Line flags */
 #define ML_BLOCKING      1   /* neither the player nor monsters cross it (shots do) */
 #define ML_BLOCKMONSTERS 2   /* monsters don't cross it */

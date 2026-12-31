@@ -1,6 +1,10 @@
 # Mods: players' own content
 
-Design, agreed on 2026-12-31 (branch `mods`). Done so far: the 8.3 names.
+Design, agreed on 2026-12-31 (branch `mods`). Done so far: the 8.3 names, and
+loading from `mods/` (`src/pak.c`, checks in `src/mods.c`), with translations
+merged line by line and the limits at 512 textures and 256 flats. Still to do
+of step 2: version numbers in the formats that have none (all but maps and
+fonts).
 
 ## Goal
 

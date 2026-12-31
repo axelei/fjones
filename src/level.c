@@ -9,7 +9,6 @@
 #include "zone.h"
 #include "render.h"
 
-#define MAP_VERSION 10
 #define NONE16      0xFFFF
 
 int numvertices, numsectors, numsides, numlines, numsegs, numsubsectors, numnodes;
@@ -375,7 +374,7 @@ static void load_routes(reader *r)
     numroutelinks = n;
 }
 
-const char *level_load(const char *name)
+static const char *load_map(const char *name)
 {
     level_free();
 
@@ -808,4 +807,13 @@ opening_t line_opening(const line_t *line)
     }
     o.range = o.top - o.bottom;
     return o;
+}
+
+const char *level_load(const char *name)
+{
+    const char *err = load_map(name);
+    /* A player's map that will not load: ours of that number, if there is one. */
+    if (err && pak_reject(pak_find(name), "damaged"))
+        err = load_map(name);
+    return err;
 }

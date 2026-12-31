@@ -3,6 +3,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
+#include <dirent.h>
+#endif
 
 #define PAK_MAGIC       "FJPK"
 #define PAK_VERSION     1
@@ -14,12 +20,19 @@ typedef struct {
     uint32_t offset;
     uint32_t size;
     char name[PAK_NAME_SIZE];
+    char *path;                      /* a loose file that stands for it; NULL: the one in the PAK */
+    uint32_t base_offset, base_size; /* what it replaces, if in_pak */
+    bool in_pak;
 } pak_entry;
 
 static FILE *file;
 static pak_entry *entries;
-static uint32_t entry_count;
+static uint32_t entry_count, entry_room;
 static char error[128];
+static FILE *loose;          /* the last loose file read, kept open: maps are read in pieces */
+static const char *loose_path;
+static char warning[128];    /* the first loose file not used */
+static int warnings;
 
 static uint32_t read_u32(const uint8_t *p)
 {
@@ -71,6 +84,8 @@ bool pak_open(const char *path)
 
     for (uint32_t i = 0; i < entry_count; i++) {
         pak_entry *e = &entries[i];
+        memset(e, 0, sizeof *e);
+        e->in_pak = true;
         if (fread(raw, sizeof raw, 1, file) != 1)
             goto corrupt;
         e->offset = read_u32(raw);
@@ -90,10 +105,23 @@ corrupt:
     return fail("%s is damaged or not a PAK file", path);
 }
 
+static void loose_close(void)
+{
+    if (loose)
+        fclose(loose);
+    loose = NULL;
+    loose_path = NULL;
+}
+
 void pak_close(void)
 {
     if (file)
         fclose(file);
+    loose_close();
+    for (uint32_t i = 0; i < entry_count; i++)
+        free(entries[i].path);
+    warnings = 0;
+    entry_room = 0;
     free(entries);
     file = NULL;
     entries = NULL;
@@ -160,18 +188,23 @@ uint32_t pak_entry_size(int index)
 
 bool pak_read(int index, void *dst)
 {
-    const pak_entry *e = &entries[index];
-    if (fseek(file, (long)e->offset, SEEK_SET) != 0 ||
-        (e->size > 0 && fread(dst, e->size, 1, file) != 1))
-        return fail("cannot read %s", e->name);
-    return true;
+    return pak_read_part(index, 0, entries[index].size, dst);
 }
 
 bool pak_read_part(int index, uint32_t offset, uint32_t n, void *dst)
 {
     const pak_entry *e = &entries[index];
-    if (offset > e->size || n > e->size - offset || fseek(file, (long)(e->offset + offset), SEEK_SET) != 0 ||
-        (n > 0 && fread(dst, n, 1, file) != 1))
+    FILE *from = file;
+    if (e->path) {
+        if (loose_path != e->path) {
+            loose_close();
+            loose = fopen(e->path, "rb");
+            loose_path = loose ? e->path : NULL;
+        }
+        from = loose;
+    }
+    if (!from || offset > e->size || n > e->size - offset ||
+        fseek(from, (long)(e->offset + offset), SEEK_SET) != 0 || (n > 0 && fread(dst, n, 1, from) != 1))
         return fail("cannot read %s", e->name);
     return true;
 }
@@ -196,4 +229,201 @@ void *pak_load(const char *name, uint32_t *size)
     if (size)
         *size = n;
     return buf;
+}
+
+/* ---- loose files ------------------------------------------------------- */
+
+#define LOOSE_DEPTH 5            /* lang/xx/text/name.txt is 4 */
+#define LOOSE_MAX   (4u << 20)   /* bigger than anything of ours: not read */
+
+static void warn(const char *name, const char *why)
+{
+    fprintf(stderr, "mods/%s: not used (%s)\n", name, why);
+    if (!warnings++)
+        snprintf(warning, sizeof warning, "%s (%s)", name, why);
+}
+
+const char *pak_warning(int *count)
+{
+    *count = warnings;
+    return warnings ? warning : NULL;
+}
+
+/* Reads and checks one loose file and, if it is good, puts it over the PAK's
+   entry of that name or after the last one. `name` is lowercase. */
+static void add_loose(const char *path, const char *name, pak_check_t check, uint32_t in_pak)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        warn(name, "cannot be read");
+        return;
+    }
+    long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    uint8_t *data = size >= 0 && (unsigned long)size <= LOOSE_MAX && fseek(f, 0, SEEK_SET) == 0
+                  ? malloc((size_t)size + 1) : NULL;
+    bool read = data && (size == 0 || fread(data, (size_t)size, 1, f) == 1);
+    fclose(f);
+    if (!read) {
+        free(data);
+        warn(name, "cannot be read");
+        return;
+    }
+
+    /* Only the PAK's own part of the list is sorted while files are added. */
+    uint32_t count = entry_count;
+    entry_count = in_pak;
+    int index = find_exact(name);
+    entry_count = count;
+
+    uint8_t head[16] = { 0 };
+    uint32_t orig = 0;
+    if (index >= 0) {
+        orig = entries[index].size;
+        uint32_t n = orig < sizeof head ? orig : (uint32_t)sizeof head;
+        if (!pak_read_part(index, 0, n, head))
+            orig = 0;
+    }
+    const char *why = check(name, data, (uint32_t)size, index >= 0 ? head : NULL, orig);
+    free(data);
+    if (why) {
+        if (*why) /* "": not one of the game's kinds of file */
+            warn(name, why);
+        return;
+    }
+    char *copy = malloc(strlen(path) + 1);
+    if (!copy)
+        return;
+    strcpy(copy, path);
+    if (index >= 0) {
+        pak_entry *e = &entries[index];
+        e->base_offset = e->offset;
+        e->base_size = e->size;
+    } else {
+        if (entry_count == entry_room) {
+            uint32_t room = entry_room + 64;
+            pak_entry *more = realloc(entries, room * sizeof *entries);
+            if (!more) {
+                free(copy);
+                return;
+            }
+            entries = more;
+            entry_room = room;
+        }
+        index = (int)entry_count++;
+        memset(&entries[index], 0, sizeof entries[index]);
+        strcpy(entries[index].name, name);
+    }
+    entries[index].path = copy;
+    entries[index].offset = 0;
+    entries[index].size = (uint32_t)size;
+}
+
+static void scan(const char *dir, const char *rel, int depth, pak_check_t check, uint32_t in_pak);
+
+/* One name found in `dir`: a folder is gone into, a file added. */
+static void found(const char *dir, const char *rel, const char *leaf, bool folder, int depth,
+                  pak_check_t check, uint32_t in_pak)
+{
+    char path[640], name[PAK_NAME_SIZE];
+    if (leaf[0] == '.')
+        return;
+    if (snprintf(path, sizeof path, "%s/%s", dir, leaf) >= (int)sizeof path ||
+        snprintf(name, sizeof name, "%s%s", rel, leaf) >= (int)sizeof name - 1) {
+        warn(leaf, "name too long");
+        return;
+    }
+    for (char *c = name; *c; c++)
+        if (*c >= 'A' && *c <= 'Z')
+            *c = (char)(*c - 'A' + 'a');
+    if (folder) {
+        if (depth < LOOSE_DEPTH) {
+            strcat(name, "/");
+            scan(path, name, depth + 1, check, in_pak);
+        }
+    } else {
+        add_loose(path, name, check, in_pak);
+    }
+}
+
+static void scan(const char *dir, const char *rel, int depth, pak_check_t check, uint32_t in_pak)
+{
+#ifdef _WIN32
+    char pattern[640];
+    WIN32_FIND_DATAA d;
+    if (snprintf(pattern, sizeof pattern, "%s/*", dir) >= (int)sizeof pattern)
+        return;
+    HANDLE h = FindFirstFileA(pattern, &d);
+    if (h == INVALID_HANDLE_VALUE)
+        return;
+    do
+        found(dir, rel, d.cFileName, (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0, depth, check, in_pak);
+    while (FindNextFileA(h, &d));
+    FindClose(h);
+#else
+    DIR *h = opendir(dir);
+    if (!h)
+        return;
+    struct dirent *d;
+    while ((d = readdir(h)) != NULL) {
+        /* Not every system says what a name is: a folder is what opens as one. */
+        char path[640];
+        DIR *sub = NULL;
+        if (d->d_name[0] != '.' && snprintf(path, sizeof path, "%s/%s", dir, d->d_name) < (int)sizeof path)
+            sub = opendir(path);
+        if (sub)
+            closedir(sub);
+        found(dir, rel, d->d_name, sub != NULL, depth, check, in_pak);
+    }
+    closedir(h);
+#endif
+}
+
+static int by_name(const void *a, const void *b)
+{
+    return strcmp(((const pak_entry *)a)->name, ((const pak_entry *)b)->name);
+}
+
+void pak_add_dir(const char *dir, pak_check_t check)
+{
+    entry_room = entry_count;
+    scan(dir, "", 1, check, entry_count);
+    qsort(entries, entry_count, sizeof *entries, by_name);
+}
+
+bool pak_reject(int index, const char *why)
+{
+    if (index < 0 || !entries[index].path || !entries[index].in_pak)
+        return false;
+    pak_entry *e = &entries[index];
+    warn(e->name, why);
+    loose_close();
+    free(e->path);
+    e->path = NULL;
+    e->offset = e->base_offset;
+    e->size = e->base_size;
+    return true;
+}
+
+void *pak_load_base(const char *name, uint32_t *size)
+{
+    int index = pak_find(name);
+    if (index < 0 || !entries[index].path || !entries[index].in_pak)
+        return NULL;
+    const pak_entry *e = &entries[index];
+    void *buf = malloc((size_t)e->base_size + 1);
+    if (!buf || fseek(file, (long)e->base_offset, SEEK_SET) != 0 ||
+        (e->base_size && fread(buf, e->base_size, 1, file) != 1)) {
+        free(buf);
+        return NULL;
+    }
+    *size = e->base_size;
+    return buf;
+}
+
+bool pak_has_loose_maps(void)
+{
+    for (uint32_t i = 0; i < entry_count; i++)
+        if (entries[i].path && strncmp(entries[i].name, "maps/", 5) == 0)
+            return true;
+    return false;
 }

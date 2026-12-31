@@ -309,6 +309,7 @@
     X(TXT_GAME_SAVE_FAILED,   "game.save_failed",         "")  \
     X(TXT_GAME_LOADED,        "game.loaded",              "")  \
     X(TXT_GAME_LOAD_FAILED,   "game.load_failed",         "") \
+    X(TXT_MOD_NOT_USED,       "game.mod_not_used",        "") \
     X(TXT_OPT_MUSIC,          "options.music",            "") \
     X(TXT_OPT_MUSIC_VOLUME,   "options.music_volume",     "") \
     X(TXT_OPT_MUSIC_AUTO,     "options.music.auto",       "") \

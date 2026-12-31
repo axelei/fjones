@@ -9,6 +9,7 @@
 #include "lang.h"
 #include "menu.h"
 #include "music.h"
+#include "mods.h"
 #include "pak.h"
 #include "platform.h"
 #include "play.h"
@@ -201,6 +202,8 @@ int main(int argc, char *argv[])
         plat_error(pak_error());
         return 1;
     }
+    snprintf(pak_path, sizeof pak_path, "%smods", plat_base_dir());
+    pak_add_dir(pak_path, mods_check);
 
     if (!plat_init("Frankie Jones 3D")) {
         pak_close();

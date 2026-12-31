@@ -71,12 +71,24 @@ static bool load_file(langfile_t *f, const char *lang)
     char *raw = pak_load(name, &size);
     if (!raw)
         return false;
-    f->data = malloc((size_t)size + 1);
+    /* A player's file (mods/) goes after ours: it need only have the lines it changes. */
+    uint32_t base_size = 0;
+    char *base = pak_load_base(name, &base_size);
+    f->data = malloc((size_t)base_size + 1 + size + 1);
     if (!f->data) {
         free(raw);
+        free(base);
         return false;
     }
-    memcpy(f->data, raw, size);
+    uint32_t at = 0;
+    if (base) {
+        memcpy(f->data, base, base_size);
+        at = base_size;
+        f->data[at++] = '\n';
+        free(base);
+    }
+    memcpy(f->data + at, raw, size);
+    size += at;
     f->data[size] = '\0';
     free(raw);
 
@@ -128,7 +140,7 @@ static bool load_file(langfile_t *f, const char *lang)
 
 static const char *find(const langfile_t *f, const char *key)
 {
-    for (int i = 0; i < f->count; i++)
+    for (int i = f->count - 1; i >= 0; i--) /* (the last one counts) */
         if (strcmp(f->keys[i], key) == 0)
             return f->values[i];
     return NULL;

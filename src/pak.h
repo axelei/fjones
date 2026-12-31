@@ -36,4 +36,20 @@ const char *pak_name(int index);
    Stores the size in *size if size is not NULL. Returns NULL on failure. */
 void *pak_load(const char *name, uint32_t *size);
 
+/* Loose files under `dir` (the mods/ folder) stand for the PAK's entries of
+   the same names, or are added to them. `check` says why a file can't be
+   used (NULL if it can, "" to pass over it in silence); `head` is the start
+   of the entry it would replace, or NULL. Call once, after pak_open. */
+typedef const char *(*pak_check_t)(const char *name, const uint8_t *data, uint32_t size,
+                                   const uint8_t *head, uint32_t orig_size);
+void pak_add_dir(const char *dir, pak_check_t check);
+/* The first loose file not used, "name (why)", and how many; NULL if none. */
+const char *pak_warning(int *count);
+/* Goes back to the PAK's own entry, when a loose file proves bad later.
+   False if there was no loose file over one. */
+bool pak_reject(int index, const char *why);
+/* The PAK's own file behind a loose one (free it); NULL if there is none. */
+void *pak_load_base(const char *name, uint32_t *size);
+bool pak_has_loose_maps(void);
+
 #endif

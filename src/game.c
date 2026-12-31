@@ -2516,6 +2516,17 @@ static void draw_title(void)
         if (half_logo)
             gfx_blit_masked((SCREEN_W - w) / 2, LOGO_Y + 2, w, h, half_logo);
     }
+    int bad_mods;
+    const char *bad_mod = pak_warning(&bad_mods);
+    if (bad_mod && !menu_active()) {
+        char line[160];
+        if (bad_mods > 1)
+            snprintf(line, sizeof line, "%s +%d", bad_mod, bad_mods - 1);
+        else
+            snprintf(line, sizeof line, "%s", bad_mod);
+        font_draw_centered(FONT_SMALL, 148, T(TXT_MOD_NOT_USED), TINT_RED);
+        font_draw_centered(FONT_SMALL, 158, line, TINT_RED);
+    }
     if (title_note && !menu_active())
         font_draw_centered(FONT_SMALL, 170, title_note, TINT_RED);
 #ifdef FJ_BEST_EFFORT
