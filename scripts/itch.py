@@ -24,6 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # system by itch.io itself.
 CHANNELS = [
     ("windows", ["*-windows.zip"]),
+    ("windows-xp", ["*-windows-xp.zip"]),
     ("linux", ["*-linux.AppImage", "*-linux.tar.gz"]),
     ("linux-arm64", ["*-linux-arm64.AppImage", "*-linux-arm64.tar.gz"]),
     ("osx", ["*-macos*.tar.gz"]),
