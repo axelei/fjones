@@ -385,6 +385,8 @@ void p_remove_mobj(mobj_t *mo);
 void p_set_thing_position(mobj_t *mo);
 void p_unset_thing_position(mobj_t *mo);
 const mobjinfo_t *p_find_mobjinfo(const char *name);
+/* The same, to be changed by a mod's rules.ini. */
+mobjinfo_t *p_rules_thing(const char *name);
 /* The kinds of thing are numbered 0, 1, ... in a fixed order, the same in every build: what a
    network game sends. -1 / NULL if there is no such one. */
 int p_mobjinfo_index(const mobjinfo_t *info);
@@ -584,10 +586,13 @@ typedef struct {
     int numframes;
     const char *flash;  /* muzzle flash sprite, or NULL */
     int flashtics;
+    int damage, dice;   /* a hit does damage x (1..dice); the launcher's is its grenade's splash */
+    int pellets;        /* hits a shot (the shotgun) */
 } weaponinfo_t;
 
-extern const weaponinfo_t weaponinfo[NUMWEAPONS];
-extern const int maxammo[NUMAMMO];
+/* Not const: a mod's rules.ini may change the numbers (modrules.c). */
+extern weaponinfo_t weaponinfo[NUMWEAPONS];
+extern int maxammo[NUMAMMO];
 
 /* Resolves the weapon sprites; returns NULL or an error message. */
 const char *p_init_weapons(void);

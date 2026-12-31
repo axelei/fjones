@@ -26,7 +26,6 @@
 
 #define SHOOTHEIGHT (36 * FRACUNIT) /* gun height above the shooter's feet */
 #define PULLBACK    (4 * FRACUNIT)  /* effects sit this far in front of a surface */
-#define PELLETS     10              /* shotgun pellets per shot */
 
 typedef struct {
     fixed_t frac;  /* 0..FRACUNIT along the trace */
@@ -462,9 +461,10 @@ static void fire_weapon(player_t *pl)
     const short *k = kick[pl->stats.readyweapon];
     if (k[2] && pl == CONPLAYER)
         input_rumble(k[0], k[1], k[2]);
+    const weaponinfo_t *wi = &weaponinfo[pl->stats.readyweapon];
     switch (pl->stats.readyweapon) {
     case WP_MELEE: {
-        int damage = (p_random() % 10 + 1) * 2;
+        int damage = (p_random() % wi->dice + 1) * wi->damage;
         if (pl->berserktics > 0)
             damage *= 2; /* the berserker cuts twice as deep */
         int r = shoot(mo, mo->angle + spread(16), aim_slope(mo, mo->angle, MELEERANGE), MELEERANGE,
@@ -477,7 +477,7 @@ static void fire_weapon(player_t *pl)
         /* Accurate when tapped, wandering when the trigger is held. */
         fixed_t aim = aim_slope(mo, mo->angle, MISSILERANGE);
         shoot(mo, mo->angle + (pl->attacktics > 8 ? spread(17) : 0), aim + spread(3),
-              MISSILERANGE, 5 * (p_random() % 3 + 1), "puff");
+              MISSILERANGE, wi->damage * (p_random() % wi->dice + 1), "puff");
         sound_start(mo, pl->stats.readyweapon == WP_SMG ? SFX_SMG : SFX_PISTOL);
         p_fx_casing(mo, false, 1);
         p_noise_alert(mo);
@@ -496,7 +496,7 @@ static void fire_weapon(player_t *pl)
         /* Fast bolts that burst in a small blast where they hit. */
         fixed_t slope = aim_slope(mo, mo->angle, MISSILERANGE);
         p_spawn_player_missile(mo, mo->angle, slope, p_find_mobjinfo("plasmabolt"),
-                               5 * (p_random() % 4 + 1));
+                               wi->damage * (p_random() % wi->dice + 1));
         sound_start(mo, SFX_PLASMA);
         p_noise_alert(mo);
         break;
@@ -504,10 +504,10 @@ static void fire_weapon(player_t *pl)
     case WP_SHOTGUN: {
         fixed_t aim = aim_slope(mo, mo->angle, MISSILERANGE);
         pellets = true;
-        for (int i = 0; i < PELLETS; i++) {
+        for (int i = 0; i < wi->pellets; i++) {
             no_puff = settings.marks <= MARKS_LOW && i % 4 != 0; /* three in ten */
             shoot(mo, mo->angle + spread(18), aim + spread(4), MISSILERANGE,
-                  5 * (p_random() % 3 + 1), "puff");
+                  wi->damage * (p_random() % wi->dice + 1), "puff");
         }
         no_puff = pellets = false;
         sound_start(mo, SFX_SHOTGUN);

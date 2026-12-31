@@ -8,7 +8,9 @@
 #define GAME_TICK_HZ 35
 
 /* Levels are maps/level01.map .. levelNN.map, played in order. */
-#define NUM_LEVELS 32
+#define NUM_LEVELS 32 /* ours */
+#define MAX_LEVELS 99 /* with a mod's (rules.ini) */
+extern int num_levels;
 
 /* Loads resources from the open DATA.PAK. Returns NULL on success, or an
    error message. */

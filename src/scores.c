@@ -10,10 +10,12 @@
 #include <stdio.h>
 
 #include "game.h"
+#include "modrules.h"
+#include "pak.h"
 #include "platform.h"
 #include "play.h"
 
-static record_t records[NUM_SKILLS][NUM_LEVELS];
+static record_t records[NUM_SKILLS][MAX_LEVELS];
 static bool loaded;
 
 static void file_path(char *buf, size_t size)
@@ -36,7 +38,7 @@ static void load(void)
         record_t r = { .done = true };
         if (sscanf(line, "%d %ld %d %d %d %d %d", &n, &r.score, &r.kills, &r.treasure, &r.secrets,
                    &r.seconds, &skill) >= 6 &&
-            n >= 1 && n <= NUM_LEVELS && skill >= 0 && skill < NUM_SKILLS)
+            n >= 1 && n <= MAX_LEVELS && skill >= 0 && skill < NUM_SKILLS)
             records[skill][n - 1] = r;
     }
     fclose(f);
@@ -50,7 +52,7 @@ static void store(void)
     if (!f)
         return;
     for (int skill = 0; skill < NUM_SKILLS; skill++)
-        for (int i = 0; i < NUM_LEVELS; i++) {
+        for (int i = 0; i < MAX_LEVELS; i++) {
             const record_t *r = &records[skill][i];
             if (r->done)
                 fprintf(f, "%d %ld %d %d %d %d %d\n", i + 1, r->score, r->kills, r->treasure,
@@ -62,7 +64,7 @@ static void store(void)
 
 static bool known(int skill, int n)
 {
-    return skill >= 0 && skill < NUM_SKILLS && n >= 1 && n <= NUM_LEVELS;
+    return skill >= 0 && skill < NUM_SKILLS && n >= 1 && n <= num_levels;
 }
 
 const record_t *scores_get(int skill, int n)
@@ -74,6 +76,8 @@ const record_t *scores_get(int skill, int n)
 
 bool scores_submit(int skill, int n, const record_t *run)
 {
+    if (modrules_active() || pak_has_loose_maps())
+        return false; /* (not the game the records are of) */
     if (!known(skill, n))
         return false;
     load();

@@ -4,6 +4,7 @@
  * bits>".
  */
 
+#include "modrules.h"
 #include "pak.h"
 #include "achievements.h"
 
@@ -88,7 +89,7 @@ static void store(void)
 static bool counting(void)
 {
     load();
-    return !disabled && !players[consoleplayer].stats.cheated && !pak_has_loose_maps(); /* (the game's mark, which its saves keep) */
+    return !disabled && !players[consoleplayer].stats.cheated && !pak_has_loose_maps() && !modrules_active(); /* (the game's mark, which its saves keep) */
 }
 
 void ach_unlock(ach_t a)

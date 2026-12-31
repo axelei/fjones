@@ -50,16 +50,16 @@ static const weaponframe_t launcher_frames[] = {
 
 #define FRAMES(f) f, (int)(sizeof f / sizeof f[0])
 
-const weaponinfo_t weaponinfo[NUMWEAPONS] = {
-    { "KNIFE",   AM_NONE,    0, "wknife",  FRAMES(knife_frames),   NULL,       0 },
-    { "PISTOL",  AM_BULLETS, 1, "wpistol", FRAMES(pistol_frames),  "wpflash", 5 },
-    { "SHOTGUN", AM_SHELLS,  2, "wsgun",   FRAMES(shotgun_frames), "wsflash", 5 },
-    { "SUBMACHINE GUN", AM_BULLETS, 1, "wsmg", FRAMES(smg_frames), "wsmgflsh", 2 },
-    { "GRENADE LAUNCHER", AM_GRENADES, 1, "wgl", FRAMES(launcher_frames), "wglflash", 4 },
-    { "PLASMA BLASTER", AM_PLASMA, 1, "wplas", FRAMES(plasma_frames), "wplsflsh", 2 },
+weaponinfo_t weaponinfo[NUMWEAPONS] = {
+    { "KNIFE",   AM_NONE,    0, "wknife",  FRAMES(knife_frames),   NULL,       0, 2, 10, 1 },
+    { "PISTOL",  AM_BULLETS, 1, "wpistol", FRAMES(pistol_frames),  "wpflash", 5, 5, 3, 1 },
+    { "SHOTGUN", AM_SHELLS,  2, "wsgun",   FRAMES(shotgun_frames), "wsflash", 5, 5, 3, 10 },
+    { "SUBMACHINE GUN", AM_BULLETS, 1, "wsmg", FRAMES(smg_frames), "wsmgflsh", 2, 5, 3, 1 },
+    { "GRENADE LAUNCHER", AM_GRENADES, 1, "wgl", FRAMES(launcher_frames), "wglflash", 4, 0, 1, 1 },
+    { "PLASMA BLASTER", AM_PLASMA, 1, "wplas", FRAMES(plasma_frames), "wplsflsh", 2, 5, 4, 1 },
 };
 
-const int maxammo[NUMAMMO] = { 200, 50, 50, 300 };
+int maxammo[NUMAMMO] = { 200, 50, 50, 300 };
 
 /* Resolved sprite numbers. */
 static int ready_sprite[NUMWEAPONS], flash_sprite[NUMWEAPONS];

@@ -31,7 +31,7 @@ static const char *const pboom_anim[] = { "pboom1", "pboom2", "pboom3", "pboom4"
 static const char *const gren_anim[] = { "gren1", "gren2", "gren3", "gren4" };
 static const char *const orb_anim[] = { "tporb1", "tporb2", "tporb3", "tporb4" };
 
-static const mobjinfo_t mobjinfo[] = {
+static mobjinfo_t mobjinfo[] = {
     /* name      sprite      r   h   flags                    pickup          amount score message   anim */
     { "player",  NULL,       16, 56, MF_SOLID | MF_NODRAW | MF_SHOOTABLE, PICKUP_NONE,    0,  0,   TXT_NONE, NULL, 0, 0, 0, NULL, 0, 0, NULL, 0, 0, 0, 0 , false, false, 0, 0 },
     /* Starting places for a network game: not spawned (see p_setup_level). */
@@ -306,6 +306,11 @@ player_t *p_nearest_player(const mobj_t *mo)
         }
     }
     return best;
+}
+
+mobjinfo_t *p_rules_thing(const char *name)
+{
+    return (mobjinfo_t *)p_find_mobjinfo(name); /* (the table is ours, and not const) */
 }
 
 const mobjinfo_t *p_find_mobjinfo(const char *name)

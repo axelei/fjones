@@ -1,16 +1,13 @@
 # Mods: players' own content
 
-Design, agreed on 2026-12-31 (branch `mods`). Done so far: the 8.3 names, and
-loading from `mods/` (`src/pak.c`, checks in `src/mods.c`), with translations
-merged line by line and the limits at 512 textures and 256 flats. Still to do
-of step 2: version numbers in the formats that have none (all but maps and
-fonts).
+Design, agreed on 2026-12-31 (branch `mods`); what is done is under "Order of
+work", at the end.
 
 ## Goal
 
 Like Doom, with loose files: what a player puts in `mods/`, next to the game,
 wins over `DATA.PAK`. It can replace or add anything the game loads;
-`RULES.INI` changes the gameplay.
+`rules.ini` in it changes the gameplay.
 
 Players get **compiled files**, the same ones `DATA.PAK` holds: nothing is
 converted in the game. PNG, JSON and WAV are the modder's sources.
@@ -21,8 +18,8 @@ write to.
 ```
 FJONES/
     DATA.PAK
-    RULES.INI           optional
     mods/
+        rules.ini           optional
         maps/level05.map    replaces level 5
         textures/marble.tex new, usable by any map
         sprites/....spr
@@ -46,10 +43,23 @@ FJONES/
 
 ## The modder's tool
 
-A converter from sources to loose files, made from what `tools/mkpak.py` and
-`tools/mapbuild.py` already do: give it a folder of PNG, WAV and JSON, get the
-`mods/` to distribute. It needs only Python's standard library. To decide: how
-it is handed to people who don't have Python (a program, or a web page).
+`tools/mkmod.py`, made from `tools/mkpak.py` and `tools/mapbuild.py`; see
+[MODDING.md](MODDING.md). It needs only Python's standard library. To decide:
+how it is handed to people who don't have Python (a program, or a web page).
+
+## Music and sound
+
+All of it is moddable, by putting a file of the same name in `mods/`:
+
+| File | What it is |
+|---|---|
+| `music/title.mid`, `levelNN.mid`, `inter.mid`, `ending.mid` | the songs (any MIDI) |
+| `music/genmidi.op2` | the FM instruments (OPL2, OPL3) |
+| `music/awe32.bnk` | the wavetable instruments (`tools/build_awe_bank.py`) |
+| `TIMGM6MB.SF2` | the SoundFont of the PC builds that use one |
+| `sounds/*.snd` | effects; `sounds/v*.snd` are Frankie's lines |
+| `lang/XX/sounds/v*.snd` | his lines in another language |
+| `sounds/pcspkr.txt` | the PC speaker's tunes |
 
 ## DOS names: everything in 8.3
 
@@ -61,25 +71,57 @@ have 3 characters.
 
 ## RULES.INI
 
-Only what it mentions changes. A first sketch:
+`mods/rules.ini`: in the same folder as the rest, so a mod is one folder and a
+guest downloads it like any other file. Only what it mentions changes. Lines
+are `key = value` under `[section]` headings; `#` and `;` start a comment. A
+line that means nothing (unknown section or key, value out of range) is left
+out and named on the title screen, with its number; the rest applies.
 
 ```ini
-[monster goblin]
-health = 80
-speed = 10
+version = 1
 
-[weapon shotgun]
-damage = 12
+[monster zombie]          # thing names as the maps use them
+health = 40               # 1..30000
+speed = 10                # 0..32, map units a step
+damage = 5-20             # one number, or low-high
+drop = clip               # a thing, or "none"
+score = 100
+
+[weapon shotgun]          # knife pistol shotgun smg launcher plasma
+damage = 5                # a hit does damage x (1..dice)
+dice = 3
+pellets = 7               # shotgun only
+ammo = 1                  # used by a shot, 0..50
+
+[ammo]                    # the most that can be carried
+bullets = 300
+shells = 80
+grenades = 60
+plasma = 400
+
+[thing turkey]            # anything else that has a name in the maps
+amount = 50               # what picking it up gives
+score = 10
+health = 80               # scenery that can be smashed
+speed = 20                # what flies (plasmabolt, grenade...)
+splash = 100              # the strength of its blast
 
 [levels]
-count = 36
-level33 = My bonus level
+count = 36                # up to 99; levels are maps/levelNN.map
+level33 = My bonus level  # instead of the name in the map
+weather33 = rain          # clear, rain or snow (any level, ours too)
 ```
 
-- `[levels]` is how a mod has more than 32 levels.
-- The monster and weapon tables become editable copies.
-- What can't change: what monsters and weapons do, and how many frames they
-  have.
+- Every monster also takes `pellets`, `lob_damage` (those that lob) and
+  `aim_error` (grenadiers).
+- A weapon's `damage` for the launcher is its grenade's blast; `dice` does not
+  apply to it.
+- New levels bring their own music (`music/levelNN.mid`) and, if wanted, comic
+  pages (`gfx/comicN.img` with `text/comicN.txt`, one every 8 levels). The
+  ending follows the last one.
+- What can't change: what monsters and weapons do, how many frames they have,
+  and their size. There are no new kinds of thing.
+- With rules or maps of a player's own, achievements and level records are off.
 
 ## Network games
 
@@ -100,9 +142,9 @@ level33 = My bonus level
 
 ## Order of work
 
-1. Rename the data to 8.3.
+1. Rename the data to 8.3. (done)
 2. Loose files in `mods/` win over `DATA.PAK`, with the loaders checking
-   them.
-3. The modder's converter.
-4. New levels and `[levels]`, then the rest of `RULES.INI`.
+   them. (done)
+3. The modder's converter. (done: `tools/mkmod.py`, `docs/MODDING.md`)
+4. New levels and `[levels]`, then the rest of `RULES.INI`. (done: `src/modrules.c`)
 5. Deathmatch map menu and downloads.

@@ -388,7 +388,7 @@ int game_test_levels(int res, int detail, int skill, int positions, int tics, co
              screen_w, screen_h, (int)settings.detail, positions, tics, used, spare);
     min_spare = spare;
 
-    for (int n = 1; n <= NUM_LEVELS; n++) {
+    for (int n = 1; n <= num_levels; n++) {
         const char *problem = NULL;
         scene = SCENE_PLAY;
         leaving = false;

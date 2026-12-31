@@ -34,6 +34,7 @@
 #include "music.h"
 #include "zone.h"
 #include "sound.h"
+#include "modrules.h"
 #include "pak.h"
 #include "platform.h"
 #include "profile.h"
@@ -97,8 +98,8 @@ int next_level;                    /* started on entering SCENE_PLAY */
 
 /* The level that follows the one just finished: the next, unless its exit led elsewhere. */
 static int level_after(void);
-static char map_names[NUM_LEVELS][32];
-static const char *level_names[NUM_LEVELS]; /* translated, or the map's */
+static char map_names[MAX_LEVELS][32];
+static const char *level_names[MAX_LEVELS]; /* translated, or the map's */
 player_stats_t carried;            /* kept from the previous level */
 bool new_game;
 /* The level just finished, for the intermission: percentages. */
@@ -314,6 +315,9 @@ void map_path(int n, char *buf, size_t size)
 /* The weather of a level, seen where it is open to the sky. */
 int level_weather(int n)
 {
+    const int theirs = modrules_weather(n);
+    if (theirs >= 0)
+        return theirs;
     switch (n) {
     case 2: case 3: case 7: case 11: case 17: case 21: case 23: case 27:
         return WEATHER_RAIN;
@@ -491,7 +495,7 @@ static bool load_level(void)
     pending_load = NO_LOAD;
     drop_pictures(SCENE_PLAY);
     game_save_path(slot, path, sizeof path);
-    if (p_load_game(path, &lvl, &entered) != NULL || lvl > NUM_LEVELS) {
+    if (p_load_game(path, &lvl, &entered) != NULL || lvl > num_levels) {
         p_free_level();
         title_note = T(TXT_GAME_LOAD_FAILED);
         return false;
@@ -711,10 +715,15 @@ static void leave_to(scene_id id)
    in the map. */
 static void name_levels(void)
 {
-    for (int n = 1; n <= NUM_LEVELS; n++) {
-        char key[24];
+    for (int n = 1; n <= num_levels; n++) {
+        char key[24], path[32];
         snprintf(key, sizeof key, "level.%02d.name", n);
-        level_names[n - 1] = lang_get(key) ? lang_get(key) : map_names[n - 1];
+        map_path(n, path, sizeof path);
+        /* A player's map brings its name: ours is not it. */
+        const char *name = modrules_level_name(n);
+        if (!name && !pak_is_loose(pak_find(path)))
+            name = lang_get(key);
+        level_names[n - 1] = name ? name : map_names[n - 1];
     }
 }
 
@@ -726,9 +735,15 @@ static void name_levels(void)
 static const char *check_levels(void)
 {
     static char error[96];
-    for (int n = 1; n <= NUM_LEVELS; n++) {
+    for (int n = 1; n <= num_levels; n++) {
         char path[32];
         map_path(n, path, sizeof path);
+        /* More levels promised than there are maps: the game ends where they do. */
+        if (n > NUM_LEVELS && pak_find(path) < 0) {
+            pak_warn(path, "missing");
+            num_levels = n - 1;
+            break;
+        }
         const char *err = level_peek_name(path, map_names[n - 1]);
         if (err) {
             snprintf(error, sizeof error, "level %02d: %s", n, err);
@@ -751,7 +766,7 @@ void game_describe(char *buf, size_t size)
 const char *game_check_maps(void)
 {
     static char error[96];
-    for (int n = 1; n <= NUM_LEVELS; n++) {
+    for (int n = 1; n <= num_levels; n++) {
         char path[32];
         map_path(n, path, sizeof path);
         const char *err = p_setup_level(path, NULL);
@@ -1145,7 +1160,7 @@ const char *game_level_name(void)
 
 const char *game_level_title(int n)
 {
-    return n >= 1 && n <= NUM_LEVELS ? level_names[n - 1] : "";
+    return n >= 1 && n <= num_levels ? level_names[n - 1] : "";
 }
 
 void game_new_game(int skill)
@@ -1441,6 +1456,7 @@ const char *game_init(const char *lang)
         (plat_boot_line(T(TXT_BOOT_MONSTERS), "OK"), false) ||
         (err = menu_init()) ||
         (plat_boot_line(T(TXT_BOOT_MENUS), "OK"), false) ||
+        (modrules_load(), 0) || /* (before the levels: it says how many) */
         (err = check_levels()) ||
         (plat_boot_line(T(TXT_BOOT_LEVELS), "OK"), false))
         return err;
@@ -1726,7 +1742,7 @@ static void mark_cheated(void)
 
 void game_cheat_jump(int to)
 {
-    if (to < 1 || to > NUM_LEVELS || CONPLAYER->dead || exit_timer || !cheats_allowed())
+    if (to < 1 || to > num_levels || CONPLAYER->dead || exit_timer || !cheats_allowed())
         return;
     mark_cheated();
     carried = CONPLAYER->stats;
@@ -1842,7 +1858,7 @@ static void check_cheats(void)
             typed[tl - 1] >= '0' && typed[tl - 1] <= '9') {
             int to = (typed[tl - 2] - '0') * 10 + (typed[tl - 1] - '0');
             typed[0] = '\0';
-            if (to >= 1 && to <= NUM_LEVELS && !CONPLAYER->dead && !exit_timer) {
+            if (to >= 1 && to <= num_levels && !CONPLAYER->dead && !exit_timer) {
                 game_cheat_jump(to);
                 return;
             }
@@ -2156,7 +2172,7 @@ static void update_play(bool in_menu)
             /* A weapon being switched to counts as the one in hand. */
             if (CONPLAYER->pendingweapon != WP_NONE)
                 carried.readyweapon = CONPLAYER->pendingweapon;
-            leave_to(level == NUM_LEVELS ? SCENE_WIN : SCENE_INTERMISSION);
+            leave_to(level >= num_levels ? SCENE_WIN : SCENE_INTERMISSION);
         }
         return;
     }
@@ -2598,13 +2614,13 @@ static void draw_story_page(const image *picture, const char *text)
 
 static int level_after(void)
 {
-    return level_exit_to > 0 && level_exit_to <= NUM_LEVELS ? level_exit_to : level + 1;
+    return level_exit_to > 0 && level_exit_to <= num_levels ? level_exit_to : level + 1;
 }
 
 static void draw_win(void)
 {
     char text[4096], buf[64];
-    snprintf(buf, sizeof buf, T(TXT_WIN_CLEARED), NUM_LEVELS);
+    snprintf(buf, sizeof buf, T(TXT_WIN_CLEARED), num_levels);
     size_t n = (size_t)snprintf(text, sizeof text, "%s\n%s\n", ending_text ? ending_text : "", buf);
     snprintf(buf, sizeof buf, T(TXT_WIN_SCORE), carried.score);
     if (n < sizeof text)

@@ -3,10 +3,15 @@
 
 Format (all integers little-endian):
 
-    header     16 bytes   magic "FJPK", u32 version, u32 count, u32 dir_offset
+    header     16 bytes   magic "FJPK", u32 version (2), u32 count, u32 dir_offset
     directory  count x 64 bytes, sorted by name:
                           u32 offset, u32 size, char name[56] (NUL-padded)
     data       the files, uncompressed, back to back
+
+Our own formats (.img .pic .tex .flt .spr .snd .lmp .fnt) start with 4 bytes,
+"FJ", u8 version of the format, u8 0, so that a player's file (mods/) says
+what it is; the layouts below are what follows them. The game skips them
+(src/pak.c). Maps have their own version (tools/mapbuild.py).
 
 Entry names are paths relative to the data directory, lowercase, with '/'
 separators, at most 55 bytes of ASCII.
@@ -100,7 +105,7 @@ from pathlib import Path
 import mapbuild
 
 MAGIC = b"FJPK"
-VERSION = 1
+VERSION = 2
 HEADER = struct.Struct("<4sIII")
 ENTRY = struct.Struct("<II56s")
 NAME_MAX = ENTRY.size - 8 - 1
@@ -834,6 +839,16 @@ def _convert(job):
         return None, str(e.code)
 
 
+# The formats that start with their version (see the top; src/pak.c, src/mods.c).
+FORMATS = (".img", ".pic", ".tex", ".flt", ".spr", ".snd", ".lmp", ".fnt")
+FORMAT_VERSION = 1
+
+
+def with_version(name, blob):
+    """An entry as it is stored, and as a loose file of that name is."""
+    return struct.pack("<2sBB", b"FJ", FORMAT_VERSION, 0) + blob if name.endswith(FORMATS) else blob
+
+
 def convert_all(files, data_dir):
     """The packed contents of every entry, in order. The conversions take
     a while (they are plain Python), so they run on all the processors,
@@ -857,7 +872,7 @@ def convert_all(files, data_dir):
     for name, (path, converter) in files.items():
         if not converter:
             blobs[name] = path.read_bytes()
-    return [blobs[name] for name in files]
+    return [with_version(name, blobs[name]) for name in files]
 
 
 KEEP_CACHED = 3 # packs kept in the cache, the newest

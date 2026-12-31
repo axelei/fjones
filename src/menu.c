@@ -245,8 +245,8 @@ void menu_open_level_select(void)
     if (level_sel < 0)
         level_sel = 0;
     level_top = level_sel - LEVEL_ROWS / 2;
-    if (level_top > NUM_LEVELS - LEVEL_ROWS)
-        level_top = NUM_LEVELS - LEVEL_ROWS;
+    if (level_top > num_levels - LEVEL_ROWS)
+        level_top = num_levels - LEVEL_ROWS;
     if (level_top < 0)
         level_top = 0;
     level_wait = true;
@@ -1742,13 +1742,13 @@ static void update_state(const bool *pressed, const bool *down)
             break;
         }
         if (hit(KEY_UP))
-            level_sel = (level_sel + NUM_LEVELS - 1) % NUM_LEVELS;
+            level_sel = (level_sel + num_levels - 1) % num_levels;
         if (hit(KEY_DOWN))
-            level_sel = (level_sel + 1) % NUM_LEVELS;
+            level_sel = (level_sel + 1) % num_levels;
         if (hit(KEY_PGUP) || hit(KEY_LEFT))
             level_sel = level_sel - LEVEL_ROWS < 0 ? 0 : level_sel - LEVEL_ROWS;
         if (hit(KEY_PGDN) || hit(KEY_RIGHT))
-            level_sel = level_sel + LEVEL_ROWS >= NUM_LEVELS ? NUM_LEVELS - 1 : level_sel + LEVEL_ROWS;
+            level_sel = level_sel + LEVEL_ROWS >= num_levels ? num_levels - 1 : level_sel + LEVEL_ROWS;
         if (level_top > level_sel)
             level_top = level_sel;
         if (level_top < level_sel - LEVEL_ROWS + 1)
@@ -1780,7 +1780,7 @@ static void update_state(const bool *pressed, const bool *down)
             score_sel += SCORE_ROWS;
         if (pressed[KEY_HOME])
             score_sel = 0;
-        const int rows = score_skill == NUM_SKILLS ? ACH_COUNT : NUM_LEVELS;
+        const int rows = score_skill == NUM_SKILLS ? ACH_COUNT : num_levels;
         if (pressed[KEY_END])
             score_sel = rows - 1;
         score_sel = score_sel < 0 ? 0 : score_sel >= rows ? rows - 1 : score_sel;
@@ -2675,6 +2675,8 @@ static void draw_scores(void)
 
     for (int i = 0; i < SCORE_ROWS; i++) {
         int n = score_top + i + 1, y = ROW_Y + i * ROW_H;
+        if (n > num_levels)
+            break;
         const record_t *r = scores_get(score_skill, n);
         bool sel = n - 1 == score_sel;
         tint_id tint = sel ? TINT_GOLD : r->done ? TINT_CHROME : TINT_GRAY;
@@ -2699,11 +2701,13 @@ static void draw_scores(void)
         draw_right(C_TIME, y, buf, tint);
     }
     /* Scroll bar: which of the levels these are. */
-    int track = SCORE_ROWS * ROW_H;
-    int thumb = track * SCORE_ROWS / NUM_LEVELS;
-    fill_box(273, ROW_Y - 2, 3, track, col_dark);
-    fill_box(273, ROW_Y - 2 + (track - thumb) * score_top / (NUM_LEVELS - SCORE_ROWS), 3, thumb,
-             col_light);
+    if (num_levels > SCORE_ROWS) {
+        int track = SCORE_ROWS * ROW_H;
+        int thumb = track * SCORE_ROWS / num_levels;
+        fill_box(273, ROW_Y - 2, 3, track, col_dark);
+        fill_box(273, ROW_Y - 2 + (track - thumb) * score_top / (num_levels - SCORE_ROWS), 3, thumb,
+                 col_light);
+    }
     /* The picked level's name, once it has been finished. */
     font_draw_centered(FONT_SMALL, 156,
                        scores_get(score_skill, score_sel + 1)->done
@@ -2779,6 +2783,8 @@ static void draw_levels(void)
     dim_box(BOX_X - 6, ROW_Y - 6, BOX_W + 12, LEVEL_ROWS * ROW_H + 8);
     for (int i = 0; i < LEVEL_ROWS; i++) {
         int n = level_top + i + 1, y = ROW_Y + i * ROW_H;
+        if (n > num_levels)
+            break;
         bool sel = n - 1 == level_sel;
         char buf[8];
         if (sel)
@@ -2787,11 +2793,13 @@ static void draw_levels(void)
         font_draw(FONT_SMALL, BOX_X + 6, y, buf, sel ? TINT_GOLD : TINT_GRAY);
         font_draw(FONT_SMALL, BOX_X + 30, y, game_level_title(n), sel ? TINT_GOLD : TINT_CHROME);
     }
-    int track = LEVEL_ROWS * ROW_H;
-    int thumb = track * LEVEL_ROWS / NUM_LEVELS;
-    fill_box(BOX_X + BOX_W + 8, ROW_Y - 2, 3, track, col_dark);
-    fill_box(BOX_X + BOX_W + 8, ROW_Y - 2 + (track - thumb) * level_top / (NUM_LEVELS - LEVEL_ROWS), 3,
-             thumb, col_light);
+    if (num_levels > LEVEL_ROWS) {
+        int track = LEVEL_ROWS * ROW_H;
+        int thumb = track * LEVEL_ROWS / num_levels;
+        fill_box(BOX_X + BOX_W + 8, ROW_Y - 2, 3, track, col_dark);
+        fill_box(BOX_X + BOX_W + 8, ROW_Y - 2 + (track - thumb) * level_top / (num_levels - LEVEL_ROWS), 3,
+                 thumb, col_light);
+    }
     padhint_draw_centered(FONT_SMALL, 183, T(TXT_CHEAT_MAP_HINT), TINT_GRAY);
 }
 

@@ -77,6 +77,7 @@ set(fj_sources
     src/font8x8.c
     src/pak.c
     src/mods.c
+    src/modrules.c
     src/zone.c
     src/tables.c
     src/level.c

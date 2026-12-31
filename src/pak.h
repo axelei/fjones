@@ -36,6 +36,12 @@ const char *pak_name(int index);
    Stores the size in *size if size is not NULL. Returns NULL on failure. */
 void *pak_load(const char *name, uint32_t *size);
 
+/* Our formats start with "FJ", their version and a 0 (tools/mkpak.py); what is
+   read of an entry is what follows. */
+#define PAK_FORMAT_VERSION 1
+#define PAK_FORMAT_HEADER  4
+bool pak_has_header(const char *name);
+
 /* Loose files under `dir` (the mods/ folder) stand for the PAK's entries of
    the same names, or are added to them. `check` says why a file can't be
    used (NULL if it can, "" to pass over it in silence); `head` is the start
@@ -51,5 +57,8 @@ bool pak_reject(int index, const char *why);
 /* The PAK's own file behind a loose one (free it); NULL if there is none. */
 void *pak_load_base(const char *name, uint32_t *size);
 bool pak_has_loose_maps(void);
+bool pak_is_loose(int index);
+/* Adds to what pak_warning tells: "name (why)". */
+void pak_warn(const char *name, const char *why);
 
 #endif

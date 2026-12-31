@@ -206,6 +206,9 @@ NONE = 0xFFFF
 # Partition lines tried per BSP node; more segs than this are sampled.
 MAX_CANDIDATES = 48
 SUBSECTOR = 0x8000
+# A mod's maps may use the game's own pictures: its entry names (tools/mkmod.py).
+GAME = set()
+COMPILED = {"textures": ".tex", "flats": ".flt", "sprites": ".spr"}
 
 ML_BLOCKING = 1
 ML_BLOCKMONSTERS = 2
@@ -327,9 +330,13 @@ class Builder:
             self.sectors.append(merged)
         self.names, self.name_index = [], {}
 
+    def has(self, folder, name):
+        """Is there such a picture, as a source here or in the game itself?"""
+        return (self.data_dir / folder / f"{name}.png").exists() or f"{folder}/{name}{COMPILED[folder]}" in GAME
+
     def name(self, name, kind):
         folder = {"texture": "textures", "flat": "flats"}.get(kind)
-        if folder and not (self.data_dir / folder / f"{name}.png").exists():
+        if folder and not self.has(folder, name):
             raise MapError(f"unknown {kind} '{name}'")
         if len(name) > 31:
             raise MapError(f"name too long: {name}")
@@ -433,7 +440,7 @@ class Builder:
         return (at.get("xoff", 0), at.get("yoff", 0), upper, lower, mid, si) + scroll
 
     def grate(self, name):
-        if not str(name).startswith("mid") or not (self.data_dir / "sprites" / f"{name}.png").exists():
+        if not str(name).startswith("mid") or not self.has("sprites", name):
             raise MapError(f"unknown grate '{name}' (data/sprites/mid*.png)")
         return self.name(name, "grate")
 
@@ -531,7 +538,7 @@ class Builder:
 
     def decal_pic(self, name):
         file = short(f"dc_{name}") if isinstance(name, str) else None
-        if not file or not (self.data_dir / "sprites" / f"{file}.png").exists():
+        if not file or not self.has("sprites", file):
             raise MapError(f"unknown decal '{name}' (data/sprites/dc*.png)")
         return self.name(file, "decal")
 

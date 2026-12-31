@@ -11,7 +11,7 @@
 #endif
 
 #define PAK_MAGIC       "FJPK"
-#define PAK_VERSION     1
+#define PAK_VERSION     2
 #define PAK_HEADER_SIZE 16
 #define PAK_ENTRY_SIZE  64
 #define PAK_NAME_SIZE   56
@@ -42,6 +42,16 @@ static uint32_t read_u32(const uint8_t *p)
 static bool fail(const char *fmt, const char *arg)
 {
     snprintf(error, sizeof error, fmt, arg);
+    return false;
+}
+
+bool pak_has_header(const char *name)
+{
+    static const char *const ext[] = { ".img", ".pic", ".tex", ".flt", ".spr", ".snd", ".lmp", ".fnt" };
+    const char *dot = strrchr(name, '.');
+    for (size_t i = 0; dot && i < sizeof ext / sizeof ext[0]; i++)
+        if (strcmp(dot, ext[i]) == 0)
+            return true;
     return false;
 }
 
@@ -94,6 +104,12 @@ bool pak_open(const char *path)
         if (e->name[PAK_NAME_SIZE - 1] != '\0' ||
             e->offset > (uint32_t)file_size || e->size > (uint32_t)file_size - e->offset)
             goto corrupt;
+        if (pak_has_header(e->name)) {
+            if (e->size < PAK_FORMAT_HEADER)
+                goto corrupt;
+            e->offset += PAK_FORMAT_HEADER;
+            e->size -= PAK_FORMAT_HEADER;
+        }
         /* pak_find relies on the packer's sort order. */
         if (i > 0 && strcmp(entries[i - 1].name, e->name) >= 0)
             goto corrupt;
@@ -111,6 +127,11 @@ static void loose_close(void)
         fclose(loose);
     loose = NULL;
     loose_path = NULL;
+}
+
+bool pak_is_loose(int index)
+{
+    return index >= 0 && entries[index].path != NULL;
 }
 
 void pak_close(void)
@@ -236,7 +257,7 @@ void *pak_load(const char *name, uint32_t *size)
 #define LOOSE_DEPTH 5            /* lang/xx/text/name.txt is 4 */
 #define LOOSE_MAX   (4u << 20)   /* bigger than anything of ours: not read */
 
-static void warn(const char *name, const char *why)
+void pak_warn(const char *name, const char *why)
 {
     fprintf(stderr, "mods/%s: not used (%s)\n", name, why);
     if (!warnings++)
@@ -255,7 +276,7 @@ static void add_loose(const char *path, const char *name, pak_check_t check, uin
 {
     FILE *f = fopen(path, "rb");
     if (!f) {
-        warn(name, "cannot be read");
+        pak_warn(name, "cannot be read");
         return;
     }
     long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
@@ -265,7 +286,7 @@ static void add_loose(const char *path, const char *name, pak_check_t check, uin
     fclose(f);
     if (!read) {
         free(data);
-        warn(name, "cannot be read");
+        pak_warn(name, "cannot be read");
         return;
     }
 
@@ -287,7 +308,7 @@ static void add_loose(const char *path, const char *name, pak_check_t check, uin
     free(data);
     if (why) {
         if (*why) /* "": not one of the game's kinds of file */
-            warn(name, why);
+            pak_warn(name, why);
         return;
     }
     char *copy = malloc(strlen(path) + 1);
@@ -314,8 +335,9 @@ static void add_loose(const char *path, const char *name, pak_check_t check, uin
         strcpy(entries[index].name, name);
     }
     entries[index].path = copy;
-    entries[index].offset = 0;
-    entries[index].size = (uint32_t)size;
+    const uint32_t skip = pak_has_header(name) ? PAK_FORMAT_HEADER : 0; /* (checked) */
+    entries[index].offset = skip;
+    entries[index].size = (uint32_t)size - skip;
 }
 
 static void scan(const char *dir, const char *rel, int depth, pak_check_t check, uint32_t in_pak);
@@ -329,7 +351,7 @@ static void found(const char *dir, const char *rel, const char *leaf, bool folde
         return;
     if (snprintf(path, sizeof path, "%s/%s", dir, leaf) >= (int)sizeof path ||
         snprintf(name, sizeof name, "%s%s", rel, leaf) >= (int)sizeof name - 1) {
-        warn(leaf, "name too long");
+        pak_warn(leaf, "name too long");
         return;
     }
     for (char *c = name; *c; c++)
@@ -395,7 +417,7 @@ bool pak_reject(int index, const char *why)
     if (index < 0 || !entries[index].path || !entries[index].in_pak)
         return false;
     pak_entry *e = &entries[index];
-    warn(e->name, why);
+    pak_warn(e->name, why);
     loose_close();
     free(e->path);
     e->path = NULL;

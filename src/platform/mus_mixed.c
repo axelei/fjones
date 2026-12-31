@@ -56,8 +56,12 @@ static void sf_fill(int16_t *out, int frames)
 static bool open_soundfont(void)
 {
     char path[1024];
-    snprintf(path, sizeof path, "%s%s", plat_base_dir(), SOUNDFONT);
+    snprintf(path, sizeof path, "%smods/%s", plat_base_dir(), SOUNDFONT); /* a player's own */
     synth = tsf_load_filename(path);
+    if (!synth) {
+        snprintf(path, sizeof path, "%s%s", plat_base_dir(), SOUNDFONT);
+        synth = tsf_load_filename(path);
+    }
     if (!synth)
         return false;
     tsf_set_output(synth, TSF_STEREO_INTERLEAVED, RATE, GAIN_DB);

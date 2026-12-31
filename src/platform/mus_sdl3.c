@@ -76,8 +76,12 @@ static void SDLCALL audio_callback(void *userdata, SDL_AudioStream *s, int addit
 static bool open_soundfont(void)
 {
     char path[1024];
-    SDL_snprintf(path, sizeof path, "%s%s", plat_base_dir(), SOUNDFONT);
+    SDL_snprintf(path, sizeof path, "%smods/%s", plat_base_dir(), SOUNDFONT); /* a player's own */
     synth = tsf_load_filename(path);
+    if (!synth) {
+        SDL_snprintf(path, sizeof path, "%s%s", plat_base_dir(), SOUNDFONT);
+        synth = tsf_load_filename(path);
+    }
     if (!synth)
         return false;
     tsf_set_output(synth, TSF_STEREO_INTERLEAVED, RATE, GAIN_DB);
