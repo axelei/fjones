@@ -5,7 +5,7 @@
 
 mkpak.py turns the reds of the player sprites' shirt (hue 350-4, saturation 0.5 or more):
 for each colour, how far the hue turns and what saturation and brightness are multiplied by.  This
-tries 324 such turns on the shirt's actual colours (the palette entries the pl_* sprites use for it,
+tries 324 such turns on the shirt's actual colours (the palette entries the players' sprites use for it,
 weighted by how many pixels), takes the first (the shirt as drawn) and then, one at a time, the one
 farthest from all those already taken (CIE Lab), and only among those that stay well away from the
 trousers and the skin, so no shirt melts into the person.  Prints the lines for
@@ -66,7 +66,7 @@ def main():
     palette = ctx.palette
     shirt = {}  # palette entry -> pixels
     trousers = {}
-    for path in sorted(SPRITES.glob("pl_*.png")):
+    for path in sorted(SPRITES.glob("pl[waid][0-9]*.png")):
         im = mkpak.read_png(path)
         for y in range(im.height):
             for x in range(im.width):

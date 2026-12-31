@@ -1,7 +1,7 @@
 {
  "name": "The Atrium",
  "sky": "sky2",
- "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concrete1", "light": 160},
+ "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160},
  "sectors": [
   {
    "floor": 0,
@@ -1357,30 +1357,30 @@
      -1696,
      -352,
      {
-      "upper": "concrete1",
-      "lower": "concrete1",
-      "mid": "mid_bars",
+      "upper": "concret1",
+      "lower": "concret1",
+      "mid": "midbars",
       "xoff": -3,
       "unpeg_upper": true,
       "block": true
      }
     ],
     [-1760, -288, {"tex": "stone1"}],
-    [-1760, -256, {"tex": "concrete1", "xoff": -16}],
+    [-1760, -256, {"tex": "concret1", "xoff": -16}],
     [
      -1760,
      -240,
-     {"upper": "concrete1", "lower": "concrete1", "unpeg_upper": true, "unpeg_lower": true}
+     {"upper": "concret1", "lower": "concret1", "unpeg_upper": true, "unpeg_lower": true}
     ],
-    [-1760, -176, {"tex": "concrete1"}],
+    [-1760, -176, {"tex": "concret1"}],
     [-1760, -160, {"tex": "stone1"}],
     [
      -1760,
      -128,
      {
-      "upper": "concrete1",
-      "lower": "concrete1",
-      "mid": "mid_bars",
+      "upper": "concret1",
+      "lower": "concret1",
+      "mid": "midbars",
       "xoff": -3,
       "unpeg_upper": true,
       "block": true
@@ -1437,9 +1437,9 @@
    "light": 208,
    "ceiltex": "ceil1",
    "poly": [
-    [-1776, -192, {"tex": "concrete1", "xoff": 41}],
+    [-1776, -192, {"tex": "concret1", "xoff": 41}],
     [-1760, -176, {"unpeg_upper": true, "unpeg_lower": true}],
-    [-1760, -240, {"tex": "concrete1"}],
+    [-1760, -240, {"tex": "concret1"}],
     [-1776, -224, {"tex": "marble1"}]
    ]
   },
@@ -1748,10 +1748,10 @@
    ],
    "holes": [
     [
-     [320, 192, {"lower": "concrete1", "blockmonsters": true, "teleport": 6}],
-     [320, 256, {"lower": "concrete1", "blockmonsters": true, "teleport": 6}],
-     [256, 256, {"lower": "concrete1", "blockmonsters": true, "teleport": 6}],
-     [256, 192, {"lower": "concrete1", "blockmonsters": true, "teleport": 6}]
+     [320, 192, {"lower": "concret1", "blockmonsters": true, "teleport": 6}],
+     [320, 256, {"lower": "concret1", "blockmonsters": true, "teleport": 6}],
+     [256, 256, {"lower": "concret1", "blockmonsters": true, "teleport": 6}],
+     [256, 192, {"lower": "concret1", "blockmonsters": true, "teleport": 6}]
     ]
    ]
   },
@@ -2280,7 +2280,7 @@
     [544, 1632, {"tex": "stone1"}],
     [544, 1664, {"tex": "stone1", "xoff": 22, "decals": {"pic": "blood2", "x": 117, "z": 59}}],
     [680, 1800, {"tex": "stone1", "xoff": -1}],
-    [704, 1824, {"lower": "concrete1"}],
+    [704, 1824, {"lower": "concret1"}],
     [928, 1600, {"tex": "stone1", "xoff": -1}],
     [904, 1576, {"tex": "stone1"}]
    ],
@@ -2323,7 +2323,7 @@
     [736, 1856, {"tex": "stone1", "xoff": 27}],
     [816, 1936, {"tex": "pipes1", "xoff": -24}],
     [832, 1952, {"upper": "stone1", "lower": "stone1", "unpeg_upper": true, "unpeg_lower": true}],
-    [856, 1928, {"upper": "stone1", "lower": "concrete1", "xoff": -231, "unpeg_upper": true}],
+    [856, 1928, {"upper": "stone1", "lower": "concret1", "xoff": -231, "unpeg_upper": true}],
     [
      1032,
      1752,
@@ -2371,7 +2371,7 @@
    "ceiltex": "ceil1",
    "poly": [
     [1152, 1792],
-    [1088, 1728, {"lower": "concrete1"}],
+    [1088, 1728, {"lower": "concret1"}],
     [832, 1984],
     [896, 2048],
     [928, 2048],
@@ -3201,10 +3201,10 @@
    ],
    "holes": [
     [
-     [1008, -432, {"lower": "concrete1"}],
-     [1008, -400, {"lower": "concrete1"}],
-     [976, -400, {"lower": "concrete1"}],
-     [976, -432, {"lower": "concrete1"}]
+     [1008, -432, {"lower": "concret1"}],
+     [1008, -400, {"lower": "concret1"}],
+     [976, -400, {"lower": "concret1"}],
+     [976, -432, {"lower": "concret1"}]
     ]
    ]
   },

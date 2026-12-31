@@ -1,7 +1,7 @@
 {
  "name": "Glow Sticks",
  "sky": "sky3",
- "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concrete1", "light": 160},
+ "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160},
  "sectors": [
   {
    "floor": 32,
@@ -3350,13 +3350,13 @@
     [-960, 192, {"tex": "stone1", "unpeg_lower": true}],
     [-880, 128, {"tex": "stone1", "unpeg_lower": true}],
     [-800, 128, {"tex": "stone1", "unpeg_lower": true}],
-    [-800, 32, {"mid": "mid_bars", "block": true, "unpeg_lower": true}],
+    [-800, 32, {"mid": "midbars", "block": true, "unpeg_lower": true}],
     [-800, -32, {"tex": "stone1", "unpeg_lower": true}],
-    [-816, -32, {"mid": "mid_bars", "block": true, "unpeg_lower": true}],
+    [-816, -32, {"mid": "midbars", "block": true, "unpeg_lower": true}],
     [-896, -32, {"tex": "stone1", "unpeg_lower": true}],
-    [-928, -32, {"mid": "mid_bars", "block": true, "unpeg_lower": true}],
+    [-928, -32, {"mid": "midbars", "block": true, "unpeg_lower": true}],
     [-1024, 96, {"tex": "stone1", "unpeg_lower": true}],
-    [-1024, 128, {"mid": "mid_bars", "block": true, "unpeg_lower": true}],
+    [-1024, 128, {"mid": "midbars", "block": true, "unpeg_lower": true}],
     [-1024, 240, {"upper": "door1", "lower": "door1", "secretline": true}]
    ]
   },
@@ -3583,7 +3583,7 @@
     [
      -1024,
      240,
-     {"upper": "stone1", "lower": "stone1", "mid": "mid_bars", "block": true, "unpeg_lower": true}
+     {"upper": "stone1", "lower": "stone1", "mid": "midbars", "block": true, "unpeg_lower": true}
     ],
     [-1024, 128, {"tex": "stone1"}],
     [-1040, 128, {"tex": "stone1", "xoff": 16}],
@@ -3591,7 +3591,7 @@
     [
      -1024,
      96,
-     {"upper": "stone1", "lower": "stone1", "mid": "mid_bars", "block": true, "unpeg_lower": true}
+     {"upper": "stone1", "lower": "stone1", "mid": "midbars", "block": true, "unpeg_lower": true}
     ],
     [-928, -32, {"tex": "stone1"}],
     [-928, -48, {"tex": "stone1", "xoff": 16}],
@@ -3599,7 +3599,7 @@
     [
      -896,
      -32,
-     {"upper": "stone1", "lower": "stone1", "mid": "mid_bars", "block": true, "unpeg_lower": true}
+     {"upper": "stone1", "lower": "stone1", "mid": "midbars", "block": true, "unpeg_lower": true}
     ],
     [-816, -32, {"tex": "stone1"}],
     [-816, -48, {"tex": "stone1", "xoff": 16}],
@@ -3608,7 +3608,7 @@
     [
      -800,
      -32,
-     {"upper": "stone1", "lower": "stone1", "mid": "mid_bars", "block": true, "unpeg_lower": true}
+     {"upper": "stone1", "lower": "stone1", "mid": "midbars", "block": true, "unpeg_lower": true}
     ],
     [-800, 32, {"tex": "stone1"}],
     [-656, 32, {"tex": "stone1"}],
@@ -7341,8 +7341,8 @@
   {"type": "player4", "x": 384, "y": -512, "angle": 90}
  ],
  "lines": [
-  {"a": [1176, -592], "b": [1176, -784], "mid": "mid_grate", "block": true},
-  {"a": [1176, -112], "b": [1176, -304], "mid": "mid_grate", "block": true},
+  {"a": [1176, -592], "b": [1176, -784], "mid": "midgrate", "block": true},
+  {"a": [1176, -112], "b": [1176, -304], "mid": "midgrate", "block": true},
   {"a": [2112, -384], "b": [2112, -512], "rewalk": 3, "action": "crusher_stop"},
   {"a": [2048, -384], "b": [2048, -512], "rewalk": 3, "action": "crusher_start"},
   {"a": [1256, -544], "b": [1256, -352], "rewalk": 3, "action": "crusher_stop"}

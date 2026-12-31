@@ -38,12 +38,16 @@ data it can use directly. The full formats are documented at the top of
 | `sprites/*.png`      | `.spr`            | sprite as columns of opaque runs; pixels with alpha below 128 are skipped; origin bottom centre |
 | `hud/*.png`          | `.pic`            | status bar graphics |
 | `colormap.cmap`      | `colormap.lmp`    | 32 light tables computed from `palette.pal` |
-| `translations/*.trans` | `translations/*.lmp` | a 256-byte colour swap computed from `palette.pal` |
+| `trans/*.trans` | `trans/*.lmp` | a 256-byte colour swap computed from `palette.pal` |
 | `maps/*.json`        | `.map`            | level, compiled to lines, sides, sectors and a BSP |
 | `sounds/*.wav`       | `.snd`            | sound effect: 22 kHz, 8-bit mono |
 | `fonts/<name>/`      | `fonts/<name>.fnt` | a font: `font.json` plus one `uXXXX.png` per character |
 | `lang/<code>.ini`    | `lang/<code>.ini` | the texts of one language, checked against `en.ini` |
 | `lang/<code>/<path>` | `lang/<code>/<entry>` | `<path>` in that language, converted like the original |
+
+**File names are 8.3** (8 characters and an extension of 3), which plain DOS
+needs for [mods](MODS.md). The art and sound scripts think in longer names and
+shorten them with `tools/shortnames.py`; the sources under `art/` keep theirs.
 
 Source PNGs can be any kind: grayscale, RGB, RGBA or indexed, 1 to 16 bits
 per channel, interlaced or not. Colors already in the game palette
@@ -104,9 +108,10 @@ Art that needs arranging has its sources in `art/`, and
   The beast is drawn 15% larger than the others, a head taller than a man. The script cuts every frame
   to one box centred on the feet, so the monster doesn't jump about as it
   turns, and drops each death frame to the floor. The sprites are
-  `<prefix>_<animation><frame>_<rotation>` (rotation 0 facing the viewer,
-  1 its front turned to the viewer's left, round to 7) and
-  `<prefix>_die<frame>`; prefixes are in `MONSTERS` in the script.
+  `<prefix><a><frame><rotation>`, `<a>` the animation's letter (`w` walk, `a`
+  attack, `i` idle, `s` spit; `gobw14` is `gob_walk1_4`), rotation 0 facing
+  the viewer, 1 its front turned to the viewer's left, round to 7, and
+  `<prefix>d<frame>` for the deaths; prefixes are in `MONSTERS` in the script.
 - `art/title/`: the title picture (`title.png`, 320x200 with no text: the
   hero grinning as he shotguns zombies) and the game's name (`logo.png`,
   "Frankie Jones 3D" over an explosion, transparent). They become `gfx/title.png` and `gfx/logo.png` with one
@@ -134,20 +139,20 @@ Art that needs arranging has its sources in `art/`, and
   (amplifier stack, jukebox, arcade cabinet).
 - `art/switches/`: a lever switch and a push button, each off and on
   (`lever.png`, `lever_on.png`, `button.png`, `button_on.png`). The script
-  makes them the decals `dc_lever`, `dc_button` and their `_on` versions
+  makes them the decals `dclever`, `dcbuttn` and their on versions, `dclever2` and `dcbuttn2`
   (off and on cropped alike, so they line up), and also sets them into
-  five walls (`tech1`, `metal1`, `stone1`, `brick1`, `concrete1`) as the
-  textures `sw<wall>` and `bt<wall>` with their `_on` versions (`swtech`,
-  `swtech_on`, `btconc`, ...), the panel's centre 48 units above the floor,
+  five walls (`tech1`, `metal1`, `stone1`, `brick1`, `concret1`) as the
+  textures `sw1<wall>` and `bt1<wall>` with their on versions, `sw2` and `bt2` (`sw1tech`,
+  `sw2tech`, `bt1conc`, ...), the panel's centre 48 units above the floor,
   with a soft shadow.
 - `art/decals/`: wall decals (PixelLab), cropped into
-  `data/sprites/dc_<name>.png`.
+  `data/sprites/dc<name>.png`.
 - `art/player/`: the player as seen by the others in a network game (PixelLab): Frankie in his red Hawaiian shirt and jeans, `<animation>/<direction>/frame_NNN.png` as PixelLab exports a character (92x92; idle, walk and attack in south, south-east, east, north-east and north, death in south) and `rotations/`. `python tools/build_player_art.py` makes `pl_*` sprites of them: it picks the frames, mirrors the east side for the west, cuts one box about the feet, fits the colours to the game palette and drops the death frames to the floor. Only the shirt's reds change with the 16 player colours (a 256-byte remap table each, no extra sprites; `data/translations/players.shirts`, chosen by `tools/pick_player_colors.py --min-val 0.7`); `build_player_art.py --swatch out.png` draws all 16. The dead player's backpack is `tools/gen_player_art.py`.
 
 Wall textures, flats: `brick1`, `door1`, `lift1`, `metal1`, `stone1`,
-`tech1`, `wood1` and the newer `concrete1` (cracked bunker concrete),
+`tech1`, `wood1` and the newer `concret1` (cracked bunker concrete),
 `bathtile` (grimy white tiles), `pipes1` (rusty pipes and valves),
-`computer1` (mainframe panels and tape reels), `marble1` (green marble),
+`computr1` (mainframe panels and tape reels), `marble1` (green marble),
 `cave1` (dark rock), `neon1` (black tiles with a blue neon strip),
 `crates1` (stacked crates), `sandstn1` (sandstone blocks) and `leather1`
 (padded leather) are walls; the floors and ceilings are `floor1`, `floor2`,
@@ -438,9 +443,9 @@ crusher that waits until a switch or trigger sets it off. `tools/wad2json.py` co
 Doom's line types for doors, lifts, moving floors and ceilings, stair builders, crushers,
 platforms, lights and teleporters, and Boom's generalized types and conveyors.
 
-Grates, fences and death events (map format version 8). `"mid": "mid_bars"` on a shared
-edge hangs a see-through picture across the opening (`mid_bars`, `mid_chain`,
-`mid_grate`, `mid_rail`, `mid_vine`, in `data/sprites/`). `"block": true` stops the
+Grates, fences and death events (map format version 8). `"mid": "midbars"` on a shared
+edge hangs a see-through picture across the opening (`midbars`, `midchain`,
+`midgrate`, `midrail`, `midvine`, in `data/sprites/`). `"block": true` stops the
 player and the monsters there, `"blockmonsters": true` only the monsters. The map's
 `"lines"` lists such lines and triggers that lie inside a room. A monster with
 `"tag": N` is part of a group: when the last of them dies, the sectors with that tag
@@ -498,9 +503,9 @@ sprites), and the berserker and the life force pulse as they are.
 A switch or button is normally a decal on whatever wall it is on (below):
 `lever` for a switch and `button` for a button, or another one named by
 `"decal"`, in the middle of the edge at chest height unless `"x"` and `"z"`
-say otherwise, showing its `_on` picture while it is on. Or the wall
+say otherwise, showing its on picture (the name and `2`) while it is on. Or the wall
 texture itself can be the switch: when `"tex"` names a texture with an
-`_on` version (`swconc` and `swconc_on`, `btconc`...), that one is shown
+on version (`sw1conc` and `sw2conc`, `bt1conc`...), that one is shown
 while it is on, and the wall is pegged to the floor so the panel stays at
 chest height. Floors and ceilings move one unit a tic, waiting while
 something is in the way. Saved games keep each switch and button as it was.
@@ -515,7 +520,7 @@ edge's `"decals"` lists them (or gives one):
 [512, 0, {"decals": [{"pic": "blood1", "x": 60}, {"pic": "vent1", "x": 420, "z": 100}]}]
 ```
 
-`pic` is `data/sprites/dc_<pic>.png`; `x` is where its centre is along the
+`pic` is `data/sprites/dc<pic>.png`; `x` is where its centre is along the
 edge, from the edge's left end as seen facing the wall (default: the
 middle), and `z` the height of its centre above that side's floor (default
 48), so it rides a moving floor. They are drawn as part of the wall, lit
@@ -677,7 +682,7 @@ on Low, 34 ms on Normal and 46 ms on High.
 They are only looks: saved games don't keep them. A mark on a wall that
 moves (a door, a lift) is not drawn while the wall is out of place, and
 there are none on fake walls, sliding textures or lava. The pictures are
-`mk_*.png`, drawn by `tools/build_art.py`; the code is `src/p_marks.c`
+`mk*.png`, drawn by `tools/build_art.py`; the code is `src/p_marks.c`
 (where they go), `src/r_segs.c` (drawing them on walls) and `src/r_marks.c`
 (on floors). The rest (what flies, the light, the shaking, the footprints)
 is `src/p_fx.c`; none of it changes how the game plays.
@@ -808,14 +813,14 @@ attacking or dead:
 
 The red cyborg has no sprites of its own: it is the cyborg drawn with a
 colour swap. The swap is a precomputed 256-byte table: mkpak.py builds
-`translations/red.lmp` from `data/translations/red.trans` and the palette,
+`trans/red.lmp` from `data/trans/red.trans` and the palette,
 turning each blue into the red of the same brightness (a pure red for a
 strong blue, a brick red for a greyish one) and keeping every other colour.
 The game loads it at startup; a thing type's `translation` picks the table, and its sprites go through a
 column drawer of their own with one more lookup a pixel. So the second
 cyborg costs 256 bytes instead of about 230 KB of sprites, and every other
 sprite draws exactly as before. The grey beast is the beast drawn the same
-way through `translations/grey.lmp` (`data/translations/grey.trans`): its
+way through `trans/grey.lmp` (`data/trans/grey.trans`): its
 brown fur turned a grizzled slate grey of the same brightness, its eyes,
 wounds and drool kept.
 

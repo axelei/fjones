@@ -463,8 +463,8 @@ Options > Sound setup can shut him up.
 
 Everything he says is written down in `art/voice/<code>.txt` (`en`, `es`,
 `pt`, `fr`, `de`, `it`), one line each with its name. The recordings
-(ElevenLabs voices) are `data/sounds/vo_<name>.wav` in English and
-`data/lang/<code>/sounds/vo_<name>.wav` in the others. To add a language,
+(ElevenLabs voices) are `data/sounds/v<name>.wav` in English and
+`data/lang/<code>/sounds/v<name>.wav` in the others. To add a language,
 translate `en.txt` into `art/voice/<code>.txt` and put its recordings in
 `data/lang/<code>/sounds/` under the same names; a line without one is heard
 in English.
@@ -485,7 +485,7 @@ holds the account. The recipe, per language:
 3. `python tools/split_voice.py <code> voice.mp3 --words voice.words.json --install`
    cuts the lines by counting words, processes them (high-pass, trim, normalise,
    soft clip, fades; mono 22050 Hz 16 bit) and writes
-   `data/lang/<code>/sounds/vo_<name>.wav`. Without `--install` the files go to
+   `data/lang/<code>/sounds/v<name>.wav`. Without `--install` the files go to
    `build/voice/<code>/` to listen first.
 
 They are packed at 11 kHz and not kept in memory: each is read from disk

@@ -1,7 +1,7 @@
 {
  "name": "Server Room",
  "sky": "sky3",
- "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concrete1", "light": 160},
+ "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160},
  "sectors": [
   {
    "floor": 16,
@@ -3021,7 +3021,7 @@
     [-128, -512, {"upper": "stone1", "unpeg_upper": true}],
     [-128, -576, {"tex": "stone1"}],
     [-128, -704, {"tex": "stone1"}],
-    [-192, -704, {"upper": "metal1", "lower": "metal1", "mid": "mid_grate", "block": true}],
+    [-192, -704, {"upper": "metal1", "lower": "metal1", "mid": "midgrate", "block": true}],
     [-192, -640, {"tex": "stone1"}],
     [-192, -624, {"tex": "stone1"}]
    ],
@@ -3162,7 +3162,7 @@
     [-336, -864, {"tex": "stone1"}],
     [-304, -832, {"tex": "stone1"}],
     [-192, -832, {"tex": "stone1"}],
-    [-192, -816, {"upper": "metal1", "lower": "metal1", "mid": "mid_grate", "block": true}]
+    [-192, -816, {"upper": "metal1", "lower": "metal1", "mid": "midgrate", "block": true}]
    ]
   },
   {
@@ -3348,11 +3348,11 @@
    "ceiltex": "ceil1",
    "secret": true,
    "poly": [
-    [-192, -640, {"mid": "mid_grate", "block": true}],
+    [-192, -640, {"mid": "midgrate", "block": true}],
     [-192, -704, {"tex": "stone1"}],
     [-272, -704, {"tex": "stone1"}],
     [-272, -736, {"tex": "stone1"}],
-    [-192, -736, {"mid": "mid_grate", "block": true}],
+    [-192, -736, {"mid": "midgrate", "block": true}],
     [-192, -816, {"tex": "stone1"}],
     [-352, -816, {"tex": "stone1"}],
     [
@@ -7010,24 +7010,24 @@
   {"type": "player4", "x": -32, "y": 384, "angle": 0}
  ],
  "lines": [
-  {"a": [1888, -2360], "b": [1904, -2360], "mid": "mid_bars", "block": true},
-  {"a": [1120, -2360], "b": [1136, -2360], "mid": "mid_bars", "block": true},
-  {"a": [1032, -2144], "b": [1032, -2160], "mid": "mid_bars", "block": true},
-  {"a": [2104, -2272], "b": [2104, -2256], "mid": "mid_bars", "block": true},
-  {"a": [2144, -1400], "b": [2160, -1400], "mid": "mid_bars", "block": true},
-  {"a": [2056, -1184], "b": [2056, -1200], "mid": "mid_bars", "block": true},
-  {"a": [1032, -2256], "b": [1032, -2272], "mid": "mid_bars", "block": true},
-  {"a": [1032, -2160], "b": [1032, -2256], "mid": "mid_bars", "block": true},
-  {"a": [1136, -2360], "b": [1232, -2360], "mid": "mid_bars", "block": true},
-  {"a": [1232, -2360], "b": [1248, -2360], "mid": "mid_bars", "block": true},
-  {"a": [1904, -2360], "b": [2000, -2360], "mid": "mid_bars", "block": true},
-  {"a": [2000, -2360], "b": [2016, -2360], "mid": "mid_bars", "block": true},
-  {"a": [2104, -2256], "b": [2104, -2160], "mid": "mid_bars", "block": true},
-  {"a": [2104, -2160], "b": [2104, -2144], "mid": "mid_bars", "block": true},
-  {"a": [2160, -1400], "b": [2256, -1400], "mid": "mid_bars", "block": true},
-  {"a": [2256, -1400], "b": [2272, -1400], "mid": "mid_bars", "block": true},
-  {"a": [2056, -1296], "b": [2056, -1312], "mid": "mid_bars", "block": true},
-  {"a": [2056, -1200], "b": [2056, -1296], "mid": "mid_bars", "block": true}
+  {"a": [1888, -2360], "b": [1904, -2360], "mid": "midbars", "block": true},
+  {"a": [1120, -2360], "b": [1136, -2360], "mid": "midbars", "block": true},
+  {"a": [1032, -2144], "b": [1032, -2160], "mid": "midbars", "block": true},
+  {"a": [2104, -2272], "b": [2104, -2256], "mid": "midbars", "block": true},
+  {"a": [2144, -1400], "b": [2160, -1400], "mid": "midbars", "block": true},
+  {"a": [2056, -1184], "b": [2056, -1200], "mid": "midbars", "block": true},
+  {"a": [1032, -2256], "b": [1032, -2272], "mid": "midbars", "block": true},
+  {"a": [1032, -2160], "b": [1032, -2256], "mid": "midbars", "block": true},
+  {"a": [1136, -2360], "b": [1232, -2360], "mid": "midbars", "block": true},
+  {"a": [1232, -2360], "b": [1248, -2360], "mid": "midbars", "block": true},
+  {"a": [1904, -2360], "b": [2000, -2360], "mid": "midbars", "block": true},
+  {"a": [2000, -2360], "b": [2016, -2360], "mid": "midbars", "block": true},
+  {"a": [2104, -2256], "b": [2104, -2160], "mid": "midbars", "block": true},
+  {"a": [2104, -2160], "b": [2104, -2144], "mid": "midbars", "block": true},
+  {"a": [2160, -1400], "b": [2256, -1400], "mid": "midbars", "block": true},
+  {"a": [2256, -1400], "b": [2272, -1400], "mid": "midbars", "block": true},
+  {"a": [2056, -1296], "b": [2056, -1312], "mid": "midbars", "block": true},
+  {"a": [2056, -1200], "b": [2056, -1296], "mid": "midbars", "block": true}
  ],
  "decorated": true
 }

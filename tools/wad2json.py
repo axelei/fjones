@@ -176,9 +176,9 @@ MONSTER_IDS = {3004, 9, 3001, 3002, 58, 3006, 3005, 71, 3003, 69, 65, 66, 67, 68
 KEY_IDS = {5: "blue", 40: "blue", 13: "red", 38: "red", 6: "yellow", 39: "yellow"}
 BARREL = 2035
 # see-through textures on open lines, by name -> our grates (data/sprites/mid_*.png)
-GRATE_RULES = [(r"VINE|IVY|MOSS|WEB", "mid_vine"), (r"RAIL|FENCE[0-9]*L|BANIST", "mid_rail"),
-               (r"BAR|SPACE|CAGE|JAIL", "mid_bars"), (r"CHAIN|FENCE|WIRE|MESH|NET", "mid_chain"),
-               (r"GRAT|GRIL|BRNSMAL|LATT|VENT|MID", "mid_grate")]
+GRATE_RULES = [(r"VINE|IVY|MOSS|WEB", "midvine"), (r"RAIL|FENCE[0-9]*L|BANIST", "midrail"),
+               (r"BAR|SPACE|CAGE|JAIL", "midbars"), (r"CHAIN|FENCE|WIRE|MESH|NET", "midchain"),
+               (r"GRAT|GRIL|BRNSMAL|LATT|VENT|MID", "midgrate")]
 # What a middle texture on a two-sided line is, by name: a real barrier ("solid": made to
 # block whether or not the map's author ticked "impassable"), meant to be walked through
 # ("keep"), or neither (a poster, a laser, a waterfall: no fence is drawn). A line the map
@@ -286,12 +286,12 @@ WALL_RULES = [
     (r"^SW[12]", "tech1"), (r"^DOORRED|^DOORBLU|^M_RDOOR|^REDOPEN", "doorred"), (r"^DOORYEL|^M_YDOOR|^YELMETAL", "dooryel"),
     (r"^DOORTRAK|^DOORSTOP", "doortrak"),
     (r"DOOR|^BIGDOOR|^ZDOOR|^ZELDOOR|^EXITDOOR", "door1"), (r"^STEP", "step1"), (r"^MARB|MARBLE", "marble1"),
-    (r"^CRATE|^CRAT", "crates1"), (r"WOOD|^A-MYWOOD|^PANBOOK", "wood1"), (r"^COMP|^COMPUTE|^AQCOMP", "computer1"),
+    (r"^CRATE|^CRAT", "crates1"), (r"WOOD|^A-MYWOOD|^PANBOOK", "wood1"), (r"^COMP|^COMPUTE|^AQCOMP", "computr1"),
     (r"^LITE|^TEKLITE|^AQLITE", "neon1"), (r"^STAR|^TEK|^PANEL|^SPACEW|^MODWALL|^AQPANL|^AQSECT|^AQTRIM|^SHAWN|^MOD", "tech1"),
     (r"^BRICK|^BIGBRIK|^BRN|^BROWN|^BRONZE|^A-BR|^AQBRIK|^A-PBR|^BSTONE|^REDWALL|^ROCKRED", "brick1"),
     (r"^PIPE|^SUPPORT|^AQPIPE|^AQSUPP|^SLOPPY|^EGSUPRT", "pipes1"),
     (r"^METAL|^SILVER|^SKINMET|^AQMETL|^BTNT|^GRAYWARN|^GRAYDANG|^TY", "metal1"),
-    (r"^CEMENT|^GRAY|^AQCONC|^A-CONC|^STUCCO|^LONGWALL|^ASPHALT|^BIGWALL", "concrete1"),
+    (r"^CEMENT|^GRAY|^AQCONC|^A-CONC|^STUCCO|^LONGWALL|^ASPHALT|^BIGWALL", "concret1"),
     (r"^TANROCK|^AROCK|^ROCK|^CAVERN|^A-.*ROCK|^A-ROCK|^A-MOS|^A-MUD|^SP_ROCK|^AQDIRT", "cave1"),
     (r"^STONE|^GSTONE|^GST|^ASHWALL|^BLAKWAL|^SKIN|^SK|^ICK|^ZZZ|^SP_FACE|^DBRAIN|^SLAD|^FIRE|^SKUL|^STONW|^ESPI", "stone1"),
 ]
@@ -506,7 +506,7 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None,
             return None
         if not flags & 0x01 and fence_kind(name) == "remove":
             return None
-        return pick(GRATE_RULES, name, "mid_bars")
+        return pick(GRATE_RULES, name, "midbars")
 
     def blocks(name, flags):
         """Does the fence stop the player and the monsters, or only the monsters?"""
@@ -911,7 +911,7 @@ def convert(wad, mapname, palette, level_name, report, bare=False, own_art=None,
     report["unconverted line specials"] = dict(unhandled)
     report["things without an equivalent"] = dict(skipped)
     return {"name": level_name, "sky": palette["sky"],
-            "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concrete1", "light": 160},
+            "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160},
             "sectors": out_sectors, "things": out_things, **({"lines": free} if free else {}),
             **({"_exits": exits, "_items": items, "_monsters": monsters, "_keys": keys} if bare else {})}
 

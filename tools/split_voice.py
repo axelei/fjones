@@ -9,7 +9,7 @@ separated by [long pause]). The recording is cut at the silences longer than
 the gap (by default the longest silences, as many as the lines need), the pieces are matched to the lines in order, and each is processed
 (high-pass, trimmed, normalised, soft-clipped, faded) into a mono 22050 Hz
 16-bit WAV. Without --install the files go to build/voice/CODE/; with it,
-into data/lang/CODE/sounds/ as vo_<id>.wav (English: data/sounds/).
+into data/lang/CODE/sounds/ as v<id>.wav, 8 characters at most (tools/shortnames.py; English: data/sounds/).
 With --words (the word timestamps ElevenLabs' transcription of the recording
 returns, as JSON with a "words" list) the lines are cut by counting words, which
 is reliable even when the pauses are short; use it by default. If the number of pieces differs from the number of lines, nothing is written;
@@ -17,6 +17,9 @@ change --gap and try again. Needs ffmpeg and numpy.
 """
 import argparse, json, re, subprocess, sys, wave
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shortnames import short_path  # noqa: E402
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -123,7 +126,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for i, part in zip(ids, parts):
         pcm = process(part)
-        with wave.open(str(out / f"vo_{i}.wav"), "wb") as w:
+        with wave.open(str(short_path(out / f"vo_{i}.wav")), "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
             w.writeframes(pcm.tobytes())
         print(f"  vo_{i}.wav {len(pcm) / SR:.2f}s")

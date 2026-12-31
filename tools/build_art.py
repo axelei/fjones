@@ -43,6 +43,7 @@ import random
 from pathlib import Path
 
 import mkpak
+from shortnames import short_path
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT / "art"
@@ -57,7 +58,7 @@ class Pic:
 
     @staticmethod
     def load(path):
-        png = mkpak.read_png(path)
+        png = mkpak.read_png(short_path(path))
         return Pic(png.width, png.height, [tuple(c) for c in png.rgba])
 
     def get(self, x, y):
@@ -83,7 +84,7 @@ class Pic:
         return out
 
     def save(self, path):
-        mkpak.write_png(path, self.w, self.h, self.px)
+        mkpak.write_png(short_path(path), self.w, self.h, self.px)
 
 
 # --- faces ---------------------------------------------------------------------
@@ -559,7 +560,7 @@ def build_monsters():
         for a in anims:
             if (name, a) in KEEP_FRAMES:
                 anims[a] = [[pics[i] for i in KEEP_FRAMES[(name, a)]] if pics else [] for pics in anims[a]]
-        for old in (DATA / "sprites").glob(f"{prefix}_*.png"):  # no leftovers
+        for old in (DATA / "sprites").glob(f"{prefix}[waids][0-9]*.png"):  # no leftovers
             old.unlink()
         death = frames(front, "south")
         # The box, in the coordinates of the 64-pixel canvas: as wide on

@@ -1,7 +1,7 @@
 {
  "name": "Doomkid: Spiral",
  "sky": "sky3",
- "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concrete1", "light": 160},
+ "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160},
  "sectors": [
   {
    "floor": 0,
@@ -241,7 +241,7 @@
      {
       "upper": "brick1",
       "lower": "brick1",
-      "mid": "mid_grate",
+      "mid": "midgrate",
       "block": true,
       "unpeg_upper": true,
       "unpeg_lower": true
@@ -981,7 +981,7 @@
      560,
      {
       "lower": "brick1",
-      "mid": "mid_grate",
+      "mid": "midgrate",
       "block": true,
       "unpeg_upper": true,
       "unpeg_lower": true

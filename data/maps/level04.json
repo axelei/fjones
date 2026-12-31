@@ -1,7 +1,7 @@
 {
  "name": "Suds and Duds",
  "sky": "sky1",
- "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concrete1", "light": 160},
+ "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160},
  "sectors": [
   {
    "floor": 40,
@@ -225,7 +225,7 @@
     [-608, 896, {"lower": "stone1", "xoff": 96}],
     [-608, 800],
     [-1056, 800, {"lower": "stone1", "xoff": 220, "yoff": -56}],
-    [-1056, 896, {"lower": "concrete1", "yoff": -1}]
+    [-1056, 896, {"lower": "concret1", "yoff": -1}]
    ]
   },
   {
@@ -269,7 +269,7 @@
     ],
     [-1746, 976, {"lower": "stone1", "xoff": -41, "yoff": 72}],
     [-1448, 624, {"lower": "stone1", "xoff": -92, "yoff": 72}],
-    [-1056, 624, {"lower": "concrete1", "xoff": 416, "yoff": -1}],
+    [-1056, 624, {"lower": "concret1", "xoff": 416, "yoff": -1}],
     [-608, 624, {"lower": "stone1", "xoff": 112}],
     [-216, 624, {"lower": "stone1", "xoff": 248}],
     [-40, 832, {"lower": "cave1", "xoff": -54}],
@@ -390,7 +390,7 @@
     [-608, 704, {"lower": "stone1", "xoff": 32}],
     [-608, 624, {"xoff": 360}],
     [-1056, 624, {"lower": "stone1", "xoff": 44, "yoff": -56}],
-    [-1056, 704, {"lower": "concrete1", "yoff": -1}]
+    [-1056, 704, {"lower": "concret1", "yoff": -1}]
    ]
   },
   {
@@ -403,7 +403,7 @@
     [-608, 800, {"lower": "stone1", "xoff": 192}],
     [-608, 704],
     [-1056, 704, {"lower": "stone1", "xoff": 124, "yoff": -56}],
-    [-1056, 800, {"lower": "concrete1", "yoff": -1}]
+    [-1056, 800, {"lower": "concret1", "yoff": -1}]
    ]
   },
   {
@@ -648,9 +648,9 @@
    "light": 144,
    "ceiltex": "ceil1",
    "poly": [
-    [-1376, 1568, {"lower": "concrete1"}],
+    [-1376, 1568, {"lower": "concret1"}],
     [-1344, 1568],
-    [-1344, 1296, {"lower": "concrete1"}],
+    [-1344, 1296, {"lower": "concret1"}],
     [-1376, 1296, {"lower": "lift2", "xoff": 14, "upper": "lift2"}]
    ]
   },
@@ -1120,24 +1120,24 @@
     [-288, 1568, {"tex": "metal1", "xoff": 9}],
     [-288, 1552, {"upper": "door1", "xoff": 7, "lower": "door1"}],
     [-288, 1312, {"tex": "metal1", "xoff": -23}],
-    [-288, 1296, {"lower": "concrete1"}],
+    [-288, 1296, {"lower": "concret1"}],
     [-320, 1296, {"lower": "wood1"}],
     [-320, 1040, {"lower": "wood1"}],
-    [-576, 1040, {"lower": "concrete1"}],
+    [-576, 1040, {"lower": "concret1"}],
     [-576, 1008, {"tex": "wood1", "xoff": 32, "yoff": 3}],
     [-704, 1008, {"upper": "door1", "yoff": -1, "lower": "door1"}],
     [-960, 1008, {"tex": "wood1", "yoff": 3}],
-    [-1088, 1008, {"lower": "concrete1"}],
+    [-1088, 1008, {"lower": "concret1"}],
     [-1088, 1040, {"lower": "wood1"}],
     [-1344, 1040, {"lower": "wood1"}],
     [-1344, 1296, {"rewalk": 2, "action": "lift"}],
     [-1344, 1568, {"lower": "wood1"}],
     [-1344, 1824, {"lower": "wood1"}],
-    [-1088, 1824, {"lower": "concrete1"}],
+    [-1088, 1824, {"lower": "concret1"}],
     [-1088, 1856, {"tex": "wood1", "xoff": 32, "yoff": 3}],
-    [-1072, 1856, {"lower": "concrete1"}],
+    [-1072, 1856, {"lower": "concret1"}],
     [-1072, 1824, {"lower": "wood1"}],
-    [-1008, 1824, {"lower": "concrete1"}],
+    [-1008, 1824, {"lower": "concret1"}],
     [
      -1008,
      1856,
@@ -1151,14 +1151,14 @@
     [-704, 1888, {"tex": "doorred", "yoff": -3}],
     [-704, 1872, {"tex": "wood1", "yoff": 3}],
     [-704, 1856, {"tex": "wood1", "xoff": -49, "yoff": 3}],
-    [-656, 1856, {"lower": "concrete1"}],
+    [-656, 1856, {"lower": "concret1"}],
     [-656, 1824, {"lower": "wood1"}],
-    [-592, 1824, {"lower": "concrete1"}],
+    [-592, 1824, {"lower": "concret1"}],
     [-592, 1856, {"tex": "wood1", "xoff": -1, "yoff": 3}],
-    [-576, 1856, {"lower": "concrete1"}],
+    [-576, 1856, {"lower": "concret1"}],
     [-576, 1824, {"lower": "wood1"}],
     [-320, 1824, {"lower": "wood1"}],
-    [-320, 1568, {"lower": "concrete1"}]
+    [-320, 1568, {"lower": "concret1"}]
    ],
    "holes": [
     [
@@ -1550,7 +1550,7 @@
    "poly": [
     [-1976, 1536, {"upper": "doorred", "xoff": 20, "yoff": 9, "lower": "doorred"}],
     [-1976, 1320, {"tex": "wood1", "yoff": 80}],
-    [-2008, 1288, {"lower": "concrete1", "yoff": -1}],
+    [-2008, 1288, {"lower": "concret1", "yoff": -1}],
     [-2008, 1565, {"tex": "wood1", "xoff": 188, "yoff": 80}]
    ]
   },
@@ -1561,9 +1561,9 @@
    "light": 144,
    "ceiltex": "ceil1",
    "poly": [
-    [-2008, 1565, {"upper": "concrete1", "yoff": -112}],
+    [-2008, 1565, {"upper": "concret1", "yoff": -112}],
     [-2008, 1288, {"tex": "wood1", "xoff": 45, "yoff": 64}],
-    [-2048, 1248, {"lower": "concrete1", "yoff": -1}],
+    [-2048, 1248, {"lower": "concret1", "yoff": -1}],
     [-2048, 1602, {"tex": "wood1", "xoff": 134, "yoff": 64}]
    ]
   },
@@ -1574,9 +1574,9 @@
    "light": 144,
    "ceiltex": "ceil1",
    "poly": [
-    [-2048, 1602, {"upper": "concrete1", "yoff": -112}],
+    [-2048, 1602, {"upper": "concret1", "yoff": -112}],
     [-2048, 1248, {"tex": "wood1", "xoff": 102, "yoff": 48}],
-    [-2096, 1202, {"lower": "concrete1", "yoff": -1}],
+    [-2096, 1202, {"lower": "concret1", "yoff": -1}],
     [-2096, 1646, {"tex": "wood1", "xoff": 69, "yoff": 48}]
    ]
   },
@@ -1587,13 +1587,13 @@
    "light": 144,
    "ceiltex": "ceil1",
    "poly": [
-    [-2096, 1646, {"upper": "concrete1", "yoff": -112}],
+    [-2096, 1646, {"upper": "concret1", "yoff": -112}],
     [
      -2096,
      1202,
      {"tex": "wood1", "xoff": 168, "yoff": 32, "decals": {"pic": "bullets1", "x": 54, "z": 57}}
     ],
-    [-2152, 1148, {"lower": "concrete1", "yoff": -1}],
+    [-2152, 1148, {"lower": "concret1", "yoff": -1}],
     [
      -2152,
      1697,
@@ -1608,9 +1608,9 @@
    "light": 144,
    "ceiltex": "ceil1",
    "poly": [
-    [-2152, 1697, {"upper": "concrete1", "yoff": -112}],
+    [-2152, 1697, {"upper": "concret1", "yoff": -112}],
     [-2152, 1148, {"tex": "wood1", "xoff": 246, "yoff": 16}],
-    [-2215, 1088, {"lower": "concrete1", "yoff": -1}],
+    [-2215, 1088, {"lower": "concret1", "yoff": -1}],
     [-2216, 1755, {"tex": "wood1", "xoff": 163, "yoff": 16}]
    ]
   },
@@ -1625,7 +1625,7 @@
     [-2496, 1784, {"upper": "door1", "xoff": -2, "yoff": 11, "lower": "door1"}],
     [-2368, 1784, {"tex": "wood1"}],
     [-2248, 1784, {"tex": "wood1", "xoff": 120}],
-    [-2216, 1755, {"upper": "concrete1", "yoff": -112}],
+    [-2216, 1755, {"upper": "concret1", "yoff": -112}],
     [-2215, 1088, {"tex": "wood1", "xoff": 77}],
     [-2240, 1064, {"tex": "wood1", "xoff": 112}],
     [-2368, 1064, {"upper": "door1", "xoff": 5, "yoff": 11, "lower": "door1"}],
@@ -1656,7 +1656,7 @@
     [
      [-2328, 1440, {"lower": "metal1", "xoff": 2}],
      [-2328, 1376, {"lower": "metal1", "xoff": 21}],
-     [-2312, 1376, {"lower": "computer1", "switch": 8, "action": "door_open_fast", "z": 32}],
+     [-2312, 1376, {"lower": "computr1", "switch": 8, "action": "door_open_fast", "z": 32}],
      [-2312, 1440, {"lower": "metal1"}]
     ],
     [
@@ -1990,7 +1990,7 @@
     [
      [-3088, 1460, {"lower": "metal1", "xoff": 1}],
      [-3088, 1396, {"lower": "metal1", "xoff": 9}],
-     [-3072, 1396, {"lower": "computer1", "switch": 6, "action": "floor_lowest", "z": 32}],
+     [-3072, 1396, {"lower": "computr1", "switch": 6, "action": "floor_lowest", "z": 32}],
      [-3072, 1460, {"lower": "metal1", "xoff": -23}]
     ]
    ]
@@ -2347,7 +2347,7 @@
     [704, 2160, {"lower": "marble1", "xoff": 113}],
     [768, 2160, {"lower": "marble1", "xoff": 49}],
     [768, 2240, {"tex": "stone1", "xoff": 96, "decals": {"pic": "bullets1", "x": 192, "z": 47}}],
-    [1136, 2240, {"mid": "mid_grate", "block": true, "xoff": -76}],
+    [1136, 2240, {"mid": "midgrate", "block": true, "xoff": -76}],
     [1136, 704, {"tex": "stone1", "xoff": -16, "decals": {"pic": "graffiti1", "x": 160, "z": 54}}],
     [800, 704, {"lower": "marble1", "xoff": -31}],
     [800, 784, {"lower": "marble1", "xoff": -79}],
@@ -2374,7 +2374,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -62,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2388,7 +2388,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -31,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2402,7 +2402,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -2415,7 +2415,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": 74,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2429,7 +2429,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -46,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2443,7 +2443,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -21,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2457,7 +2457,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -118,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2471,7 +2471,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -44,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2485,7 +2485,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -98,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2499,7 +2499,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -67,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2513,7 +2513,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -36,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2527,7 +2527,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -90,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2541,7 +2541,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -16,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2555,7 +2555,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -113,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2569,7 +2569,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -82,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2583,7 +2583,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -8,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2714,7 +2714,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -113,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2728,7 +2728,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -84,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2742,7 +2742,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -54,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2756,7 +2756,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -112,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2770,7 +2770,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -41,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2784,7 +2784,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -16,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2798,7 +2798,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -115,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2812,7 +2812,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -44,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2826,7 +2826,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -101,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2840,7 +2840,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -72,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2854,7 +2854,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -42,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2868,7 +2868,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -100,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2882,7 +2882,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -30,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2896,7 +2896,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -28,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2910,7 +2910,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -127,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2924,7 +2924,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -56,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2940,7 +2940,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -80,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2954,7 +2954,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -49,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2968,7 +2968,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -19,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2982,7 +2982,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -74,
        "yoff": -24,
        "unpeg_upper": true,
@@ -2996,7 +2996,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3009,7 +3009,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -103,
        "yoff": -24,
        "unpeg_upper": true,
@@ -3023,7 +3023,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -72,
        "yoff": -24,
        "unpeg_upper": true,
@@ -3037,7 +3037,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3050,7 +3050,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": 72,
        "yoff": -24,
        "unpeg_upper": true,
@@ -3064,7 +3064,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -77,
        "yoff": -24,
        "unpeg_upper": true,
@@ -3078,7 +3078,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -47,
        "yoff": -24,
        "unpeg_upper": true,
@@ -3092,7 +3092,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -102,
        "yoff": -24,
        "unpeg_upper": true,
@@ -3106,7 +3106,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -29,
        "yoff": -24,
        "unpeg_upper": true,
@@ -3120,7 +3120,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -127,
        "yoff": -24,
        "unpeg_upper": true,
@@ -3134,7 +3134,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -96,
        "yoff": -24,
        "unpeg_upper": true,
@@ -3148,7 +3148,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "xoff": -24,
        "yoff": -24,
        "unpeg_upper": true,
@@ -3164,7 +3164,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3177,7 +3177,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3190,7 +3190,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3203,7 +3203,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3216,7 +3216,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3229,7 +3229,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3242,7 +3242,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3255,7 +3255,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3268,7 +3268,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3281,7 +3281,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3294,7 +3294,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3307,7 +3307,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3320,7 +3320,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3333,7 +3333,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3346,7 +3346,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3359,7 +3359,7 @@
       {
        "upper": "stone1",
        "lower": "stone1",
-       "mid": "mid_grate",
+       "mid": "midgrate",
        "yoff": -24,
        "unpeg_upper": true,
        "unpeg_lower": true,
@@ -3574,11 +3574,11 @@
     [768, 1680],
     [832, 1660],
     [886, 1622],
-    [925, 1568, {"mid": "mid_grate", "block": true}],
+    [925, 1568, {"mid": "midgrate", "block": true}],
     [944, 1504],
     [936, 1504, {"xoff": 9}],
     [936, 1440, {"xoff": 65}],
-    [944, 1440, {"mid": "mid_grate", "block": true}],
+    [944, 1440, {"mid": "midgrate", "block": true}],
     [925, 1376],
     [886, 1322],
     [832, 1284],
@@ -3645,82 +3645,82 @@
     [
      434,
      1982,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      404,
      1991,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      382,
      1920,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      361,
      1991,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      331,
      1982,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      340,
      2012,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      269,
      2034,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      340,
      2055,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      331,
      2085,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      361,
      2076,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      382,
      2147,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      404,
      2076,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      434,
      2085,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      426,
      2061,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      496,
      2034,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      425,
      2012,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ]
    ]
   },
@@ -3918,82 +3918,82 @@
     [
      924,
      1979,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      896,
      1988,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      876,
      1920,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      855,
      1988,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      827,
      1979,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      835,
      2008,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      768,
      2028,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      835,
      2049,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      827,
      2078,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      855,
      2069,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      876,
      2137,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      896,
      2069,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      924,
      2078,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      917,
      2054,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      983,
      2028,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      916,
      2008,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ]
    ]
   },
@@ -4007,82 +4007,82 @@
     [
      467,
      815,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      437,
      824,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      416,
      755,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      394,
      824,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      364,
      815,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      373,
      844,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      303,
      866,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      373,
      887,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      364,
      916,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      394,
      907,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      416,
      976,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      437,
      907,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      467,
      916,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      459,
      892,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      528,
      866,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      458,
      844,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ]
    ]
   },
@@ -4096,82 +4096,82 @@
     [
      966,
      824,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      937,
      832,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      916,
      765,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      896,
      832,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      867,
      824,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      876,
      852,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      808,
      872,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      876,
      893,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      867,
      921,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      896,
      913,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      916,
      980,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      937,
      913,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      966,
      921,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      958,
      898,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      1025,
      872,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ],
     [
      957,
      852,
-     {"mid": "mid_grate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
+     {"mid": "midgrate", "yoff": -24, "unpeg_upper": true, "unpeg_lower": true, "block": true}
     ]
    ]
   },

@@ -1,0 +1,69 @@
+# What the PC speaker plays for each sound (DOS, without a sound card): the
+# speaker plays one thing at a time, so only the sounds worth hearing have a
+# line, and the lines are short.
+#
+#   name: step step ...
+#
+# The name is the sound's (data/sounds/name.wav). A step is
+#   440:50       a tone of 440 Hz for 50 ms
+#   880-220:100  a slide from 880 to 220 Hz
+#   0:30         a rest
+#   ~100-900:60  noise: any pitch between 100 and 900 Hz, changing 256 times
+#                a second
+
+# Weapons
+pistol:          ~300-1400:30 ~100-600:40
+smg:             ~400-1600:25 ~150-700:20
+shotgun:         ~200-1800:50 ~80-700:70 ~50-300:60
+sgpump:    ~900-1200:25 0:60 ~600-900:30
+plasma:          1800-500:90
+plashit:      ~900-2500:40
+glfire:       220-90:90 ~80-250:40
+knfswing:     700-1500:50
+knfhit:       ~100-400:40
+copshot:        ~500-1800:25 ~200-800:45
+
+# Explosions and things breaking
+barlexpl:  ~200-1200:60 ~80-600:120 ~40-250:150
+grenexpl: ~300-1400:50 ~60-500:110 ~30-200:130
+brkwall:      ~100-900:90 0:20 ~60-400:110
+brkglass:     ~2000-5000:60 0:15 ~2500-4500:60
+brkwood:      ~200-700:50 0:20 ~150-500:50
+brkmetal:     1200:25 ~800-2200:50 1100:40
+
+# The player
+plpain:     400-220:110
+pldeath:    500-300:150 0:30 340-180:180 0:30 220-60:350
+
+# Monsters seeing the player
+zomsight:    140-220:120 200-90:180
+copsight:       600:70 0:30 600:70
+dogsight:       300-700:50 0:40 300-800:60
+gazsight:     500-900:80 900-500:80 500-900:80
+cybsight:    200:60 400:60 200:60 400:60
+bstsight:     90-260:200 ~60-200:80
+dmnsight:     300-80:250 0:40 200-50:300
+gobsight:    700-1100:60 500-900:60
+
+# Monsters attacking
+zomatk:   180-120:90
+dogatk:      ~150-500:50 400-250:50
+gazatk:    1000-2000:80
+dmnatk:    150-500:100 ~80-300:80
+bstclaw:      ~200-900:60
+bstspit:      300-900:50 ~300-700:40
+gobthrow:    600-1300:70
+
+# Keys, weapons, secrets
+getkey:      660:60 880:60 1320:90
+getweapn:   330:50 440:50 660:80
+secret:          660:80 830:80 990:80 1320:80 0:30 990:60 1320:160
+
+# Doors and switches
+locked:          160:80 0:40 130:120
+dooropen:       110-260:160
+doorclos:      260-110:130 ~60-150:40
+switch:          1000:20 0:20 700:30
+button:          900:25 1200:30
+exitsw:     520:80 660:80 780:80 1040:200
+teleport:        200-1600:120 1600-400:80 400-2000:100

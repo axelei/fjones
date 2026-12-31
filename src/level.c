@@ -505,8 +505,8 @@ const char *level_load(const char *name)
         }
         sd->sector = &sectors[sec];
         sd->maskedpic = -1;
-        /* a "mid_" picture is a grate: sprite columns, with holes */
-        if (mid != NONE16 && mid < numnames && strncmp(names[mid], "mid_", 4) == 0) {
+        /* a "mid..." picture is a grate: sprite columns, with holes */
+        if (mid != NONE16 && mid < numnames && strncmp(names[mid], "mid", 3) == 0) {
             sd->maskedpic = r_sprite_num(names[mid]);
             if (sd->maskedpic < 0) {
                 z_free(names);

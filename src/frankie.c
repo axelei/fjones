@@ -36,12 +36,12 @@ static const struct {
     [VOICE_SECRET]    = { "secret",    3, 256, 4,  30 },
     [VOICE_SHOTGUN]   = { "shotgun",   1, 256, 2,  18 },
     [VOICE_SMG]       = { "smg",       1, 256, 2,  18 },
-    [VOICE_LAUNCHER]  = { "launcher",  1, 256, 2,  18 },
+    [VOICE_LAUNCHER]  = { "launchr",   1, 256, 2,  18 },
     [VOICE_PLASMA]    = { "plasma",    1, 256, 2,  18 },
     [VOICE_BERSERK]   = { "berserk",   1, 256, 2,  18 },
-    [VOICE_LIFEFORCE] = { "lifeforce", 1, 256, 2,  18 },
+    [VOICE_LIFEFORCE] = { "lifefrc",  1, 256, 2,  18 },
     [VOICE_BOSS]      = { "boss",      1, 256, 0,  50 },
-    [VOICE_BOSSDEAD]  = { "bossdead",  1, 256, 0,  35 },
+    [VOICE_BOSSDEAD]  = { "bossded",   1, 256, 0,  35 },
     [VOICE_DONE]      = { "done",      10, 256, 0, 0 },
 };
 

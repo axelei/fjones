@@ -24,6 +24,9 @@ import sys
 import wave
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shortnames import short_path  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build" / "synth_sounds"
 INSTALL = ROOT / "data" / "sounds"
@@ -639,7 +642,7 @@ def main():
             sys.exit(f"unknown sound: {name} (have: {', '.join(sorted(SOUNDS))})")
         rng = random.Random(f"fjones-{name}")
         x = finish(SOUNDS[name](rng))
-        write_wav(OUT / f"{name}.wav", x)
+        write_wav(short_path(OUT / f"{name}.wav"), x)
         total += len(x)
         print(f"{name:16} {len(x) / SR:5.2f} s")
     print(f"{len(names)} sounds, {total / SR:.1f} s, {total // 1024} KB, in {OUT}")

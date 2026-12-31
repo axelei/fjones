@@ -20,43 +20,43 @@
 #define BONUSTICS    (2 * 35)
 
 static const weaponframe_t knife_frames[] = {
-    { "w_knife2", 4, false, 0 }, { "w_knife3", 4, true, 0 }, { "w_knife2", 5, false, 0 },
+    { "wknife2", 4, false, 0 }, { "wknife3", 4, true, 0 }, { "wknife2", 5, false, 0 },
 };
 static const weaponframe_t pistol_frames[] = {
-    { "w_pistol", 4, false, 0 }, { "w_pistol2", 6, true, 0 }, { "w_pistol", 4, false, 0 },
-    { "w_pistol", 5, false, 0 },
+    { "wpistol", 4, false, 0 }, { "wpistol2", 6, true, 0 }, { "wpistol", 4, false, 0 },
+    { "wpistol", 5, false, 0 },
 };
 static const weaponframe_t shotgun_frames[] = {
-    { "w_sgun", 3, false, 0 }, { "w_sgun2", 7, true, 0 }, { "w_sgun3", 7, false, SFX_SHOTGUN_PUMP },
-    { "w_sgun4", 7, false, 0 }, { "w_sgun3", 6, false, 0 }, { "w_sgun", 5, false, 0 },
+    { "wsgun", 3, false, 0 }, { "wsgun2", 7, true, 0 }, { "wsgun3", 7, false, SFX_SHOTGUN_PUMP },
+    { "wsgun4", 7, false, 0 }, { "wsgun3", 6, false, 0 }, { "wsgun", 5, false, 0 },
 };
 
 /* The submachine gun: like the pistol, but a shot every 4 tics (almost
    9 a second) for as long as the trigger is held, aimed straight ahead. */
 static const weaponframe_t smg_frames[] = {
-    { "w_smg2", 2, true, 0 }, { "w_smg3", 2, false, 0 },
+    { "wsmg2", 2, true, 0 }, { "wsmg3", 2, false, 0 },
 };
 
 /* The plasma blaster: a bolt every 3 tics (almost 12 a second). */
 static const weaponframe_t plasma_frames[] = {
-    { "w_plas2", 2, true, 0 }, { "w_plas3", 1, false, 0 },
+    { "wplas2", 2, true, 0 }, { "wplas3", 1, false, 0 },
 };
 
 /* Fires, kicks, breaks open to take the next grenade: 53 tics, a second and a half from shot to shot. */
 static const weaponframe_t launcher_frames[] = {
-    { "w_gl4", 2, false, 0 }, { "w_gl2", 12, true, 0 }, { "w_gl3", 24, false, SFX_GLAUNCHER_LOAD },
-    { "w_gl", 15, false, 0 },
+    { "wgl4", 2, false, 0 }, { "wgl2", 12, true, 0 }, { "wgl3", 24, false, SFX_GLAUNCHER_LOAD },
+    { "wgl", 15, false, 0 },
 };
 
 #define FRAMES(f) f, (int)(sizeof f / sizeof f[0])
 
 const weaponinfo_t weaponinfo[NUMWEAPONS] = {
-    { "KNIFE",   AM_NONE,    0, "w_knife",  FRAMES(knife_frames),   NULL,       0 },
-    { "PISTOL",  AM_BULLETS, 1, "w_pistol", FRAMES(pistol_frames),  "w_pflash", 5 },
-    { "SHOTGUN", AM_SHELLS,  2, "w_sgun",   FRAMES(shotgun_frames), "w_sflash", 5 },
-    { "SUBMACHINE GUN", AM_BULLETS, 1, "w_smg", FRAMES(smg_frames), "w_smgflash", 2 },
-    { "GRENADE LAUNCHER", AM_GRENADES, 1, "w_gl", FRAMES(launcher_frames), "w_glflash", 4 },
-    { "PLASMA BLASTER", AM_PLASMA, 1, "w_plas", FRAMES(plasma_frames), "w_plasflash", 2 },
+    { "KNIFE",   AM_NONE,    0, "wknife",  FRAMES(knife_frames),   NULL,       0 },
+    { "PISTOL",  AM_BULLETS, 1, "wpistol", FRAMES(pistol_frames),  "wpflash", 5 },
+    { "SHOTGUN", AM_SHELLS,  2, "wsgun",   FRAMES(shotgun_frames), "wsflash", 5 },
+    { "SUBMACHINE GUN", AM_BULLETS, 1, "wsmg", FRAMES(smg_frames), "wsmgflsh", 2 },
+    { "GRENADE LAUNCHER", AM_GRENADES, 1, "wgl", FRAMES(launcher_frames), "wglflash", 4 },
+    { "PLASMA BLASTER", AM_PLASMA, 1, "wplas", FRAMES(plasma_frames), "wplsflsh", 2 },
 };
 
 const int maxammo[NUMAMMO] = { 200, 50, 50, 300 };

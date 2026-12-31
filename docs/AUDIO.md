@@ -143,6 +143,6 @@ that matter: weapons, explosions, your pain and death, monsters seeing you or
 attacking, keys, weapons, secrets, locked doors, doors and switches. It plays
 one at a time, the more important one winning, and runs beside FM or MIDI
 music; Options > Sound can also pick it over a card. The tunes are written in
-`data/sounds/pcspeaker.txt`, one line a sound.
+`data/sounds/pcspkr.txt`, one line a sound.
 
 On a 486, 11 kHz and a few channels leave the most time for drawing.

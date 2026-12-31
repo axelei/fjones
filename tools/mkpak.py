@@ -52,7 +52,7 @@ onto black.
                               to itself, or for the shirt's reds to the
                               nearest of the turned color
     maps/*.json     -> .map   see tools/mapbuild.py
-    sounds/vo_*.wav -> .snd   as below, but at 11025 (spoken lines)
+    sounds/v*.wav -> .snd   as below, but at 11025 (spoken lines)
     sounds/*.wav    -> .snd   u16 sample rate (22050), u16 0, u32 length,
                               then 8-bit unsigned mono samples. PCM WAV of
                               8 or 16 bits, any rate (resampled to 22050),
@@ -692,12 +692,12 @@ def convert_lang(path, ctx):
 
 
 SOUND_RATE = 22050
-VOICE_RATE = 11025  # vo_*.wav, spoken lines: half the size to read as one plays
+VOICE_RATE = 11025  # v*.wav, spoken lines: half the size to read as one plays
 
 
 def convert_snd(path, ctx):
     import wave
-    target = VOICE_RATE if path.stem.lower().startswith("vo_") else SOUND_RATE
+    target = VOICE_RATE if path.stem.lower().startswith("v") else SOUND_RATE
     try:
         with wave.open(str(path), "rb") as w:
             channels, width, rate = w.getnchannels(), w.getsampwidth(), w.getframerate()

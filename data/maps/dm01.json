@@ -1,7 +1,7 @@
 {
  "name": "Doomkid: Compact Duel",
  "sky": "sky1",
- "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concrete1", "light": 160},
+ "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160},
  "sectors": [
   {
    "floor": 0,
@@ -523,11 +523,11 @@
    "ceiltex": "ceil1",
    "secret": true,
    "poly": [
-    [-192, -64, {"lower": "stone1", "mid": "mid_grate", "block": true}],
+    [-192, -64, {"lower": "stone1", "mid": "midgrate", "block": true}],
     [-192, -192, {"tex": "brick1"}],
     [-192, -224, {"upper": "brick1", "lower": "pipes1", "xoff": 32, "unpeg_upper": true}],
     [-192, -288, {"tex": "brick1", "xoff": 32}],
-    [-192, -320, {"lower": "stone1", "mid": "mid_grate", "block": true}],
+    [-192, -320, {"lower": "stone1", "mid": "midgrate", "block": true}],
     [-192, -448, {"tex": "neon1", "xoff": 64}],
     [-384, -448, {"tex": "neon1"}],
     [-384, -320, {"tex": "brick1"}],
@@ -591,11 +591,11 @@
    "poly": [
     [256, -896, {"lower": "step1"}],
     [256, -1024, {"tex": "neon1"}],
-    [128, -1024, {"mid": "mid_grate", "block": true}],
+    [128, -1024, {"mid": "midgrate", "block": true}],
     [64, -1024, {"tex": "neon1"}],
     [-128, -1024, {"tex": "neon1"}],
     [-128, -896, {"tex": "neon1"}],
-    [64, -896, {"mid": "mid_grate", "block": true}],
+    [64, -896, {"mid": "midgrate", "block": true}],
     [128, -896, {"tex": "neon1"}]
    ]
   },
@@ -625,7 +625,7 @@
     [128, -1024, {"tex": "pipes1"}],
     [128, -1048, {"tex": "tech1"}],
     [64, -1048, {"tex": "pipes1"}],
-    [64, -1024, {"upper": "neon1", "mid": "mid_grate", "block": true}]
+    [64, -1024, {"upper": "neon1", "mid": "midgrate", "block": true}]
    ]
   },
   {
@@ -641,7 +641,7 @@
     [64, -896, {"tex": "pipes1"}],
     [64, -872, {"tex": "tech1"}],
     [128, -872, {"tex": "pipes1"}],
-    [128, -896, {"upper": "neon1", "mid": "mid_grate", "block": true}]
+    [128, -896, {"upper": "neon1", "mid": "midgrate", "block": true}]
    ]
   }
  ],

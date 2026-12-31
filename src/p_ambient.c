@@ -31,7 +31,7 @@ static int critter_keys[MAX_CRITTERS];
 
 enum { A_CHICKEN1, A_CHICKEN2, A_RAT1, A_RAT2, A_RAIN, A_SNOW, NUM_AMBIENT_PICS };
 static const char *const names[NUM_AMBIENT_PICS] = {
-    "mk_chicken1", "mk_chicken2", "mk_rat1", "mk_rat2", "mk_rain", "mk_snow"
+    "mkchikn1", "mkchikn2", "mkrat1", "mkrat2", "mkrain", "mksnow"
 };
 static int sprite_nums[NUM_AMBIENT_PICS];
 static uint8_t drop_colours[2]; /* rain, snow */

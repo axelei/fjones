@@ -34,6 +34,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import mkpak  # noqa: E402
+from shortnames import short_path  # noqa: E402
 
 ROOT = HERE.parent
 SRC = ROOT / "art" / "player"
@@ -54,7 +55,7 @@ FRAMES = {
 }
 DEATH = [2, 3, 4, 5, 6, 7, 8]
 
-PLAYER_COLORS = mkpak.read_shirts(ROOT / "data" / "translations" / "players.shirts")
+PLAYER_COLORS = mkpak.read_shirts(ROOT / "data" / "trans" / "players.shirts")
 
 
 def load(anim, direction, index):
@@ -129,7 +130,7 @@ def main():
                     i = ctx.nearest(p[:3])
                     index_out[y * 2 * half + x] = i
                     out[y * 2 * half + x] = palette[i] + (255,)
-        mkpak.write_png(OUT / f"{name}.png", 2 * half, height, out)
+        mkpak.write_png(short_path(OUT / f"{name}.png"), 2 * half, height, out)
         kept[name] = (index_out, [p[3] for p in out])
     print(len(jobs), "sprites written to", OUT)
 

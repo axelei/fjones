@@ -34,7 +34,7 @@ starting there) may also give "xoff", "yoff", "unpeg_upper", "unpeg_lower".
 
 Decals: pictures drawn over a wall (cracks, stains, signs, switches), an
 edge attribute "decals": [{"pic": "crack1", "x": 32, "z": 64}, ...] (or one
-such object). "pic" is data/sprites/dc_<pic>.png; "x" is where its centre
+such object). "pic" is data/sprites/dc<pic>.png (tools/shortnames.py); "x" is where its centre
 is along the edge, from the edge's left end as seen facing the wall
 (default: the middle); "z" is the height of its centre above that side's
 floor (default 48), so it moves with a moving floor. A decal is cut off
@@ -48,8 +48,8 @@ ledge, a window, a door's face), where the picture shows on the upper or
 lower wall; "decal": null leaves it without one. A switch works
 once and stays on; a button springs back after a second and can be used
 again. It is drawn as a decal on the wall: "decal" (default "lever" for a
-switch, "button" for a button) at "x" and "z" as above, and its "_on"
-version (dc_lever_on) while it is on. The wall under it keeps its own
+switch, "button" for a button) at "x" and "z" as above, and its "2"
+version (dclever2) while it is on. The wall under it keeps its own
 texture. (Older maps name textures with a switch painted on, such as
 "swtech": those are drawn as the plain wall, "tech1".)
 What the tagged sector does:
@@ -87,7 +87,7 @@ the player, from any distance. A monster thing with "deaf": true isn't moved by 
 shot alone: after hearing one it still waits until it sees the player. Sectors with the same "sound": N (any number above 0)
 hear each other's noise although they don't touch.
 
-Grates and fences: an edge attribute "mid": "mid_NAME" (data/sprites/mid_NAME.png, with
+Grates and fences: an edge attribute "mid": "midNAME" (data/sprites/midNAME.png, with
 holes) on a shared edge hangs that picture across the opening, seen from the side that has
 the attribute. "block": true on a shared edge stops the player and the monsters (not
 shots), "blockmonsters": true only the monsters.
@@ -195,6 +195,10 @@ Binary format (little-endian), counts in header order:
 import json
 import math
 import struct
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shortnames import short  # noqa: E402
 
 MAGIC = b"FJMP"
 VERSION = 10
@@ -223,7 +227,7 @@ SECTOR_TYPES = {None: 0, "door": 1, "lift": 2, "floor": 3, "ceiling": 4}
 SPECIALS = {"switch": (1, "lever"), "button": (2, "button")}  # kind, default decal
 # wall textures with a switch or button painted on: the plain wall under it
 SWITCH_WALLS = {kind + name: wall for kind in ("sw", "bt") for name, wall in
-                (("brick", "brick1"), ("conc", "concrete1"), ("metal", "metal1"), ("stone", "stone1"),
+                (("brick", "brick1"), ("conc", "concret1"), ("metal", "metal1"), ("stone", "stone1"),
                  ("tech", "tech1"))}
 TRIGGERS = {"walk": 5, "rewalk": 6, "shoot": 7}
 TELEPORTS = {"teleport": 3, "monsterteleport": 8, "monsterteleport_once": 9}
@@ -429,8 +433,8 @@ class Builder:
         return (at.get("xoff", 0), at.get("yoff", 0), upper, lower, mid, si) + scroll
 
     def grate(self, name):
-        if not str(name).startswith("mid_") or not (self.data_dir / "sprites" / f"{name}.png").exists():
-            raise MapError(f"unknown grate '{name}' (data/sprites/mid_*.png)")
+        if not str(name).startswith("mid") or not (self.data_dir / "sprites" / f"{name}.png").exists():
+            raise MapError(f"unknown grate '{name}' (data/sprites/mid*.png)")
         return self.name(name, "grate")
 
     def sector_at(self, x, y):
@@ -526,9 +530,10 @@ class Builder:
         return local if 0 <= local < at["_piece"] or (last and abs(local - at["_piece"]) < 1e-6) else None
 
     def decal_pic(self, name):
-        if not isinstance(name, str) or not (self.data_dir / "sprites" / f"dc_{name}.png").exists():
-            raise MapError(f"unknown decal '{name}' (data/sprites/dc_{name}.png)")
-        return self.name(f"dc_{name}", "decal")
+        file = short(f"dc_{name}") if isinstance(name, str) else None
+        if not file or not (self.data_dir / "sprites" / f"{file}.png").exists():
+            raise MapError(f"unknown decal '{name}' (data/sprites/dc*.png)")
+        return self.name(file, "decal")
 
     # --- BSP ----------------------------------------------------------------
 

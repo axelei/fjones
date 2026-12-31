@@ -347,11 +347,11 @@ static void draw_status_icons(const player_t *pl)
 {
     int right = r_view_w - gfx_ui_x(4);
     if (pl->invulntics > 35 || (pl->invulntics > 0 && (pl->invulntics / 4) % 2 == 0))
-        draw_status_icon("i_invuln", &right);
+        draw_status_icon("iinvuln", &right);
     if (pl->stats.armor >= ARMOR_LOW || (pl->stats.armor > 0 && (leveltime / 6) % 2 == 0))
-        draw_status_icon(pl->stats.armorheavy ? "p_megaarm" : "p_armor", &right);
+        draw_status_icon(pl->stats.armorheavy ? "pmegaarm" : "parmor", &right);
     if (pl->bootstics > 0 && (pl->bootstics >= 5 * 35 || (pl->bootstics / 6) % 2 == 0))
-        draw_status_icon("p_boots", &right);
+        draw_status_icon("pboots", &right);
 }
 
 static bool split_screens;

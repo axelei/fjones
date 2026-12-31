@@ -1032,7 +1032,7 @@ class Builder:
         return {
             "name": NAMES[self.n - 1],
             "sky": self.W["sky"],
-            "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concrete1", "light": 160},
+            "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160},
             "sectors": self.sectors,
             "things": things,
         }

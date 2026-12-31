@@ -52,7 +52,7 @@ def backpack():
 def main():
     SPRITES.mkdir(parents=True, exist_ok=True)
     px, w, h = backpack()
-    mkpak.write_png(SPRITES / "p_backpack.png", w, h, px)
+    mkpak.write_png(SPRITES / "pbackpak.png", w, h, px)
     print("the backpack written to", SPRITES)
 
 

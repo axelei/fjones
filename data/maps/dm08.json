@@ -1,7 +1,7 @@
 {
  "name": "Doomkid: Grand Ring",
  "sky": "sky2",
- "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concrete1", "light": 160},
+ "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160},
  "sectors": [
   {
    "floor": 0,
@@ -79,14 +79,14 @@
    ],
    "holes": [
     [
-     [730, -919, {"lower": "concrete1"}],
-     [712, -901, {"lower": "concrete1"}],
-     [695, -901, {"lower": "concrete1"}],
-     [677, -919, {"lower": "concrete1"}],
-     [677, -936, {"lower": "concrete1"}],
-     [695, -954, {"lower": "concrete1"}],
-     [712, -954, {"lower": "concrete1"}],
-     [730, -936, {"lower": "concrete1"}]
+     [730, -919, {"lower": "concret1"}],
+     [712, -901, {"lower": "concret1"}],
+     [695, -901, {"lower": "concret1"}],
+     [677, -919, {"lower": "concret1"}],
+     [677, -936, {"lower": "concret1"}],
+     [695, -954, {"lower": "concret1"}],
+     [712, -954, {"lower": "concret1"}],
+     [730, -936, {"lower": "concret1"}]
     ]
    ]
   },
@@ -960,7 +960,7 @@
     [-528, 544, {"unpeg_upper": true, "unpeg_lower": true}],
     [-560, 544, {"unpeg_upper": true, "unpeg_lower": true}],
     [-608, 544, {"tex": "brick1"}],
-    [-608, 576, {"tex": "concrete1", "xoff": 18}]
+    [-608, 576, {"tex": "concret1", "xoff": 18}]
    ]
   },
   {
@@ -2442,7 +2442,7 @@
    "poly": [
     [320, 16, {"unpeg_upper": true, "unpeg_lower": true}],
     [320, -112, {"tex": "neon1"}],
-    [312, -112, {"tex": "computer1"}],
+    [312, -112, {"tex": "computr1"}],
     [312, 16, {"tex": "neon1"}]
    ]
   },
@@ -2456,7 +2456,7 @@
    "poly": [
     [480, -112, {"unpeg_upper": true, "unpeg_lower": true}],
     [480, 16, {"tex": "neon1"}],
-    [488, 16, {"tex": "computer1"}],
+    [488, 16, {"tex": "computr1"}],
     [488, -112, {"tex": "neon1"}]
    ]
   },
@@ -2471,7 +2471,7 @@
     [928, 16, {"unpeg_upper": true, "unpeg_lower": true}],
     [928, -48, {"unpeg_upper": true, "unpeg_lower": true}],
     [928, -112, {"tex": "neon1"}],
-    [920, -112, {"tex": "computer1"}],
+    [920, -112, {"tex": "computr1"}],
     [920, 16, {"tex": "neon1"}]
    ]
   },
@@ -2486,7 +2486,7 @@
     [1088, -112, {"unpeg_upper": true, "unpeg_lower": true}],
     [1088, -48, {"unpeg_upper": true, "unpeg_lower": true}],
     [1088, 16, {"tex": "neon1"}],
-    [1096, 16, {"tex": "computer1"}],
+    [1096, 16, {"tex": "computr1"}],
     [1096, -112, {"tex": "neon1"}]
    ]
   },
@@ -2914,7 +2914,7 @@
     [1224, -160, {"upper": "step1"}],
     [1148, -204, {"upper": "step1"}],
     [1136, -200, {"upper": "step1"}],
-    [1120, -184, {"tex": "concrete1"}],
+    [1120, -184, {"tex": "concret1"}],
     [1216, -128, {"upper": "step1"}],
     [1228, -148, {"upper": "step1"}]
    ]
@@ -2930,7 +2930,7 @@
     [1148, -308, {"upper": "step1"}],
     [1224, -352, {"upper": "step1"}],
     [1228, -364, {"upper": "step1"}],
-    [1216, -384, {"tex": "concrete1"}],
+    [1216, -384, {"tex": "concret1"}],
     [1120, -328, {"upper": "step1"}]
    ]
   },
@@ -3030,7 +3030,7 @@
    "light": 160,
    "ceiltex": "lightpnl",
    "poly": [
-    [1408, -384, {"lower": "concrete1"}],
+    [1408, -384, {"lower": "concret1"}],
     [1408, -128, {"tex": "pipes1"}],
     [1424, -128],
     [1424, -384, {"tex": "pipes1", "xoff": 8}]
@@ -3048,7 +3048,7 @@
     [1440, -128],
     [1440, -384, {"tex": "brick1", "xoff": 48}],
     [1432, -384, {"tex": "pipes1"}],
-    [1424, -384, {"lower": "concrete1"}]
+    [1424, -384, {"lower": "concret1"}]
    ]
   },
   {
@@ -3061,7 +3061,7 @@
     [1440, -128, {"tex": "brick1", "xoff": 16}],
     [1456, -128],
     [1456, -384, {"tex": "brick1", "xoff": 32}],
-    [1440, -384, {"lower": "concrete1"}]
+    [1440, -384, {"lower": "concret1"}]
    ]
   },
   {
@@ -3075,7 +3075,7 @@
     [1688, -384, {"tex": "pipes1"}],
     [1664, -384, {"tex": "brick1"}],
     [1496, -384, {"tex": "brick1", "xoff": 56}],
-    [1472, -384, {"lower": "concrete1"}],
+    [1472, -384, {"lower": "concret1"}],
     [1472, -128, {"upper": "brick1", "unpeg_upper": true}],
     [1920, -128, {"tex": "pipes1"}],
     [1920, -152, {"tex": "brick1"}],
@@ -3093,7 +3093,7 @@
    "poly": [
     [1472, -128],
     [1472, -384, {"tex": "brick1", "xoff": 16}],
-    [1456, -384, {"lower": "concrete1"}],
+    [1456, -384, {"lower": "concret1"}],
     [1456, -128, {"tex": "brick1", "xoff": 16}]
    ]
   },

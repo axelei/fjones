@@ -1,6 +1,6 @@
 # Mods: players' own content
 
-Design, agreed on 2026-12-31. Nothing of it is written yet (branch `mods`).
+Design, agreed on 2026-12-31 (branch `mods`). Done so far: the 8.3 names.
 
 ## Goal
 
@@ -49,14 +49,11 @@ it is handed to people who don't have Python (a program, or a web page).
 
 ## DOS names: everything in 8.3
 
-Plain DOS has no long names, so the files are renamed to at most 8 characters
-(about 1000 of the 1871 are longer now). First, because mods made against the
-old names would break. The compiled extensions already have 3 characters.
-
-To settle while renaming:
-
-- Folder names longer than 8: `translations`.
-- Sprite frames need a short naming scheme (monster, action, frame).
+Plain DOS has no long names, so every file has at most 8 characters (done: 1213
+files renamed, the folder `translations` to `trans`). The rules are in
+`tools/shortnames.py`, which the art and sound scripts use; thing names in maps
+(`w_tombstone`, `firebarrel`) didn't change. The compiled extensions already
+have 3 characters.
 
 ## RULES.INI
 

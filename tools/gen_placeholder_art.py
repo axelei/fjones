@@ -30,6 +30,9 @@ import sys
 import zlib
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shortnames import short_path  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 
@@ -173,7 +176,7 @@ def write_png(path, img, palette, transparent=None):
            + chunk(b"IDAT", zlib.compress(raw, 9))
            + chunk(b"IEND", b""))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(png)
+    short_path(path).write_bytes(png)
 
 
 def load_font():

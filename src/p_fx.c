@@ -40,8 +40,8 @@ static bool left_foot;
 enum { P_CASE, P_SHELL, P_CHIP1, P_CHIP2, P_CHIP3, P_SPARK, P_PUFF1, P_PUFF2, P_PUFF3, P_PUFF4,
        P_DROP1, P_DROP2, P_FEATHER, NUM_FX_PICS };
 static const char *const names[NUM_FX_PICS] = {
-    "mk_flycase", "mk_flyshell", "mk_chip1", "mk_chip2", "mk_chip3", "mk_spark",
-    "puff1", "puff2", "puff3", "puff4", "mk_drop1", "mk_drop2", "mk_feather"
+    "mkflycas", "mkflyshl", "mkchip1", "mkchip2", "mkchip3", "mkspark",
+    "puff1", "puff2", "puff3", "puff4", "mkdrop1", "mkdrop2", "mkfeathr"
 };
 static int sprite_nums[NUM_FX_PICS];
 

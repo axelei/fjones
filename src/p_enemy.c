@@ -104,10 +104,10 @@
 
 monsterinfo_t zombie_info = {
     .health = 20, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
-    .idle   = { "zom_idle",   4, 10, true },
-    .walk   = { "zom_walk",   4, 5,  true },
-    .attack = { "zom_attack", 4, 5,  true },
-    .death  = { "zom_die",    7, 5,  false },
+    .idle   = { "zomi",   4, 10, true },
+    .walk   = { "zomw",   4, 5,  true },
+    .attack = { "zoma", 4, 5,  true },
+    .death  = { "zomd",    7, 5,  false },
     .sight_sound = SFX_ZOMBIE_SIGHT, .active_sound = SFX_ZOMBIE_ACTIVE,
     .attack_sound = SFX_ZOMBIE_ATTACK, .pain_sound = SFX_ZOMBIE_PAIN,
     .death_sound = SFX_ZOMBIE_DEATH,
@@ -116,10 +116,10 @@ monsterinfo_t zombie_info = {
 monsterinfo_t cop_info = {
     .health = 35, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
     .ranged = true, .drop = "clip",
-    .idle   = { "cop_idle",   4, 10, true },
-    .walk   = { "cop_walk",   4, 5,  true },
-    .attack = { "cop_attack", 4, 6,  true },
-    .death  = { "cop_die",    7, 5,  false },
+    .idle   = { "copi",   4, 10, true },
+    .walk   = { "copw",   4, 5,  true },
+    .attack = { "copa", 4, 6,  true },
+    .death  = { "copd",    7, 5,  false },
     .sight_sound = SFX_COP_SIGHT, .active_sound = SFX_COP_ACTIVE,
     .attack_sound = SFX_COP_SHOT, .pain_sound = SFX_COP_PAIN, .death_sound = SFX_COP_DEATH,
 };
@@ -128,10 +128,10 @@ monsterinfo_t cop_info = {
    taken more often) and quicker to bite. */
 monsterinfo_t dog_info = {
     .health = 20, .speed = 10, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
-    .idle   = { "dog_idle",   8, 5,  true },
-    .walk   = { "dog_walk",   4, 3,  true },
-    .attack = { "dog_attack", 4, 4,  true },
-    .death  = { "dog_die",    7, 5,  false },
+    .idle   = { "dogi",   8, 5,  true },
+    .walk   = { "dogw",   4, 3,  true },
+    .attack = { "doga", 4, 4,  true },
+    .death  = { "dogd",    7, 5,  false },
     .sight_sound = SFX_DOG_SIGHT, .active_sound = SFX_DOG_ACTIVE,
     .attack_sound = SFX_DOG_ATTACK, .pain_sound = SFX_DOG_PAIN,
     .death_sound = SFX_DOG_DEATH,
@@ -142,10 +142,10 @@ monsterinfo_t dog_info = {
 monsterinfo_t gazer_info = {
     .health = 200, .speed = 8, .attack_frame = 2, .damage_min = 5, .damage_max = 20,
     .ranged = true, .missile = "energyball", .drop = "plasmapack", .floats = true,
-    .idle   = { "gaz_idle",   4, 10, true },
-    .walk   = { "gaz_walk",   4, 5,  true },
-    .attack = { "gaz_attack", 4, 6,  true },
-    .death  = { "gaz_die",    8, 5,  false },
+    .idle   = { "gazi",   4, 10, true },
+    .walk   = { "gazw",   4, 5,  true },
+    .attack = { "gaza", 4, 6,  true },
+    .death  = { "gazd",    8, 5,  false },
     .sight_sound = SFX_GAZER_SIGHT, .active_sound = SFX_GAZER_ACTIVE,
     .attack_sound = SFX_GAZER_ATTACK, .pain_sound = SFX_GAZER_PAIN,
     .death_sound = SFX_GAZER_DEATH,
@@ -157,10 +157,10 @@ monsterinfo_t gazer_info = {
 monsterinfo_t cyborg_info = {
     .health = 90, .speed = 8, .attack_frame = 3, .damage_min = 3, .damage_max = 15,
     .ranged = true, .metal = true, .drop = "clip",
-    .idle   = { "cyb_idle",   4, 10, true },
-    .walk   = { "cyb_walk",   4, 5,  true },
-    .attack = { "cyb_attack", 4, 6,  true },
-    .death  = { "cyb_die",    7, 5,  false },
+    .idle   = { "cybi",   4, 10, true },
+    .walk   = { "cybw",   4, 5,  true },
+    .attack = { "cyba", 4, 6,  true },
+    .death  = { "cybd",    7, 5,  false },
     .sight_sound = SFX_CYB_SIGHT, .active_sound = SFX_CYB_ACTIVE,
     .attack_sound = SFX_COP_SHOT, .pain_sound = SFX_CYB_PAIN, .death_sound = SFX_CYB_DEATH,
 };
@@ -168,10 +168,10 @@ monsterinfo_t cyborg_info = {
 monsterinfo_t cyborgred_info = {
     .health = 90, .speed = 8, .attack_frame = 3, .damage_min = 2, .damage_max = 10,
     .ranged = true, .metal = true, .pellets = 3, .drop = "shells",
-    .idle   = { "cyb_idle",   4, 10, true },
-    .walk   = { "cyb_walk",   4, 5,  true },
-    .attack = { "cyb_attack", 4, 6,  true },
-    .death  = { "cyb_die",    7, 5,  false },
+    .idle   = { "cybi",   4, 10, true },
+    .walk   = { "cybw",   4, 5,  true },
+    .attack = { "cyba", 4, 6,  true },
+    .death  = { "cybd",    7, 5,  false },
     .sight_sound = SFX_CYB_SIGHT, .active_sound = SFX_CYB_ACTIVE,
     .attack_sound = SFX_SHOTGUN, .pain_sound = SFX_CYB_PAIN, .death_sound = SFX_CYB_DEATH,
 };
@@ -185,11 +185,11 @@ monsterinfo_t beast_info = {
     .health = 250, .speed = 9, .attack_frame = 3, .damage_min = 7, .damage_max = 20,
     .lob = "acid", .lob_min = 160, .lob_max = 448, .spit_frame = 2,
     .lob_damage_min = 4, .lob_damage_max = 9,
-    .idle   = { "bst_idle",   4, 10, true },
-    .walk   = { "bst_walk",   4, 5,  true },
-    .attack = { "bst_attack", 6, 4,  true },
-    .spit   = { "bst_spit",   4, 6,  true },
-    .death  = { "bst_die",    7, 5,  false },
+    .idle   = { "bsti",   4, 10, true },
+    .walk   = { "bstw",   4, 5,  true },
+    .attack = { "bsta", 6, 4,  true },
+    .spit   = { "bsts",   4, 6,  true },
+    .death  = { "bstd",    7, 5,  false },
     .sight_sound = SFX_BEAST_SIGHT, .active_sound = SFX_BEAST_ACTIVE,
     .attack_sound = SFX_BEAST_CLAW, .spit_sound = SFX_BEAST_SPIT,
     .pain_sound = SFX_BEAST_PAIN, .death_sound = SFX_BEAST_DEATH,
@@ -200,10 +200,10 @@ monsterinfo_t beast_info = {
    claws twice as fast, but it can't spit: it only comes for you. */
 monsterinfo_t beastgrey_info = {
     .health = 250, .speed = 10, .attack_frame = 3, .damage_min = 6, .damage_max = 18,
-    .idle   = { "bst_idle",   4, 8,  true },
-    .walk   = { "bst_walk",   4, 3,  true },
-    .attack = { "bst_attack", 6, 3,  true },
-    .death  = { "bst_die",    7, 5,  false },
+    .idle   = { "bsti",   4, 8,  true },
+    .walk   = { "bstw",   4, 3,  true },
+    .attack = { "bsta", 6, 3,  true },
+    .death  = { "bstd",    7, 5,  false },
     .sight_sound = SFX_BEAST_SIGHT, .active_sound = SFX_BEAST_ACTIVE,
     .attack_sound = SFX_BEAST_CLAW, .pain_sound = SFX_BEAST_PAIN, .death_sound = SFX_BEAST_DEATH,
 };
@@ -219,11 +219,11 @@ monsterinfo_t demon_info = {
     .lob = "acid", .lob_min = 160, .lob_max = 512, .spit_frame = 2,
     .lob_damage_min = 5, .lob_damage_max = 11, .spit_sound = SFX_BEAST_SPIT,
     /* It breathes in two frames (its sprites are big). */
-    .idle   = { "dmn_idle",   2, 20, true },
-    .walk   = { "dmn_walk",   4, 6,  true },
-    .attack = { "dmn_attack", 6, 5,  true },
-    .spit   = { "dmn_spit",   4, 6,  true },
-    .death  = { "dmn_die",    8, 7,  false },
+    .idle   = { "dmni",   2, 20, true },
+    .walk   = { "dmnw",   4, 6,  true },
+    .attack = { "dmna", 6, 5,  true },
+    .spit   = { "dmns",   4, 6,  true },
+    .death  = { "dmnd",    8, 7,  false },
     .sight_sound = SFX_DEMON_SIGHT, .active_sound = SFX_DEMON_ACTIVE,
     .attack_sound = SFX_DEMON_ATTACK, .pain_sound = SFX_DEMON_PAIN, .death_sound = SFX_DEMON_DEATH,
 };
@@ -239,10 +239,10 @@ monsterinfo_t demon_info = {
 monsterinfo_t goblin_info = {
     .health = 60, .speed = 8, .attack_frame = 3, .ranged = true, .aim_error = 24,
     .careless = true, .drop = "grenades",
-    .idle   = { "gob_idle",   4, 10, true },
-    .walk   = { "gob_walk",   4, 4,  true },
-    .attack = { "gob_attack", 6, 4,  true },
-    .death  = { "gob_die",    7, 5,  false },
+    .idle   = { "gobi",   4, 10, true },
+    .walk   = { "gobw",   4, 4,  true },
+    .attack = { "goba", 6, 4,  true },
+    .death  = { "gobd",    7, 5,  false },
     .sight_sound = SFX_GOBLIN_SIGHT, .active_sound = SFX_GOBLIN_ACTIVE,
     .attack_sound = SFX_GOBLIN_THROW, .pain_sound = SFX_GOBLIN_PAIN,
     .death_sound = SFX_GOBLIN_DEATH,
@@ -251,10 +251,10 @@ monsterinfo_t goblin_info = {
 monsterinfo_t goblinred_info = {
     .health = 60, .speed = 8, .attack_frame = 3, .ranged = true, .aim_error = 32,
     .drop = "grenades",
-    .idle   = { "gob_idle",   4, 10, true },
-    .walk   = { "gob_walk",   4, 4,  true },
-    .attack = { "gob_attack", 6, 4,  true },
-    .death  = { "gob_die",    7, 5,  false },
+    .idle   = { "gobi",   4, 10, true },
+    .walk   = { "gobw",   4, 4,  true },
+    .attack = { "goba", 6, 4,  true },
+    .death  = { "gobd",    7, 5,  false },
     .sight_sound = SFX_GOBLIN_SIGHT, .active_sound = SFX_GOBLIN_ACTIVE,
     .attack_sound = SFX_GOBLIN_THROW, .pain_sound = SFX_GOBLIN_PAIN,
     .death_sound = SFX_GOBLIN_DEATH,
@@ -266,11 +266,11 @@ monsterinfo_t goblinred_info = {
 monsterinfo_t charger_info = {
     .health = 225, .speed = 9, .attack_frame = 2, .damage_min = 5, .damage_max = 14,
     .charger = true,
-    .idle   = { "chg_idle",   4, 10, true },
-    .walk   = { "chg_walk",   4, 5,  true },
-    .attack = { "chg_attack", 4, 5,  true },
-    .death  = { "chg_die",    6, 5,  false },
-    .charge = { "chg_walk",   4, 2,  true },
+    .idle   = { "chgi",   4, 10, true },
+    .walk   = { "chgw",   4, 5,  true },
+    .attack = { "chga", 4, 5,  true },
+    .death  = { "chgd",    6, 5,  false },
+    .charge = { "chgw",   4, 2,  true },
     .sight_sound = SFX_ZOMBIE_SIGHT, .active_sound = SFX_ZOMBIE_ACTIVE,
     .attack_sound = SFX_ZOMBIE_ATTACK, .pain_sound = SFX_ZOMBIE_PAIN,
     .death_sound = SFX_ZOMBIE_DEATH,
@@ -285,10 +285,10 @@ monsterinfo_t charger_info = {
 monsterinfo_t turret_info = {
     .health = 80, .speed = 0, .attack_frame = 2, .damage_min = 3, .damage_max = 15,
     .ranged = true, .turret = true,
-    .idle   = { "tur_idle", 1, 10, true, .still = true },
-    .walk   = { "tur_idle", 1, 14, true, .still = true },
-    .attack = { "tur_idle", 4, 7,  true, .still = true },
-    .death  = { "tur_die",  1, 8,  false },
+    .idle   = { "turi", 1, 10, true, .still = true },
+    .walk   = { "turi", 1, 14, true, .still = true },
+    .attack = { "turi", 4, 7,  true, .still = true },
+    .death  = { "turd",  1, 8,  false },
     .sight_sound = SFX_SWITCH, .active_sound = SFX_NONE,
     .attack_sound = SFX_PISTOL, .pain_sound = SFX_KNIFE_WALL, .death_sound = SFX_BARREL_EXPLODE,
 };
@@ -296,10 +296,10 @@ monsterinfo_t turret_info = {
 monsterinfo_t turretsmg_info = {
     .health = 100, .speed = 0, .attack_frame = 1, .damage_min = 2, .damage_max = 6,
     .ranged = true, .turret = true, .rapid = true,
-    .idle   = { "tur_idle", 1, 10, true, .still = true },
-    .walk   = { "tur_idle", 1, 18, true, .still = true },
-    .attack = { "tur_idle", 6, 3,  true, .still = true },
-    .death  = { "tur_die",  1, 8,  false },
+    .idle   = { "turi", 1, 10, true, .still = true },
+    .walk   = { "turi", 1, 18, true, .still = true },
+    .attack = { "turi", 6, 3,  true, .still = true },
+    .death  = { "turd",  1, 8,  false },
     .sight_sound = SFX_SWITCH, .active_sound = SFX_NONE,
     .attack_sound = SFX_SMG, .pain_sound = SFX_KNIFE_WALL, .death_sound = SFX_BARREL_EXPLODE,
 };
@@ -307,20 +307,20 @@ monsterinfo_t turretsmg_info = {
 monsterinfo_t turretgren_info = {
     .health = 120, .speed = 0, .attack_frame = 2, .ranged = true, .turret = true,
     .aim_error = 10,
-    .idle   = { "tur_idle", 1, 10, true, .still = true },
-    .walk   = { "tur_idle", 1, 20, true, .still = true },
-    .attack = { "tur_idle", 4, 8,  true, .still = true },
-    .death  = { "tur_die",  1, 8,  false },
+    .idle   = { "turi", 1, 10, true, .still = true },
+    .walk   = { "turi", 1, 20, true, .still = true },
+    .attack = { "turi", 4, 8,  true, .still = true },
+    .death  = { "turd",  1, 8,  false },
     .sight_sound = SFX_SWITCH, .active_sound = SFX_NONE,
     .attack_sound = SFX_GLAUNCHER, .pain_sound = SFX_KNIFE_WALL, .death_sound = SFX_BARREL_EXPLODE,
 };
 
 /* How a player looks to the others (art in tools/build_player_art.py): only the animations are used. */
 static monsterinfo_t player_look_info = {
-    .idle   = { "pl_idle",   4, 10, true },
-    .walk   = { "pl_walk",   4, 5,  true },
-    .attack = { "pl_attack", 4, 6,  true },
-    .death  = { "pl_die",    7, 5,  false },
+    .idle   = { "pli",   4, 10, true },
+    .walk   = { "plw",   4, 5,  true },
+    .attack = { "pla", 4, 6,  true },
+    .death  = { "pld",    7, 5,  false },
 };
 
 static monsterinfo_t *const monsters[] = { &zombie_info, &cop_info, &player_look_info, &dog_info, &gazer_info,
@@ -343,7 +343,7 @@ static bool resolve(anim_t *a, char *error, size_t size)
                 continue;
             }
             if (a->rotates)
-                snprintf(name, sizeof name, "%s%d_%d", a->prefix, f + 1, r);
+                snprintf(name, sizeof name, "%s%d%d", a->prefix, f + 1, r);
             else
                 snprintf(name, sizeof name, "%s%d", a->prefix, f + 1);
             if ((a->sprites[f][r] = r_sprite_num(name)) < 0) {

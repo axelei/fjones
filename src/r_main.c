@@ -235,11 +235,11 @@ int r_detail(void)
 
 /* Colour swaps, built by mkpak.py from data/translations/NAME.trans. */
 uint8_t r_translations[NUMTRANSLATIONS + NUM_PLAYER_COLORS][256];
-static const char *const translation_names[NUMTRANSLATIONS] = { NULL, "translations/red.lmp",
-                                                                 "translations/grey.lmp",
-                                                                 "translations/gobred.lmp",
-                                                                 "translations/turretred.lmp",
-                                                                 "translations/turretgreen.lmp" };
+static const char *const translation_names[NUMTRANSLATIONS] = { NULL, "trans/red.lmp",
+                                                                 "trans/grey.lmp",
+                                                                 "trans/gobred.lmp",
+                                                                 "trans/turred.lmp",
+                                                                 "trans/turgreen.lmp" };
 
 int r_player_color(int color, int index)
 {
@@ -269,12 +269,12 @@ static const char *load_translations(void)
     }
     /* the players' shirt colours, one table after another (data/translations/players.shirts) */
     uint32_t size;
-    uint8_t *data = pak_load("translations/players.lmp", &size);
+    uint8_t *data = pak_load("trans/players.lmp", &size);
     if (!data)
         return pak_error();
     if (size != NUM_PLAYER_COLORS * 256) {
         free(data);
-        return "translations/players.lmp has the wrong size";
+        return "trans/players.lmp has the wrong size";
     }
     memcpy(r_translations[TR_PLAYER0], data, NUM_PLAYER_COLORS * 256);
     free(data);

@@ -19,9 +19,9 @@
 mark_t marks[NUM_MARK_SLOTS];
 
 static const char *const names[NUM_MARK_PICS] = {
-    "mk_hole", "mk_blood1", "mk_blood2", "mk_blood3", "mk_pool", "mk_scorch", "mk_burn",
-    "mk_case1", "mk_case2", "mk_shell1", "mk_shell2",
-    "mk_print1", "mk_print2", "mk_print3", "mk_print4"
+    "mkhole", "mkblood1", "mkblood2", "mkblood3", "mkpool", "mkscorch", "mkburn",
+    "mkcase1", "mkcase2", "mkshell1", "mkshell2",
+    "mkprint1", "mkprint2", "mkprint3", "mkprint4"
 };
 static int sprite_nums[NUM_MARK_PICS];
 int p_detail_amount = MARKS_NORMAL;
