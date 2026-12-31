@@ -107,7 +107,7 @@ static int held[KEY_COUNT];
 static const bool *pressed_keys, *down_keys;
 
 static image skull;
-static image monitor; /* behind the high scores */
+static image monitor; /* behind the high scores and the mods */
 static int score_sel, score_top; /* the level picked there, the first shown */
 static int score_skill;          /* whose table is up */
 static int level_sel, level_top; /* the level cheat's list */
@@ -197,7 +197,7 @@ bool menu_capturing(void)
 
 const gfx_color *menu_palette(const gfx_color *game)
 {
-    return state == M_SCORES ? monitor.palette : game;
+    return (state == M_SCORES || state == M_MODS) && monitor.pixels ? monitor.palette : game;
 }
 
 void menu_open(void)
@@ -242,6 +242,20 @@ static void close_scores(void)
     state = M_MAIN;
 }
 
+/* The mods are listed on the same monitor (without its picture, a plain page). */
+static void open_mods(void)
+{
+    image_load("gfx/scores.img", &monitor);
+    mod_sel = 0;
+    state = M_MODS;
+}
+
+static void close_mods(void)
+{
+    image_free(&monitor);
+    state = M_OPTIONS;
+}
+
 void menu_open_level_select(void)
 {
     sound_start(NULL, SFX_MENU_OPEN);
@@ -266,6 +280,8 @@ void menu_close(void)
     }
     if (state == M_SCORES)
         close_scores();
+    if (state == M_MODS)
+        close_mods();
     if (state == M_BROWSE)
         browse_stop();
     key_waiting = false;
@@ -1068,8 +1084,7 @@ static void change_option(int dir)
         break;
     }
     case OPT_MODS:
-        state = M_MODS;
-        mod_sel = 0;
+        open_mods();
         return;
     case OPT_LANGUAGE: {
         /* The next language in DATA.PAK. */
@@ -1614,7 +1629,7 @@ static void update_state(const bool *pressed, const bool *down)
         break;
     case M_MODS:
         if (pressed[KEY_ESCAPE]) {
-            state = M_OPTIONS;
+            close_mods();
             break;
         }
         move_cursor(&mod_sel, mods_count());
@@ -2029,28 +2044,63 @@ static void draw_kick(void)
 static void draw_right(int x, int y, const char *text, tint_id tint);
 
 /* The mods, in their order: the later ones go over the earlier. */
+/* Small text centred, broken at spaces to fit `width` (two lines at most); returns where the next goes. */
+static int draw_centered_lines(int y, int width, const char *text, tint_id tint)
+{
+    char line[128];
+    for (int n = 0; n < 2 && *text; n++) {
+        snprintf(line, sizeof line, "%s", text);
+        size_t len = strlen(line);
+        while (font_width(FONT_SMALL, line) > width) {
+            char *space = strrchr(line, ' ');
+            if (space)
+                *space = '\0';
+            else
+                line[strlen(line) - 1] = '\0';
+            len = strlen(line);
+        }
+        font_draw_centered(FONT_SMALL, y, line, tint);
+        text += len;
+        while (*text == ' ')
+            text++;
+        y += font_line_height(FONT_SMALL);
+    }
+    return y;
+}
+
+/* On the glass of the arcade monitor: x 48..272. */
 static void draw_mods(void)
 {
-    enum { ROW_Y = 44, ROW_H = 13 };
-    gfx_clear(COL_PANEL); /* a page of its own (menu_fullscreen): nothing under it is in its colours */
-    font_draw_centered(FONT_MEDIUM, 18, T(TXT_OPT_MODS), TINT_GOLD);
-    dim_box(16, ROW_Y - 6, SCREEN_W - 32, MOD_ROWS * ROW_H + 8);
+    enum { LEFT = 48, WIDTH = 224, ROW_Y = 42, ROW_H = 12 };
+    if (monitor.pixels) {
+        gfx_clear((uint8_t)nearest(monitor.palette, 0, 0, 0));
+        gfx_blit((SCREEN_W - monitor.width) / 2, (SCREEN_H - monitor.height) / 2, monitor.width,
+                 monitor.height, monitor.pixels);
+    } else {
+        gfx_clear(COL_PANEL);
+    }
+    font_draw_centered(FONT_MEDIUM, 22, T(TXT_OPT_MODS), TINT_GOLD);
     int top = mod_sel >= MOD_ROWS ? mod_sel - MOD_ROWS + 1 : 0;
     for (int i = top; i < mods_count() && i < top + MOD_ROWS; i++) {
         const mod_t *m = mods_get(i);
         int y = ROW_Y + (i - top) * ROW_H;
         tint_id tint = i == mod_sel ? TINT_GOLD : m->on ? TINT_CHROME : TINT_GRAY;
-        font_draw(FONT_SMALL, 24, y, m->name, tint);
-        draw_right(SCREEN_W - 24, y, T(m->on ? TXT_OPT_ON : TXT_OPT_OFF), m->on ? TINT_RED : TINT_GRAY);
+        if (i == mod_sel)
+            fill_box(LEFT, y - 2, WIDTH, ROW_H, col_bar);
+        char name[sizeof m->name];
+        snprintf(name, sizeof name, "%s", m->name);
+        while (name[0] && font_width(FONT_SMALL, name) > WIDTH - 40) /* (room for on/off) */
+            name[strlen(name) - 1] = '\0';
+        font_draw(FONT_SMALL, LEFT + 4, y, name, tint);
+        draw_right(LEFT + WIDTH - 4, y, T(m->on ? TXT_OPT_ON : TXT_OPT_OFF), m->on ? TINT_RED : TINT_GRAY);
     }
     const mod_t *m = mods_get(mod_sel);
-    font_draw_centered(FONT_SMALL, 132, m->description, TINT_CHROME);
-    font_draw_centered(FONT_SMALL, 143, m->author, TINT_GRAY);
-    if (mods_changed())
-        font_draw_centered(FONT_SMALL, 160, T(TXT_MODS_RESTART), TINT_RED);
-    if (mods_short_of_memory())
-        font_draw_centered(FONT_SMALL, 171, T(TXT_MODS_MEMORY), TINT_RED);
-    padhint_draw_centered(FONT_SMALL, 183, T(TXT_MODS_HINT), TINT_GRAY);
+    draw_centered_lines(116, WIDTH, m->description, TINT_CHROME);
+    draw_centered_lines(137, WIDTH, m->author, TINT_GRAY);
+    /* One note at a time (the title screen says the memory one too). */
+    if (mods_changed() || mods_short_of_memory())
+        draw_centered_lines(149, WIDTH, T(mods_changed() ? TXT_MODS_RESTART : TXT_MODS_MEMORY), TINT_RED);
+    padhint_draw_centered(FONT_SMALL, 170, T(TXT_MODS_HINT), TINT_GRAY);
 }
 
 static void draw_osk_hint(int y)
