@@ -4,7 +4,7 @@ Design, agreed on 2026-12-31 (branch `mods`). Done so far: the 8.3 names.
 
 ## Goal
 
-Like Doom, with loose files: what a player puts in `data/`, next to the game,
+Like Doom, with loose files: what a player puts in `mods/`, next to the game,
 wins over `DATA.PAK`. It can replace or add anything the game loads;
 `RULES.INI` changes the gameplay.
 
@@ -18,7 +18,7 @@ write to.
 FJONES/
     DATA.PAK
     RULES.INI           optional
-    data/
+    mods/
         maps/level05.map    replaces level 5
         textures/marble.tex new, usable by any map
         sprites/....spr
@@ -28,7 +28,7 @@ FJONES/
 
 ## Loading
 
-- A file in `data/` replaces the entry of the same name; a new one is added.
+- A file in `mods/` replaces the entry of the same name; a new one is added.
 - A file that can't be used (damaged, or of another version of its format) is
   named on screen with the reason, and the original is used.
 - A translation file replaces only the lines it has.
@@ -44,7 +44,7 @@ FJONES/
 
 A converter from sources to loose files, made from what `tools/mkpak.py` and
 `tools/mapbuild.py` already do: give it a folder of PNG, WAV and JSON, get the
-`data/` to distribute. It needs only Python's standard library. To decide: how
+`mods/` to distribute. It needs only Python's standard library. To decide: how
 it is handed to people who don't have Python (a program, or a web page).
 
 ## DOS names: everything in 8.3
@@ -80,12 +80,12 @@ level33 = My bonus level
 ## Network games
 
 - **Map selection for deathmatch** is a menu that lists the levels by file
-  name: ours, and those in `data/maps/`.
+  name: ours, and those in `mods/maps/`.
 - The host's map and rules apply. A guest who lacks them downloads the map,
   the textures it needs and the rules.
-- Downloads go to `downloads/`, never into `data/`: a host can't overwrite a
+- Downloads go to `downloads/`, never into `mods/`: a host can't overwrite a
   player's files. They are told apart by hash.
-- Sprites, sounds and translations in a player's `data/` stay their own.
+- Sprites, sounds and translations in a player's `mods/` stay their own.
 
 ## Other effects
 
@@ -97,7 +97,7 @@ level33 = My bonus level
 ## Order of work
 
 1. Rename the data to 8.3.
-2. Loose files in `data/` win over `DATA.PAK`, with the loaders checking
+2. Loose files in `mods/` win over `DATA.PAK`, with the loaders checking
    them.
 3. The modder's converter.
 4. New levels and `[levels]`, then the rest of `RULES.INI`.
