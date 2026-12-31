@@ -67,10 +67,16 @@ Jones 3D, and glyphs may be modified. They are used under this license:
     NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
     SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-SDL3 (Windows, Linux, BSD, macOS, web, Android, PSP, Vita and 3DS builds)
--------------------------------------------------------------------------
+SDL3 (Windows, Linux, BSD, macOS, web, Android, PSP, Vita, 3DS and PS2 builds)
+------------------------------------------------------------------------------
 
 Simple DirectMedia Layer, https://libsdl.org, under the zlib license.
+
+ps2sdk and gsKit (PS2 build)
+----------------------------
+
+The PlayStation 2 build is made with ps2dev's toolchain and linked with ps2sdk and gsKit,
+https://github.com/ps2dev, under the Academic Free License 2.0.
 
 emu8950 (FM music, everywhere but DOS)
 --------------------------------------
@@ -127,6 +133,149 @@ renderer, altered (see src/third_party/ps4gl/README.md), under the MIT license:
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
+
+Console and web libraries
+-------------------------
+
+The console and web builds are linked with their toolchains' libraries. Which build has which:
+
+Nintendo Switch
+  libnx (https://github.com/switchbrew/libnx), ISC license (below).
+      Copyright 2017-2018 libnx Authors
+  deko3d (https://github.com/devkitPro/deko3d), zlib license.
+      Copyright (C) 2018-2020 fincs
+
+Nintendo 3DS
+  libctru (https://github.com/devkitPro/libctru), by its contributors, zlib license.
+  citro3d (https://github.com/devkitPro/citro3d), zlib license.
+      Copyright (C) 2014-2018 fincs
+
+Nintendo Wii and GameCube
+  libogc (https://github.com/devkitPro/libogc), zlib license.
+      libogc copyright (C) 2004 - 2025 Michael Wiedenbauer (shagkur), Dave Murphy (WinterMute);
+      its Wii Remote code also Hector Martin (marcan), Zarithya
+  Parts of libogc with terms of their own:
+    its RTEMS-derived thread code (BSD license, below)
+      COPYRIGHT (c) 1989-1999 On-Line Applications Research Corporation (OAR).
+      Copyright (C) 1999 Eric Valette
+    asndlib, sound (BSD license)
+      Copyright (c) 2008 Hermes (www.entuwii.net)
+    lwBT, Bluetooth (BSD license)
+      Copyright (c) 2003 EISLAB, Lulea University of Technology.
+    lwIP, the GameCube's network (BSD license)
+      Copyright (c) 2001-2004 Swedish Institute of Computer Science.
+    libwiikeyboard (zlib license)
+      Copyright (C) 2008, 2009 DAVY Guillaume, Brian Johnson, dhewg
+    its keyboard tables (BSD license)
+      Copyright (c) 1997 The NetBSD Foundation, Inc.
+    wiiuse, the Wii Remote, under the GNU GPL v3 with an exception that allows linking
+      (wiiuse/license_libogc.txt in libogc; the source is in the libogc repository).
+  libfat (https://github.com/devkitPro/libfat), SD cards, BSD license.
+      Copyright (c) 2006 - 2012 Michael "Chishm" Chisholm, Dave "WinterMute" Murphy
+
+Sega Dreamcast
+  KallistiOS (https://github.com/KallistiOS/KallistiOS), KOS license (the BSD license, below).
+      Copyright (C) 1997-2024 KallistiOS Contributors. All rights reserved.
+      Its authors: Megan Potter, Lawrence Sebald, Sam Steele, Gil Megidish, Florian Schulze,
+      Walter van Niftrik, Donald Haase, Andrew Kieschnick, Jordan DeLong, Bero, Kazuaki Matsumoto,
+      Anders Clerwall (scav), Nick Kochakian, Vincent Penne, Roger Cattermole, Paul Boese, Brian Paul,
+      Josh Pearson, Joe Fenton, Stefan Galowicz, Luke Benstead, Eric Fradella, Falco Girgis,
+      Ruslan Rostovtsev, Colton Pawielski, Andy Barajas, Paul Cercueil, Matt Slevinsky, TapamN.
+      (The name of Cryptic Allusion and of its contributors may not be used to endorse or
+      promote this game.)
+
+Sony PlayStation 3
+  PSL1GHT (https://github.com/ps3dev/PSL1GHT), MIT license (below).
+      Copyright (c) 2011 PSL1GHT Development Team
+
+Sony PSP
+  pspsdk (https://github.com/pspdev/pspsdk), BSD license.
+      Copyright (c) 2005 adresd, Marcus R. Brown, James Forshaw, John Kelley, Jesper Svennevid
+
+Sony PS Vita
+  vita2d (https://github.com/xerpi/libvita2d), MIT license.
+      Copyright (c) 2015 Sergi Granell (xerpi)
+  vitasdk's headers and stubs (https://github.com/vitasdk/vita-headers), MIT license.
+      Copyright 2017 vitasdk
+
+Sony PlayStation 4
+  The OpenOrbis toolchain's startup code and libraries
+  (https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain), GNU GPL v3.
+  musl (https://github.com/OpenOrbis/musl), MIT license.
+      Copyright (c) 2005-2020 Rich Felker, et al.
+  libc++ and libc++abi from LLVM, Apache License 2.0 with LLVM Exceptions.
+
+Web
+  The Emscripten runtime (https://github.com/emscripten-core/emscripten), MIT license.
+      Copyright (c) 2010-2014 Emscripten authors
+  and its C library, from musl, MIT license.
+      Copyright (c) 2005-2020 Rich Felker, et al.
+
+The PSP, Vita, PS2, PS3, Switch, 3DS, Wii, GameCube and Dreamcast toolchains' C library is newlib
+(https://sourceware.org/newlib/), under BSD-style licenses: their notices are in
+NEWLIB-LICENSE.txt, beside this file in those packages (licenses/ in the source).
+
+BSD license (for the parts above that say so; some of them leave out the third condition):
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are
+    met:
+
+      1. Redistributions of source code must retain the above copyright
+         notice, this list of conditions and the following disclaimer.
+      2. Redistributions in binary form must reproduce the above copyright
+         notice, this list of conditions and the following disclaimer in the
+         documentation and/or other materials provided with the distribution.
+      3. The names of the authors and contributors may not be used to endorse
+         or promote products derived from this software without specific prior
+         written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+    IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+    TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+    PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER
+    OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+    EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+    PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+    PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+    LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+    NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+    SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+MIT license (for the parts above that say so):
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to permit
+    persons to whom the Software is furnished to do so, subject to the
+    following conditions:
+
+    The above copyright notice and this permission notice shall be included
+    in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+    OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+    NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+    DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+    OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+    USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+ISC license (libnx):
+
+    Permission to use, copy, modify, and/or distribute this software for any
+    purpose with or without fee is hereby granted, provided that the above
+    copyright notice and this permission notice appear in all copies.
+
+    THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+    WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+    MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+    ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+    WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+    ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
+    IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 font8x8 (debug text)
 --------------------

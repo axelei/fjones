@@ -326,10 +326,13 @@ pass). Both generators run it. It can also be run on maps already made
 (`python tools/levelgen/decorate.py`, `--out DIR` to try it on copies); a map it has
 done is left alone.
 
-Level 32 comes from the generator, `python tools/levelgen/generate.py 32`.
-It can make any level from its number (`--preview` draws the plan too), but
-**without a number it writes all 32, replacing the converted ones**. Each
-comes from its number alone (a fixed seed), so a rerun gives the same map; edit the
+Level 32 came from the generator (`python tools/levelgen/generate.py 32`), but
+`data/maps/level32.json` has been changed since (its arena is four times as high, for one) and
+**no longer matches what the generator writes: don't regenerate over it**.
+The generator can make any level from its number (`--preview` draws the plan too), but
+**without a number it writes all 32, replacing the converted ones** (`-o DIR` writes
+elsewhere). Each comes from its number alone (a fixed seed), so a rerun of the same
+code gives the same map; edit the
 curve in `tools/levelgen/themes.py` (size, monsters, secrets, gates, the look of
 each wing) and the rules in `build.py`. How a level is made: the map is cut
 by BSP into cells, each holding a room (rectangle, L, cross, octagon, or a
@@ -615,7 +618,7 @@ units up or down at most), and strikes a spark on whatever it hits. Puffs
 and sparks are short animated things (`puff1-4`, `spark1-4`) that remove
 themselves. A shotgun blast takes up to about 5 ms on the 486 profile.
 Bullets, pellets and the knife hurt monsters instead, with a splat of blood
-(`blood1-4`). Aiming up and down is automatic, as in Doom: each shot is
+(`blood1-4`); turrets throw sparks. Aiming up and down is automatic, as in Doom: each shot is
 tilted towards the middle of the first thing that can be hurt along its
 line, if one can be seen, so short targets like barrels are hit too.
 Monsters' shots are aimed the same way, at the player's direction: a

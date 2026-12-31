@@ -14,8 +14,8 @@ boss, six weapons, co-op and deathmatch for up to 16 players over a network (or 
 fill the places or to play alone with, 21 achievements, its own soundtrack, and is in English, Spanish, Portuguese,
 French, German and Italian (Frankie speaks all six), with Dutch, Polish and Catalan as text only.
 
-**The game is unfinished.** The maps still have rough edges, and some may be impossible to
-finish: you can get stuck, or find no way on to the exit.
+All 32 levels have been played through. The game is young, though: if you get stuck or find
+no way on to an exit, please [report it](https://github.com/axelei/fjones/issues).
 
 ## Screenshots
 
@@ -38,6 +38,7 @@ the game:
 | System | Package | Run |
 |---|---|---|
 | Windows | `fjones-<ver>-windows.zip` | `fjones.exe` |
+| Windows XP, or old graphics cards | `fjones-<ver>-windows-xp.zip` | `fjones.exe` (32-bit; not tried on Windows XP itself yet) |
 | Linux | `fjones-<ver>-linux.AppImage` (`-linux-arm64` for ARM) | `chmod +x` it, then run it (`--appimage-extract-and-run` if there is no FUSE) |
 | FreeBSD | `fjones-<ver>-freebsd.tar.gz` | `./fjones` |
 | macOS | `fjones-<ver>-macos.tar.gz` (`-macos-arm64` on Apple Silicon) | `Frankie Jones 3D.app` (see below) |
@@ -204,7 +205,7 @@ On DOS a network game runs on the 8 MB the game needs anyway, as host or guest. 
 
 #### Handhelds, consoles and phones
 
-The Wii hosts and joins games too (both tried in the Dolphin emulator against a PC, not on a console). The Dreamcast (with
+The Wii hosts and joins games too (both tried in the Dolphin emulator against a PC, not on a console), and the Switch has the code. The PS2 has no network: it plays with bots. The Dreamcast (with
 a broadband or LAN adapter) and the PS3 have the code, never run. So does the PS4. The GameCube needs a Broadband Adapter and an address by DHCP (joining a PC's game was tried in Dolphin; hosting and finding games were not). Without the adapter a hosted game has only bots: set the number of bots, then start.
 
 PSP, Vita and 3DS have UDP sockets in the build (the console's network is brought up when a game is
@@ -353,7 +354,7 @@ after 320x200's.
 | 1280x720, 1920x1080, 3840x2160 | - | if the screen can show them 1:1 |
 
 On the consoles the list goes up to their own screen: PSP 480x272, 3DS 400x240, Vita 960x544, Wii,
-GameCube and Dreamcast 640x480, Switch 1920x1080 (scaled down in handheld mode), PS3 what the console's
+GameCube and Dreamcast 640x480, PS2 640x448, Switch 1920x1080 (scaled down in handheld mode), PS3 what the console's
 video settings say (up to 1920x1080), PS4 1920x1080, or 3840x2160 on a PS4 Pro with a 4K television.
 The software renderer draws every pixel itself, so the large ones are slow.
 
@@ -377,6 +378,7 @@ What a platform starts with (`src/profile.c`; the saved settings change it):
 | DOS | 320x200; 320x240 on a Pentium Pro or later | high / normal; high on a Pentium Pro or later | integer | 11025 Hz, 4 channels; 22050 Hz with 6 on a Pentium, with 16 on a Pentium Pro or later (see [Performance](docs/ARCHITECTURE.md#performance)) |
 | PSP, 3DS | the screen's own (480x272, 400x240) | high / high | integer | 22050 Hz, 8 channels |
 | Dreamcast | adaptive (the screen's) | high / high | exact | 22050 Hz, 8 channels |
+| PS2 | 320x200 | high / high | exact | 22050 Hz, 8 channels |
 | Windows, Linux, macOS, BSD, web, Android, Vita, Switch, Wii, GameCube, PS3, PS4 | adaptive (the window's or screen's size) | high / high | exact | 44100 Hz, 16 channels |
 
 The status bar sits centred at the bottom, its sides filled in. On Windows,
@@ -410,7 +412,7 @@ Saves (`FJSAVE0.SAV`..`FJSAVE5.SAV`, `FJAUTO.SAV`), the high scores
 the user's data folder (`%APPDATA%\Frankie Jones 3D` on Windows,
 `~/.local/share/Frankie Jones 3D` on Linux,
 `~/Library/Application Support/Frankie Jones 3D` on macOS), and next to
-`FJONES.EXE` on DOS. Saves are the same on every system and can be copied between them.
+`FJONES.EXE` on DOS; the PS2 keeps them in a `FJONES` folder on the memory card. Saves are the same on every system and can be copied between them.
 
 On the **PS Vita** the saves and settings are also kept in the system's own save data
 (Saved Data Management in its settings): an entry for the settings and high scores, and
@@ -515,6 +517,7 @@ Everything that is not about playing is in `docs/`:
 ## Third-party
 
 - [SDL3](https://libsdl.org/) — zlib license.
+- [ps2sdk and gsKit](https://github.com/ps2dev), in the PS2 build — Academic Free License 2.0.
 - [PS4GL_GNM](https://github.com/markabrazuk336-maker/PS4GL_GNM), the PS4's OpenGL ES driver — MIT
   (`src/third_party/ps4gl/`).
 - [font8x8](https://github.com/dhepper/font8x8) by Daniel Hepper — public domain.

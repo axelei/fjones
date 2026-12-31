@@ -51,7 +51,8 @@ function(fj_ps4 target)
     endforeach()
 
     set(files eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png
-        sce_module/libSceFios2.prx sce_module/libc.prx DATA.PAK TIMGM6MB.SF2)
+        sce_module/libSceFios2.prx sce_module/libc.prx DATA.PAK TIMGM6MB.SF2
+        LICENSE.txt CREDITS.txt TIMGM6MB-LICENSE.txt)
     list(JOIN files " " file_list)
 
     add_custom_target(fj_pkg ALL
@@ -64,6 +65,9 @@ function(fj_ps4 target)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/res/ps4/icon0.png" sce_sys/icon0.png
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${data_dest}/DATA.PAK" DATA.PAK
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2" TIMGM6MB.SF2
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" LICENSE.txt
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/CREDITS.txt" CREDITS.txt
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/COPYING.GPL2.txt" TIMGM6MB-LICENSE.txt
         ${sfo_commands}
         COMMAND "${tools}/create-gp4" -out pkg.gp4 --content-id=${content_id} --files "${file_list}"
         COMMAND ${pkgtool} pkg_build pkg.gp4 "${CMAKE_BINARY_DIR}"

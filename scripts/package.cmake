@@ -480,6 +480,7 @@ function(package_3ds_cia build out_var)
     endif()
     file(COPY_FILE "${root}/LICENSE" "${stage_root}/${folder}/LICENSE.txt")
     copy_text("${root}/CREDITS.txt" "${stage_root}/${folder}/CREDITS.txt" LF)
+    copy_text("${root}/licenses/NEWLIB.txt" "${stage_root}/${folder}/NEWLIB-LICENSE.txt" LF)
     write_text("${stage_root}/${folder}/README.txt" LF
         "Frankie Jones 3D ${version} for the 3DS, as an installable CIA"
         ""
@@ -621,6 +622,12 @@ function(package_cross target)
         copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.txt" LF)
         # Every package has samples from TimGM6mb, if only the bank in DATA.PAK: GPL v2.
         copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/TIMGM6MB-LICENSE.txt" LF)
+        # The C library of all these, newlib: its notices (the PS3's toolchain has an older one).
+        if(target STREQUAL "ps3")
+            copy_text("${root}/licenses/NEWLIB-PS3.txt" "${stage}/NEWLIB-LICENSE.txt" LF)
+        else()
+            copy_text("${root}/licenses/NEWLIB.txt" "${stage}/NEWLIB-LICENSE.txt" LF)
+        endif()
         if(target STREQUAL "switch" OR target STREQUAL "wii" OR target STREQUAL "gamecube" OR target STREQUAL "dreamcast" OR target STREQUAL "ps3")
             set(uses "Uses emu8950 (MIT) and fonts from Freedoom (see CREDITS.txt).")
         else()

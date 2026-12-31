@@ -343,6 +343,7 @@ jobs:
           cp build/psp/EBOOT.PBP build/psp/DATA.PAK dist/fjones/
           cp LICENSE dist/fjones/LICENSE.txt
           cp CREDITS.txt dist/fjones/CREDITS.txt
+          cp licenses/NEWLIB.txt dist/fjones/NEWLIB-LICENSE.txt
           cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
           (cd dist && zip -r "fjones-${FJ_VERSION}-psp.zip" fjones)
 
@@ -389,6 +390,7 @@ jobs:
           cp build/switch/fjones.nro build/switch/DATA.PAK build/switch/TIMGM6MB.SF2 dist/fjones/
           cp LICENSE dist/fjones/LICENSE.txt
           cp CREDITS.txt dist/fjones/CREDITS.txt
+          cp licenses/NEWLIB.txt dist/fjones/NEWLIB-LICENSE.txt
           cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
           cat > dist/fjones/README.txt <<EOF
           Frankie Jones 3D ${FJ_VERSION} for the Nintendo Switch (homebrew)
@@ -441,6 +443,7 @@ jobs:
           cp soundfont/COPYING.GPL2.txt dist/apps/fjones/TIMGM6MB-LICENSE.txt
           cp LICENSE dist/apps/fjones/LICENSE.txt
           cp CREDITS.txt dist/apps/fjones/CREDITS.txt
+          cp licenses/NEWLIB.txt dist/apps/fjones/NEWLIB-LICENSE.txt
           cat > dist/apps/fjones/README.txt <<EOF
           Frankie Jones 3D ${FJ_VERSION} for the Nintendo Wii (homebrew)
 
@@ -490,6 +493,7 @@ jobs:
           cp LICENSE dist/fjones/LICENSE.txt
           cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
           cp CREDITS.txt dist/fjones/CREDITS.txt
+          cp licenses/NEWLIB.txt dist/fjones/NEWLIB-LICENSE.txt
           cat > dist/fjones/README.txt <<EOF
           Frankie Jones 3D ${FJ_VERSION} for the Nintendo GameCube (homebrew)
 
@@ -696,6 +700,7 @@ jobs:
           cp build/3ds/fjones.3dsx build/3ds/DATA.PAK dist/fjones/
           cp LICENSE dist/fjones/LICENSE.txt
           cp CREDITS.txt dist/fjones/CREDITS.txt
+          cp licenses/NEWLIB.txt dist/fjones/NEWLIB-LICENSE.txt
           cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
           (cd dist && zip -r "fjones-${FJ_VERSION}-3ds.zip" fjones)
 
@@ -745,6 +750,7 @@ jobs:
           cp LICENSE dist/fjones-cia/LICENSE.txt
           cp soundfont/COPYING.GPL2.txt dist/fjones-cia/TIMGM6MB-LICENSE.txt
           cp CREDITS.txt dist/fjones-cia/CREDITS.txt
+          cp licenses/NEWLIB.txt dist/fjones-cia/NEWLIB-LICENSE.txt
           printf '%s\n' \
             "Frankie Jones 3D ${FJ_VERSION} for the 3DS, as an installable CIA" "" \
             "Install fjones.cia with FBI (or any CIA installer); the game appears on the HOME menu." \

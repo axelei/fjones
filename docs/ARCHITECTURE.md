@@ -39,6 +39,8 @@ src/
   r_draw.c          column/span inner loops per detail level, in C
   r_draw_x86.S      the same loops in x86 assembly
   r_data.c          textures, flats and sprites, loaded on demand
+  r_scene.c         what the hardware renderers draw, gathered from the level
+  wave_synth.c      the music on a console's sound chip
   p_mobj.c        things: spawning, sector links, level setup
   p_map.c           collision against lines and things
   p_user.c          player movement, view bob, step smoothing
@@ -70,7 +72,7 @@ src/
     caps.h        what this machine can do (caps/<platform>.h): the game asks
                   these, never which machine it is
     plat_none.h   the answers of a machine that hasn't got something
-    plat_sdl3.c   Windows, Linux, the BSDs, macOS, web, Android, PSP, Vita, 3DS (SDL3)
+    plat_sdl3.c   Windows, Linux, the BSDs, macOS, web, Android, PSP, Vita, 3DS, PS2 (SDL3)
     plat_dos.c    MS-DOS (DJGPP): VGA mode 13h, INT 9 keyboard, uclock timer
     plat_switch.c Nintendo Switch (libnx)
     plat_ps3.c    Sony PS3 (PSL1GHT); ps3/ has a header its C library lacks
@@ -84,10 +86,15 @@ src/
                   which mixes snd_mixed.c's effects and mus_mixed.c's music
     crash_*.c     crash reports, one per system (Windows, POSIX, DOS, PSP, 3DS)
     mus_*.c       music devices (SoundFont, Windows MIDI; AWE32, OPL, MPU-401)
+    wave_*.c      each console's sound chip, under wave_synth.c (ps2iop/: the PS2's module)
+    net_*.c       the other transports: IPX and the cable (DOS), the browser's WebSocket,
+                  and bringing a console's network up (net_hh.c)
     snd_*.c       sound output (SDL; Sound Blaster)
     gpu.c         the desktop and Android hardware renderer (SDL_GPU)
     hw_scene.c    the plainer hardware renderer's triangles, drawn by
-                  hw_psp.c, hw_vita.c, hw_3ds.c, hw_ogc.c (Wii, GameCube), hw_dc.c (Dreamcast), hw_ps3.c (PS3) and hw_voodoo.c (DOS)
+                  hw_psp.c, hw_vita.c, hw_3ds.c, hw_ps2.c (also its screen), hw_ogc.c (Wii, GameCube),
+                  hw_dc.c (Dreamcast), hw_ps3.c (PS3), hw_ps4.c (PS4), hw_gl1.c (Windows XP) and hw_voodoo.c (DOS)
+    hw_switch.c   the Switch's hardware renderer (deko3d)
     dos_banner.c  the title's big letters on the DOS exit screen (generated)
 data/             game resources, packed into DATA.PAK at build time
 art/              sources that tools/build_art.py turns into data/ (faces,
@@ -110,7 +117,7 @@ tools/
   test_hardware.py         compares the hardware renderers with the software one, view by view
   glidetest/               GLIDETST.EXE: the 3dfx start-up step by step, for telling a card,
                            a driver and an emulator apart (its README says how)
-  bump_version.py          sets the version everywhere (CMakeLists, README)
+  bump_version.py          sets the version everywhere (CMakeLists.txt and docs/BUILDING.md's examples)
   build_art.py             builds faces, weapon frames and props from art/
   build_icon.py            builds res/fjones.ico and res/fjones.icns
   import_freedoom_fonts.py imports the Freedoom fonts into data/fonts/

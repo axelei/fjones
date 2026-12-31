@@ -8,14 +8,14 @@
 - Python 3.8+ (builds DATA.PAK)
 - Windows, Linux, macOS: a C99 compiler. SDL3 (3.4.20) is downloaded and
   built automatically on first configure.
-- The web, Android, PSP, Vita, 3DS and Switch builds need their own toolchains (Emscripten, the
-  Android SDK and NDK, pspdev, vitasdk, devkitPro): see [Building](#building).
+- The web, Android, console and handheld builds each need their own toolchain (Emscripten, the
+  Android SDK and NDK, pspdev, vitasdk, devkitPro, ps2dev, KallistiOS, ps3toolchain, OpenOrbis):
+  see [the toolchains](#the-toolchains-of-the-other-platforms).
 - DOS: the DJGPP cross-compiler (`i586-pc-msdosdjgpp-gcc`), found through
   `DJGPP_PREFIX`, the `PATH`, or `C:\djgpp`, `/usr/local/djgpp`, `/opt/djgpp`.
   Prebuilt toolchains: <https://github.com/andrewwutw/build-djgpp/releases>.
   `CWSDPMI.EXE` (the DPMI host) is downloaded (from DJGPP's site or a mirror of
   it, checked against its checksum) and copied next to the executable by the build.
-- Wii, GameCube, Dreamcast, PS3 and PS4 each have their own toolchain too: see below.
 
 ### Windows with MSYS2
 
@@ -57,7 +57,7 @@ pkg install -y cmake ninja python3 pkgconf git \
 
 ### Windows and the Linux-only toolchains (WSL)
 
-The web, PSP, Vita and 3DS toolchains only exist for Linux (or in containers). On
+The web, console and handheld toolchains are used from Linux (or in containers). On
 Windows, install a WSL distribution (`wsl --install -d Ubuntu` in an
 administrator PowerShell) and, inside it:
 
@@ -68,8 +68,9 @@ sudo apt-get update && sudo apt-get install -y cmake ninja-build python3 zip rsy
 `scripts/package.cmd` and `scripts/package-wsl.sh` then build those platforms
 there. They copy the sources to `~/fj-src/fjones` (building on Windows' disk from
 WSL is several times slower) and look for each toolchain in its usual
-environment variable (`EMSDK`, `PSPDEV`, `VITASDK`, `DEVKITPRO`) and else in
-`~/fj-toolchains/<name>` (`emsdk`, `pspdev`, `vitasdk`, `devkitpro`), and for a
+environment variable (`EMSDK`, `PSPDEV`, `VITASDK`, `DEVKITPRO`, `PS2DEV`, `KOS_BASE`, `PS3DEV`,
+`OO_PS4_TOOLCHAIN`) and else in `~/fj-toolchains` (`emsdk`, `pspdev`, `vitasdk`, `devkitpro`, `ps2dev`,
+`dc/kos`, `ps3/ps3dev`, `OpenOrbis/PS4Toolchain`), and for a
 newer CMake in `~/fj-toolchains/cmake`. A toolchain that is missing is skipped. The
 same steps work on a Linux machine, with the commands below.
 
@@ -196,8 +197,8 @@ same steps work on a Linux machine, with the commands below.
   `DJGPP_PREFIX=/opt/djgpp`.
 
 Emscripten 7.0.5 and DJGPP 3.4 are the versions the CI uses; the others are whatever was current. The
-toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
-(Ubuntu), and Android's only on the CI.
+toolchains of the web, console and handheld builds have only been installed in WSL
+(Ubuntu) here.
 
 ## Building
 
@@ -220,9 +221,9 @@ toolchains of the PSP, Vita and 3DS builds have only been installed in WSL
 
 **How far each one has been tested** (December 2026): Windows, DOS (DOSBox-X's 486 and Pentium profiles, and
 86Box, where Print Screen and Pause were also pressed for real) and Linux x86-64 are played and tested level by level
-(see Testing), and Linux ARM64 runs those checks under QEMU. The 32-level test also passes in emulators for the Wii
-and PSP, PS Vita and 3DS (each with both renderers), the GameCube, Dreamcast and PS3, the PS2 (both renderers,
-in PCSX2) and the Switch (software renderer, in Eden). The web build was played in headless Chrome. On real hardware: the Switch, hardware renderer
+(see Testing), and Linux ARM64 runs those checks under QEMU. The 32-level test also passes in emulators for the Wii,
+PSP, PS Vita, 3DS, PS2 and PS3 (each with both renderers), the GameCube and Dreamcast, and the Switch (software
+renderer, in Eden). The web build was played in headless Chrome. On real hardware: the Switch, hardware renderer
 included, and Android, on a phone. The PS4 build has never run anywhere. macOS is built by the CI and FreeBSD too,
 but nobody has run them.
 
@@ -388,7 +389,7 @@ The package scripts do a Release build and create distributable archives in
 `dist/`:
 
 ```bat
-scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps2|ps3|ps4|android|all]
+scripts\package.cmd [dos-486dx|dos-pentium|dos-386|windows|winxp|web|psp|vita|3ds|switch|wii|gamecube|dreamcast|ps2|ps3|ps4|android|all]
 ```
 
 ```sh
@@ -406,6 +407,7 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 | DOS, Pentium | `fjones-<ver>-dos-pentium.zip` | the same, compiled for the Pentium |
 | DOS, 386 | `fjones-<ver>-dos-386.zip` | the same, for the 386 (best effort; the warning heads `README.TXT`) |
 | Windows | `fjones-<ver>-windows.zip`      | `fjones.exe`, `DATA.PAK`, `TIMGM6MB.SF2`, `README.txt`, `LICENSE.txt` |
+| Windows XP | `fjones-<ver>-windows-xp.zip` | the same, 32-bit, with the OpenGL 1.1 renderer |
 | Linux   | `fjones-<ver>-linux.AppImage`   | one file: the same files inside, plus a desktop entry and icon; also `.tar.gz` when built by hand without appimagetool |
 | Linux, ARM | `fjones-<ver>-linux-arm64.AppImage` | the same, built on an ARM machine |
 | macOS   | `fjones-<ver>-macos.tar.gz` (`-macos-arm64` on Apple Silicon) | `Frankie Jones 3D.app`, `README`, `LICENSE` |
@@ -430,10 +432,10 @@ BSD packages have to be built on those systems; packages built on an ARM machine
 
 CI (`.github/workflows/ci.yml`) runs when a tag is pushed (a push to `main` does
 nothing), or by hand (**Actions > CI > Run workflow**), which builds everything and publishes nothing (the
-3DS CIA job fails in such a run, as it needs a version number). It builds the data pack once, then packages Windows, Linux (x86-64 and ARM64),
+3DS CIA job fails in such a run, as it needs a version number). It builds the data pack once, then packages Windows, Windows XP, Linux (x86-64 and ARM64),
 macOS, FreeBSD (in a virtual machine), the three DOS builds, Android, and the PSP, Vita, 3DS, Switch, Wii and
 GameCube builds (in the toolchains' own containers; the 3DS comes twice, as a `.3dsx` and as a CIA), the
-PS2 (with a release of ps2dev), the
+PS2 (with a release of ps2dev), the PS4, the
 Dreamcast and PS3 (each in an image of its own, `scripts/docker/*.Dockerfile`, which the first run builds and keeps in
 the repository's container registry: their compilers take long), and publishes them as a GitHub Release named
 after the tag. A platform whose build fails is left out and the release notes say which. The web

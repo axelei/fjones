@@ -99,8 +99,9 @@ the critters and thunder (oscillators, noise and filters; the voices from a smal
 model) into `build/synth_sounds/`, or over the real ones with `--install`.
 
 The game mixes them itself, the same way on every system: up to 32 at
-once (4 by default), at 11 kHz (default), 22 kHz or 44 kHz, in stereo
-(default) or mono. Stereo comes from where a sound is: things to the left
+once, at 11, 22 or 44 kHz, in stereo (default) or mono. How many and at what
+rate by default depends on the machine, from 4 at 11 kHz on a 486 to 16 at
+44 kHz on a PC (the table under [Resolutions](../README.md#resolutions)). Stereo comes from where a sound is: things to the left
 sound on the left, and farther things are quieter. The mix goes to SDL on
 Windows, Linux and macOS (the consoles with a layer of their own mix it for their own
 sound output), and to the Sound Blaster on DOS, found through

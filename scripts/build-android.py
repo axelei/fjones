@@ -194,6 +194,10 @@ def main():
     assets.mkdir(exist_ok=True)
     shutil.copyfile(first / "DATA.PAK", assets / "DATA.PAK")
     shutil.copyfile(ROOT / "soundfont" / "TimGM6mb.sf2", assets / "TIMGM6MB.SF2")
+    notices = {"LICENSE.txt": ROOT / "LICENSE", "CREDITS.txt": ROOT / "CREDITS.txt",
+               "TIMGM6MB-LICENSE.txt": ROOT / "soundfont" / "COPYING.GPL2.txt"}
+    for name, source in notices.items():
+        shutil.copyfile(source, assets / name)
     res_zip, base_apk = OUT / "res.zip", OUT / "base.apk"
     run([bt / f"aapt2{EXE}", "compile", "--dir", ROOT / "android" / "res", "-o", res_zip])
     # The version code, which only has to go up: 0.4.0 is 400 (CMakeLists.txt has the version).

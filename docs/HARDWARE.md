@@ -22,12 +22,12 @@ ANTI-ALIASING (4 samples a pixel, if the card can) and MOTION BLUR (off by defau
 along quick turns of the view). Floors that hurt (lava) also shimmer, as part of EFFECTS. `-gpu` and `-gpusmooth`
 start the game with it on. If the machine has no usable GPU the ordinary
 renderer stays.
-The PSP, PS Vita and 3DS builds have a plainer renderer of their own
-(`src/platform/hw_scene.c` with `hw_psp.c`, `hw_vita.c` and `hw_3ds.c`), also
+The PSP, PS Vita, 3DS and PS2 builds have a plainer renderer of their own
+(`src/platform/hw_scene.c` with `hw_psp.c`, `hw_vita.c`, `hw_3ds.c` and `hw_ps2.c`), also
 on by default: the same walls, floors, sky, sprites, decals, marks and
 weather, lit with the software renderer's distance fade, but no moving lights,
 mipmaps, shimmer, effects, anti-aliasing or motion blur. It has only been run
-in emulators (PPSSPP, Vita3K and Azahar); if it misbehaves on a real machine,
+in emulators (PPSSPP, Vita3K, Azahar and PCSX2); if it misbehaves on a real machine,
 choose the software renderer in the same menu.
 
 The status bar, menus, fonts, automap and the weapon are still drawn in
@@ -49,6 +49,10 @@ The other consoles with a hardware renderer (Switch, Wii and GameCube, Dreamcast
 **off** until the option turns it on. The PS4's (`hw_ps4.c`) is OpenGL ES 2 on the PS4GL_GNM driver,
 which keeps the screen once started (the software renderer's picture then goes through it too). It has
 never run on a console.
+
+The Windows XP build (`fjones-<ver>-windows-xp.zip`) has, instead of SDL_GPU, the plainer
+renderer on **OpenGL 1.1** (`hw_gl1.c`), for the cards of the late 1990s on. It needs the card
+maker's OpenGL driver; see [Building](BUILDING.md#windows-xp-and-old-graphics-cards).
 
 ## 3dfx Voodoo cards (DOS)
 

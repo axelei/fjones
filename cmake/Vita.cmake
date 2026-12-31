@@ -31,6 +31,9 @@ function(fj_vita target)
         FILE "${CMAKE_BINARY_DIR}/DATA.PAK" DATA.PAK
         FILE "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/TimGM6mb.sf2" TIMGM6MB.SF2
         FILE "${CMAKE_CURRENT_SOURCE_DIR}/soundfont/COPYING.GPL2.txt" TIMGM6MB-LICENSE.txt
+        FILE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" LICENSE.txt
+        FILE "${CMAKE_CURRENT_SOURCE_DIR}/CREDITS.txt" CREDITS.txt
+        FILE "${CMAKE_CURRENT_SOURCE_DIR}/licenses/NEWLIB.txt" NEWLIB-LICENSE.txt
         FILE "${CMAKE_CURRENT_SOURCE_DIR}/res/vita/icon0.png" sce_sys/icon0.png
         FILE "${CMAKE_CURRENT_SOURCE_DIR}/res/vita/bg0.png" sce_sys/livearea/contents/bg0.png
         FILE "${CMAKE_CURRENT_SOURCE_DIR}/res/vita/template.xml" sce_sys/livearea/contents/template.xml

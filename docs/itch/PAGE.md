@@ -28,14 +28,15 @@ to run on a 486DX with 8 MB of RAM, and on much else since.
 - Co-op and deathmatch with bots, or over a network with the downloads
 - Its own soundtrack; Frankie talks back in six languages (text in nine)
 
-**Play it here**, or download it for Windows, Linux, macOS, Android or MS-DOS.
+**Play it here**, or download it for Windows, Linux, macOS, FreeBSD, Android, MS-DOS and
+a range of consoles and handhelds (Nintendo, Sony and Sega; most of those only tried in
+emulators).
 
 **In the browser:** click the game to take the mouse. Move with the arrows or
 WASD, fire with the mouse or F, use with Space or E, menu with Esc. Saves are
 kept by the browser.
 
-Free software under the GNU GPL v3. The source, the builds for more machines
-(consoles and handhelds among them) and the bug tracker are at
+Free software under the GNU GPL v3. The source and the bug tracker are at
 <https://github.com/axelei/fjones>. Levels and other contributions are credited
 in [CREDITS.txt](https://github.com/axelei/fjones/blob/main/CREDITS.txt).
 

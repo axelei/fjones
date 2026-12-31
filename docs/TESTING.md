@@ -58,8 +58,9 @@ sets the folder for saves and logs, `FJ_TEST=1` turns off message boxes). The ta
 Windows (silent, SDL's dummy drivers), the 486 profile of DOSBox-X and the 486 machine of 86Box.
 The emulator runs take a while. The same steps are in `.claude/skills/test-game`.
 
-`python tools/test_hardware.py [windows] [linux] [dosbox] [psp] [vita] [3ds]` plays the level test with each
-renderer and compares the pictures view by view. `python tools/test_multi_dos.py` plays with eight players in one
+`python tools/test_hardware.py [windows] [linux] [dosbox] [psp] [vita] [3ds] [3ds3d]` plays the level test with each
+renderer and compares the pictures view by view. `python tools/test_ps2.py [--hw]` does the level test on the
+PS2 build in PCSX2 and compares its pictures with the Windows build's (`--bench` for the benchmark). `python tools/test_multi_dos.py` plays with eight players in one
 program on the DOS 486 and checks the memory.
 
 The renderer's limits are 384 visplanes (their column arrays are made when a view first needs
