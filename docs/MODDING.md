@@ -1,6 +1,7 @@
 # Making a mod
 
-A mod is a folder of its own inside `mods/`, next to the game:
+A mod is a folder of its own inside `mods/`, next to the game
+(or in the save folder, see below):
 
 ```
 mods/
@@ -24,6 +25,16 @@ description = Twelve new levels
 
 The game loads **compiled files**; you make them from your PNG, WAV, MIDI and
 JSON with `tools/mkmod.py`.
+
+`mods/` in the save folder works too, and is the one to use where the game's
+own folder can't be written to (the Linux AppImage, the macOS app). The game
+makes it on its first start:
+
+- Windows: `%APPDATA%\Frankie Jones 3D\mods\`
+- Linux: `~/.local/share/Frankie Jones 3D/mods/`
+- macOS: `~/Library/Application Support/Frankie Jones 3D/mods/`
+
+A folder of the same name in both places is read from the save folder.
 
 The game comes with `mods/example/`, a mod that changes nothing: copy it to
 start your own.

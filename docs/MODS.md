@@ -34,6 +34,8 @@ FJONES/
   (`FJMODS.CFG`) and counts from the next start: nothing is reloaded mid-game.
 - Later mods go over earlier ones. Texts and `rules.ini` apply line by line,
   mod after mod; any other file, the last one wins.
+- `mods/` in the save folder is read too, for systems where the game's folder
+  can't be written to. A folder of the same name there wins.
 - Loose files straight in `mods/` are not read, and the title screen says so.
 
 ## Loading

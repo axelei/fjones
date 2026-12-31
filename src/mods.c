@@ -167,9 +167,12 @@ const mod_t *mods_get(int i)
     return &mods[i];
 }
 
-static void mods_dir(char *path, size_t size)
+/* Mods are looked for next to the game, and in the save directory, which the
+   player can write to where the game's own cannot be (an AppImage, a macOS
+   app). */
+static void mods_dir(bool in_save, char *path, size_t size)
 {
-    snprintf(path, size, "%smods", plat_base_dir());
+    snprintf(path, size, "%smods", in_save ? plat_save_dir() : plat_base_dir());
 }
 
 static void config_path(char *path, size_t size)
@@ -229,7 +232,7 @@ bool mods_changed(void)
 static void about(mod_t *m)
 {
     char path[640], line[128];
-    mods_dir(path, sizeof path);
+    mods_dir(m->in_save, path, sizeof path);
     size_t n = strlen(path);
     snprintf(path + n, sizeof path - n, "/%s/mod.ini", m->folder);
     FILE *f = fopen(path, "r");
@@ -273,7 +276,12 @@ static bool loose_part(const char *name)
 
 static void found_mod(void *ctx, const char *name, bool folder)
 {
-    (void)ctx;
+    const bool in_save = *(const bool *)ctx;
+    for (int i = 0; in_save && folder && i < count; i++)
+        if (strcmp(mods[i].folder, name) == 0) {
+            mods[i].in_save = true; /* (the player's own, over the one next to the game) */
+            return;
+        }
     if (loose_part(name)) {
         pak_warn(name, "not in a mod's folder");
     } else if (folder && count < MAX_MODS && strlen(name) < sizeof mods[0].folder) {
@@ -282,6 +290,7 @@ static void found_mod(void *ctx, const char *name, bool folder)
         strcpy(m->folder, name);
         snprintf(m->name, sizeof m->name, "%s", name);
         m->on = true; /* (a new one: dropping it in is enough) */
+        m->in_save = in_save;
     } else if (folder) {
         pak_warn(name, count < MAX_MODS ? "name too long" : "too many mods");
     }
@@ -292,12 +301,40 @@ static int by_folder(const void *a, const void *b)
     return strcmp(((const mod_t *)a)->folder, ((const mod_t *)b)->folder);
 }
 
+/* The save directory's mods/, there for the player to find. */
+static void make_own_folder(const char *dir)
+{
+    char path[640];
+    MAKE_DIR(dir);
+    snprintf(path, sizeof path, "%s/readme.txt", dir);
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        fclose(f);
+        return;
+    }
+    f = fopen(path, "w");
+    if (!f)
+        return;
+    fputs("Mods can go here as well as in the \"mods\" folder next to the game:\n"
+          "a folder each, with their files in it. See docs/MODDING.md at\n"
+          "https://github.com/axelei/fjones\n", f);
+    fclose(f);
+    plat_save_sync();
+}
+
 void mods_load(void)
 {
     char dir[512], path[640];
-    mods_dir(dir, sizeof dir);
     count = 0;
-    pak_list(dir, found_mod, NULL);
+    bool in_save = false;
+    mods_dir(in_save, dir, sizeof dir);
+    pak_list(dir, found_mod, &in_save);
+    if (strcmp(plat_save_dir(), plat_base_dir()) != 0) {
+        in_save = true;
+        mods_dir(in_save, dir, sizeof dir);
+        make_own_folder(dir);
+        pak_list(dir, found_mod, &in_save);
+    }
     qsort(mods, (size_t)count, sizeof mods[0], by_folder);
 
     /* The order and the choices kept from before come first; new ones after. */
@@ -330,6 +367,7 @@ void mods_load(void)
     for (int i = 0; i < count; i++) {
         if (!loaded[i].on)
             continue;
+        mods_dir(loaded[i].in_save, dir, sizeof dir);
         snprintf(path, sizeof path, "%s/%s", dir, loaded[i].folder);
         pak_add_dir(path, loaded[i].folder, check); /* (`loaded` stays as it is) */
     }
@@ -340,7 +378,7 @@ const char *mods_file(const char *name, char *path, size_t size)
     for (int i = count - 1; i >= 0; i--) {
         if (!loaded[i].on)
             continue;
-        mods_dir(path, size);
+        mods_dir(loaded[i].in_save, path, size);
         size_t n = strlen(path);
         snprintf(path + n, size - n, "/%s/%s", loaded[i].folder, name);
         FILE *f = fopen(path, "rb");

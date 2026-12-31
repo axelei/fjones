@@ -12,6 +12,7 @@ typedef struct {
     char folder[32];
     char name[40], author[40], description[80]; /* from its mod.ini; name: else the folder */
     bool on;
+    bool in_save; /* its folder is in the save directory's mods/, not the game's */
 } mod_t;
 
 /* Finds the mods and lays the ones turned on over DATA.PAK, in their order.
