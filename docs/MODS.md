@@ -134,18 +134,21 @@ weather33 = rain          # clear, rain or snow (any level, ours too)
 
 ## Network games
 
-- **Map selection for deathmatch** is a menu that lists the levels by file
-  name: ours, and those of the mods.
-- The host's map and rules apply. A guest who lacks them downloads the map,
-  the textures it needs and the rules.
-- Downloads go to `downloads/`, never into `mods/`: a host can't overwrite a
-  player's files. They are told apart by hash.
-- Sprites, sounds and translations in a player's mods stay their own.
+- **Map selection for deathmatch** lists the arenas by file name: ours
+  (`dm01` to `dm08`), then every map of the mods.
+- A host and its guests need the same maps and rules: a fingerprint of them
+  goes with the version, and a guest with another is turned away, told why.
+  Pictures, sounds and texts may differ.
+- **Downloads (not written yet):** a guest who lacks the maps and rules gets
+  them from the host, with the textures the map needs, into `downloads/`,
+  never into `mods/`, so that a host can't overwrite a player's files. Sprites,
+  sounds and translations in the player's mods stay their own.
 
 ## Other effects
 
-- Achievements are off with custom maps or rules.
-- A saved game has to remember which maps and rules it was made with.
+- Achievements and level records are off with a mod's maps or rules.
+- A saved game keeps the same fingerprint, and loads only with the mods it was
+  made with.
 - Downloaded and local files are untrusted: every loader checks every size and
   index. This comes before downloads.
 
@@ -156,4 +159,4 @@ weather33 = rain          # clear, rain or snow (any level, ours too)
    them. (done)
 3. The modder's converter. (done: `tools/mkmod.py`, `docs/MODDING.md`)
 4. New levels and `[levels]`, then the rest of `RULES.INI`. (done: `src/modrules.c`)
-5. Deathmatch map menu and downloads.
+5. Deathmatch map menu (done) and downloads.

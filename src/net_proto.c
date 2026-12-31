@@ -1,3 +1,4 @@
+#include "mods.h"
 #include "net_proto.h"
 
 #include <stdio.h>
@@ -18,14 +19,20 @@ void net_write_version(netmsg_t *m)
 {
     msg_write_u8(m, NET_PROTOCOL);
     msg_write_string(m, version());
+    msg_write_u32(m, mods_hash());
 }
 
-bool net_read_same_version(netmsg_t *m)
+bool net_read_same_version(netmsg_t *m, bool *same_mods)
 {
     char theirs[NET_VERSION_LEN];
     unsigned protocol = msg_read_u8(m);
     msg_read_string(m, theirs, sizeof theirs);
-    return !m->badread && protocol == NET_PROTOCOL && strcmp(theirs, version()) == 0;
+    if (m->badread || protocol != NET_PROTOCOL || strcmp(theirs, version()) != 0)
+        return false;
+    uint32_t mods = msg_read_u32(m);
+    if (same_mods)
+        *same_mods = mods == mods_hash();
+    return !m->badread;
 }
 
 void net_write_info(netmsg_t *m, const sv_info_t *i)

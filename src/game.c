@@ -121,6 +121,55 @@ static int autosave_level;          /* level the hidden save holds, or 0 */
 /* Deathmatch is played on maps of its own (maps/dm01.map ...): the number of the one being played (0: the campaign).
    `level` is then the campaign level whose music and weather it borrows: one of levels 1-31 picked at random each time
    (on every machine for itself: music and weather are not part of the game's state, so nobody has to agree). */
+#define MAX_ARENAS 64
+static char arenas[MAX_ARENAS][20];
+static int num_arenas;
+
+static void list_arenas(void)
+{
+    num_arenas = 0;
+    for (int n = 1; n <= NUM_DM_MAPS; n++)
+        snprintf(arenas[num_arenas++], sizeof arenas[0], "dm%02d", n);
+    for (int i = 0; i < pak_count() && num_arenas < MAX_ARENAS; i++) {
+        const char *name = pak_name(i);
+        const size_t len = strlen(name);
+        if (!pak_is_loose(i) || len < 10 || len - 9 >= sizeof arenas[0] || strncmp(name, "maps/", 5) != 0 ||
+            strcmp(name + len - 4, ".map") != 0)
+            continue;
+        char arena[20];
+        snprintf(arena, sizeof arena, "%.*s", (int)(len - 9), name + 5);
+        int n = 0;
+        while (n < num_arenas && strcmp(arenas[n], arena) != 0)
+            n++;
+        if (n == num_arenas) /* (not one of ours replaced) */
+            strcpy(arenas[num_arenas++], arena);
+    }
+}
+
+int dm_map_count(void)
+{
+    return num_arenas;
+}
+
+const char *dm_map_name(int i)
+{
+    return i >= 1 && i <= num_arenas ? arenas[i - 1] : "";
+}
+
+static bool net_is_dm(void);
+
+/* The arena of this map's path, or 0. */
+static int arena_of(const char *path)
+{
+    for (int i = 1; i <= num_arenas; i++) {
+        char at[40];
+        snprintf(at, sizeof at, "maps/%s.map", arenas[i - 1]);
+        if (strcmp(at, path) == 0)
+            return i;
+    }
+    return 0;
+}
+
 int dm_theme_level(void)
 {
     static uint32_t rng;
@@ -423,7 +472,7 @@ const char *start_level(void)
     char path[32];
     if (dm_map) {
         level = dm_theme_level();
-        snprintf(path, sizeof path, "maps/dm%02d.map", dm_map);
+        snprintf(path, sizeof path, "maps/%s.map", dm_map_name(dm_map));
     } else {
         level = next_level;
         map_path(level, path, sizeof path);
@@ -775,9 +824,9 @@ const char *game_check_maps(void)
             return error;
         }
     }
-    for (int n = 1; n <= NUM_DM_MAPS; n++) {
+    for (int n = 1; n <= dm_map_count(); n++) {
         char path[32];
-        snprintf(path, sizeof path, "maps/dm%02d.map", n);
+        snprintf(path, sizeof path, "maps/%s.map", dm_map_name(n));
         const char *err = p_setup_level(path, NULL);
         if (err) {
             snprintf(error, sizeof error, "deathmatch map %02d: %s", n, err);
@@ -1196,7 +1245,7 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     if (net_role != NET_OFF)
         return false;
     game_keep_net_player();
-    dm_map = deathmatch ? (dm_start_map >= 1 && dm_start_map <= NUM_DM_MAPS ? dm_start_map : 1) : 0;
+    dm_map = deathmatch ? (dm_start_map >= 1 && dm_start_map <= dm_map_count() ? dm_start_map : 1) : 0;
     /* (a browser's link only joins: where nobody can be hosted, a game is this player and bots) */
     net_tr = FJ_CAN_HOST ? net_link_open(port, getenv("FJ_NET_LOCAL") != NULL) : NULL;
     const bool bots = bots_configured() > 0;
@@ -1457,6 +1506,7 @@ const char *game_init(const char *lang)
         (err = menu_init()) ||
         (plat_boot_line(T(TXT_BOOT_MENUS), "OK"), false) ||
         (modrules_load(), 0) || /* (before the levels: it says how many) */
+        (list_arenas(), 0) ||
         (err = check_levels()) ||
         (plat_boot_line(T(TXT_BOOT_LEVELS), "OK"), false))
         return err;
@@ -2133,7 +2183,7 @@ static void update_play(bool in_menu)
                 players[i].frags = players[i].deaths = players[i].kills = 0;
             new_game = true; /* everybody starts with the new-game kit */
             if (dm_map)
-                dm_map = dm_map % NUM_DM_MAPS + 1; /* and the next arena */
+                dm_map = dm_map % dm_map_count() + 1; /* and the next arena */
             next_level = level;
             exit_timer = 0;
             leave_to(SCENE_PLAY);
@@ -2460,8 +2510,8 @@ const char *guest_load_level(const char *map)
     drop_pictures(SCENE_PLAY);
     const char *err = p_setup_level(map, NULL);
     int n;
-    if (!err && sscanf(map, "maps/dm%d.map", &n) == 1 && n >= 1 && n <= NUM_DM_MAPS) {
-        dm_map = n;
+    if (!err && net_is_dm() && arena_of(map)) {
+        dm_map = arena_of(map);
         level = dm_theme_level();
         p_set_weather(level_weather(level));
         play_scene_music();

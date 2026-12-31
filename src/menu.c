@@ -1368,7 +1368,7 @@ static void change_net_option(int dir)
         host.frags = (host.frags + COUNT(host_frags) + dir) % COUNT(host_frags);
         break;
     case OPT_NET_MAP:
-        host.map = 1 + (host.map - 1 + NUM_DM_MAPS + dir) % NUM_DM_MAPS;
+        host.map = 1 + (host.map - 1 + dm_map_count() + dir) % dm_map_count();
         break;
     case OPT_NET_FF:
         host.friendly_fire = !host.friendly_fire;
@@ -2422,7 +2422,7 @@ static const char *option_value(option_id id)
         return T(names[host.bot_skill]);
     }
     case OPT_NET_MAP:
-        snprintf(buf, sizeof buf, "%d", host.map);
+        snprintf(buf, sizeof buf, "%s", dm_map_name(host.map));
         return buf;
     case OPT_NET_FF:
         on = host.friendly_fire;

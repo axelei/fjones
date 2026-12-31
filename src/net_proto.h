@@ -12,7 +12,7 @@
 #include "net_chan.h"
 #include "play.h"
 
-#define NET_PROTOCOL 5
+#define NET_PROTOCOL 6
 #define NET_VERSION_LEN 32 /* what is told of the game's version, with its end */
 #define NET_PASSWORD_LEN 12 /* the longest game password */
 /* The most a move can ask: what the controls give at a run (game.c: forwardmove[1], sidemove[1]). The host
@@ -35,10 +35,12 @@ enum {
 };
 
 /* Only the same version of the game can play together (levels, monsters and weapons differ between
-   versions, and a guest works out much of it by itself): u8 protocol, string FJ_VERSION. */
+   versions, and a guest works out much of it by itself): u8 protocol, string FJ_VERSION,
+   u32 mods_hash (their maps and rules must be the same too). */
 void net_write_version(netmsg_t *m);
 /* Reads what net_write_version wrote: whether it is this version. */
-bool net_read_same_version(netmsg_t *m);
+/* *same_mods (may be NULL): whether they have our maps and rules. */
+bool net_read_same_version(netmsg_t *m, bool *same_mods);
 
 /* --- from the host --------------------------------------------------------------------- */
 

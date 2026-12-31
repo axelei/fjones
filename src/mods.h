@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /* The players' mods: each a folder in mods/, turned on or off in the game
    (Options). See docs/MODS.md. */
@@ -27,5 +28,10 @@ bool mods_changed(void);
 /* The path of the last loaded mod's file `name`, for what isn't read through
    pak.h; NULL if none has it. */
 const char *mods_file(const char *name, char *path, size_t size);
+
+/* A number for the maps and rules in play that are not the game's own (0:
+   none): what a saved game was made with, and what a host and its guests must
+   share. Pictures, sounds and texts don't count. */
+uint32_t mods_hash(void);
 
 #endif

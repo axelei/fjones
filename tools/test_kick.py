@@ -69,7 +69,7 @@ def main():
     try:
         same = ta.version(port)
         for what, said in (("an older protocol", bytes([ta.PROTOCOL - 1])), ("another version", same[:1] + b"0.0.1\0"),
-                           ("a version that only begins the same", same[:-1] + b"x\0"), ("no version", same[:1])):
+                           ("a version that only begins the same", same[:-5] + b"x\0" + same[-4:]), ("no version", same[:1])):
             other = ta.Guest(port, name=b"Other", password=b"SECRET", version_said=said)
             check(what + " is turned away", not other.connect(tries=60) and other.reason == b"other version of the game")
             # and at the second step, having said the right one at the first
@@ -80,6 +80,8 @@ def main():
                 dd = dd or other.recv()
             check(what + " is turned away when it connects", dd is not None and dd[4] == ta.OOB_REJECT and
                   dd[5:].split(b"\0")[0] == b"other version of the game")
+        modded = ta.Guest(port, name=b"Modded", password=b"SECRET", version_said=same[:-4] + b"\1\2\3\4")
+        check("other mods are turned away", not modded.connect(tries=60) and modded.reason == b"other maps or rules (mods)")
         none = ta.Guest(port, name=b"NoPass")
         r = none.connect(tries=60); check("no password is turned away", not r and none.reason == b"wrong password")
         wrong = ta.Guest(port, name=b"Wrong", password=b"SECRE")

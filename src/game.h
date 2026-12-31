@@ -38,7 +38,11 @@ bool game_networked(void); /* hosting or a guest */
 bool game_has_others(void);
 bool game_net_hosting(void);
 void game_net_leave(void); /* leaves the network game (a host ends it for the guests) for the title screen */
-#define NUM_DM_MAPS 8 /* maps/dm01.map ... */
+#define NUM_DM_MAPS 8 /* ours: maps/dm01.map ... */
+/* The deathmatch arenas: ours, and every map of the mods, by file name
+   without folder or extension. i from 1. */
+int dm_map_count(void);
+const char *dm_map_name(int i);
 /* A line about what the game is doing, for a crash report. */
 void game_describe(char *buf, size_t size);
 /* Loads every level, to see that they are all sound: NULL, or what is wrong. */

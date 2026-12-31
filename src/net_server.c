@@ -472,8 +472,13 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
     uint32_t now = net_now();
 
     if (what == OOB_GETCHALLENGE) {
-        if (!net_read_same_version(&r)) {
+        bool same_mods = false;
+        if (!net_read_same_version(&r, &same_mods)) {
             reject(from, "other version of the game");
+            return;
+        }
+        if (!same_mods) {
+            reject(from, "other maps or rules (mods)");
             return;
         }
         challenge_t *slot = NULL, *spare = &sv->challenges[0];
@@ -498,8 +503,13 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         msg_write_u32(&m, slot->number);
         oob_reply(from, b, m.cursize);
     } else if (what == OOB_CONNECT) {
-        if (!net_read_same_version(&r)) {
+        bool same_mods = false;
+        if (!net_read_same_version(&r, &same_mods)) {
             reject(from, "other version of the game");
+            return;
+        }
+        if (!same_mods) {
+            reject(from, "other maps or rules (mods)");
             return;
         }
         uint32_t number = msg_read_u32(&r);

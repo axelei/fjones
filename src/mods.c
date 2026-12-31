@@ -343,3 +343,43 @@ const char *mods_file(const char *name, char *path, size_t size)
     }
     return NULL;
 }
+
+static uint32_t mix(uint32_t h, const void *data, size_t n)
+{
+    const uint8_t *p = data;
+    while (n--)
+        h = (h ^ *p++) * 16777619u; /* (FNV-1a) */
+    return h;
+}
+
+/* An entry's part in the fingerprint: its name and what the mods put there. */
+static uint32_t mix_entry(uint32_t h, int index)
+{
+    for (int layer = 0; layer < pak_layers(index); layer++) {
+        uint32_t size;
+        const char *mod;
+        void *data = pak_load_layer(index, layer, &size, &mod);
+        if (data && mod) {
+            h = mix(h, pak_name(index), strlen(pak_name(index)) + 1);
+            h = mix(h, data, size);
+        }
+        free(data);
+    }
+    return h;
+}
+
+uint32_t mods_hash(void)
+{
+    static uint32_t hash;
+    static bool known;
+    if (known)
+        return hash;
+    known = true;
+    const uint32_t start = 2166136261u;
+    uint32_t h = start;
+    for (int i = 0; i < pak_count(); i++)
+        if (pak_is_loose(i) && (strncmp(pak_name(i), "maps/", 5) == 0 || strcmp(pak_name(i), "rules.ini") == 0))
+            h = mix_entry(h, i);
+    hash = h == start ? 0 : h;
+    return hash;
+}

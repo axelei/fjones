@@ -11,6 +11,7 @@
  * stored by type name, so adding types to the table doesn't break saves.
  */
 
+#include "mods.h"
 #include "achievements.h"
 #include "bots.h"
 #include "play.h"
@@ -23,13 +24,14 @@
 #include "render.h"
 
 #define SAVE_MAGIC   "FJSV"
-#define SAVE_VERSION 8 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
+#define SAVE_VERSION 9 /* 2: grenades, a third ammo type; 3: the submachine gun in slot 4,
                           the plasma blaster in 6, plasma, a fourth ammo type;
                           4: cheated; 5: the difficulty, after the level;
                           6: a third keycard, the blue one;
                           7: new levels (older saves are of the old ones), lights
                           that change, more kinds of moving floors;
-                          8: each sector's floor picture and damage (donuts) */
+                          8: each sector's floor picture and damage (donuts)
+                          9: the mods' maps and rules */
 #define SAVE_OLDEST  7
 #define NAME_LEN     16 /* thing type names, stored padded */
 #define MAP_TAG      "MAP1" /* optional section at the end: the walls seen */
@@ -113,6 +115,7 @@ bool p_save_game(const char *path, const char *description, int level,
     wbytes(desc, sizeof desc);
     w32(level);
     w32(p_skill);
+    w32((int32_t)mods_hash());
     write_stats(entered);
 
     w32((int32_t)leveltime);
@@ -315,6 +318,7 @@ static void rbytes(void *p, size_t n)
 }
 
 static int version; /* of the save being read */
+static uint32_t file_mods; /* and the mods_hash it was made with */
 static int file_skill; /* its difficulty */
 
 /* A weapon number as saved in `version`. */
@@ -388,6 +392,7 @@ static bool read_header(char desc[SAVE_DESC_LEN], int *level)
     desc[SAVE_DESC_LEN - 1] = '\0';
     *level = r32();
     file_skill = version >= 5 ? r32() : SKILL_NORMAL;
+    file_mods = version >= 9 ? (uint32_t)r32() : 0;
     if (file_skill < 0 || file_skill >= NUM_SKILLS)
         return false;
     return read_ok;
@@ -435,6 +440,10 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
     if (!read_header(desc, level) || *level < 1) {
         free(buf);
         return "not a saved game of this version";
+    }
+    if (file_mods != mods_hash()) {
+        free(buf);
+        return "saved with other mods";
     }
     read_stats(entered);
     p_skill = file_skill;
