@@ -936,6 +936,38 @@ int plat_gpu_mode(void)
     return using_gpu ? want_gpu : 0;
 }
 
+#if defined(__ANDROID__) || defined(FJ_WINXP)
+/* A new window in place of the old one, looking the same, with `extra` flags: once one graphics
+   interface has drawn to a window, another may get nothing onto it. Android will not give Vulkan a
+   surface that OpenGL ES has drawn to (SDL's ordinary renderer); Windows 11 shows nothing that
+   OpenGL draws where Direct3D drew before (the Windows XP build). */
+static bool new_window(SDL_WindowFlags extra)
+{
+    char title[128];
+    SDL_strlcpy(title, SDL_GetWindowTitle(window), sizeof title);
+    const SDL_WindowFlags flags = SDL_GetWindowFlags(window) &
+        (SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS |
+         SDL_WINDOW_MAXIMIZED);
+    int w, h, x, y;
+    SDL_GetWindowSize(window, &w, &h);
+    SDL_GetWindowPosition(window, &x, &y);
+    const bool mouse = SDL_GetWindowRelativeMouseMode(window);
+    SDL_Window *old = window;
+    window = SDL_CreateWindow(title, w, h, flags | extra);
+    if (!window) {
+        SDL_Log("Could not create window: %s", SDL_GetError());
+        window = old;
+        return false;
+    }
+    SDL_DestroyWindow(old);
+    SDL_SetWindowMinimumSize(window, SCREEN_W, ASPECT_H);
+    if (!(flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)))
+        SDL_SetWindowPosition(window, x, y);
+    SDL_SetWindowRelativeMouseMode(window, mouse);
+    return true;
+}
+#endif
+
 #ifdef FJ_GPU
 void plat_gpu_motion_blur(bool on)
 {
@@ -976,24 +1008,6 @@ bool plat_gpu_available(void)
     return window != NULL;
 }
 
-#ifdef __ANDROID__
-/* Android will not give Vulkan a surface that OpenGL ES has drawn to (SDL's
-   ordinary renderer), so the hardware renderer gets a new window. */
-static bool new_window(void)
-{
-    char title[128];
-    SDL_strlcpy(title, SDL_GetWindowTitle(window), sizeof title);
-    const SDL_WindowFlags flags = SDL_GetWindowFlags(window) &
-        (SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_BORDERLESS);
-    int w, h;
-    SDL_GetWindowSize(window, &w, &h);
-    SDL_DestroyWindow(window);
-    window = SDL_CreateWindow(title, w, h, flags);
-    if (!window)
-        SDL_Log("Could not create window: %s", SDL_GetError());
-    return window != NULL;
-}
-#endif
 
 bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antialias)
 {
@@ -1023,7 +1037,7 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
     }
     renderer = NULL;
 #ifdef __ANDROID__
-    if (on && (SDL_GetWindowFlags(window) & SDL_WINDOW_OPENGL) && !new_window())
+    if (on && (SDL_GetWindowFlags(window) & SDL_WINDOW_OPENGL) && !new_window(0))
         return false;
 #endif
     if (on) {
@@ -1090,14 +1104,21 @@ bool plat_set_gpu(bool on, int texmode, bool mipmaps, bool effects, bool antiali
         SDL_DestroyRenderer(renderer);
         renderer = NULL;
 #ifdef FJ_WINXP
-        gl1_window(window);
-#endif
+        if (new_window(SDL_WINDOW_OPENGL)) {
+            gl1_window(window);
+            using_gpu = hw_start();
+        }
+#else
         using_gpu = hw_start();
+#endif
     } else {
         hw_stop();
         using_gpu = false;
     }
     if (!using_gpu) {
+#ifdef FJ_WINXP
+        new_window(0); /* (OpenGL's, or one it failed on: see new_window()) */
+#endif
         renderer = SDL_CreateRenderer(window, NULL);
         if (renderer)
             SDL_SetRenderVSync(renderer, console_vsync ? 1 : 0);
@@ -1260,9 +1281,6 @@ bool plat_init(const char *title)
        gigabytes of memory.) */
     SDL_WindowFlags win_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
                                       (SDL_getenv("FJ_SHOTS") ? SDL_WINDOW_HIDDEN | SDL_WINDOW_UTILITY | SDL_WINDOW_NOT_FOCUSABLE : 0);
-#endif
-#ifdef FJ_WINXP
-    win_flags |= SDL_WINDOW_OPENGL; /* for hw_gl1.c, whichever renderer SDL takes meanwhile */
 #endif
 #ifdef __PSP__
     /* No renderer: plat_present writes the screen itself. */
