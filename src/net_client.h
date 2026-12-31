@@ -14,6 +14,7 @@
 typedef enum {
     CL_DISCONNECTED,
     CL_CHALLENGING,  /* asked for a challenge */
+    CL_FETCHING,     /* getting the host's maps and rules */
     CL_CONNECTING,   /* sent the challenge back */
     CL_CONNECTED,    /* accepted: waiting for the game and level */
     CL_LOADING,      /* told to load a level */
@@ -40,6 +41,12 @@ typedef struct net_client_s {
     uint32_t last_try;        /* when the connecting packet last went */
     uint32_t began;           /* when connecting began (a host that never answers is given up) */
     char reject[48];
+    /* The host's maps and rules, while being got (CL_FETCHING): `files_got` of `files_size`. */
+    uint32_t host_mods;
+    uint8_t *files;
+    uint32_t files_size, files_got;
+    int files_pieces; /* received since the last request */
+    bool fetched;     /* and taken: a host that still differs is given up on */
 
     sv_info_t info;
     int slot;
@@ -72,6 +79,10 @@ typedef struct net_client_s {
     uint32_t ev_count, ev_hash;
     uint32_t frames_in, frames_bad;
 } net_client_t;
+
+/* Takes a host's bundle (mods_bundle) so that our mods_hash becomes `hash`; false if it can't. */
+typedef bool (*net_files_t)(const uint8_t *data, uint32_t size, uint32_t hash);
+void cl_set_files_hook(net_files_t hook);
 
 net_client_t *cl_create(net_transport_t *tr, const net_addr_t *server, const char *name, int color,
                         unsigned qport);

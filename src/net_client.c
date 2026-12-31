@@ -1,3 +1,4 @@
+#include "mods.h"
 #include "net_client.h"
 
 #include <stdio.h>
@@ -40,7 +41,33 @@ void cl_destroy(net_client_t *c)
         frame_free(&c->ring[i]);
     world_free(&c->world_init);
     world_free(&c->world);
+    free(c->files);
     free(c);
+}
+
+static net_files_t files_hook;
+
+void cl_set_files_hook(net_files_t hook)
+{
+    files_hook = hook;
+}
+
+static void give_up(net_client_t *c, const char *why)
+{
+    snprintf(c->reject, sizeof c->reject, "%s", why);
+    c->state = CL_DISCONNECTED;
+}
+
+/* The host's maps and rules without asking for them: none to get, or kept from before. */
+static bool have_files(uint32_t hash)
+{
+    if (!hash)
+        return files_hook((const uint8_t *)"", 0, 0);
+    uint32_t size;
+    uint8_t *data = mods_cache_load(hash, &size);
+    const bool ok = data && files_hook(data, size, hash);
+    free(data);
+    return ok;
 }
 
 static void oob(net_client_t *c, const netmsg_t *m)
@@ -68,6 +95,13 @@ static void connect_tick(net_client_t *c)
         msg_write_string(&m, c->name);
         msg_write_u8(&m, (unsigned)c->color);
         msg_write_string(&m, c->password);
+    } else if (c->state == CL_FETCHING) {
+        msg_write_u8(&m, OOB_GETFILES);
+        net_write_version(&m);
+        msg_write_u32(&m, c->challenge);
+        msg_write_string(&m, c->password);
+        msg_write_u32(&m, c->files_got);
+        c->files_pieces = 0;
     } else {
         return;
     }
@@ -81,8 +115,58 @@ static void parse_oob(net_client_t *c, const uint8_t *data, int len)
     unsigned what = msg_read_u8(&r);
     if (what == OOB_CHALLENGE && c->state == CL_CHALLENGING) {
         c->challenge = msg_read_u32(&r);
-        c->state = CL_CONNECTING;
+        c->host_mods = msg_read_u32(&r);
+        if (r.badread)
+            return;
         c->last_try = net_now() - RETRY_MS;
+        if (c->host_mods == mods_hash()) {
+            c->state = CL_CONNECTING;
+        } else if (!c->fetched && files_hook && have_files(c->host_mods)) {
+            c->fetched = true; /* (and asks again) */
+        } else if (!c->fetched && files_hook) {
+            c->state = CL_FETCHING;
+            c->files_got = c->files_size = 0;
+        } else {
+            give_up(c, "other maps or rules (mods)");
+        }
+    } else if (what == OOB_FILES && c->state == CL_FETCHING) {
+        uint32_t size = msg_read_u32(&r), offset = msg_read_u32(&r);
+        unsigned n = msg_read_u16(&r);
+        if (r.badread || n > NET_FILE_PIECE || (int)n > msg_left(&r))
+            return;
+        if (size > MODS_BUNDLE_MAX || (c->files && size != c->files_size)) {
+            give_up(c, "the host's mods are too big");
+            return;
+        }
+        if (offset != c->files_got || n > size - offset || (!n && size))
+            return; /* (one lost before it, or said twice) */
+        if (!c->files) {
+            c->files = malloc((size_t)size + 1);
+            c->files_size = size;
+            if (!c->files) {
+                give_up(c, "the host's mods are too big");
+                return;
+            }
+        }
+        msg_read_bytes(&r, c->files + offset, (int)n);
+        c->files_got += n;
+        c->began = net_now(); /* (it is coming: the time to give up starts again) */
+        if (++c->files_pieces == NET_FILE_WINDOW)
+            c->last_try = net_now() - RETRY_MS; /* (all of that request is in: the next) */
+        if (c->files_got == c->files_size) {
+            const bool ok = files_hook(c->files, c->files_size, c->host_mods);
+            if (ok && c->host_mods)
+                mods_cache_save(c->host_mods, c->files, c->files_size);
+            free(c->files);
+            c->files = NULL;
+            c->fetched = true;
+            if (!ok) {
+                give_up(c, "can't use the host's maps");
+                return;
+            }
+            c->state = CL_CHALLENGING; /* (again, now with what the host has) */
+            c->last_try = net_now() - RETRY_MS;
+        }
     } else if (what == OOB_ACCEPT && c->state == CL_CONNECTING) {
         int slot = (int)msg_read_u8(&r);
         if (r.badread || slot >= MAXPLAYERS)

@@ -27,6 +27,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_attack as ta  # noqa: E402
 
+OOB_CHALLENGE, OOB_GETFILES, OOB_FILES = 2, 8, 9
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -82,6 +84,32 @@ def main():
                   dd[5:].split(b"\0")[0] == b"other version of the game")
         modded = ta.Guest(port, name=b"Modded", password=b"SECRET", version_said=same[:-4] + b"\1\2\3\4")
         check("other mods are turned away", not modded.connect(tries=60) and modded.reason == b"other maps or rules (mods)")
+        # getting the host's maps: only with a challenge of our own and the password
+        def get_files(said_challenge=None, password=b"SECRET"):
+            g = ta.Guest(port, name=b"Fetch", password=password)
+            g.oob(ta.OOB_GETCHALLENGE, g.version)
+            number = None
+            for _ in range(40):
+                got = g.recv()
+                if got is not None and got[4] == OOB_CHALLENGE:
+                    number = got[5:9]
+                    break
+            if number is None:
+                return None
+            g.oob(OOB_GETFILES, g.version + (said_challenge or number) + password + b"\0" + b"\0" * 4)
+            for _ in range(40):
+                got = g.recv()
+                if got is not None and got[4] in (ta.OOB_REJECT, OOB_FILES):
+                    return got[4:]
+            return None
+
+        got = get_files()
+        check("the maps are given to one with the password", got is not None and got[0] == OOB_FILES and got[1:11] == b"\0" * 10)
+        got = get_files(said_challenge=b"\1\2\3\4")
+        check("not without the challenge", got is not None and got[0] == ta.OOB_REJECT and got[1:].startswith(b"bad challenge"))
+        got = get_files(password=b"guess")
+        check("not with a wrong password", got is not None and got[0] == ta.OOB_REJECT and got[1:].startswith(b"wrong password"))
+        time.sleep(2.5)  # (a wrong guess is not listened to for a while)
         none = ta.Guest(port, name=b"NoPass")
         r = none.connect(tries=60); check("no password is turned away", not r and none.reason == b"wrong password")
         wrong = ta.Guest(port, name=b"Wrong", password=b"SECRE")

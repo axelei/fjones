@@ -1,3 +1,4 @@
+#include "mods.h"
 #include "achievements.h"
 #include "scores.h"
 #include "bots.h"
@@ -157,6 +158,8 @@ const char *dm_map_name(int i)
 }
 
 static bool net_is_dm(void);
+static void end_host_files(void);
+static bool take_host_files(const uint8_t *data, uint32_t size, uint32_t hash);
 
 /* The arena of this map's path, or 0. */
 static int arena_of(const char *path)
@@ -1325,11 +1328,37 @@ bool game_has_others(void)
     return net_role == NET_GUEST || (net_role == NET_HOST && sv_num_guests() > 0);
 }
 
+/* Everything that was read from the maps and rules, again. */
+static const char *reread_rules(void)
+{
+    modrules_reload();
+    list_arenas();
+    return check_levels();
+}
+
+/* A host's maps and rules, taken for this game only (mods_session_begin). */
+static bool take_host_files(const uint8_t *data, uint32_t size, uint32_t hash)
+{
+    if (mods_session_begin(data, size) && !reread_rules() && mods_hash() == hash)
+        return true;
+    end_host_files();
+    return false;
+}
+
+static void end_host_files(void)
+{
+    if (pak_session_active()) {
+        mods_session_end();
+        reread_rules();
+    }
+}
+
 /* The network game is over, or not wanted: without leaving the level. */
 static void end_net(void)
 {
     upnp_stop();
     guest_stop();
+    end_host_files();
     sv_stop();
     close_link();
     net_tr = NULL;
@@ -1410,6 +1439,7 @@ bool game_net_join(const char *host)
         return false;
     }
     guest_set_password(settings.net_password);
+    cl_set_files_hook(take_host_files);
     if (!guest_start(net_tr, &addr, settings.net_name, settings.net_color, guest_load_level)) {
         close_link();
         net_tr = NULL;
@@ -3155,7 +3185,15 @@ void game_draw(void)
         if ((net_role == NET_GUEST && !guest_playing()) || !CONPLAYER->mo)
         {
             gfx_clear(black); /* between levels, or not in yet */
-            font_draw_centered(FONT_MEDIUM, 96, T(TXT_NET_WAIT_HOST), TINT_GRAY);
+            const net_client_t *cl = net_role == NET_GUEST ? guest_client() : NULL;
+            if (cl && cl->state == CL_FETCHING) {
+                char line[96];
+                snprintf(line, sizeof line, "%s %d%%", T(TXT_NET_DOWNLOAD),
+                         cl->files_size ? (int)((uint64_t)cl->files_got * 100 / cl->files_size) : 0);
+                font_draw_centered(FONT_MEDIUM, 96, line, TINT_GRAY);
+            } else {
+                font_draw_centered(FONT_MEDIUM, 96, T(TXT_NET_WAIT_HOST), TINT_GRAY);
+            }
         }
         else if (am_active()) {
             am_draw(game_palette, level, dm_map ? level_name : level_names[level - 1]);

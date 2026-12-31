@@ -34,4 +34,24 @@ const char *mods_file(const char *name, char *path, size_t size);
    share. Pictures, sounds and texts don't count. */
 uint32_t mods_hash(void);
 
+/* What a guest without them is given: the mods' maps and rules, and the
+   textures, flats and decals they add, in one piece. The host's is made once
+   and kept; NULL if it would be over MODS_BUNDLE_MAX. */
+#ifdef FJ_PLATFORM_DOS
+#define MODS_BUNDLE_MAX (2u << 20)
+#else
+#define MODS_BUNDLE_MAX (8u << 20)
+#endif
+const uint8_t *mods_bundle(uint32_t *size);
+/* A guest takes a host's (untrusted) bundle: a pak session with our maps and
+   rules put away and its files in their place. False, and no session, if
+   anything in it is not as it should be. */
+bool mods_session_begin(const uint8_t *data, uint32_t size);
+void mods_session_end(void);
+
+/* A host's bundle kept from an earlier game, by the host's mods_hash: the
+   caller frees it, NULL if there is none. It is as untrusted as a download. */
+uint8_t *mods_cache_load(uint32_t hash, uint32_t *size);
+void mods_cache_save(uint32_t hash, const uint8_t *data, uint32_t size);
+
 #endif

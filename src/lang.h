@@ -73,6 +73,7 @@
     X(TXT_OPT_NET_FIND, "options.net_find", "") \
     X(TXT_NET_SEARCHING, "menu.net_searching", "") \
     X(TXT_NET_WAIT_HOST, "menu.net_wait_host", "") \
+    X(TXT_NET_DOWNLOAD, "net.download", "") \
     X(TXT_OPT_NET_UPNP, "opt.net_upnp", "") \
     X(TXT_UPNP_OPEN, "upnp.open", "s") \
     X(TXT_UPNP_FAILED, "upnp.failed", "") \

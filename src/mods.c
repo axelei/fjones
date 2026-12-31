@@ -6,6 +6,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <direct.h>
+#define MAKE_DIR(path) _mkdir(path)
+#else
+#include <sys/stat.h>
+#include <sys/types.h>
+#define MAKE_DIR(path) mkdir(path, 0777)
+#endif
 
 #include "level.h"
 #include "pak.h"
@@ -353,8 +361,9 @@ static uint32_t mix(uint32_t h, const void *data, size_t n)
 }
 
 /* An entry's part in the fingerprint: its name and what the mods put there. */
-static uint32_t mix_entry(uint32_t h, int index)
+static uint32_t entry_hash(int index)
 {
+    uint32_t h = 2166136261u;
     for (int layer = 0; layer < pak_layers(index); layer++) {
         uint32_t size;
         const char *mod;
@@ -368,18 +377,173 @@ static uint32_t mix_entry(uint32_t h, int index)
     return h;
 }
 
+static uint32_t hash;
+static bool hash_known;
+
 uint32_t mods_hash(void)
 {
-    static uint32_t hash;
-    static bool known;
-    if (known)
+    if (hash_known)
         return hash;
-    known = true;
-    const uint32_t start = 2166136261u;
-    uint32_t h = start;
+    hash_known = true;
+    hash = 0;
     for (int i = 0; i < pak_count(); i++)
-        if (pak_is_loose(i) && (strncmp(pak_name(i), "maps/", 5) == 0 || strcmp(pak_name(i), "rules.ini") == 0))
-            h = mix_entry(h, i);
-    hash = h == start ? 0 : h;
+        if (pak_is_loose(i) && pak_shared(i))
+            hash += entry_hash(i); /* (a sum: the order they are listed in is not the same everywhere) */
     return hash;
+}
+
+/* May a host give a file of this name? */
+static bool hostable(const char *name)
+{
+    static const struct { const char *start, *end; } kinds[] = {
+        { "maps/", ".map" }, { "textures/", ".tex" }, { "flats/", ".flt" }, { "sprites/dc", ".spr" },
+    };
+    if (strcmp(name, "rules.ini") == 0)
+        return true;
+    const size_t len = strlen(name);
+    for (int k = 0; k < 4; k++) {
+        const size_t a = strlen(kinds[k].start), b = strlen(kinds[k].end);
+        if (len > a + b && strncmp(name, kinds[k].start, a) == 0 && strcmp(name + len - b, kinds[k].end) == 0 &&
+            !strchr(name + a, '/'))
+            return true;
+    }
+    return false;
+}
+
+/* The bundle: for each file u8 name length, the name, u32 size, the bytes. */
+const uint8_t *mods_bundle(uint32_t *size)
+{
+    static uint8_t *bundle;
+    static uint32_t used;
+    static bool made;
+    if (!made) {
+        made = true;
+        uint32_t room = 4096;
+        bundle = malloc(room);
+        for (int i = 0; bundle && i < pak_count(); i++) {
+            const char *name = pak_name(i);
+            /* (a picture that replaces one of ours is the player's own choice: not sent) */
+            if (!pak_is_loose(i) || !pak_shared(i) || !hostable(name))
+                continue;
+            for (int layer = 0; bundle && layer < pak_layers(i); layer++) {
+                uint32_t n;
+                const char *mod;
+                uint8_t *data = pak_load_layer(i, layer, &n, &mod);
+                const size_t len = strlen(name);
+                if (data && mod) {
+                    const uint64_t need = (uint64_t)used + 1 + len + 4 + n;
+                    if (need > MODS_BUNDLE_MAX) {
+                        free(bundle);
+                        bundle = NULL;
+                    } else if (need > room) {
+                        while (room < need)
+                            room *= 2;
+                        uint8_t *more = realloc(bundle, room);
+                        if (!more)
+                            free(bundle);
+                        bundle = more;
+                    }
+                    if (bundle) {
+                        uint8_t *p = bundle + used;
+                        *p++ = (uint8_t)len;
+                        memcpy(p, name, len);
+                        p += len;
+                        for (int b = 0; b < 4; b++)
+                            *p++ = (uint8_t)(n >> (8 * b));
+                        memcpy(p, data, n);
+                        used = (uint32_t)need;
+                    }
+                }
+                free(data);
+            }
+        }
+    }
+    *size = bundle ? used : 0;
+    return bundle;
+}
+
+bool mods_session_begin(const uint8_t *data, uint32_t size)
+{
+    if (!pak_session_begin())
+        return false;
+    hash_known = false;
+    for (uint32_t at = 0; at < size;) {
+        char name[256];
+        const uint32_t len = data[at++];
+        if (len + 4 > size - at)
+            goto bad;
+        memcpy(name, data + at, len);
+        name[len] = '\0';
+        at += len;
+        const uint32_t n = u32(data + at);
+        at += 4;
+        if (n > size - at || strlen(name) != len || !hostable(name))
+            goto bad;
+        for (uint32_t k = 0; k < len; k++)
+            if (!(name[k] >= 'a' && name[k] <= 'z') && !(name[k] >= '0' && name[k] <= '9') && !strchr("_-./", name[k]))
+                goto bad;
+        uint8_t *copy = malloc((size_t)n + 1);
+        if (!copy)
+            goto bad;
+        memcpy(copy, data + at, n);
+        if (!pak_session_add(name, copy, n, check))
+            goto bad;
+        at += n;
+    }
+    return true;
+bad:
+    mods_session_end();
+    return false;
+}
+
+void mods_session_end(void)
+{
+    pak_session_end();
+    hash_known = false;
+}
+
+/* downloads/<hash>.fjm in the save directory: a host's bundle, as it came. */
+static void cache_path(char *path, size_t size, uint32_t of, const char *end)
+{
+    snprintf(path, size, "%sdownloads/%08x.%s", plat_save_dir(), (unsigned)of, end);
+}
+
+uint8_t *mods_cache_load(uint32_t of, uint32_t *size)
+{
+    char path[512];
+    cache_path(path, sizeof path, of, "fjm");
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return NULL;
+    long n = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    uint8_t *data = n > 0 && (unsigned long)n <= MODS_BUNDLE_MAX && fseek(f, 0, SEEK_SET) == 0
+                  ? malloc((size_t)n) : NULL;
+    if (data && fread(data, (size_t)n, 1, f) != 1) {
+        free(data);
+        data = NULL;
+    }
+    fclose(f);
+    *size = data ? (uint32_t)n : 0;
+    return data;
+}
+
+void mods_cache_save(uint32_t of, const uint8_t *data, uint32_t size)
+{
+    char dir[512], path[512], part[512];
+    snprintf(dir, sizeof dir, "%sdownloads", plat_save_dir());
+    MAKE_DIR(dir); /* (there already, most times) */
+    cache_path(path, sizeof path, of, "fjm");
+    cache_path(part, sizeof part, of, "tmp");
+    FILE *f = fopen(part, "wb");
+    if (!f)
+        return; /* (not kept: got again next time) */
+    bool ok = fwrite(data, 1, size, f) == size;
+    ok = fclose(f) == 0 && ok;
+    if (ok) {
+        remove(path); /* (a damaged one of that name) */
+        ok = rename(part, path) == 0;
+    }
+    if (!ok)
+        remove(part);
+    plat_save_sync();
 }

@@ -1,3 +1,4 @@
+#include "mods.h"
 #include "net_server.h"
 #include "bots.h"
 #include "render.h"
@@ -461,6 +462,63 @@ static void reject(const net_addr_t *to, const char *why)
     oob_reply(to, b, m.cursize);
 }
 
+static challenge_t *challenge_of(const net_addr_t *from, uint32_t number, uint32_t now)
+{
+    for (int i = 0; i < MAX_CHALLENGES; i++) {
+        challenge_t *ch = &sv->challenges[i];
+        if (ch->used && net_addr_equal(&ch->addr, from) && ch->number == number &&
+            (int32_t)(now - ch->time) < CHALLENGE_MS)
+            return ch;
+    }
+    return NULL;
+}
+
+/* The game's password, if it has one; says so to one that is wrong. */
+static bool password_ok(const net_addr_t *from, const char *password, uint32_t now)
+{
+    for (int i = 0; i < WRONG_KEPT; i++)
+        if (sv->wrong[i].from.len && same_machine(&sv->wrong[i].from, from) && now - sv->wrong[i].at < GUESS_WAIT_MS)
+            return false; /* (it asks again by itself: the answer comes when the time is up) */
+    if (sv->password[0] && !same_password(password, sv->password)) {
+        sv->wrong[sv->wrong_next].from = *from;
+        sv->wrong[sv->wrong_next].at = now;
+        sv->wrong_next = (sv->wrong_next + 1) % WRONG_KEPT;
+        reject(from, "wrong password");
+        return false;
+    }
+    return true;
+}
+
+/* The maps and rules, a few pieces from `offset`, to one that has shown it is at its address
+   (the challenge) and knows the password. */
+static void send_files(const net_addr_t *from, uint32_t offset)
+{
+    uint32_t size;
+    const uint8_t *all = mods_bundle(&size);
+    if (!all) {
+        reject(from, "the host's mods are too big");
+        return;
+    }
+    int piece = sv->tr->mtu - 4 - 11;
+    if (piece > NET_FILE_PIECE)
+        piece = NET_FILE_PIECE;
+    for (int i = 0; i < NET_FILE_WINDOW && piece > 0 && offset <= size; i++) {
+        const uint32_t n = size - offset < (uint32_t)piece ? size - offset : (uint32_t)piece;
+        uint8_t b[NET_FILE_PIECE + 16];
+        netmsg_t m;
+        msg_init(&m, b, sizeof b);
+        msg_write_u8(&m, OOB_FILES);
+        msg_write_u32(&m, size);
+        msg_write_u32(&m, offset);
+        msg_write_u16(&m, n);
+        msg_write_bytes(&m, all + offset, (int)n);
+        oob_reply(from, b, m.cursize);
+        offset += n;
+        if (offset == size)
+            break;
+    }
+}
+
 static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
 {
     netmsg_t r;
@@ -472,13 +530,8 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
     uint32_t now = net_now();
 
     if (what == OOB_GETCHALLENGE) {
-        bool same_mods = false;
-        if (!net_read_same_version(&r, &same_mods)) {
+        if (!net_read_same_version(&r, NULL)) {
             reject(from, "other version of the game");
-            return;
-        }
-        if (!same_mods) {
-            reject(from, "other maps or rules (mods)");
             return;
         }
         challenge_t *slot = NULL, *spare = &sv->challenges[0];
@@ -501,6 +554,7 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         slot->time = now;
         msg_write_u8(&m, OOB_CHALLENGE);
         msg_write_u32(&m, slot->number);
+        msg_write_u32(&m, mods_hash());
         oob_reply(from, b, m.cursize);
     } else if (what == OOB_CONNECT) {
         bool same_mods = false;
@@ -535,26 +589,14 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
             reject(from, "kicked by the host");
             return;
         }
-        challenge_t *ch = NULL;
-        for (int i = 0; i < MAX_CHALLENGES; i++)
-            if (sv->challenges[i].used && net_addr_equal(&sv->challenges[i].addr, from) &&
-                sv->challenges[i].number == number && (int32_t)(now - sv->challenges[i].time) < CHALLENGE_MS)
-                ch = &sv->challenges[i];
+        challenge_t *ch = challenge_of(from, number, now);
         if (!ch) {
             reject(from, "bad challenge");
             return;
         }
-        for (int i = 0; i < WRONG_KEPT; i++)
-            if (sv->wrong[i].from.len && same_machine(&sv->wrong[i].from, from) && now - sv->wrong[i].at < GUESS_WAIT_MS)
-                return; /* (it asks again by itself: the answer comes when the time is up) */
-        ch->used = false;
-        if (sv->password[0] && !same_password(password, sv->password)) {
-            sv->wrong[sv->wrong_next].from = *from;
-            sv->wrong[sv->wrong_next].at = now;
-            sv->wrong_next = (sv->wrong_next + 1) % WRONG_KEPT;
-            reject(from, "wrong password");
+        if (!password_ok(from, password, now))
             return;
-        }
+        ch->used = false;
         int slot = -1;
         for (int i = 0; i < sv->info.max_players && slot < 0; i++)
             if (sv->clients[i].state == CS_FREE && !playeringame[i])
@@ -584,6 +626,30 @@ static void handle_oob(const net_addr_t *from, const uint8_t *data, int len)
         msg_write_u8(&m, OOB_ACCEPT);
         msg_write_u8(&m, (unsigned)slot);
         oob_reply(from, b, m.cursize);
+    } else if (what == OOB_GETFILES) {
+        if (!net_read_same_version(&r, NULL)) {
+            reject(from, "other version of the game");
+            return;
+        }
+        uint32_t number = msg_read_u32(&r);
+        char password[NET_PASSWORD_LEN + 1];
+        msg_read_string(&r, password, sizeof password);
+        uint32_t offset = msg_read_u32(&r);
+        if (r.badread)
+            return;
+        if (banned(from)) {
+            reject(from, "kicked by the host");
+            return;
+        }
+        challenge_t *ch = challenge_of(from, number, now);
+        if (!ch) {
+            reject(from, "bad challenge");
+            return;
+        }
+        if (!password_ok(from, password, now))
+            return;
+        ch->time = now; /* (it stays good while the files are being got) */
+        send_files(from, offset);
     } else if (what == OOB_INFO) {
         msg_write_u8(&m, OOB_INFO_REPLY);
         msg_write_string(&m, players[consoleplayer].name[0] ? players[consoleplayer].name : "Frankie Jones");

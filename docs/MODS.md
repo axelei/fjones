@@ -136,13 +136,17 @@ weather33 = rain          # clear, rain or snow (any level, ours too)
 
 - **Map selection for deathmatch** lists the arenas by file name: ours
   (`dm01` to `dm08`), then every map of the mods.
-- A host and its guests need the same maps and rules: a fingerprint of them
-  goes with the version, and a guest with another is turned away, told why.
-  Pictures, sounds and texts may differ.
-- **Downloads (not written yet):** a guest who lacks the maps and rules gets
-  them from the host, with the textures the map needs, into `downloads/`,
-  never into `mods/`, so that a host can't overwrite a player's files. Sprites,
-  sounds and translations in the player's mods stay their own.
+- A host and its guests need the same maps, rules and added textures. A
+  fingerprint of them says whether they do. Replaced pictures, sounds and
+  texts may differ.
+- A guest who differs is sent the host's before joining: the maps, the rules,
+  and the textures, flats and decals the mods add (8 MB at most, 2 MB on DOS).
+  They are used for that game only, in place of the guest's own maps and
+  rules; leaving puts everything back. Nothing is written into `mods/`.
+- They are kept in `downloads/` in the save folder, one file per host setup,
+  named by the fingerprint, so that joining it again downloads nothing. The
+  folder can be deleted at any time.
+- The host asks for the password (if it has one) before it sends anything.
 
 ## Other effects
 
@@ -159,4 +163,4 @@ weather33 = rain          # clear, rain or snow (any level, ours too)
    them. (done)
 3. The modder's converter. (done: `tools/mkmod.py`, `docs/MODDING.md`)
 4. New levels and `[levels]`, then the rest of `RULES.INI`. (done: `src/modrules.c`)
-5. Deathmatch map menu (done) and downloads.
+5. Deathmatch map menu and downloads (done).

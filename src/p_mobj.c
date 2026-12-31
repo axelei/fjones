@@ -270,6 +270,26 @@ const mobjinfo_t *p_mobjinfo_at(int index)
     return index >= 0 && index < NUMINFO ? &mobjinfo[index] : NULL;
 }
 
+#define NUM_INFO (sizeof mobjinfo / sizeof mobjinfo[0])
+static mobjinfo_t first_info[NUM_INFO];
+static monsterinfo_t first_monster[NUM_INFO];
+
+void p_rules_save(void)
+{
+    memcpy(first_info, mobjinfo, sizeof mobjinfo);
+    for (size_t i = 0; i < NUM_INFO; i++)
+        if (mobjinfo[i].monster)
+            first_monster[i] = *mobjinfo[i].monster;
+}
+
+void p_rules_restore(void)
+{
+    memcpy(mobjinfo, first_info, sizeof mobjinfo);
+    for (size_t i = 0; i < NUM_INFO; i++)
+        if (mobjinfo[i].monster)
+            *mobjinfo[i].monster = first_monster[i];
+}
+
 int p_num_mobjinfo(void)
 {
     return NUMINFO;

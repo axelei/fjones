@@ -60,6 +60,17 @@ source of examples: every file there is something you can replace).
   the title screen, and the game's own is used.
 - With maps or rules of your own, achievements and level records are off.
 
+## Playing with others
+
+Only the host needs the mod. A guest without it is sent the maps, `rules.ini`
+and the new textures, floor textures and wall decals (8 MB at most, 2 MB on
+DOS), for that game only, and keeps a copy in `downloads/` in the save folder
+for next time. Everything else a mod changes (our pictures redrawn, sounds,
+music, translations) stays on the machine that has the mod.
+
+A deathmatch arena can have any name: every map of the mods is in the host's
+list.
+
 ## Names
 
 What to call a replacement is the name in `DATA.PAK`:

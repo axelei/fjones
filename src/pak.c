@@ -18,6 +18,7 @@
 
 struct layer {
     char *path;
+    uint8_t *mem;
     uint32_t size;
     const char *label;
     struct layer *under;
@@ -28,6 +29,8 @@ typedef struct {
     uint32_t size;
     char name[PAK_NAME_SIZE];
     char *path;                      /* a loose file that stands for it; NULL: the one in the PAK */
+    uint8_t *mem;                    /* or one got from a host, held in memory (see pak_session_begin) */
+    bool hidden;                     /* a mod's new entry, put away for the session */
     const char *label;               /* the mod it is from */
     struct layer *under;             /* texts: the earlier mods' files of the name, which still count */
     uint32_t base_offset, base_size; /* what it replaces, if in_pak */
@@ -42,6 +45,11 @@ static FILE *loose;          /* the last loose file read, kept open: maps are re
 static const char *loose_path;
 static char warning[128];    /* the first loose file not used */
 static int warnings;
+static uint32_t sorted;      /* entries sorted by name; a session's new ones follow */
+static pak_entry *saved;     /* as they were before the session, or NULL */
+static uint32_t saved_count;
+
+static bool is_loose(const pak_entry *e) { return e->path || e->mem; }
 
 static uint32_t read_u32(const uint8_t *p)
 {
@@ -123,12 +131,15 @@ bool pak_open(const char *path)
         if (i > 0 && strcmp(entries[i - 1].name, e->name) >= 0)
             goto corrupt;
     }
+    sorted = entry_count;
     return true;
 
 corrupt:
     pak_close();
     return fail("%s is damaged or not a PAK file", path);
 }
+
+static void loose_close(void);
 
 static void loose_close(void)
 {
@@ -144,24 +155,28 @@ static void drop_layers(pak_entry *e)
         struct layer *l = e->under;
         e->under = l->under;
         free(l->path);
+        free(l->mem);
         free(l);
     }
 }
 
 bool pak_is_loose(int index)
 {
-    return index >= 0 && entries[index].path != NULL;
+    return index >= 0 && is_loose(&entries[index]);
 }
 
 void pak_close(void)
 {
+    pak_session_end();
     if (file)
         fclose(file);
     loose_close();
     for (uint32_t i = 0; i < entry_count; i++) {
         drop_layers(&entries[i]);
         free(entries[i].path);
+        free(entries[i].mem);
     }
+    sorted = 0;
     warnings = 0;
     entry_room = 0;
     free(entries);
@@ -184,9 +199,10 @@ void pak_set_prefix(const char *p)
         strcpy(prefix, p);
 }
 
-static int find_exact(const char *name)
+/* The entry of that name, put away or not. */
+static int find_any(const char *name)
 {
-    uint32_t lo = 0, hi = entry_count;
+    uint32_t lo = 0, hi = sorted;
     while (lo < hi) {
         uint32_t mid = lo + (hi - lo) / 2;
         int cmp = strcmp(name, entries[mid].name);
@@ -197,7 +213,16 @@ static int find_exact(const char *name)
         else
             lo = mid + 1;
     }
+    for (uint32_t i = sorted; i < entry_count; i++)
+        if (strcmp(name, entries[i].name) == 0)
+            return (int)i;
     return -1;
+}
+
+static int find_exact(const char *name)
+{
+    int i = find_any(name);
+    return i >= 0 && entries[i].hidden ? -1 : i;
 }
 
 int pak_find(const char *name)
@@ -236,6 +261,12 @@ bool pak_read(int index, void *dst)
 bool pak_read_part(int index, uint32_t offset, uint32_t n, void *dst)
 {
     const pak_entry *e = &entries[index];
+    if (e->mem) {
+        if (offset > e->size || n > e->size - offset)
+            return fail("cannot read %s", e->name);
+        memcpy(dst, e->mem + e->offset + offset, n);
+        return true;
+    }
     FILE *from = file;
     if (e->path) {
         if (loose_path != e->path) {
@@ -337,7 +368,7 @@ void pak_list(const char *dir, pak_found_t found, void *ctx)
 /* Reads from what the PAK itself has for an entry, under any loose file. */
 static bool read_original(const pak_entry *e, uint32_t n, void *dst)
 {
-    return fseek(file, (long)(e->path ? e->base_offset : e->offset), SEEK_SET) == 0 &&
+    return fseek(file, (long)(is_loose(e) ? e->base_offset : e->offset), SEEK_SET) == 0 &&
            (n == 0 || fread(dst, n, 1, file) == 1);
 }
 
@@ -356,8 +387,87 @@ typedef struct {
     int depth;
 } scan_t;
 
-/* Reads and checks one loose file and, if it is good, puts it over the
-   entry of that name or after the last one. `name` is lowercase. */
+/* Checks a file of a mod's and, if it is good, puts it over the entry of that
+   name or after the last one. It comes as a file on disk (`path`) or in
+   memory (`mem`, which is taken over or freed); `data` is its bytes, `name`
+   lowercase. `known` is how many entries the search for it goes over. */
+static bool put_over(const char *label, const char *name, const char *path, uint8_t *mem, const uint8_t *data,
+                     uint32_t size, pak_check_t check, uint32_t known)
+{
+    uint32_t count = entry_count, in_order = sorted;
+    if (!saved) { /* (a folder's own additions are not in order yet) */
+        entry_count = known;
+        sorted = known;
+    }
+    int index = find_any(name);
+    entry_count = count;
+    sorted = in_order;
+
+    uint8_t head[16] = { 0 };
+    uint32_t orig = 0;
+    if (index >= 0 && entries[index].in_pak) {
+        const pak_entry *e = &entries[index];
+        orig = is_loose(e) ? e->base_size : e->size;
+        if (!read_original(e, orig < sizeof head ? orig : (uint32_t)sizeof head, head))
+            orig = 0;
+    }
+    const char *why = check(name, data, size, index >= 0 && entries[index].in_pak ? head : NULL, orig);
+    if (why) {
+        if (*why) /* "": not one of the game's kinds of file */
+            warn_in(label, name, why);
+        free(mem);
+        return false;
+    }
+    char *copy = NULL;
+    if (path) {
+        copy = malloc(strlen(path) + 1);
+        if (!copy)
+            return false;
+        strcpy(copy, path);
+    }
+    if (index < 0) {
+        if (entry_count == entry_room) {
+            uint32_t room = entry_room + 64;
+            pak_entry *more = realloc(entries, room * sizeof *entries);
+            if (!more) {
+                free(copy);
+                free(mem);
+                return false;
+            }
+            entries = more;
+            entry_room = room;
+        }
+        index = (int)entry_count++;
+        memset(&entries[index], 0, sizeof entries[index]);
+        strcpy(entries[index].name, name);
+    }
+    pak_entry *e = &entries[index];
+    const uint32_t skip = pak_has_header(name) ? PAK_FORMAT_HEADER : 0; /* (checked) */
+    if (!is_loose(e)) {
+        if (!e->hidden) {
+            e->base_offset = e->offset;
+            e->base_size = e->size;
+        }
+    } else {
+        loose_close(); /* (it may be the one open) */
+        struct layer *l = is_text(name) ? malloc(sizeof *l) : NULL;
+        if (l) {
+            *l = (struct layer){ e->path, e->mem, e->size, e->label, e->under };
+            e->under = l;
+        } else if (!saved) { /* (in a session, what was there is kept for its end) */
+            free(e->path);
+            free(e->mem);
+        }
+    }
+    e->path = copy;
+    e->mem = mem;
+    e->hidden = false;
+    e->label = label;
+    e->offset = skip;
+    e->size = size - skip;
+    return true;
+}
+
 static void add_loose(const scan_t *scan, const char *path, const char *name)
 {
     FILE *f = fopen(path, "rb");
@@ -370,72 +480,11 @@ static void add_loose(const scan_t *scan, const char *path, const char *name)
                   ? malloc((size_t)size + 1) : NULL;
     bool read = data && (size == 0 || fread(data, (size_t)size, 1, f) == 1);
     fclose(f);
-    if (!read) {
-        free(data);
+    if (read)
+        put_over(scan->label, name, path, NULL, data, (uint32_t)size, scan->check, scan->sorted);
+    else
         warn_in(scan->label, name, "cannot be read");
-        return;
-    }
-
-    /* Only what was there before this folder is sorted. */
-    uint32_t count = entry_count;
-    entry_count = scan->sorted;
-    int index = find_exact(name);
-    entry_count = count;
-
-    uint8_t head[16] = { 0 };
-    uint32_t orig = 0;
-    if (index >= 0 && entries[index].in_pak) {
-        const pak_entry *e = &entries[index];
-        orig = e->path ? e->base_size : e->size;
-        if (!read_original(e, orig < sizeof head ? orig : (uint32_t)sizeof head, head))
-            orig = 0;
-    }
-    const char *why = scan->check(name, data, (uint32_t)size,
-                                  index >= 0 && entries[index].in_pak ? head : NULL, orig);
     free(data);
-    if (why) {
-        if (*why) /* "": not one of the game's kinds of file */
-            warn_in(scan->label, name, why);
-        return;
-    }
-    char *copy = malloc(strlen(path) + 1);
-    if (!copy)
-        return;
-    strcpy(copy, path);
-    if (index < 0) {
-        if (entry_count == entry_room) {
-            uint32_t room = entry_room + 64;
-            pak_entry *more = realloc(entries, room * sizeof *entries);
-            if (!more) {
-                free(copy);
-                return;
-            }
-            entries = more;
-            entry_room = room;
-        }
-        index = (int)entry_count++;
-        memset(&entries[index], 0, sizeof entries[index]);
-        strcpy(entries[index].name, name);
-    }
-    pak_entry *e = &entries[index];
-    const uint32_t skip = pak_has_header(name) ? PAK_FORMAT_HEADER : 0; /* (checked) */
-    if (!e->path) {
-        e->base_offset = e->offset;
-        e->base_size = e->size;
-    } else {
-        loose_close(); /* (it may be the one open) */
-        struct layer *l = is_text(name) ? malloc(sizeof *l) : NULL;
-        if (l) {
-            *l = (struct layer){ e->path, e->size, e->label, e->under };
-            e->under = l;
-        } else {
-            free(e->path);
-        }
-    }
-    e->path = copy;
-    e->label = scan->label;
-    e->offset = skip;
-    e->size = (uint32_t)size - skip;
 }
 
 /* One name found in a mod's folder: a folder is gone into, a file added. */
@@ -473,18 +522,100 @@ void pak_add_dir(const char *dir, const char *label, pak_check_t check)
     scan_t scan = { .check = check, .label = label, .sorted = entry_count, .dir = dir, .depth = 1 };
     pak_list(dir, found_one, &scan);
     qsort(entries, entry_count, sizeof *entries, by_name);
+    sorted = entry_count;
+}
+
+bool pak_shared(int index)
+{
+    const char *name = entries[index].name;
+    if (strncmp(name, "maps/", 5) == 0 || strcmp(name, "rules.ini") == 0)
+        return true;
+    return !entries[index].in_pak && (strncmp(name, "textures/", 9) == 0 || strncmp(name, "flats/", 6) == 0 ||
+                                      strncmp(name, "sprites/dc", 10) == 0);
+}
+
+bool pak_session_begin(void)
+{
+    if (saved)
+        return false;
+    saved = malloc((entry_count ? entry_count : 1) * sizeof *saved);
+    if (!saved)
+        return false;
+    memcpy(saved, entries, entry_count * sizeof *saved);
+    saved_count = entry_count;
+    entry_room = entry_count;
+    loose_close();
+    for (uint32_t i = 0; i < entry_count; i++) {
+        pak_entry *e = &entries[i];
+        if (!is_loose(e) || !pak_shared((int)i))
+            continue;
+        if (e->in_pak) {
+            e->offset = e->base_offset;
+            e->size = e->base_size;
+        } else {
+            e->hidden = true;
+        }
+        e->path = NULL;
+        e->mem = NULL;
+        e->under = NULL;
+    }
+    return true;
+}
+
+bool pak_session_add(const char *name, void *data, uint32_t size, pak_check_t check)
+{
+    if (!saved || strlen(name) >= PAK_NAME_SIZE) {
+        free(data);
+        return false;
+    }
+    return put_over("host", name, NULL, data, data, size, check, entry_count);
+}
+
+bool pak_in_pak(int index)
+{
+    return index >= 0 && entries[index].in_pak;
+}
+
+bool pak_session_active(void)
+{
+    return saved != NULL;
+}
+
+void pak_session_end(void)
+{
+    if (!saved)
+        return;
+    loose_close();
+    /* What the session brought is freed; what it put away comes back. */
+    for (uint32_t i = 0; i < entry_count; i++) {
+        pak_entry *e = &entries[i];
+        const pak_entry *was = i < saved_count ? &saved[i] : NULL;
+        if (!was || e->under != was->under)
+            drop_layers(e);
+        if (!was || e->path != was->path)
+            free(e->path);
+        if (!was || e->mem != was->mem)
+            free(e->mem);
+    }
+    memcpy(entries, saved, saved_count * sizeof *saved);
+    entry_count = saved_count;
+    free(saved);
+    saved = NULL;
 }
 
 bool pak_reject(int index, const char *why)
 {
-    if (index < 0 || !entries[index].path || !entries[index].in_pak)
+    /* (a host's maps are not swapped for ours: the two games would not agree) */
+    if (index < 0 || saved || !is_loose(&entries[index]) || !entries[index].in_pak)
         return false;
     pak_entry *e = &entries[index];
     warn_in(e->label, e->name, why);
     loose_close();
     drop_layers(e);
     free(e->path);
+    free(e->mem);
     e->path = NULL;
+    e->mem = NULL;
     e->offset = e->base_offset;
     e->size = e->base_size;
     return true;
@@ -493,7 +624,7 @@ bool pak_reject(int index, const char *why)
 int pak_layers(int index)
 {
     const pak_entry *e = &entries[index];
-    int n = e->in_pak + (e->path != NULL);
+    int n = e->in_pak + is_loose(e);
     for (const struct layer *l = e->under; l; l = l->under)
         n++;
     return n;
@@ -507,7 +638,7 @@ void *pak_load_layer(int index, int layer, uint32_t *size, const char **label)
         return NULL;
     *label = NULL;
     if (e->in_pak && layer == 0) {
-        *size = e->path ? e->base_size : e->size;
+        *size = is_loose(e) ? e->base_size : e->size;
         void *buf = malloc((size_t)*size + 1);
         if (buf && !read_original(e, *size, buf)) {
             free(buf);
@@ -517,13 +648,22 @@ void *pak_load_layer(int index, int layer, uint32_t *size, const char **label)
     }
     /* The chain goes from the last mod back to the first. */
     const char *path = e->path;
-    uint32_t n = e->size;
+    const uint8_t *mem = e->mem;
+    uint32_t n = e->size + (is_loose(e) && pak_has_header(e->name) ? PAK_FORMAT_HEADER : 0);
     *label = e->label;
     const struct layer *l = e->under;
     for (int down = count - 1 - layer; down > 0; down--, l = l->under) {
         path = l->path;
+        mem = l->mem;
         n = l->size;
         *label = l->label;
+    }
+    if (mem) {
+        void *buf = malloc((size_t)n + 1);
+        if (buf)
+            memcpy(buf, mem, n);
+        *size = n;
+        return buf;
     }
     FILE *f = fopen(path, "rb");
     void *buf = f ? malloc((size_t)n + 1) : NULL;
@@ -540,7 +680,7 @@ void *pak_load_layer(int index, int layer, uint32_t *size, const char **label)
 bool pak_has_loose_maps(void)
 {
     for (uint32_t i = 0; i < entry_count; i++)
-        if (entries[i].path && strncmp(entries[i].name, "maps/", 5) == 0)
+        if (is_loose(&entries[i]) && strncmp(entries[i].name, "maps/", 5) == 0)
             return true;
     return false;
 }

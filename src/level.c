@@ -243,8 +243,9 @@ static bool build_blockmap(void)
         }
         block_x0 = minx;
         block_y0 = miny;
-        blockwidth = (((maxx - minx) >> FRACBITS) >> BLOCKBITS) + 1;
-        blockheight = (((maxy - miny) >> FRACBITS) >> BLOCKBITS) + 1;
+        /* (unsigned: a map made by a stranger may be as wide as numbers go) */
+        blockwidth = (int)((((uint32_t)maxx - (uint32_t)minx) >> FRACBITS) >> BLOCKBITS) + 1;
+        blockheight = (int)((((uint32_t)maxy - (uint32_t)miny) >> FRACBITS) >> BLOCKBITS) + 1;
     }
     size_t cells = (size_t)blockwidth * blockheight;
     block_start = z_calloc(cells + 1, sizeof *block_start);

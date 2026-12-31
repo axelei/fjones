@@ -258,8 +258,18 @@ static void read_rules(char *text, const char *mod)
     }
 }
 
+static weaponinfo_t first_weapon[NUMWEAPONS];
+static int first_ammo[NUMAMMO];
+static bool saved;
+
 void modrules_load(void)
 {
+    if (!saved) {
+        saved = true;
+        memcpy(first_weapon, weaponinfo, sizeof first_weapon);
+        memcpy(first_ammo, maxammo, sizeof first_ammo);
+        p_rules_save();
+    }
     int index = pak_find(FILE_NAME);
     for (int layer = 0; index >= 0 && layer < pak_layers(index); layer++) {
         uint32_t size;
@@ -271,4 +281,21 @@ void modrules_load(void)
         read_rules(text, mod ? mod : "game");
         free(text);
     }
+}
+
+void modrules_reload(void)
+{
+    if (saved) {
+        memcpy(weaponinfo, first_weapon, sizeof first_weapon);
+        memcpy(maxammo, first_ammo, sizeof first_ammo);
+        p_rules_restore();
+    }
+    for (int i = 0; i < MAX_LEVELS; i++) {
+        free(given_name[i]);
+        given_name[i] = NULL;
+        sky_given[i] = false;
+    }
+    num_levels = NUM_LEVELS;
+    active = false;
+    modrules_load();
 }

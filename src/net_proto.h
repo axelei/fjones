@@ -26,13 +26,20 @@
 
 enum {
     OOB_GETCHALLENGE = 1, /* guest: version (net_write_version) */
-    OOB_CHALLENGE,        /* host: u32 number to send back */
+    OOB_CHALLENGE,        /* host: u32 number to send back, u32 mods_hash */
     OOB_CONNECT,          /* guest: version, u32 challenge, u16 qport, string name, u8 colour, string password */
     OOB_ACCEPT,           /* host: (then the channel starts) */
     OOB_REJECT,           /* host: string why */
     OOB_INFO,             /* guest: asks about the game (finding games) */
-    OOB_INFO_REPLY        /* host: string name, u8 players, u8 max, u8 mode, version */
+    OOB_INFO_REPLY,       /* host: string name, u8 players, u8 max, u8 mode, version */
+    /* A guest without the host's maps and rules (mods_hash) asks for them before it connects,
+       a few pieces at a time (mods_bundle). */
+    OOB_GETFILES,         /* guest: version, u32 challenge, string password, u32 offset */
+    OOB_FILES             /* host: u32 size of all, u32 offset, u16 n, n bytes */
 };
+
+#define NET_FILE_PIECE  1024 /* bytes in an OOB_FILES, at most (less on a link with small packets) */
+#define NET_FILE_WINDOW 4    /* OOB_FILES for each OOB_GETFILES */
 
 /* Only the same version of the game can play together (levels, monsters and weapons differ between
    versions, and a guest works out much of it by itself): u8 protocol, string FJ_VERSION,

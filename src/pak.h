@@ -68,4 +68,19 @@ bool pak_is_loose(int index);
 /* Adds to what pak_warning tells: "name (why)". */
 void pak_warn(const char *name, const char *why);
 
+/* A session: a network game on a host's maps and rules. Ours are put away,
+   and files held in memory are laid over the rest, until it ends. Entry
+   numbers found before stay good. */
+bool pak_session_begin(void);
+/* `data` (malloc'd) is taken over; false if it was not used. */
+bool pak_session_add(const char *name, void *data, uint32_t size, pak_check_t check);
+bool pak_session_active(void);
+/* Is this entry (also) one of the game's own, in DATA.PAK? */
+bool pak_in_pak(int index);
+/* Is a mod's file of this name part of what a host and its guests must share
+   (and of what a session puts away): maps, rules.ini, and the textures, flats
+   and decals that are not in DATA.PAK? */
+bool pak_shared(int index);
+void pak_session_end(void);
+
 #endif
