@@ -20,6 +20,14 @@ app. A build in `build/` or a game next to the editor is found by itself.
 |---|---|
 | Move the view / zoom | drag with the right or middle button / wheel |
 | Draw a room | `2`, click the corners, click the first one again or press Enter. Backspace takes the last corner back, Esc gives up |
+| Drag out a rectangle / circle | `4` / `5` |
+| Put a door in the gap between two rooms / build stairs | `6` / `7`, drag; stairs go up in the direction dragged |
+| Select several | Shift and click, or drag a box from empty space |
+| Copy / paste at the mouse | Ctrl+C / Ctrl+V |
+| Link a switch or trigger to a room | select the wall, "Link to a room...", click the room |
+| Put pictures on a wall | select the wall, "Pictures on this wall..." |
+| Play from where the mouse is | F6 |
+| List what is wrong with the level | F4, double-click a line to go there |
 | Select | `1`, then click a room, a wall, a corner or a thing |
 | Change it | the form on the right; an empty value takes the setting away |
 | Add a corner | double-click a wall |
@@ -28,13 +36,21 @@ app. A build in `build/` or a game next to the editor is found by itself.
 | Delete / undo / redo | Del / Ctrl+Z / Ctrl+Y |
 | Grid | `[` and `]` |
 | Name, sky, default textures | Level > Properties |
-| Compile it / play it | F4 / F5 |
+| Play it | F5 |
 
 - A room drawn inside another stands in it (a step, a pillar, a platform). Rooms
   beside each other join where their walls touch, and need no door.
 - A wall has two sides when two rooms share it: click on the side you mean.
 - What each setting does is described at the top of `mapbuild.py`.
-- White walls are solid, grey ones open, blue ones do something.
+- White walls are solid, grey ones open, blue ones do something. Green arrows show
+  what the selection is linked with.
+- Empty fields show in grey what the room inherits. "All settings" shows the
+  rarely used ones too.
+- `...` beside a texture shows them all to choose from.
+- Level > Make the bots' waypoints, for a deathmatch arena (blue dots).
+- The problem list plays the level through as the level generator does: exit,
+  keys, switches, places with no way out. It is made for finished levels, so a
+  half-drawn one gets a longer list.
 
 Play compiles the level and starts the game on it as level 1. The game is given a
 save folder of its own for this (so saved games are left alone), and the level
@@ -59,6 +75,6 @@ game, or in its save folder):
 
 ## Not done yet
 
-Drawing lines inside a room (the ones there can be selected and changed), the
-bots' waypoints, selecting several things at once, copy and paste, and the comic
-pages of new levels (see `docs/MODDING.md`).
+Drawing lines inside a room (the ones there can be selected and changed), editing
+the bots' waypoints by hand, a 3D view, and the comic pages of new levels (see
+`docs/MODDING.md`).

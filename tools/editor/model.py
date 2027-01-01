@@ -362,3 +362,160 @@ def set_key(d, key, value):
         d.pop(key, None)
     else:
         d[key] = value
+
+
+# --- shapes, pieces, copies and links --------------------------------------------
+
+LINKS = ("switch", "button", "walk", "rewalk", "shoot", "teleport")  # what a wall can do to a tag
+
+
+def rectangle(a, b):
+    (x0, y0), (x1, y1) = (min(a[0], b[0]), min(a[1], b[1])), (max(a[0], b[0]), max(a[1], b[1]))
+    return [(x0, y0), (x0, y1), (x1, y1), (x1, y0)]
+
+
+def circle(center, edge, sides):
+    radius = math.dist(center, edge)
+    points = []
+    for i in range(sides):
+        turn = -2 * math.pi * i / sides
+        p = (round(center[0] + radius * math.cos(turn)), round(center[1] + radius * math.sin(turn)))
+        if p not in points:
+            points.append(p)
+    return points
+
+
+def add_door(level, a, b):
+    """A closed door in a gap between two rooms."""
+    door = level.add_sector(rectangle(a, b))
+    s = level.data["sectors"][door]
+    # (a door starts closed, and "ceil" is what it opens to)
+    s.update(type="door", ceil=s.get("floor", 0) + 128, upper="door1", wall="doortrak")
+    return door
+
+
+def add_stairs(level, a, b, steps, rise):
+    """Steps along the longer side of the rectangle, going up from `a` towards `b`."""
+    wide = abs(b[0] - a[0]) >= abs(b[1] - a[1])
+    axis = 0 if wide else 1
+    length = abs(b[axis] - a[axis])
+    if steps < 1 or length < steps or a[0] == b[0] or a[1] == b[1]:
+        raise ValueError("too small for that many steps")
+    outline = rectangle(a, b)
+    middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    parent = level.sector_at(middle)
+    if parent is not None and not all(inside(p, level.data["sectors"][parent]["poly"]) for p in outline):
+        parent = None
+    base = level.data["sectors"][parent] if parent is not None else {"floor": 0, "ceil": 128}
+    base = {k: base[k] for k in ("floor", "ceil", "floortex", "ceiltex", "light", "wall") if k in base}
+    sign = 1 if b[axis] > a[axis] else -1
+    made = []
+    for i in range(steps):
+        start, end = list(a), list(b)
+        start[axis] = a[axis] + sign * (length * i // steps)
+        end[axis] = a[axis] + sign * (length * (i + 1) // steps)
+        height = base.get("floor", 0) + rise * (i + 1)
+        level.data["sectors"].append(dict(base, floor=height, lower="step1", ceil=max(base.get("ceil", 128), height + 72),
+                                          poly=[list(p) for p in rectangle(start, end)]))
+        made.append(len(level.data["sectors"]) - 1)
+    if parent is not None:
+        level.data["sectors"][parent].setdefault("holes", []).append([list(p) for p in outline])
+    return made
+
+
+def copy_of(level, rooms, things):
+    sectors = [level.data["sectors"][i] for i in sorted(rooms)]
+    return json.loads(json.dumps({"sectors": sectors, "things": [level.data["things"][i] for i in sorted(things)]}))
+
+
+def paste(level, clip, dx, dy):
+    """Puts the copy in, moved by dx, dy. Returns (rooms, things) made."""
+    clip = json.loads(json.dumps(clip))
+    first_room, first_thing = len(level.data["sectors"]), len(level.data["things"])
+    for s in clip["sectors"]:
+        for loop in [s["poly"]] + [loop_of(h) for h in s.get("holes", [])]:
+            for p in loop:
+                p[0], p[1] = p[0] + dx, p[1] + dy
+    for t in clip["things"]:
+        t["x"], t["y"] = t["x"] + dx, t["y"] + dy
+    # a room copied into another stands in it
+    for s in clip["sectors"]:
+        xs, ys = [p[0] for p in s["poly"]], [p[1] for p in s["poly"]]
+        parent = level.sector_at(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2))
+        if parent is not None and parent < first_room \
+                and all(inside(p, level.data["sectors"][parent]["poly"]) for p in s["poly"]):
+            level.data["sectors"][parent].setdefault("holes", []).append([list(p[:2]) for p in s["poly"]])
+    level.data["sectors"] += clip["sectors"]
+    level.data["things"] += clip["things"]
+    return (set(range(first_room, len(level.data["sectors"]))),
+            set(range(first_thing, len(level.data["things"]))))
+
+
+def all_walls(level):
+    """(attributes, from, to) of every wall and free line."""
+    for _, _, _, a, b in level.edges():
+        yield (a[2] if len(a) > 2 else {}), xy(a), xy(b)
+    for line in level.data.get("lines", []):
+        yield line, tuple(line["a"]), tuple(line["b"])
+
+
+def new_tag(level):
+    used = [s.get("tag", 0) for s in level.data["sectors"]] + [t.get("tag", 0) for t in level.data["things"]]
+    for at, _, _ in all_walls(level):
+        used += [at[k] for k in LINKS + ("monsterteleport", "monsterteleport_once") if isinstance(at.get(k), int)]
+    return max(used, default=0) + 1
+
+
+def link(level, edge, kind, sector):
+    """The wall moves (or teleports to) the room."""
+    room = level.data["sectors"][sector]
+    tag = room.get("tag") or new_tag(level)
+    room["tag"] = tag
+    for other in LINKS:
+        level.set_edge_attribute(edge, other, None)
+    level.set_edge_attribute(edge, kind, tag)
+
+
+def centre(level, sector):
+    poly = level.data["sectors"][sector]["poly"]
+    return (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))
+
+
+def connections(level, selected):
+    """(from, to) for what the selection is linked with."""
+    kind, what = selected
+    keys = LINKS + ("monsterteleport", "monsterteleport_once")
+    rooms = {}
+    for i, s in enumerate(level.data["sectors"]):
+        if s.get("tag"):
+            rooms.setdefault(s["tag"], []).append(i)
+    middle = lambda a, b: ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    if kind == "wall":
+        at = level.edge_attributes(what)
+        si, li, i = what
+        loop = level.loops(si)[li]
+        here = middle(loop[i], loop[(i + 1) % len(loop)])
+        return [(here, centre(level, r)) for k in keys for r in rooms.get(at.get(k), [])]
+    if kind == "sector":
+        tag = level.data["sectors"][what].get("tag")
+        if not tag:
+            return []
+        to = centre(level, what)
+        found = [(middle(a, b), to) for at, a, b in all_walls(level) if any(at.get(k) == tag for k in keys)]
+        return found + [((t["x"], t["y"]), to) for t in level.data["things"] if t.get("tag") == tag]
+    if kind == "thing":
+        t = level.data["things"][what]
+        return [((t["x"], t["y"]), centre(level, r)) for r in rooms.get(t.get("tag"), [])]
+    return []
+
+
+def bot_traits():
+    """What the bots' route maker asks of the things: which block, which are picked up."""
+    if PACKED:
+        return json.loads((HERE / "bots.json").read_text(encoding="utf-8"))
+    sys.path.insert(0, str(TOOLS))
+    import types
+    sys.modules.setdefault("populate", types.SimpleNamespace(MONSTERS={n for n, v in thing_table().items() if v[3]}))
+    import botroutes
+    solid, pickups = botroutes.thing_table()
+    return {"solid": solid, "pickups": sorted(pickups)}

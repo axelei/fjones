@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE))
 import model  # noqa: E402
 import test  # noqa: E402
 from modwindow import ModWindow  # noqa: E402
+from features import DRAGGED, Features  # noqa: E402
 from model import DATA, Level, set_key, xy  # noqa: E402
 BACKGROUND, SOLID, SHARED, PICKED = "#15161a", "#f0f0f0", "#6a6e78", "#ffb000"
 GRIDS = (1, 2, 4, 8, 16, 32, 64, 128)
@@ -59,11 +60,16 @@ WALL_KEYS = {
     "lock": ["red", "yellow", "blue"], "decal": DECALS, "x": "int", "z": "int", "decals": "text",
     "scroll": "text", "silent": "bool", "illusory": "bool", "translucent": "bool", "soundblock": "bool",
     "secretline": "bool", "nomap": "bool", "premapped": "bool"}
+# shown without asking for more (the others too, once set)
+COMMON = {"floor", "ceil", "floortex", "ceiltex", "light", "wall", "upper", "lower", "type", "tag", "lock", "secret",
+          "tex", "mid", "xoff", "yoff", "switch", "button", "walk", "action", "x", "y", "angle", "deaf"}
+MODES = (("Select (1)", "select"), ("Room (2)", "draw"), ("Things (3)", "thing"), ("Rectangle (4)", "rect"),
+         ("Circle (5)", "circle"), ("Door (6)", "door"), ("Stairs (7)", "stairs"))
 THING_KEYS = {"type": sorted(THINGS), "x": "int", "y": "int", "angle": "int", "tag": "int", "deaf": "bool"}
 REQUIRED = {"floor", "ceil", "x", "y", "type_of_thing"}
 
 
-class Editor:
+class Editor(Features):
     def __init__(self, root, path=None):
         self.root = root
         self.level = Level()
@@ -76,6 +82,9 @@ class Editor:
         self.new_thing = "zombie"
         self.pictures, self.colors = {}, {}
         self.playing = None
+        self.sides, self.steps, self.rise = 16, 8, 16
+        self.things_table = THINGS
+        self.box = None  # (from, to) of a selection being dragged out
         self.build_window()
         if path:
             self.open(path)
@@ -92,9 +101,12 @@ class Editor:
                 ("File", (("New", "Ctrl+N", self.new), ("Open...", "Ctrl+O", self.open),
                           ("Save", "Ctrl+S", self.save), ("Save as...", "", lambda: self.save(ask=True)))),
                 ("Edit", (("Undo", "Ctrl+Z", lambda: self.history(True)),
-                          ("Redo", "Ctrl+Y", lambda: self.history(False)), ("Delete", "Del", self.delete))),
-                ("Level", (("Properties", "", self.level_properties), ("Check", "F4", self.check),
-                           ("Play", "F5", self.play), ("Where is the game?", "", self.choose_game))),
+                          ("Redo", "Ctrl+Y", lambda: self.history(False)), ("Delete", "Del", self.delete),
+                          ("Copy", "Ctrl+C", self.copy), ("Paste", "Ctrl+V", self.paste))),
+                ("Level", (("Properties", "", self.level_properties), ("Look for problems", "F4", self.check),
+                           ("Play", "F5", self.play), ("Play from the mouse", "F6", self.play_here),
+                           ("Make the bots' waypoints", "", self.make_bots),
+                           ("Where is the game?", "", self.choose_game))),
                 ("Mod", (("Convert files, rules...", "", self.mod_window),))):
             sub = tk.Menu(menu, tearoff=False)
             for label, key, command in items:
@@ -105,7 +117,7 @@ class Editor:
         bar = ttk.Frame(r, padding=3)
         bar.pack(side="top", fill="x")
         self.mode_var = tk.StringVar(value=SELECT)
-        for text, mode in (("Select (1)", SELECT), ("Draw room (2)", DRAW), ("Things (3)", THING)):
+        for text, mode in MODES:
             ttk.Radiobutton(bar, text=text, value=mode, variable=self.mode_var, style="Toolbutton",
                             command=lambda: self.set_mode(self.mode_var.get())).pack(side="left", padx=2)
         ttk.Label(bar, text="  Grid").pack(side="left")
@@ -119,14 +131,16 @@ class Editor:
         self.status = tk.StringVar()
         ttk.Label(r, textvariable=self.status, anchor="w", padding=3).pack(side="bottom", fill="x")
 
-        side = ttk.Frame(r, width=300)
+        side = ttk.Frame(r, width=330)
         side.pack(side="right", fill="y")
         side.pack_propagate(False)
         self.title = ttk.Label(side, font=("", 11, "bold"), padding=(6, 6))
         self.title.pack(side="top", anchor="w")
+        self.more = tk.BooleanVar(value=False)
+        ttk.Checkbutton(side, text="All settings", variable=self.more, command=self.refresh).pack(side="top", anchor="w", padx=6)
         self.preview = ttk.Label(side)
         self.preview.pack(side="bottom", pady=6)
-        holder = tk.Canvas(side, highlightthickness=0, width=280)
+        holder = tk.Canvas(side, highlightthickness=0, width=310)
         scroll = ttk.Scrollbar(side, orient="vertical", command=holder.yview)
         self.form = ttk.Frame(holder, padding=4)
         self.form.bind("<Configure>", lambda e: holder.configure(scrollregion=holder.bbox("all")))
@@ -152,11 +166,14 @@ class Editor:
 
         keys = {"<Control-n>": self.new, "<Control-o>": self.open, "<Control-s>": self.save,
                 "<Control-z>": lambda: self.history(True), "<Control-y>": lambda: self.history(False),
-                "<F4>": self.check, "<F5>": self.play}
+                "<F4>": self.check, "<F5>": self.play, "<F6>": self.play_here}
         for key, command in keys.items():
             r.bind(key, lambda e, f=command: f())
         plain = {"1": lambda: self.set_mode(SELECT), "2": lambda: self.set_mode(DRAW),
                  "3": lambda: self.set_mode(THING), "<Delete>": self.delete, "<Escape>": self.escape,
+                 "4": lambda: self.set_mode("rect"), "5": lambda: self.set_mode("circle"),
+                 "6": lambda: self.set_mode("door"), "7": lambda: self.set_mode("stairs"),
+                 "<Control-c>": self.copy, "<Control-v>": self.paste,
                  "<Return>": self.close_room, "<BackSpace>": self.undo_corner,
                  "bracketleft": lambda: self.set_grid(GRIDS[max(0, GRIDS.index(self.grid) - 1)]),
                  "bracketright": lambda: self.set_grid(GRIDS[min(len(GRIDS) - 1, GRIDS.index(self.grid) + 1)])}
@@ -270,7 +287,9 @@ class Editor:
                 angle = math.radians(t.get("angle", 0))
                 c.create_line(x, y, x + math.cos(angle) * (size + 8), y - math.sin(angle) * (size + 8),
                               fill=color, arrow="last")
+        self.draw_bots()
         self.draw_selection(flat)
+        self.draw_links()
         self.draw_pencil()
 
     def draw_selection(self, flat):
@@ -278,7 +297,13 @@ class Editor:
         if not sel:
             return
         kind, what = sel
-        if kind == "sector":
+        if kind == "many":
+            for r in what[0]:
+                c.create_polygon(flat(self.level.data["sectors"][r]["poly"]), fill="", outline=PICKED, width=2)
+            for i in what[1]:
+                x, y = self.screen((self.level.data["things"][i]["x"], self.level.data["things"][i]["y"]))
+                c.create_rectangle(x - 10, y - 10, x + 10, y + 10, outline=PICKED, width=2)
+        elif kind == "sector":
             for loop in self.level.loops(what):
                 c.create_polygon(flat(loop), fill="", outline=PICKED, width=2)
         elif kind == "wall":
@@ -304,6 +329,12 @@ class Editor:
     def draw_pencil(self):
         c = self.canvas
         c.delete("pencil")
+        if self.shape:
+            c.create_polygon([v for p in self.shape_points() for v in self.screen(p)], fill="", outline=PICKED,
+                             dash=(4, 2), width=2, tags="pencil")
+        if self.box:
+            c.create_rectangle(*self.screen(self.box[0]), *self.screen(self.box[1]), outline="#80c0ff",
+                               dash=(3, 3), tags="pencil")
         if self.mode != DRAW:
             return
         cursor = self.corner(self.world(*self.mouse))
@@ -319,6 +350,12 @@ class Editor:
     def press(self, e):
         self.canvas.focus_set()
         p = self.world(e.x, e.y)
+        if self.linking:
+            self.finish_link(p)
+            return
+        if self.mode in DRAGGED:
+            self.shape = (self.mode, self.snap(p), self.snap(p))
+            return
         if self.mode == DRAW:
             corner = self.corner(p)
             if len(self.drawing) >= 3 and corner == self.drawing[0]:
@@ -339,6 +376,20 @@ class Editor:
         edge = self.level.edge_at(p, reach)
         sector = self.level.sector_at(p)
         before = self.level.snapshot()
+        if self.mode == SELECT and e.state & 0x0001:  # Shift: add or take away
+            if thing is None and sector is None:
+                self.box = (p, p)
+            else:
+                self.toggle(thing, sector)
+            return
+        rooms, things = self.chosen()
+        if self.selected and self.selected[0] == "many" and (thing in things or (thing is None and sector in rooms)):
+            self.drag = {"from": self.snap(p), "before": before, "moved": False}
+            return
+        if thing is None and vertex is None and not lines and edge is None and sector is None and self.mode == SELECT:
+            self.select(None)
+            self.box = (p, p)  # from empty space: a box around several
+            return
         if thing is not None:
             self.select(("thing", thing))
         elif vertex and self.mode == SELECT:
@@ -356,6 +407,14 @@ class Editor:
 
     def motion(self, e):
         self.hover(e)
+        if self.shape:
+            self.shape = (self.shape[0], self.shape[1], self.snap(self.world(e.x, e.y)))
+            self.draw_pencil()
+            return
+        if self.box:
+            self.box = (self.box[0], self.world(e.x, e.y))
+            self.draw_pencil()
+            return
         if not self.drag:
             return
         now = self.snap(self.world(e.x, e.y))
@@ -364,7 +423,9 @@ class Editor:
         if not dx and not dy:
             return
         kind, what = self.selected
-        if kind == "thing":
+        if kind == "many":
+            self.move_many(dx, dy)
+        elif kind == "thing":
             t = self.level.data["things"][what]
             t["x"], t["y"] = now
         elif kind == "vertex":
@@ -384,6 +445,20 @@ class Editor:
         self.redraw()
 
     def release(self, e):
+        if self.shape:
+            tool, a, b = self.shape
+            if a != b:
+                self.finish_shape()
+            self.shape = None
+            self.draw_pencil()
+            return
+        if self.box:
+            a, b = self.box
+            self.box = None
+            if math.dist(a, b) * self.zoom > 4:
+                self.box_chosen(a, b)
+            self.draw_pencil()
+            return
         if self.drag and self.drag["moved"]:
             self.level.remember(self.drag["before"])
             self.refresh()
@@ -414,10 +489,14 @@ class Editor:
     def hover(self, e):
         self.mouse = (e.x, e.y)
         x, y = self.world(e.x, e.y)
-        hints = {SELECT: "click: room, wall, corner or thing - double-click a wall: new corner - right drag: move",
+        hints = {SELECT: "click: room, wall, corner or thing - Shift: several - double-click a wall: new corner - F6: play here",
                  DRAW: "click the corners - click the first one or press Enter to finish - Esc gives up",
                  THING: f"click to place: {self.new_thing}"}
-        self.status.set(f"{int(x)}, {int(y)}    {hints[self.mode]}")
+        hints.update(rect="drag a rectangle", circle="drag from the middle outwards",
+                     door="drag a rectangle in the gap between two rooms",
+                     stairs="drag from the foot of the stairs to the top")
+        if not self.linking:
+            self.status.set(f"{int(x)}, {int(y)}    {hints[self.mode]}")
         if self.mode == DRAW:
             self.draw_pencil()
 
@@ -450,6 +529,7 @@ class Editor:
         self.mode = mode
         self.mode_var.set(mode)
         self.drawing = []
+        self.shape = self.linking = None
         self.select(None)
         self.canvas.focus_set()
 
@@ -460,7 +540,10 @@ class Editor:
         self.canvas.focus_set()
 
     def escape(self):
-        if self.drawing:
+        if self.linking:
+            self.linking = None
+            self.status.set("")
+        elif self.drawing:
             self.drawing = []
             self.redraw()
         else:
@@ -492,7 +575,9 @@ class Editor:
         kind, what = self.selected
         before = self.level.snapshot()
         try:
-            if kind == "sector":
+            if kind == "many":
+                self.delete_many()
+            elif kind == "sector":
                 self.level.delete_sector(what)
             elif kind == "vertex":
                 self.level.delete_vertex(what)
@@ -536,17 +621,32 @@ class Editor:
                 self.show_picture("sprites", THINGS[self.new_thing][0])
             else:
                 self.title.configure(text=f"{len(data['sectors'])} rooms, {len(data['things'])} things")
+                self.shape_options()
         else:
             kind, what = sel
-            if kind == "sector":
+            if kind == "many":
+                rooms, things = what
+                self.title.configure(text=f"{len(rooms)} rooms, {len(things)} things")
+                if rooms:  # a setting given here goes to every room chosen
+                    chosen = [data["sectors"][r] for r in rooms]
+                    shared = {k: v for k, v in chosen[0].items() if all(c.get(k) == v for c in chosen)}
+                    shared.pop("poly", None)
+                    shared.pop("holes", None)
+                    self.fields(SECTOR_KEYS, shared, lambda k, v: [set_key(c, k, v) for c in chosen])
+            elif kind == "sector":
                 self.title.configure(text=f"Room {what}")
                 s = data["sectors"][what]
-                self.fields(SECTOR_KEYS, s, lambda k, v: set_key(s, k, v))
+                usual = {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160,
+                         **data.get("defaults", {})}
+                self.fields(SECTOR_KEYS, s, lambda k, v: set_key(s, k, v), usual)
                 self.show_picture("flats", s.get("floortex", data.get("defaults", {}).get("floortex")))
             elif kind == "wall":
                 self.title.configure(text="Wall (the side with the tick)")
                 attributes = self.level.edge_attributes(what)
-                self.fields(WALL_KEYS, attributes, lambda k, v: self.level.set_edge_attribute(what, k, v))
+                self.link_buttons(what)
+                room = {"wall": "concret1", **data.get("defaults", {}), **data["sectors"][what[0]]}
+                self.fields(WALL_KEYS, attributes, lambda k, v: self.level.set_edge_attribute(what, k, v),
+                            {"tex": room["wall"]})
                 self.show_picture("textures", attributes.get("tex"))
             elif kind == "thing":
                 t = data["things"][what]
@@ -567,10 +667,13 @@ class Editor:
             image = self.picture(folder, name, math.ceil(max(image.width(), image.height()) / 128))
         self.preview.configure(image=image or "")
 
-    def fields(self, keys, values, put):
+    def fields(self, keys, values, put, usual=None):
         # what is set comes first, then what could be
         for key in sorted(keys, key=lambda k: k not in values):
-            self.row(key, keys[key], values.get(key), lambda v, k=key: self.change(put, k, v, k in values))
+            if key in values or (key in COMMON and not (keys is WALL_KEYS and key == "x")) or self.more.get():
+                inherited = None if key in values else (usual or {}).get(key)
+                self.row(key, keys[key], values.get(key), lambda v, k=key: self.change(put, k, v, k in values),
+                         inherited)
         for key in values:
             if key not in keys and key not in ("poly", "holes", "a", "b"):
                 self.row(key, "text", values[key], lambda v, k=key: self.change(put, k, v, True))
@@ -590,9 +693,11 @@ class Editor:
             self.new_thing = value
             self.root.after_idle(self.refresh)
 
-    def row(self, key, kind, value, done):
+    def row(self, key, kind, value, done, inherited=None):
         line = self.form.grid_size()[1]
         ttk.Label(self.form, text=key).grid(row=line, column=0, sticky="w", padx=(0, 6), pady=1)
+        if inherited is not None:
+            ttk.Label(self.form, text=f"({inherited})", foreground="#777").grid(row=line, column=3, sticky="w")
         if kind == "bool":
             var = tk.BooleanVar(value=bool(value))
             ttk.Checkbutton(self.form, variable=var, command=lambda: done(var.get())).grid(row=line, column=1, sticky="w")
@@ -600,9 +705,13 @@ class Editor:
         shown = "" if value is None else value if isinstance(value, str) else json.dumps(value)
         var = tk.StringVar(value=shown)
         if isinstance(kind, list):
-            widget = ttk.Combobox(self.form, textvariable=var, values=[""] + kind, width=22, height=20)
+            widget = ttk.Combobox(self.form, textvariable=var, values=[""] + kind, width=15, height=20)
+            seen = self.pictures_of(key, kind)
+            if seen:
+                ttk.Button(self.form, text="...", width=2, command=lambda: self.pick(
+                    key, seen[0], seen[1], seen[2], done)).grid(row=line, column=2)
         else:
-            widget = ttk.Entry(self.form, textvariable=var, width=25)
+            widget = ttk.Entry(self.form, textvariable=var, width=18)
         widget.grid(row=line, column=1, sticky="we", pady=1)
 
         def apply(event=None):
@@ -625,6 +734,24 @@ class Editor:
 
         for event in ("<Return>", "<FocusOut>", "<<ComboboxSelected>>"):
             widget.bind(event, apply)
+
+    def pictures_of(self, key, choices):
+        """(names, folder, prefix) if the choices are pictures."""
+        if choices is TEXTURES:
+            return choices, "textures", ""
+        if choices and choices[-1] in FLATS:
+            return FLATS, "flats", ""
+        if choices is DECALS:
+            return choices, "sprites", "dc"
+        if choices is MIDS:
+            return choices, "sprites", ""
+        return None
+
+    def enlarged(self, image, factor):
+        key = "big", str(image), factor
+        if key not in self.pictures:
+            self.pictures[key] = image.zoom(factor) if factor > 1 else image
+        return self.pictures[key]
 
     def level_properties(self):
         data = self.level.data
@@ -717,14 +844,14 @@ class Editor:
         self.status.set(f"saved {path}")
         return True
 
-    def run_test(self, only_check):
+    def run_test(self, only_check, data=None):
         """The level as it is now, saved apart, through test.py."""
         if self.playing:
             self.status.set("the game is still running")
             return
         work = tempfile.TemporaryDirectory()
         level = Path(work.name) / "level.json"
-        level.write_text(json.dumps(self.level.data), encoding="utf-8")
+        level.write_text(json.dumps(data or self.level.data), encoding="utf-8")
         log = (Path(work.name) / "log.txt").open("w+", encoding="utf-8")
         command = model.python("test.py") + [str(level)]
         if only_check:
@@ -774,9 +901,6 @@ class Editor:
             window.window.lift()
         else:
             self.modding = ModWindow(self)
-
-    def check(self):
-        self.run_test(True)
 
     def play(self):
         self.run_test(False)

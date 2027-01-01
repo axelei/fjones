@@ -22,8 +22,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / "tools/editor"
-SCRIPTS = [EDITOR / n for n in ("editor.py", "model.py", "test.py", "modfiles.py", "modwindow.py")] + \
-          [ROOT / "tools" / n for n in ("mapbuild.py", "mapfmt.py", "shortnames.py", "mkmod.py", "mkpak.py")]
+SCRIPTS = [EDITOR / n for n in ("editor.py", "model.py", "test.py", "modfiles.py", "modwindow.py", "features.py", "checks.py")] + \
+          [ROOT / "tools" / n for n in ("mapbuild.py", "mapfmt.py", "shortnames.py", "mkmod.py", "mkpak.py",
+                                        "botroutes.py")] + \
+          [ROOT / "tools/levelgen" / n for n in ("check.py", "reach.py", "lava.py", "passable.py")]
 SYSTEM = "windows" if sys.platform == "win32" else "mac" if sys.platform == "darwin" else "linux"
 PROGRAM = "fjones-editor.exe" if SYSTEM == "windows" else "fjones-editor"
 
@@ -80,6 +82,7 @@ def files(program):
     yield "app/rules.json", json.dumps(model.rules_schema()).encode(), False
     for name in ("palette.pal", "lang/en.ini"):
         yield f"data/{name}", (ROOT / "data" / name).read_bytes(), False
+    yield "app/bots.json", json.dumps(model.bot_traits()).encode(), False
     yield "app/README.md", (EDITOR / "README.md").read_bytes(), False
     for folder in ("textures", "flats", "sprites", "maps"):
         for file in sorted((ROOT / "data" / folder).iterdir()):
