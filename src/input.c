@@ -140,6 +140,18 @@ bool action_down(action_t a)
     return false;
 }
 
+#if FJ_SPLITSCREEN
+bool input_buttons_do(uint32_t buttons, action_t a)
+{
+    for (int s = 0; s < BIND_SLOTS; s++) {
+        const int b = binds[a][s] - IN_PAD;
+        if (b >= 0 && b < PAD_BUTTONS && (buttons >> b & 1))
+            return true;
+    }
+    return false;
+}
+#endif
+
 bool action_pressed(action_t a)
 {
     if ((int)a == tapped)

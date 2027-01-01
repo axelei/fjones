@@ -45,6 +45,7 @@
 #define INVULN_TAG   "INV1" /* optional: tics of invulnerability left */
 #define TELE_TAG     "TPU1" /* optional, after ACH_TAG: the teleporters taken (for the map) */
 #define BOTS_TAG     "BOT1" /* optional, after ACH_TAG: the bots of a game played with them alone */
+#define LOCAL_TAG    "LOC1" /* optional, after BOTS_TAG: the others of a split screen */
 
 saved_bots_t p_saved_bots;
 
@@ -278,6 +279,17 @@ bool p_save_game(const char *path, const char *description, int level,
                 w32(players[i].stats.armorheavy);
             }
     }
+
+#if FJ_SPLITSCREEN
+    if (p_locals > 1) {
+        wbytes(LOCAL_TAG, 4);
+        w32(p_locals);
+        for (int i = 1; i < p_locals; i++) {
+            write_stats(&players[i].stats);
+            w32(players[i].stats.armorheavy);
+        }
+    }
+#endif
 
     if (fclose(out) != 0)
         write_ok = false;
@@ -713,6 +725,17 @@ const char *p_load_game(const char *path, int *level, player_stats_t *entered)
             b->stats[i].armorheavy = r32() != 0;
         }
     }
+#if FJ_SPLITSCREEN
+    if (read_ok && in_end - in >= 4 && memcmp(in, LOCAL_TAG, 4) == 0) {
+        in += 4;
+        const int n = (int)r32();
+        for (int i = 1; i < n && n <= SPLIT_MAX && read_ok; i++) {
+            read_stats(&p_saved_bots.local_stats[i]);
+            p_saved_bots.local_stats[i].armorheavy = r32() != 0;
+        }
+        p_saved_bots.locals = read_ok && n <= SPLIT_MAX ? n : 0;
+    }
+#endif
     players[0].message = NULL;
     players[0].message_tics = 0;
     players[0].dead = false;

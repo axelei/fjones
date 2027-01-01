@@ -54,6 +54,13 @@ void p_clear_fx(bool level_gone);
 /* A tic. */
 void p_run_fx(void);
 
+/* Shake and hurt marks are kept for each player at the machine (split.h), else for the one viewed. */
+#if FJ_SPLITSCREEN
+#define FX_VIEWS SPLIT_MAX
+#else
+#define FX_VIEWS 1
+#endif
+
 /* The gun of `shooter`, the player or a monster, throws out `count`
    casings, shotgun shells or bullet cases: they hop off to its right and
    stay where they land. */
@@ -78,8 +85,8 @@ void p_fx_critter(fixed_t x, fixed_t y, fixed_t z, bool feathers);
 /* The player was hurt by `source`: remembers which side it is on. */
 void p_fx_hurt(const player_t *victim, const mobj_t *source);
 /* Tics left to show it, for each side: ahead, left, behind, right. */
-extern int p_hurt_tics[4];
+extern int p_hurt_tics[FX_VIEWS][4];
 /* How far the view is shaken now: add to its height and its pitch. */
-void p_fx_shake(fixed_t *height, fixed_t *pitch);
+void p_fx_shake(int view, fixed_t *height, fixed_t *pitch);
 
 #endif

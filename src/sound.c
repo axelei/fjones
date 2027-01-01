@@ -711,9 +711,8 @@ bool sound_chance(int n)
 }
 
 /* Left and right volumes (0..256) of a sound at x, y; false if too far. */
-static bool spatialize(int base, fixed_t x, fixed_t y, int *vl, int *vr)
+static bool heard_by(const mobj_t *l, int base, fixed_t x, fixed_t y, int *vl, int *vr)
 {
-    const mobj_t *l = VIEWPLAYER->mo;
     if (!l) {
         *vl = *vr = base;
         return true;
@@ -733,6 +732,26 @@ static bool spatialize(int base, fixed_t x, fixed_t y, int *vl, int *vr)
     *vl = v * (160 * 256 + 96 * s) / (256 * 256);
     *vr = v * (160 * 256 - 96 * s) / (256 * 256);
     return true;
+}
+
+static bool spatialize(int base, fixed_t x, fixed_t y, int *vl, int *vr)
+{
+#if FJ_SPLITSCREEN
+    /* Several at one screen: as the one who hears it loudest does. */
+    if (p_locals > 1) {
+        bool heard = false;
+        for (int i = 0; i < p_locals; i++) {
+            int l = 0, r = 0;
+            if (players[i].mo && heard_by(players[i].mo, base, x, y, &l, &r) && (!heard || l + r > *vl + *vr)) {
+                *vl = l;
+                *vr = r;
+                heard = true;
+            }
+        }
+        return heard;
+    }
+#endif
+    return heard_by(VIEWPLAYER->mo, base, x, y, vl, vr);
 }
 
 static int base_volume(sfx_id id)
@@ -813,6 +832,10 @@ void sound_start(const mobj_t *origin, sfx_id id)
         return;
     }
     bool own = origin == VIEWPLAYER->mo;
+#if FJ_SPLITSCREEN
+    for (int i = 1; i < p_locals; i++)
+        own = own || origin == players[i].mo;
+#endif
     start(origin, own ? NULL : origin, !own, origin->x, origin->y, id);
 }
 

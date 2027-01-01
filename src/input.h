@@ -60,6 +60,10 @@ void input_touch(int *dx, int *dy);
 bool input_down(int code);
 bool input_pressed(int code);
 bool action_down(action_t a);
+#if FJ_SPLITSCREEN
+/* True if any of those pad buttons (1 << PAD_*) is bound to the action. */
+bool input_buttons_do(uint32_t buttons, action_t a);
+#endif
 bool action_pressed(action_t a);
 /* The first code pressed this tic that can be bound, or 0. */
 int input_any_pressed(void);

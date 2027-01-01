@@ -1,4 +1,5 @@
 #include "gfx.h"
+#include "platform/caps.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -26,7 +27,8 @@ void gfx_key_end(void)
     dim_cap = 0;
 }
 
-void gfx_key_begin(int rows, uint8_t key)
+/* Room for `rows` rows of what is dimmed over the 3D view, none of it yet. */
+static void key_plane(int rows, uint8_t key)
 {
     size_t n = (size_t)gfx_width * (size_t)rows;
     if (n > dim_cap) {
@@ -36,10 +38,20 @@ void gfx_key_begin(int rows, uint8_t key)
     }
     gfx_key = key;
     gfx_dimmed = false;
-    if (gfx_dim_plane) {
+    if (gfx_dim_plane)
         memset(gfx_dim_plane, 0, n);
-        memset(gfx_framebuffer, key, n);
-    }
+}
+
+void gfx_key_begin(int rows, uint8_t key)
+{
+    key_plane(rows, key);
+    if (gfx_dim_plane)
+        memset(gfx_framebuffer, key, (size_t)gfx_width * (size_t)rows);
+}
+
+void gfx_key_over(int rows, uint8_t key)
+{
+    key_plane(rows, key);
 }
 int gfx_tint_red;
 
@@ -119,6 +131,37 @@ void gfx_target_begin(uint8_t *buffer, int w, int h)
     gfx_height = h;
     set_scale();
 }
+
+#if FJ_SPLITSCREEN
+static struct {
+    uint8_t *fb;
+    int w, h;
+} whole;
+
+void gfx_view_begin(uint8_t *buffer, int w, int h)
+{
+    whole.fb = gfx_framebuffer;
+    whole.w = gfx_width;
+    whole.h = gfx_height;
+    gfx_framebuffer = buffer;
+    gfx_width = w;
+    gfx_height = h;
+    set_scale();
+    if (w < SCREEN_W) { /* narrower than the page: the page is drawn smaller */
+        gfx_ui_scale = (fixed_t)(((int64_t)w << FRACBITS) / SCREEN_W);
+        ui_inv = (fixed_t)(((int64_t)FRACUNIT << FRACBITS) / gfx_ui_scale);
+        gfx_ui_anchor(1, 1);
+    }
+}
+
+void gfx_view_end(void)
+{
+    gfx_framebuffer = whole.fb;
+    gfx_width = whole.w;
+    gfx_height = whole.h;
+    set_scale();
+}
+#endif
 
 void gfx_target_end(void)
 {

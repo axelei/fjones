@@ -29,6 +29,14 @@ static int nx_w = 1280, nx_h = 720;
 static Framebuffer fb;
 static bool fb_ready;
 static PadState pad;
+
+/* Split screen: the pads one by one, as 1 to 5: controllers 1 to 4, then the console's own. */
+#define SPLIT_PADS 5
+static PadState split_pads[SPLIT_PADS];
+static unsigned taken; /* other players', a bit each */
+static uint32_t pad_rumble_until[SPLIT_PADS];
+static bool pad_rumbling[SPLIT_PADS];
+static void stop_pad_rumbles(void);
 static gfx_color palette_[256];
 static uint32_t palette32[256];
 static int current_res = RES_ADAPTIVE;
@@ -288,8 +296,11 @@ bool plat_init(const char *title)
     fprintf(stderr, "plat_init\n");
     mkdir("sdmc:/switch", 0777);
     mkdir(BASE_DIR, 0777);
-    padConfigureInput(1, HidNpadStyleSet_NpadStandard);
+    padConfigureInput(4, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&pad);
+    for (int i = 0; i < SPLIT_PADS; i++)
+        padInitializeWithMask(&split_pads[i], 1ULL << (i < 4 ? HidNpadIdType_No1 + i : 32));
+    hidSetNpadJoyHoldType(HidNpadJoyHoldType_Horizontal); /* (a lone Joy-Con is held sideways) */
     hidInitializeVibrationDevices(vib_handheld, 2, HidNpadIdType_Handheld, HidNpadStyleTag_NpadHandheld);
     hidInitializeVibrationDevices(vib_dual, 2, HidNpadIdType_No1, HidNpadStyleTag_NpadJoyDual);
     hidInitializeVibrationDevices(vib_pro, 1, HidNpadIdType_No1, HidNpadStyleTag_NpadFullKey);
@@ -389,7 +400,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
 {
 #ifdef FJ_HW
     if (using_gpu) { /* deko3d draws the whole screen: the 3D view, then this picture over it */
-        switch_present(framebuffer, w, h, palette_, r_view_h < h ? r_view_h : h, gfx_dimmed ? gfx_dim_plane : NULL,
+        switch_present(framebuffer, w, h, palette_, r_page_rows(h), gfx_dimmed ? gfx_dim_plane : NULL,
                        GPU_KEY_COLOR, true);
         if (hw_frames >= 0 && ++hw_frames == 30) {
             fprintf(stderr, "hardware renderer: 30 frames drawn\n");
@@ -470,6 +481,9 @@ void plat_poll(void)
     if (!appletMainLoop())
         want_quit = true;
     padUpdate(&pad);
+    for (int i = 0; i < SPLIT_PADS; i++)
+        padUpdate(&split_pads[i]);
+    stop_pad_rumbles();
     if (rumbling && (int32_t)(plat_ticks_ms() - rumble_until) >= 0)
         plat_rumble(0, 0, 0);
 }
@@ -479,11 +493,23 @@ bool plat_quit_requested(void)
     return want_quit;
 }
 
-bool plat_pad(plat_pad_t *p)
+/* The larger push of two of the same axis. */
+static int pushed(int a, int b)
 {
-    memset(p, 0, sizeof *p);
-    u64 b = padGetButtons(&pad);
-    static const struct { int pad; u64 nx; } map[] = {
+    return abs(b) > abs(a) ? b : a;
+}
+
+/* Adds what one controller is doing to p. */
+static void read_one(PadState *from, plat_pad_t *p)
+{
+    const u64 b = padGetButtons(from), style = padGetStyleSet(from);
+    /* A lone Joy-Con, held sideways with SL and SR on top: its stick and buttons are turned, and by
+       position it is a small pad with one stick. SR fires. */
+    struct button {
+        int pad;
+        u64 nx;
+    };
+    static const struct button whole[] = {
         { PAD_A, HidNpadButton_B }, { PAD_B, HidNpadButton_A }, /* by position: the south button is the game's A */
         { PAD_X, HidNpadButton_Y }, { PAD_Y, HidNpadButton_X },
         { PAD_BACK, HidNpadButton_Minus }, { PAD_START, HidNpadButton_Plus },
@@ -492,18 +518,127 @@ bool plat_pad(plat_pad_t *p)
         { PAD_UP, HidNpadButton_Up }, { PAD_DOWN, HidNpadButton_Down },
         { PAD_LEFT, HidNpadButton_Left }, { PAD_RIGHT, HidNpadButton_Right },
         { PAD_LT, HidNpadButton_ZL }, { PAD_RT, HidNpadButton_ZR },
+    }, left[] = {
+        { PAD_A, HidNpadButton_Left }, { PAD_B, HidNpadButton_Down }, { PAD_X, HidNpadButton_Up },
+        { PAD_Y, HidNpadButton_Right }, { PAD_START, HidNpadButton_Minus }, { PAD_LSTICK, HidNpadButton_StickL },
+        { PAD_LT, HidNpadButton_LeftSL }, { PAD_RT, HidNpadButton_LeftSR }, { PAD_LB, HidNpadButton_L },
+        { PAD_RB, HidNpadButton_ZL },
+    }, right[] = {
+        { PAD_A, HidNpadButton_A }, { PAD_B, HidNpadButton_X }, { PAD_X, HidNpadButton_B },
+        { PAD_Y, HidNpadButton_Y }, { PAD_START, HidNpadButton_Plus }, { PAD_LSTICK, HidNpadButton_StickR },
+        { PAD_LT, HidNpadButton_RightSL }, { PAD_RT, HidNpadButton_RightSR }, { PAD_LB, HidNpadButton_R },
+        { PAD_RB, HidNpadButton_ZR },
     };
-    for (size_t i = 0; i < sizeof map / sizeof map[0]; i++)
+    const bool lone_left = style & HidNpadStyleTag_NpadJoyLeft, lone_right = style & HidNpadStyleTag_NpadJoyRight;
+    const struct button *map = lone_left ? left : lone_right ? right : whole;
+    const size_t n = lone_left    ? sizeof left / sizeof left[0]
+                     : lone_right ? sizeof right / sizeof right[0]
+                                  : sizeof whole / sizeof whole[0];
+    for (size_t i = 0; i < n; i++)
         if (b & map[i].nx)
             p->buttons |= 1u << map[i].pad;
-    HidAnalogStickState l = padGetStickPos(&pad, 0), r = padGetStickPos(&pad, 1);
-    p->lx = l.x;
-    p->ly = -l.y; /* the console's y is up */
-    p->rx = r.x;
-    p->ry = -r.y;
-    p->two_sticks = true;
+    const HidAnalogStickState l = padGetStickPos(from, 0), r = padGetStickPos(from, 1);
+    if (lone_left) { /* the console's y is up */
+        p->lx = pushed(p->lx, -l.y);
+        p->ly = pushed(p->ly, -l.x);
+    } else if (lone_right) {
+        p->lx = pushed(p->lx, r.y);
+        p->ly = pushed(p->ly, r.x);
+    } else {
+        p->lx = pushed(p->lx, l.x);
+        p->ly = pushed(p->ly, -l.y);
+        p->rx = pushed(p->rx, r.x);
+        p->ry = pushed(p->ry, -r.y);
+        p->two_sticks = true;
+    }
+    p->real = true;
+}
+
+bool plat_pad(plat_pad_t *p)
+{
+    memset(p, 0, sizeof *p);
+    if (!taken)
+        read_one(&pad, p); /* (controller 1 and the console's own, as one) */
+    else
+        for (int i = 0; i < SPLIT_PADS; i++)
+            if (!(taken & (1u << i)) && padIsConnected(&split_pads[i]))
+                read_one(&split_pads[i], p);
     p->real = true;
     return true;
+}
+
+void plat_pads_arrange(void)
+{
+    HidLaControllerSupportArg arg;
+    hidLaCreateControllerSupportArg(&arg);
+    arg.hdr.player_count_min = 1;
+    arg.hdr.player_count_max = 4;
+    arg.hdr.enable_single_mode = 0;
+    hidLaShowControllerSupport(NULL, &arg); /* (if it cannot be shown, the controllers stay as they are) */
+    for (int i = 0; i < SPLIT_PADS; i++)
+        padUpdate(&split_pads[i]);
+}
+
+int plat_pads(int ids[PLAT_PADS])
+{
+    int n = 0;
+    for (int i = 0; i < SPLIT_PADS; i++)
+        if (padIsConnected(&split_pads[i]))
+            ids[n++] = i + 1;
+    return n;
+}
+
+bool plat_pad_read(int id, plat_pad_t *p)
+{
+    memset(p, 0, sizeof *p);
+    if (id < 1 || id > SPLIT_PADS || !padIsConnected(&split_pads[id - 1]))
+        return false;
+    read_one(&split_pads[id - 1], p);
+    return true;
+}
+
+void plat_pads_reserve(const int *ids, int n)
+{
+    taken = 0;
+    for (int i = 0; i < n; i++)
+        if (ids[i] >= 1 && ids[i] <= SPLIT_PADS)
+            taken |= 1u << (ids[i] - 1);
+}
+
+static void shake_pad(int i, float heavy, float light)
+{
+    const u64 style = padGetStyleSet(&split_pads[i]);
+    const HidNpadIdType who = i < 4 ? (HidNpadIdType)(HidNpadIdType_No1 + i) : HidNpadIdType_Handheld;
+    HidVibrationDeviceHandle handles[2];
+    const int count = style & (HidNpadStyleTag_NpadJoyDual | HidNpadStyleTag_NpadHandheld) ? 2 : 1;
+    const u64 tag = style & HidNpadStyleTag_NpadHandheld  ? HidNpadStyleTag_NpadHandheld
+                    : style & HidNpadStyleTag_NpadJoyDual  ? HidNpadStyleTag_NpadJoyDual
+                    : style & HidNpadStyleTag_NpadJoyLeft  ? HidNpadStyleTag_NpadJoyLeft
+                    : style & HidNpadStyleTag_NpadJoyRight ? HidNpadStyleTag_NpadJoyRight
+                                                           : HidNpadStyleTag_NpadFullKey;
+    if (R_FAILED(hidInitializeVibrationDevices(handles, count, who, (HidNpadStyleTag)tag)))
+        return;
+    const HidVibrationValue v = { .amp_low = heavy, .freq_low = 160.0f, .amp_high = light, .freq_high = 320.0f };
+    const HidVibrationValue both[2] = { v, v };
+    hidSendVibrationValues(handles, both, count);
+}
+
+void plat_pad_rumble(int id, unsigned heavy, unsigned light, unsigned ms)
+{
+    if (id < 1 || id > SPLIT_PADS)
+        return;
+    shake_pad(id - 1, (float)heavy / 65535.0f, (float)light / 65535.0f);
+    pad_rumbling[id - 1] = heavy || light;
+    pad_rumble_until[id - 1] = plat_ticks_ms() + ms;
+}
+
+static void stop_pad_rumbles(void)
+{
+    for (int i = 0; i < SPLIT_PADS; i++)
+        if (pad_rumbling[i] && (int32_t)(plat_ticks_ms() - pad_rumble_until[i]) >= 0) {
+            shake_pad(i, 0, 0);
+            pad_rumbling[i] = false;
+        }
 }
 
 /* The gyroscopes: the console's own, a Pro Controller's, a pair of Joy-Cons' (the right one is read). */

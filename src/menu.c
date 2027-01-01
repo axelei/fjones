@@ -15,6 +15,7 @@
 #include "padicons.h"
 #include "music.h"
 #include "sound.h"
+#include "split.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,6 +45,9 @@ typedef enum {
     M_CLOSED, M_MAIN, M_LOAD, M_SAVE, M_EDIT, M_OPTIONS, M_SOUND, M_VIDEO, M_CONTROLS, M_CONFIRM_NEW,
     M_SKILL, M_CONFIRM_QUIT, M_CONFIRM_RES, M_TEXT, M_CONFIRM_QSAVE, M_CONFIRM_QLOAD, M_CONFIRM_LOAD, M_CONFIRM_OVER, M_SCORES,
     M_GAME, M_KEYS, M_PAD, M_LEVELS, M_MULTI, M_HOST, M_NETEDIT, M_BROWSE, M_KICK, M_MODS
+#if FJ_SPLITSCREEN
+    , M_JOIN, M_PADLOST
+#endif
 } menu_state;
 
 typedef enum {
@@ -63,6 +67,7 @@ typedef enum {
     OPT_MOTION, OPT_3D,
     OPT_NET_NAME, OPT_NET_COLOR, OPT_NET_LINK, OPT_NET_FIND, OPT_NET_ADDRESS, OPT_NET_PASSWORD, OPT_NET_JOIN, OPT_NET_HOST, OPT_NET_MODE, OPT_NET_PLAYERS, OPT_NET_SKILL,
     OPT_NET_RESPAWN, OPT_NET_DELAY, OPT_NET_TIME, OPT_NET_FRAGS, OPT_NET_MAP, OPT_NET_FF, OPT_NET_BOTS, OPT_NET_BOT_SKILL, OPT_NET_BOT_CHATTER, OPT_NET_UPNP, OPT_NET_START,
+    OPT_SPLIT, OPT_SPLIT_VIEWS,
     NUM_OPTIONS
 } option_id;
 
@@ -1114,7 +1119,8 @@ static struct {
     bool deathmatch, friendly_fire;
     int players, skill, respawn, delay, time, frags, map, bots, bot_skill;
     bool bot_chatter;
-} host = { false, false, 4, SKILL_NORMAL, RESPAWN_KEY, 1, 2, 2, 1, 0, BOT_NORMAL, true };
+    bool split; /* a split screen is being set up: the players are the people here and the bots */
+} host = { false, false, 4, SKILL_NORMAL, RESPAWN_KEY, 1, 2, 2, 1, 0, BOT_NORMAL, true, false };
 static const int host_delays[] = { 3, 5, 10, 15, 30 };
 static const int host_times[] = { 0, 5, 10, 15, 20, 30 };
 static const int host_frags[] = { 0, 10, 20, 30, 50, 100 };
@@ -1149,6 +1155,9 @@ static void multi_page(void)
     options[numoptions++] = OPT_NET_LINK;
 #endif
     options[numoptions++] = OPT_NET_HOST; /* (where none can be hosted, it reads "play with bots") */
+#if FJ_SPLITSCREEN
+    options[numoptions++] = OPT_SPLIT;
+#endif
 #if FJ_CAN_HOST /* (a browser can only join: no UDP to host or search with) */
     options[numoptions++] = OPT_NET_FIND;
 #endif
@@ -1157,7 +1166,10 @@ static void multi_page(void)
     options[numoptions++] = OPT_NET_PASSWORD;
     options[numoptions++] = OPT_NET_JOIN;
 #endif
-    option = FJ_NETWORK ? 0 : numoptions - 1; /* (with none: on the way in to the game) */
+    option = 0;
+    for (int i = 0; !FJ_NETWORK && i < numoptions; i++) /* (with none: on the way in to the game) */
+        if (options[i] == OPT_NET_HOST)
+            option = i;
     state = M_MULTI;
 }
 
@@ -1167,7 +1179,11 @@ static void host_page(void)
     int was = state == M_HOST ? (int)options[option] : (int)OPT_NET_MODE;
     numoptions = 0;
     options[numoptions++] = OPT_NET_MODE;
-    if (FJ_CAN_HOST) {
+    if (host.split) {
+        if (host.bots > (host.deathmatch ? MAXPLAYERS : SPLIT_MAX) - 2)
+            host.bots = (host.deathmatch ? MAXPLAYERS : SPLIT_MAX) - 2;
+        options[numoptions++] = OPT_SPLIT_VIEWS;
+    } else if (FJ_CAN_HOST) {
         options[numoptions++] = OPT_NET_PLAYERS;
     } else { /* (the players are this one and the bots: at least one of those) */
         int most = (host.deathmatch ? MAXPLAYERS : 4) - 1;
@@ -1192,7 +1208,7 @@ static void host_page(void)
         options[numoptions++] = OPT_NET_BOT_SKILL;
         options[numoptions++] = OPT_NET_BOT_CHATTER;
     }
-    if (FJ_CAN_HOST && upnp_available())
+    if (FJ_CAN_HOST && !host.split && upnp_available())
         options[numoptions++] = OPT_NET_UPNP;
     options[numoptions++] = OPT_NET_START;
     option = 0;
@@ -1337,8 +1353,19 @@ static void change_net_option(int dir)
 #endif
         break;
     case OPT_NET_HOST:
+        host.split = false;
         host_page();
         break;
+#if FJ_SPLITSCREEN
+    case OPT_SPLIT:
+        host.split = true;
+        host_page();
+        break;
+    case OPT_SPLIT_VIEWS:
+        settings.split_side = !settings.split_side;
+        game_apply_settings();
+        break;
+#endif
     case OPT_NET_JOIN:
         if ((settings.net_host[0] || settings.net_com) && game_net_join(settings.net_host))
             return;
@@ -1389,6 +1416,12 @@ static void change_net_option(int dir)
         host.friendly_fire = !host.friendly_fire;
         break;
     case OPT_NET_BOTS: {
+        if (host.split) { /* (room for two people at least) */
+            const int room = (host.deathmatch ? MAXPLAYERS : SPLIT_MAX) - 1;
+            host.bots = (host.bots + room + dir) % room;
+            host_page();
+            break;
+        }
         int most = settings.net_com || !FJ_CAN_HOST ? (host.deathmatch ? MAXPLAYERS : 4) - 1 : host.players - 1; /* (over a cable only two people: bots fill the rest) */
         if (!FJ_CAN_HOST) /* (never none: alone is what New Game is) */
             host.bots = 1 + (host.bots - 1 + most + dir) % most;
@@ -1408,6 +1441,15 @@ static void change_net_option(int dir)
         game_apply_settings();
         break;
     case OPT_NET_START:
+#if FJ_SPLITSCREEN
+        if (host.split) {
+            split_join_begin();
+            state = M_JOIN;
+            changed = false;
+            break;
+        }
+        split_asked = 1;
+#endif
         bots_configure(host.bots, (bot_skill_t)host.bot_skill);
         bots_set_chatter(host.bot_chatter);
         if (game_net_host(NET_DEFAULT_PORT, host.players, host.skill, host.respawn, host_delays[host.delay], host.deathmatch,
@@ -1503,6 +1545,22 @@ static void move_cursor(int *cur, int n)
 }
 
 static void update_state(const bool *pressed, const bool *down);
+
+#if FJ_SPLITSCREEN
+static int lost_player; /* whose pad is gone */
+
+void menu_open_pad_lost(int player)
+{
+    sound_start(NULL, SFX_MENU_OPEN);
+    lost_player = player;
+    state = M_PADLOST;
+    memset(held, 0, sizeof held);
+}
+
+static void update_join(void);
+static void draw_join(void);
+static void draw_pad_lost(void);
+#endif
 
 void menu_update(const bool *pressed, const bool *down)
 {
@@ -1606,6 +1664,17 @@ static void update_state(const bool *pressed, const bool *down)
                 menu_open();
         }
         break;
+#if FJ_SPLITSCREEN
+    case M_JOIN:
+        update_join();
+        break;
+    case M_PADLOST:
+        if (split_lost() != lost_player)
+            menu_close();
+        else if (pressed[KEY_ESCAPE])
+            menu_open();
+        break;
+#endif
     case M_MULTI:
     case M_HOST:
         if (pressed[KEY_ESCAPE]) {
@@ -2486,6 +2555,12 @@ static const char *option_value(option_id id)
     case OPT_NET_UPNP:
         on = settings.net_upnp;
         break;
+#if FJ_SPLITSCREEN
+    case OPT_SPLIT_VIEWS:
+        return T(settings.split_side ? TXT_SPLIT_SIDE : TXT_SPLIT_STACKED);
+    case OPT_SPLIT:
+        return "";
+#endif
     default:
         break;
     }
@@ -2509,7 +2584,7 @@ static void draw_options(void)
         TXT_OPT_EFFECTS, TXT_OPT_ANTIALIAS, TXT_OPT_MOTION, TXT_OPT_3D,
         TXT_OPT_NET_NAME, TXT_OPT_NET_COLOR, TXT_OPT_NET_LINK, TXT_OPT_NET_FIND, TXT_OPT_NET_ADDRESS, TXT_OPT_NET_PASSWORD, TXT_OPT_NET_JOIN, TXT_OPT_NET_HOST, TXT_OPT_NET_MODE,
         TXT_OPT_NET_PLAYERS, TXT_MENU_SKILL, TXT_OPT_NET_RESPAWN, TXT_OPT_NET_DELAY, TXT_OPT_NET_TIME,
-        TXT_OPT_NET_FRAGS, TXT_OPT_NET_MAP, TXT_OPT_NET_FF, TXT_OPT_NET_BOTS, TXT_OPT_NET_BOT_SKILL, TXT_OPT_NET_BOT_CHATTER, TXT_OPT_NET_UPNP, TXT_OPT_NET_START
+        TXT_OPT_NET_FRAGS, TXT_OPT_NET_MAP, TXT_OPT_NET_FF, TXT_OPT_NET_BOTS, TXT_OPT_NET_BOT_SKILL, TXT_OPT_NET_BOT_CHATTER, TXT_OPT_NET_UPNP, TXT_OPT_NET_START, TXT_OPT_SPLIT, TXT_OPT_SPLIT_VIEWS
     };
     int cap = font_cap_height(FONT_MEDIUM);
     int x = 38, right = SCREEN_W - 10;
@@ -2525,7 +2600,8 @@ static void draw_options(void)
                      : state == M_PAD ? TXT_MENU_GAMEPAD
                      : state == M_GAME ? TXT_MENU_GAME
                      : state == M_MULTI ? TXT_MENU_MULTI
-                     : state == M_HOST ? (FJ_CAN_HOST ? TXT_OPT_NET_HOST : TXT_OPT_NET_SOLO) : TXT_MENU_OPTIONS);
+                     : state == M_HOST ? (host.split ? TXT_OPT_SPLIT : FJ_CAN_HOST ? TXT_OPT_NET_HOST : TXT_OPT_NET_SOLO)
+                     : TXT_MENU_OPTIONS);
     dim_box(x - 36, y - 8, right - x + 44, rows * step + 12);
     if (numoptions > rows) {
         int track = rows * step;
@@ -2630,6 +2706,80 @@ static void draw_confirm(void)
         font_draw_centered(FONT_SMALL, y + more + 16, name, TINT_RED);
     padhint_draw_centered(FONT_SMALL, y + more + 16 + extra, answer, TINT_GOLD);
 }
+
+#if FJ_SPLITSCREEN
+/* Everyone is in: the game starts. */
+static void start_split(void)
+{
+    const int people = split_join_count();
+    const int most = host.deathmatch ? MAXPLAYERS : SPLIT_MAX;
+    const int bots = host.bots > most - people ? most - people : host.bots;
+    split_join_done();
+    bots_configure(bots, (bot_skill_t)host.bot_skill);
+    bots_set_chatter(host.bot_chatter);
+    if (game_net_host(NET_DEFAULT_PORT, people + bots, host.skill, host.respawn, host_delays[host.delay], host.deathmatch,
+                      host_times[host.time], host_frags[host.frags], host.friendly_fire, host.map)) {
+        menu_close();
+        return;
+    }
+    split_asked = 1;
+    net_error_until = tics + 3 * GAME_TICK_HZ;
+    state = M_HOST;
+}
+
+/* The join screen reads the keyboard itself, not through the keys a pad is turned into: here each
+   pad is somebody. */
+static void update_join(void)
+{
+    const bool key = input_pressed(KEY_ENTER) || input_pressed(KEY_SPACE);
+    const bool keyboard_in = split_join_count() && !split_join_pad(0);
+    const split_join_t r = split_join_update(key);
+    if (input_pressed(KEY_ESCAPE) || r == SPLIT_JOIN_BACK) {
+        state = M_HOST;
+        return;
+    }
+    if (split_join_count() >= 2 && (r == SPLIT_JOIN_BEGIN || (key && keyboard_in)))
+        start_split();
+}
+
+static void draw_join(void)
+{
+    draw_heading(24, TXT_SPLIT_TITLE);
+    dim_box(12, 48, SCREEN_W - 24, FJ_SPLIT_PLAYERS * 22 + 12);
+    for (int i = 0; i < FJ_SPLIT_PLAYERS; i++) {
+        const int y = 56 + i * 22;
+        char who[48], what[48];
+        snprintf(who, sizeof who, T(TXT_SPLIT_PLAYER), i + 1);
+        const bool in = i < split_join_count();
+        const int pad = in ? split_join_pad(i) : 0;
+        if (!in)
+            snprintf(what, sizeof what, "%s", T(TXT_SPLIT_FREE));
+        else if (pad)
+            snprintf(what, sizeof what, T(TXT_SPLIT_PAD), pad);
+        else
+            snprintf(what, sizeof what, "%s", T(TXT_SPLIT_KEYBOARD));
+        font_draw(FONT_MEDIUM, 22, y, who, in ? TINT_GOLD : TINT_CHROME);
+        font_draw(FONT_SMALL, SCREEN_W - 22 - font_width(FONT_SMALL, what), y + 4, what, in ? TINT_RED : TINT_CHROME);
+    }
+    char lines[QUESTION_LINES][LINE_BYTES];
+    const int n = wrap(T(TXT_SPLIT_HELP), SCREEN_W - 30, lines);
+    for (int i = 0; i < n; i++)
+        font_draw_centered(FONT_SMALL, 154 + i * (font_line_height(FONT_SMALL) + 2), lines[i], TINT_CHROME);
+    if ((int)(net_error_until - tics) > 0)
+        font_draw_centered(FONT_SMALL, SCREEN_H - 12, T(TXT_NET_FAILED), TINT_RED);
+}
+
+static void draw_pad_lost(void)
+{
+    char text[96];
+    snprintf(text, sizeof text, T(TXT_SPLIT_LOST), lost_player + 1);
+    char lines[QUESTION_LINES][LINE_BYTES];
+    const int n = wrap(text, SCREEN_W - 40, lines), step = font_line_height(FONT_SMALL) + 2;
+    dim_box(8, 80, SCREEN_W - 16, n * step + 16);
+    for (int i = 0; i < n; i++)
+        font_draw_centered(FONT_SMALL, 90 + i * step, lines[i], TINT_GOLD);
+}
+#endif
 
 static void draw_confirm_res(void)
 {
@@ -2930,6 +3080,14 @@ void menu_draw(const gfx_color *palette)
     case M_CONTROLS:
     case M_GAME:
     case M_PAD:
+#if FJ_SPLITSCREEN
+    case M_JOIN:
+        draw_join();
+        break;
+    case M_PADLOST:
+        draw_pad_lost();
+        break;
+#endif
     case M_MULTI:
     case M_HOST:
         draw_options();
@@ -2978,6 +3136,25 @@ void menu_draw(const gfx_color *palette)
     if (osk_on)
         draw_osk_text();
 }
+
+#if FJ_SPLITSCREEN
+/* For the tests: the split screen's settings page, or its join screen, reached as a player does. */
+void menu_test_split(bool join)
+{
+    menu_open();
+    multi_page();
+    for (int i = 0; i < numoptions; i++)
+        if (options[i] == OPT_SPLIT)
+            option = i;
+    change_net_option(1);
+    if (!join)
+        return;
+    for (int i = 0; i < numoptions; i++)
+        if (options[i] == OPT_NET_START)
+            option = i;
+    change_net_option(1);
+}
+#endif
 
 void menu_test_page(int which)
 {

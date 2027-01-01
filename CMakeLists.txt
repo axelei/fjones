@@ -82,6 +82,7 @@ set(fj_sources
     src/tables.c
     src/level.c
     src/hud.c
+    src/split.c
     src/automap.c
     src/menu.c
     src/padicons.c

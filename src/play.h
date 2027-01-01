@@ -321,6 +321,10 @@ typedef struct {
 extern player_t players[MAXPLAYERS];
 extern bool playeringame[MAXPLAYERS];
 extern int consoleplayer, displayplayer;
+#define SPLIT_MAX 4 /* players at one machine, on one screen (split.h) */
+#if FJ_SPLITSCREEN
+extern int p_locals; /* people at this machine: 1, or 2 to SPLIT_MAX in a split screen, players 0 up */
+#endif
 #define CONPLAYER (&players[consoleplayer])
 #define VIEWPLAYER (&players[displayplayer])
 /* How many are in the game; the one nearest to a thing that is alive (NULL if none is). */
@@ -475,6 +479,10 @@ typedef struct {
     int count, skill, respawn, respawn_tics;
     bool friendly_fire;
     player_stats_t stats[MAXPLAYERS];
+#if FJ_SPLITSCREEN
+    int locals;                            /* people at the machine, if more than one, */
+    player_stats_t local_stats[SPLIT_MAX]; /* and what the others had */
+#endif
 } saved_bots_t;
 extern saved_bots_t p_saved_bots;
 void p_leave_player(int i);

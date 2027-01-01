@@ -22,6 +22,9 @@
 #include "hw.h"
 #include "motion.h"
 #ifdef __PS2__
+#include <libpad.h>
+#endif
+#ifdef __PS2__
 #include <libkbd.h>
 #include <libmouse.h>
 #include <sbv_patches.h>
@@ -773,7 +776,66 @@ bool plat_pad_one_stick(void)
 }
 #endif
 
-bool plat_pad(plat_pad_t *p)
+#if FJ_SPLITSCREEN
+static SDL_JoystickID taken[PLAT_PADS]; /* the other players', in a split screen */
+static int num_taken;
+
+#ifdef __PS2__
+/* SDL's driver numbers the pads in the order it finds them (those there at the start, by port, then any
+   plugged in later), and never says one has gone: both are made up for here, asking the pad library. */
+static SDL_JoystickID port_pad[2]; /* the number of the pad on each port, 0 for none seen yet */
+static bool port_out[2];
+
+static bool port_connected(int port)
+{
+    const int state = padGetState(port, 0);
+    return state != PAD_STATE_DISCONN && state != PAD_STATE_ERROR;
+}
+
+/* A pad SDL has just found: it is on a port that had none. */
+static void port_note(SDL_JoystickID id)
+{
+    for (int i = 0; i < 2; i++)
+        if (port_pad[i] == id)
+            return;
+    for (int i = 0; i < 2; i++)
+        if (!port_pad[i] && port_connected(i)) {
+            port_pad[i] = id;
+            return;
+        }
+}
+
+/* Whether the pad is plugged in now. One plugged in again starts as a digital pad: its sticks are
+   turned back on. */
+static bool port_has(SDL_JoystickID id)
+{
+    for (int i = 0; i < 2; i++)
+        if (port_pad[i] == id) {
+            if (!port_connected(i)) {
+                port_out[i] = true;
+                return false;
+            }
+            if (port_out[i] && padGetState(i, 0) == PAD_STATE_STABLE) {
+                padSetMainMode(i, 0, PAD_MMODE_DUALSHOCK, PAD_MMODE_LOCK);
+                port_out[i] = false;
+            }
+            return true;
+        }
+    return true; /* (one nothing is known of) */
+}
+#endif
+
+static bool pad_taken(SDL_JoystickID id)
+{
+    for (int i = 0; i < num_taken; i++)
+        if (taken[i] == id)
+            return true;
+    return false;
+}
+#endif
+
+/* The sticks and buttons of one gamepad. */
+static void read_gamepad(SDL_Gamepad *pad, plat_pad_t *p)
 {
     static const SDL_GamepadButton buttons[] = {
         [PAD_A] = SDL_GAMEPAD_BUTTON_SOUTH, [PAD_B] = SDL_GAMEPAD_BUTTON_EAST,
@@ -786,6 +848,24 @@ bool plat_pad(plat_pad_t *p)
         [PAD_UP] = SDL_GAMEPAD_BUTTON_DPAD_UP, [PAD_DOWN] = SDL_GAMEPAD_BUTTON_DPAD_DOWN,
         [PAD_LEFT] = SDL_GAMEPAD_BUTTON_DPAD_LEFT, [PAD_RIGHT] = SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
     };
+    p->real = true;
+    p->two_sticks = !plat_pad_one_stick();
+    p->lx = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX);
+    p->ly = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
+    p->rx = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX);
+    p->ry = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY);
+    for (int b = 0; b <= PAD_RIGHT; b++)
+        if (SDL_GetGamepadButton(pad, buttons[b]))
+            p->buttons |= 1u << b;
+    /* The triggers count as buttons once pulled a quarter of the way. */
+    if (SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > PAD_AXIS_MAX / 4)
+        p->buttons |= 1u << PAD_LT;
+    if (SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > PAD_AXIS_MAX / 4)
+        p->buttons |= 1u << PAD_RT;
+}
+
+bool plat_pad(plat_pad_t *p)
+{
     SDL_memset(p, 0, sizeof *p);
     bool touch = touch_seen && touch_layout != TOUCH_NONE;
     /* Nothing while another window has the keyboard. */
@@ -794,24 +874,79 @@ bool plat_pad(plat_pad_t *p)
             touch_to_pad(p);
         return touch;
     }
-    p->real = true;
-    p->two_sticks = !plat_pad_one_stick();
-    p->lx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
-    p->ly = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY);
-    p->rx = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);
-    p->ry = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTY);
-    for (int b = 0; b <= PAD_RIGHT; b++)
-        if (SDL_GetGamepadButton(gamepad, buttons[b]))
-            p->buttons |= 1u << b;
-    /* The triggers count as buttons once pulled a quarter of the way. */
-    if (SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > PAD_AXIS_MAX / 4)
-        p->buttons |= 1u << PAD_LT;
-    if (SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > PAD_AXIS_MAX / 4)
-        p->buttons |= 1u << PAD_RT;
+    read_gamepad(gamepad, p);
     if (touch)
         touch_to_pad(p);
     return true;
 }
+
+#if FJ_SPLITSCREEN
+/* The first connected pad that is nobody else's, or NULL. */
+static SDL_Gamepad *first_free_pad(void)
+{
+    int n = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&n);
+    SDL_Gamepad *found = NULL;
+    for (int i = 0; ids && i < n && !found; i++)
+        if (!pad_taken(ids[i]))
+            found = SDL_GetGamepadFromID(ids[i]);
+    SDL_free(ids);
+    return found;
+}
+
+void plat_pads_arrange(void) {}
+
+int plat_pads(int out[PLAT_PADS])
+{
+    int n = 0, count = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&n);
+    for (int i = 0; ids && i < n && count < PLAT_PADS; i++)
+        if (SDL_GetGamepadFromID(ids[i])) {
+#ifdef __PS2__
+            port_note(ids[i]);
+            if (!port_has(ids[i]))
+                continue;
+#endif
+            out[count++] = (int)ids[i];
+        }
+    SDL_free(ids);
+    return count;
+}
+
+bool plat_pad_read(int id, plat_pad_t *p)
+{
+    SDL_memset(p, 0, sizeof *p);
+    SDL_Gamepad *pad = SDL_GetGamepadFromID((SDL_JoystickID)id);
+    if (!pad || !SDL_GamepadConnected(pad))
+        return false;
+#ifdef __PS2__
+    if (!port_has((SDL_JoystickID)id))
+        return false;
+#endif
+    if (has_focus())
+        read_gamepad(pad, p);
+    return true;
+}
+
+void plat_pads_reserve(const int *ids, int n)
+{
+    num_taken = 0;
+    for (int i = 0; i < n && num_taken < PLAT_PADS; i++)
+        if (ids[i])
+            taken[num_taken++] = (SDL_JoystickID)ids[i];
+    if (gamepad && pad_taken(SDL_GetGamepadID(gamepad)))
+        gamepad = NULL;
+    if (!gamepad)
+        gamepad = first_free_pad();
+}
+
+void plat_pad_rumble(int id, unsigned heavy, unsigned light, unsigned ms)
+{
+    SDL_Gamepad *pad = SDL_GetGamepadFromID((SDL_JoystickID)id);
+    if (pad)
+        SDL_RumbleGamepad(pad, (Uint16)heavy, (Uint16)light, ms);
+}
+#endif
 
 /* The size the window opens at: 90% of the monitor's, with the monitor's
    proportions (so it is 16:9 on a 16:9 screen), but never more than the
@@ -1935,6 +2070,13 @@ void plat_poll(void)
         case SDL_EVENT_GAMEPAD_ADDED: {
             /* All are kept open, to hear which one is being played with. */
             SDL_Gamepad *added = SDL_OpenGamepad(ev.gdevice.which);
+#ifdef __PS2__
+            port_note(ev.gdevice.which);
+#endif
+#if FJ_SPLITSCREEN
+            if (added && pad_taken(ev.gdevice.which))
+                added = NULL;
+#endif
             if (!gamepad)
                 gamepad = added;
             break;
@@ -1959,6 +2101,10 @@ void plat_poll(void)
         }
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN: {
             SDL_Gamepad *used = SDL_GetGamepadFromID(ev.gbutton.which);
+#if FJ_SPLITSCREEN
+            if (pad_taken(ev.gbutton.which))
+                used = NULL;
+#endif
             if (used)
                 gamepad = used;
 #ifndef __ANDROID__
@@ -2080,7 +2226,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
    renderer's 3D view when that is on. */
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
-    int view_rows = using_gpu ? (r_view_h < h ? r_view_h : h) : 0;
+    int view_rows = using_gpu ? r_page_rows(h) : 0;
     ps2_present(framebuffer, w, h, lut, view_rows, using_gpu && gfx_dimmed ? gfx_dim_plane : NULL, GPU_KEY_COLOR,
                 console_vsync);
 }
@@ -2161,7 +2307,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
     if (using_gpu) {
         /* Only over the 3D view is the key colour see-through (the status bar may use it as a
            colour); a box dimmed there is black, partly. */
-        int view = w * r_view_h < w * h ? w * r_view_h : w * h;
+        int view = w * r_page_rows(h);
         for (int i = view; i < w * h; i++)
             if (framebuffer[i] == GPU_KEY_COLOR)
                 pixels[i] = key_opaque;
@@ -2212,7 +2358,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
     if (using_gpu && gpu_scene_texture()) {
         /* The 3D view, under the picture: the top r_view_h rows of the screen. */
         SDL_FRect scene = dst;
-        scene.h = dst.h * (float)r_view_h / (float)h;
+        scene.h = dst.h * (float)r_page_rows(h) / (float)h;
         SDL_RenderTexture(renderer, gpu_scene_texture(), NULL, &scene);
     }
 #endif

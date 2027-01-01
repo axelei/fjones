@@ -207,6 +207,15 @@ The host also keeps each move's speed within what the game allows, but there is 
 
 On DOS a network game runs on the 8 MB the game needs anyway, as host or guest. **16 MB is recommended for the host**: measured with a host and seven guests, each in an 8 MB 486, on the tightest level (24), the host's heap peaked at 7.26 MB, about 40 KB under the test's limit for an 8 MB machine, and it grows by some 150 KB for each guest. A guest peaks near 5.2 MB. The detect screen says so when the PC has less than 16 MB.
 
+#### Split screen
+
+*Multiplayer* > *Split screen* puts 2 to 4 people on one screen, in co-op or deathmatch, with bots if wanted
+(Windows, Linux, macOS, the BSDs, Switch, Wii, GameCube and PS3; two people on PS2). On the join screen each gamepad presses
+A to join and B to leave, and START begins; one player may use the keyboard and mouse instead. Two players
+are stacked or side by side (*Views*), three and four get a quarter each (with three, the fourth shows how
+the level is going). Everyone can open a map over their own view, and what anyone does counts for the
+achievements.
+
 #### Handhelds, consoles and phones
 
 The Wii hosts and joins games too (both tried in the Dolphin emulator against a PC, not on a console), and the Switch has the code. The PS2 has no network: it plays with bots. The Dreamcast (with

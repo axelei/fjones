@@ -142,12 +142,15 @@ static void blit(const pic_t *pic, int sx, int w, int h, int dx, int dy, const u
     gfx_draw(dx, dy, w, h, pic->pixels + sx, pic->w, cmap, -1);
 }
 
+/* The weapon's size against the rest of the HUD: smaller in a split screen's half. */
+static fixed_t weapon_scale(void);
+
 /* Draws a sprite, scaled like the rest of the HUD, with its top-left
    corner at screen pixel (x, y), through a colormap, clipped to the 3D
    view. */
 static void draw_sprite_scaled(const sprite_t *spr, int x, int y, const uint8_t *cmap)
 {
-    if (gfx_ui_scale == FRACUNIT) {
+    if (weapon_scale() == FRACUNIT) {
         /* 1:1, as on the 320x200 screen. */
         /* Each strip of the picture is clipped once, then stepped down the
            screen: nothing is worked out again for every pixel. */
@@ -174,7 +177,7 @@ static void draw_sprite_scaled(const sprite_t *spr, int x, int y, const uint8_t 
         }
         return;
     }
-    fixed_t s = gfx_ui_scale;
+    fixed_t s = weapon_scale();
     fixed_t step = (fixed_t)(((int64_t)FRACUNIT << FRACBITS) / s); /* texels a pixel */
     int x1 = x + (int)(((int64_t)spr->width * s) >> FRACBITS);
     int sx0 = x < 0 ? 0 : x, sx1 = x1 > r_view_w ? r_view_w : x1;
@@ -203,12 +206,12 @@ static void draw_sprite_scaled(const sprite_t *spr, int x, int y, const uint8_t 
    screen's view: kept centred on the view and on its bottom edge. */
 static int weapon_x(int px)
 {
-    return r_view_w / 2 + (int)(((int64_t)(px - R_VIEW_W / 2) * gfx_ui_scale) >> FRACBITS);
+    return r_view_w / 2 + (int)(((int64_t)(px - R_VIEW_W / 2) * weapon_scale()) >> FRACBITS);
 }
 
 static int weapon_y(int py)
 {
-    return r_view_h + (int)(((int64_t)(py - R_VIEW_H) * gfx_ui_scale) >> FRACBITS);
+    return r_view_h + (int)(((int64_t)(py - R_VIEW_H) * weapon_scale()) >> FRACBITS);
 }
 
 /* The weapon's walk, a strut: it swings to the side of the foot just put down, drops with each footfall
@@ -386,6 +389,61 @@ void hud_draw(const player_t *pl, int fps)
         draw_status_bar(pl);
     gfx_ui_anchor(1, 1);
 }
+
+#if FJ_SPLITSCREEN
+static bool in_split_view; /* drawing one player's part of a split screen */
+
+static fixed_t weapon_scale(void)
+{
+    if (!in_split_view)
+        return gfx_ui_scale;
+    /* As much smaller as the view is than the whole screen's. */
+    const fixed_t across = (fixed_t)(((int64_t)r_view_w << FRACBITS) / SCREEN_W);
+    const fixed_t down = (fixed_t)(((int64_t)r_view_h << FRACBITS) / R_VIEW_H);
+    return across < down ? across : down;
+}
+
+void hud_draw_view_weapon(const player_t *pl)
+{
+    in_split_view = true;
+    draw_weapon(pl);
+    in_split_view = false;
+}
+
+void hud_draw_view(const player_t *pl, int fps)
+{
+    const player_stats_t *s = &pl->stats;
+    char buf[16];
+
+    draw_status_icons(pl);
+    if (fps >= 0) {
+        gfx_ui_anchor(2, 0); /* top right */
+        snprintf(buf, sizeof buf, "%d FPS", fps);
+        gfx_text(SCREEN_W - 2 - gfx_text_width(buf, 1), 2, buf, COL_YELLOW, 1);
+    }
+    const int y = SCREEN_H - font_line_height(FONT_MEDIUM) - 1;
+    gfx_ui_anchor(0, 2); /* bottom left: health and armour */
+    snprintf(buf, sizeof buf, "%d%%", s->health);
+    font_draw(FONT_MEDIUM, 4, y, buf, TINT_RED);
+    if (s->armor > 0) {
+        snprintf(buf, sizeof buf, "%d%%", s->armor);
+        font_draw(FONT_MEDIUM, 56, y, buf, TINT_CHROME);
+    }
+    gfx_ui_anchor(2, 2); /* bottom right: ammunition and keys */
+    ammotype_t ammo = (unsigned)s->readyweapon < NUMWEAPONS ? weaponinfo[s->readyweapon].ammo : AM_NONE;
+    if (ammo != AM_NONE && (unsigned)ammo < NUMAMMO) {
+        snprintf(buf, sizeof buf, "%d", s->ammo[ammo]);
+        right_text(FONT_MEDIUM, SCREEN_W - 4, y, buf, TINT_GOLD);
+    }
+    draw_cards(pl, SCREEN_W - 48 - CARD_W, y);
+    gfx_ui_anchor(1, 1);
+}
+#else
+static fixed_t weapon_scale(void)
+{
+    return gfx_ui_scale;
+}
+#endif
 
 /* A row of a subtitle, on black so it reads over anything. */
 static void subtitle_row(int y, const char *text)

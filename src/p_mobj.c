@@ -257,6 +257,9 @@ mobj_t *mobjs;
 player_t players[MAXPLAYERS];
 bool playeringame[MAXPLAYERS];
 int consoleplayer, displayplayer;
+#if FJ_SPLITSCREEN
+int p_locals = 1;
+#endif
 unsigned leveltime;
 bool level_exited;
 

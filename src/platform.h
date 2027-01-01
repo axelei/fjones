@@ -198,6 +198,18 @@ typedef struct {
 } plat_pad_t;
 /* Reads it; false (and all zero) if there is none. */
 bool plat_pad(plat_pad_t *p);
+#if FJ_SPLITSCREEN
+/* Split screen: the pads one by one. */
+#define PLAT_PADS 8
+/* Those connected, each by a number that is not 0 and stays its own while it is there. */
+int plat_pads(int ids[PLAT_PADS]);
+/* The system's own screen for who holds which controller, where there is one (the Switch's). */
+void plat_pads_arrange(void);
+bool plat_pad_read(int id, plat_pad_t *p); /* false if it is gone */
+/* Pads that are other players' (0s are skipped): plat_pad gives none of them, until told again. */
+void plat_pads_reserve(const int *ids, int n);
+void plat_pad_rumble(int id, unsigned heavy, unsigned light, unsigned ms); /* as plat_rumble */
+#endif
 /* Shakes it for `ms` milliseconds: the slow heavy motor and the fast light
    one, 0..65535 each. Replaces any shaking going on. Does nothing without a
    pad that can (never on DOS). */

@@ -11,3 +11,4 @@
 #define FJ_CAN_QUIT 0
 #define FJ_GPU_SMOOTH_ONLY 1
 #define FJ_KBD_OPTION 1
+#define FJ_SPLITSCREEN 0

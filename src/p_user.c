@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "split.h"
 #include "bots.h"
 #include "input.h"
 #include "frankie.h"
@@ -135,8 +136,7 @@ static void z_movement(player_t *pl)
                 pl->deltaviewheight = mo->momz >> 3; /* landing squat */
                 if (!pl->dead && !p_predicting) {
                     sound_start(mo, SFX_OOF);
-                    if (pl == CONPLAYER)
-                        input_rumble(55, 0, 150);
+                    split_rumble(pl, 55, 0, 150);
                 }
             }
             mo->momz = 0;

@@ -41,6 +41,10 @@ extern void (*sv_say_hook)(int slot, const char *text);
 /* One game tic: reads what has come, runs the game (`local`: what the host's own player does,
    NULL if there is none) and sends the frames. Replaces p_tick_one. */
 void sv_tick(const ticcmd_t *local);
+#if FJ_SPLITSCREEN
+/* The command of a second player at this machine, for the next sv_tick. */
+void sv_local_cmd(int slot, const ticcmd_t *cmd);
+#endif
 int sv_num_guests(void);
 const sv_stats_t *sv_stats(void);
 /* Test hooks: the frame the host believes a guest has (NULL if none). */

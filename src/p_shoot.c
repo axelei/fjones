@@ -10,6 +10,7 @@
  * products fit in 64 bits.
  */
 
+#include "split.h"
 #include "achievements.h"
 #include "ambient.h"
 #include "fx.h"
@@ -449,7 +450,7 @@ void p_monster_shot(mobj_t *mo, const mobj_t *target, int damage)
 
 static void fire_weapon(player_t *pl)
 {
-    if (pl == CONPLAYER && pl->stats.readyweapon != WP_MELEE)
+    if (split_is_local(pl) && pl->stats.readyweapon != WP_MELEE)
         ach_level_note(ACHF_SHOT);
     mobj_t *mo = pl->mo;
     /* The gun kicks in the hand: heavy motor, light motor, milliseconds. */
@@ -459,8 +460,8 @@ static void fire_weapon(player_t *pl)
         [WP_PLASMA] = { 15, 30, 70 },
     };
     const short *k = kick[pl->stats.readyweapon];
-    if (k[2] && pl == CONPLAYER)
-        input_rumble(k[0], k[1], k[2]);
+    if (k[2])
+        split_rumble(pl, k[0], k[1], k[2]);
     const weaponinfo_t *wi = &weaponinfo[pl->stats.readyweapon];
     switch (pl->stats.readyweapon) {
     case WP_MELEE: {

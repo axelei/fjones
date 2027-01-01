@@ -247,13 +247,17 @@ static void begin_buffer(void)
 
 void hwb_begin(const hw_frame_t *f)
 {
-    begun = false; /* (a view that was never shown is drawn over) */
+    if (!f->view_index)
+        begun = false; /* (a view that was never shown is drawn over) */
     begin_buffer();
     if (!begun)
         return;
     ps3_fit(f->fb_w, f->fb_h, &view_x, &view_w);
     view_lines = (int)((uint32_t)f->view_h * screen.height / (uint32_t)f->fb_h);
-    viewport(view_x, 0, view_w, (uint32_t)view_lines);
+    viewport(view_x + (uint32_t)f->view_x * view_w / (uint32_t)f->fb_w,
+             (uint32_t)f->view_y * screen.height / (uint32_t)f->fb_h,
+             (uint32_t)f->view_w * view_w / (uint32_t)f->fb_w, (uint32_t)view_lines);
+    view_lines += f->view_y * (int)screen.height / f->fb_h; /* (hwb_shot: down to the last view drawn) */
     const f32 proj[4] = { 1.0f / f->tx, 1.0f / f->ty, (f->zfar + f->znear) / (f->zfar - f->znear),
                           -2.0f * f->zfar * f->znear / (f->zfar - f->znear) };
     rsxSetVertexProgramParameter(screen.context, vp, vp_proj, proj);

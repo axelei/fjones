@@ -59,6 +59,11 @@ static int num_tex_rects, num_flat_rects;
 static SDL_GPUTexture *scene_gpu, *depth_gpu;
 static SDL_Texture *scene_tex;
 static int scene_w, scene_h;
+/* A split screen's views, side by side as on the screen: each is drawn as ever and copied here. */
+static SDL_GPUTexture *shared_gpu;
+static SDL_Texture *shared_tex;
+static int shared_w, shared_h;
+static bool shared_shown; /* the last view drawn was one of several */
 
 static SDL_GPUBuffer *vbuf;
 static SDL_GPUTransferBuffer *tbuf;
@@ -96,6 +101,7 @@ static int poly_total;
 static bool ok;
 static int texture_mode; /* 0 crisp, 1 balanced, 2 smooth */
 static void release_targets(void);
+static void release_shared(void);
 static bool make_pipeline(void);
 static int scene_msaa = -1;
 static uint32_t *sec_mask;
@@ -415,6 +421,7 @@ void gpu_shutdown(void)
             SDL_ReleaseGPUTexture(device, spr_tex);
         spr_tex = NULL;
         release_targets();
+        release_shared();
         if (vbuf)
             SDL_ReleaseGPUBuffer(device, vbuf);
         if (tbuf)
@@ -443,7 +450,7 @@ bool gpu_active(void)
 
 SDL_Texture *gpu_scene_texture(void)
 {
-    return scene_tex;
+    return shared_shown && r_split.on ? shared_tex : scene_tex;
 }
 
 /* --- the atlas ----------------------------------------------------------------- */
@@ -1403,6 +1410,41 @@ static void view_proj(float out[16], double ex, double ey, double ez, double ang
             out[c * 4 + r] = (float)m[r][c];
 }
 
+static void release_shared(void)
+{
+    if (shared_tex)
+        SDL_DestroyTexture(shared_tex);
+    if (shared_gpu)
+        SDL_ReleaseGPUTexture(device, shared_gpu);
+    shared_tex = NULL;
+    shared_gpu = NULL;
+}
+
+static bool ensure_shared(int w, int h)
+{
+    if (shared_tex && shared_w == w && shared_h == h)
+        return true;
+    release_shared();
+    shared_gpu = make_target(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                             SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, w, h, 1);
+    if (!shared_gpu)
+        return false;
+    SDL_PropertiesID p = SDL_CreateProperties();
+    SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, SDL_PIXELFORMAT_RGBA32);
+    SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_TARGET);
+    SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, w);
+    SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, h);
+    SDL_SetPointerProperty(p, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER, shared_gpu);
+    shared_tex = SDL_CreateTextureWithProperties(gpu_renderer, p);
+    SDL_DestroyProperties(p);
+    if (!shared_tex)
+        return false;
+    SDL_SetTextureScaleMode(shared_tex, SDL_SCALEMODE_LINEAR);
+    shared_w = w;
+    shared_h = h;
+    return true;
+}
+
 static bool ensure_vbuf(Uint32 size)
 {
     if (vbuf && vbuf_size >= size)
@@ -1440,13 +1482,13 @@ static void render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t 
         return;
     int win_w, win_h;
     SDL_GetWindowSizeInPixels(gpu_window, &win_w, &win_h);
-    int k = win_w / r_view_w;
+    int k = win_w / (r_split.on ? r_split.screen_w : r_view_w);
     if (k < 1)
         k = 1;
     if (k > 6)
         k = 6;
     int w = r_view_w * k, h = r_view_h * k;
-    if (!ensure_scene(w, h))
+    if (!ensure_scene(w, h) || (r_split.on && !ensure_shared(r_split.screen_w * k, r_split.screen_h * k)))
         return;
 
     if (!spr_tex) {
@@ -1745,10 +1787,31 @@ make_lists:
     }
     float post[12] = { (float)scene_w, (float)scene_h, fx_on ? 1.0f : 0.0f, (float)((double)scene_h / 2.0 / tyv),
                        0.75f, 0.55f, 0.32f, 0,
-                       (float)mx * 0.7f, (float)my * 0.7f, 0, motion_on ? 1.0f : 0.0f };
+                       (float)mx * 0.7f, (float)my * 0.7f, 0,
+                       motion_on && !r_split.on ? 1.0f : 0.0f }; /* (the turn is one view's) */
     SDL_PushGPUFragmentUniformData(cmd, 0, post, sizeof post);
     SDL_DrawGPUPrimitives(pp, 3, 1, 0, 0);
     SDL_EndGPURenderPass(pp);
+    shared_shown = r_split.on;
+    if (r_split.on) {
+        if (!r_split.index) { /* (what no view covers is black) */
+            SDL_GPUColorTargetInfo black;
+            SDL_zero(black);
+            black.texture = shared_gpu;
+            black.clear_color = (SDL_FColor){ 0, 0, 0, 1.0f };
+            black.load_op = SDL_GPU_LOADOP_CLEAR;
+            black.store_op = SDL_GPU_STOREOP_STORE;
+            SDL_EndGPURenderPass(SDL_BeginGPURenderPass(cmd, &black, 1, NULL));
+        }
+        SDL_GPUBlitInfo blit;
+        SDL_zero(blit);
+        blit.source = (SDL_GPUBlitRegion){ .texture = scene_gpu, .w = (Uint32)w, .h = (Uint32)h };
+        blit.destination = (SDL_GPUBlitRegion){ .texture = shared_gpu, .x = (Uint32)(r_split.x * k),
+                                                .y = (Uint32)(r_split.y * k), .w = (Uint32)w, .h = (Uint32)h };
+        blit.load_op = SDL_GPU_LOADOP_LOAD;
+        blit.filter = SDL_GPU_FILTER_NEAREST;
+        SDL_BlitGPUTexture(cmd, &blit);
+    }
     SDL_SubmitGPUCommandBuffer(cmd);
 }
 
@@ -1756,16 +1819,18 @@ make_lists:
 
 bool gpu_save_scene(const char *path)
 {
-    if (!scene_gpu)
+    SDL_GPUTexture *const from = shared_shown && r_split.on ? shared_gpu : scene_gpu;
+    const int sw = from == scene_gpu ? scene_w : shared_w, sh = from == scene_gpu ? scene_h : shared_h;
+    if (!from)
         return false;
-    Uint32 size = (Uint32)scene_w * (Uint32)scene_h * 4;
+    Uint32 size = (Uint32)sw * (Uint32)sh * 4;
     SDL_GPUTransferBufferCreateInfo ti = { .usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, .size = size };
     SDL_GPUTransferBuffer *tb = SDL_CreateGPUTransferBuffer(device, &ti);
     if (!tb)
         return false;
     SDL_GPUCommandBuffer *cmd = SDL_AcquireGPUCommandBuffer(device);
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(cmd);
-    SDL_GPUTextureRegion src = { .texture = scene_gpu, .w = (Uint32)scene_w, .h = (Uint32)scene_h, .d = 1 };
+    SDL_GPUTextureRegion src = { .texture = from, .w = (Uint32)sw, .h = (Uint32)sh, .d = 1 };
     SDL_GPUTextureTransferInfo dst = { .transfer_buffer = tb, .offset = 0 };
     SDL_DownloadFromGPUTexture(copy, &src, &dst);
     SDL_EndGPUCopyPass(copy);
@@ -1775,7 +1840,7 @@ bool gpu_save_scene(const char *path)
     void *map = SDL_MapGPUTransferBuffer(device, tb, false);
     bool done = false;
     if (map) {
-        SDL_Surface *s = SDL_CreateSurfaceFrom(scene_w, scene_h, SDL_PIXELFORMAT_RGBA32, map, scene_w * 4);
+        SDL_Surface *s = SDL_CreateSurfaceFrom(sw, sh, SDL_PIXELFORMAT_RGBA32, map, sw * 4);
         done = s && SDL_SaveBMP(s, path);
         SDL_DestroySurface(s);
         SDL_UnmapGPUTransferBuffer(device, tb);

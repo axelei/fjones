@@ -8,3 +8,4 @@
 #define FJ_WEBSOCKET_HOST 0
 #define FJ_SERIAL_LINK 1
 #define FJ_LOADING_SCREEN 0
+#define FJ_SPLITSCREEN 0

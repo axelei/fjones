@@ -26,6 +26,7 @@
  * close together turns on the other unprovoked.
  */
 
+#include "split.h"
 #include "achievements.h"
 #include "bots.h"
 #include "frankie.h"
@@ -1461,7 +1462,7 @@ static void kill(mobj_t *mo, mobj_t *source)
         if (!(mo->flags & MF_SUMMONED))
             credit->stats.score += mo->info->score;
         credit->kills++;
-        if (credit == CONPLAYER && !p_guest_level)
+        if (split_is_local(credit) && !p_guest_level)
             ach_kill();
     }
     if (mo->info->monster->drop) {
@@ -1567,8 +1568,10 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
 #ifdef FJ_PLAYBOT
         playbot_hurt(source, damage);
 #endif
-        if (pl == CONPLAYER && damage > 0)
+        if (split_is_local(pl) && damage > 0)
             ach_level_note(ACHF_HURT);
+        if (split_is_local(pl) && pl->stats.health <= damage) /* (a death spoils a clean first go) */
+            ach_level_note(ACHF_RETRY);
         bool fine = pl->stats.health > BADLY_HURT;
         pl->stats.health -= damage;
         pl->damagecount += damage;
@@ -1578,8 +1581,7 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
             pl->damagecount = 100;
         p_fx_hurt(pl, source);
         int jolt = damage > 25 ? 100 : 25 + 3 * damage; /* percent: harder the worse the hit */
-        if (pl == CONPLAYER)
-            input_rumble(jolt, jolt / 2, 120 + 4 * (damage > 50 ? 50 : damage));
+        split_rumble(pl, jolt, jolt / 2, 120 + 4 * (damage > 50 ? 50 : damage));
         if (pl->stats.health <= 0) {
             pl->stats.health = 0;
             pl->dead = true;
@@ -1597,8 +1599,7 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
                 death_message(pl, source);
             if (p_rules.net && !p_guest_level)
                 bots_hurt(pl, source, true);
-            if (pl == CONPLAYER)
-                input_rumble(100, 100, 700);
+            split_rumble(pl, 100, 100, 700);
             sound_start(pl->mo, SFX_PLAYER_DEATH);
         } else {
             sound_start(pl->mo, SFX_PLAYER_PAIN);
@@ -1665,12 +1666,14 @@ void p_damage_mobj(mobj_t *target, mobj_t *source, int damage)
 static void radius_attack(mobj_t *bomb, mobj_t *source, int damage)
 {
     p_blast_walls(bomb->x, bomb->y, damage);
-    if (CONPLAYER->mo) { /* felt through the ground, less the farther off */
-        int px = abs(CONPLAYER->mo->x - bomb->x) >> FRACBITS;
-        int py = abs(CONPLAYER->mo->y - bomb->y) >> FRACBITS;
+    for (int i = 0; i < MAXPLAYERS; i++) { /* felt through the ground, less the farther off */
+        if (!playeringame[i] || !players[i].mo)
+            continue;
+        int px = abs(players[i].mo->x - bomb->x) >> FRACBITS;
+        int py = abs(players[i].mo->y - bomb->y) >> FRACBITS;
         int far = px > py ? px + py / 2 : py + px / 2;
         if (far < 640)
-            input_rumble(80 * (640 - far) / 640, 30 * (640 - far) / 640, 300);
+            split_rumble(&players[i], 80 * (640 - far) / 640, 30 * (640 - far) / 640, 300);
     }
     int part = (bomb->flags & MF_GRENADE) && source && source->info->monster
                    ? MONSTER_GRENADE_PART : 1; /* only the player has no monster info */
@@ -1949,7 +1952,7 @@ static void grenade_explode(mobj_t *mo)
     player_t *thrower = mo->target ? mo->target->player : NULL;
     const int before = thrower ? thrower->kills : 0;
     radius_attack(mo, mo->target, mo->info->splash); /* (rules.ini can change it) */
-    if (thrower == CONPLAYER && !p_guest_level && thrower->kills - before >= 5)
+    if (thrower && split_is_local(thrower) && !p_guest_level && thrower->kills - before >= 5)
         ach_unlock(ACH_GRENADE);
     p_remove_mobj(mo);
 }

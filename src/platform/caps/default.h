@@ -11,6 +11,18 @@
 #define FJ_LOW_MEMORY 0
 #endif
 
+#ifndef FJ_SPLITSCREEN /* several players on one screen (docs/SPLIT_SCREEN.md): on PCs and the larger consoles */
+#if (defined(_WIN32) || defined(__APPLE__) || defined(__unix__)) && !defined(__ANDROID__) && \
+    !defined(__EMSCRIPTEN__) && !defined(__DJGPP__)
+#define FJ_SPLITSCREEN 1
+#else
+#define FJ_SPLITSCREEN 0
+#endif
+#endif
+#ifndef FJ_SPLIT_PLAYERS /* the most of them at one screen */
+#define FJ_SPLIT_PLAYERS 4
+#endif
+
 /* The gamepad. */
 #ifndef FJ_PAD_FIRST /* the machine's own pad: shown as what is in use from the start */
 #define FJ_PAD_FIRST 0

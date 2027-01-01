@@ -36,6 +36,11 @@ void menu_shutdown(void);
 void menu_reload_texts(void);
 
 void menu_open(void);
+#if FJ_SPLITSCREEN
+void menu_test_split(bool join); /* (for the tests) */
+/* The pad of a player of a split screen is gone: says so until another is theirs. */
+void menu_open_pad_lost(int player);
+#endif
 /* Tests (pictures of the pages): puts the menu on the multiplayer page with the password row picked
    (0), the password being typed (1), or the list of guests to kick (2). */
 void menu_test_page(int which);
@@ -157,6 +162,7 @@ typedef struct {
     bool rumble;       /* it shakes, if it can */
     int pad_look;      /* how fast its stick looks up and down, 1..MOUSE_SENSITIVITY_MAX */
     bool pad_invert;   /* pushing the stick up looks down */
+    bool split_side;   /* split screen for two: side by side, not one above the other */
     bool pad_swap;     /* the right stick moves, the left one looks */
     int pad_deadzone;  /* how far a stick moves before it counts, 1..PAD_DEADZONE_MAX
                           twentieths of its travel */

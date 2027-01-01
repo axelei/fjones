@@ -53,6 +53,12 @@ static bool rumbling;
 static padData pad_last;
 static int pad_port = -1;
 
+/* Split screen: the pads one by one are the ports, as 1 up. */
+static unsigned taken; /* other players', a bit each */
+static padData split_last[MAX_PADS];
+static uint32_t pad_rumble_until[MAX_PADS];
+static unsigned pad_rumbling; /* a bit each */
+
 /* --- what there is nothing of --------------------------------------------------------------------- */
 
 #define PLAT_NONE_GPU_APIS
@@ -416,7 +422,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
     if (!context || w * h > SRC_MAX)
         return;
     if (using_gpu) { /* the graphics chip puts the picture over its 3D view */
-        ps3_present(framebuffer, w, h, palette, r_view_h < h ? r_view_h : h, gfx_dimmed ? gfx_dim_plane : NULL,
+        ps3_present(framebuffer, w, h, palette, r_page_rows(h), gfx_dimmed ? gfx_dim_plane : NULL,
                     GPU_KEY_COLOR);
         return;
     }
@@ -478,6 +484,9 @@ void plat_poll(void)
     sysUtilCheckCallback();
     if (rumbling && (int32_t)(plat_ticks_ms() - rumble_until) >= 0)
         plat_rumble(0, 0, 0);
+    for (int i = 0; i < MAX_PADS; i++)
+        if ((pad_rumbling & (1u << i)) && (int32_t)(plat_ticks_ms() - pad_rumble_until[i]) >= 0)
+            plat_pad_rumble(i + 1, 0, 0, 0);
 }
 
 bool plat_quit_requested(void)
@@ -491,27 +500,8 @@ static int axis(int v)
     return a > PAD_AXIS_MAX ? PAD_AXIS_MAX : a < -PAD_AXIS_MAX ? -PAD_AXIS_MAX : a;
 }
 
-bool plat_pad(plat_pad_t *p)
+static void fill_pad(const padData *s, plat_pad_t *p)
 {
-    memset(p, 0, sizeof *p);
-    padInfo info;
-    if (ioPadGetInfo(&info) != 0)
-        return false;
-    int port = -1;
-    for (int i = 0; i < MAX_PADS && port < 0; i++)
-        if (info.status[i])
-            port = i;
-    if (port != pad_port) { /* (a pad in its middle until it says otherwise) */
-        pad_port = port;
-        memset(&pad_last, 0, sizeof pad_last);
-        pad_last.ANA_L_H = pad_last.ANA_L_V = pad_last.ANA_R_H = pad_last.ANA_R_V = 128;
-    }
-    if (port < 0)
-        return false;
-    padData d;
-    if (ioPadGetData(port, &d) == 0 && d.len > 0) /* (nothing new: as it was) */
-        pad_last = d;
-    const padData *s = &pad_last;
     const struct { int pad; unsigned down; } map[] = {
         { PAD_A, s->BTN_CROSS }, { PAD_B, s->BTN_CIRCLE }, { PAD_X, s->BTN_SQUARE }, { PAD_Y, s->BTN_TRIANGLE },
         { PAD_BACK, s->BTN_SELECT }, { PAD_START, s->BTN_START }, { PAD_LSTICK, s->BTN_L3 },
@@ -527,8 +517,85 @@ bool plat_pad(plat_pad_t *p)
     p->rx = axis(s->ANA_R_H);
     p->ry = axis(s->ANA_R_V);
     p->two_sticks = true;
+}
+
+bool plat_pad(plat_pad_t *p)
+{
+    memset(p, 0, sizeof *p);
+    padInfo info;
+    if (ioPadGetInfo(&info) != 0)
+        return false;
+    int port = -1;
+    for (int i = 0; i < MAX_PADS && port < 0; i++)
+        if (info.status[i] && !(taken & (1u << i)))
+            port = i;
+    if (port != pad_port) { /* (a pad in its middle until it says otherwise) */
+        pad_port = port;
+        memset(&pad_last, 0, sizeof pad_last);
+        pad_last.ANA_L_H = pad_last.ANA_L_V = pad_last.ANA_R_H = pad_last.ANA_R_V = 128;
+    }
+    if (port < 0)
+        return false;
+    padData d;
+    if (ioPadGetData(port, &d) == 0 && d.len > 0) /* (nothing new: as it was) */
+        pad_last = d;
+    fill_pad(&pad_last, p);
     p->real = true;
     return true;
+}
+
+void plat_pads_arrange(void) {}
+
+int plat_pads(int ids[PLAT_PADS])
+{
+    padInfo info;
+    if (ioPadGetInfo(&info) != 0)
+        return 0;
+    int n = 0;
+    for (int i = 0; i < MAX_PADS && n < PLAT_PADS; i++)
+        if (info.status[i])
+            ids[n++] = i + 1;
+    return n;
+}
+
+bool plat_pad_read(int id, plat_pad_t *p)
+{
+    memset(p, 0, sizeof *p);
+    padInfo info;
+    const int port = id - 1;
+    if (port < 0 || port >= MAX_PADS || ioPadGetInfo(&info) != 0 || !info.status[port])
+        return false;
+    padData d;
+    if (ioPadGetData(port, &d) == 0 && d.len > 0)
+        split_last[port] = d;
+    else if (!split_last[port].len) /* (nothing said yet: a pad at rest) */
+        split_last[port].ANA_L_H = split_last[port].ANA_L_V = split_last[port].ANA_R_H =
+            split_last[port].ANA_R_V = 128;
+    fill_pad(&split_last[port], p);
+    p->real = true;
+    return true;
+}
+
+void plat_pads_reserve(const int *ids, int n)
+{
+    taken = 0;
+    for (int i = 0; i < n; i++)
+        if (ids[i] >= 1 && ids[i] <= MAX_PADS)
+            taken |= 1u << (ids[i] - 1);
+}
+
+void plat_pad_rumble(int id, unsigned heavy, unsigned light, unsigned ms)
+{
+    const int port = id - 1;
+    if (port < 0 || port >= MAX_PADS)
+        return;
+    padActParam act;
+    memset(&act, 0, sizeof act);
+    act.small_motor = light > 0x2000;
+    act.large_motor = (u8)(heavy >> 8);
+    ioPadSetActDirect(port, &act);
+    pad_rumbling = heavy || light ? pad_rumbling | (1u << port) : pad_rumbling & ~(1u << port);
+    pad_rumble_until[port] = plat_ticks_ms() + ms;
 }
 
 /* heavy and light are 0 to 65535: the pad's large motor, and its small one, which is on or off. */

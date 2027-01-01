@@ -5,3 +5,4 @@
 #define FJ_NINTENDO_START "PLUS"
 #define FJ_GPU_ANTIALIAS_ONLY 1
 #define FJ_CAN_QUIT 0
+#define FJ_SPLITSCREEN 1

@@ -15,6 +15,7 @@
    frame and drawn as one rectangle over the 3D view, with its key colour see-through in the rows of the view. */
 
 #include "hw.h"
+#include "../render.h"
 
 #ifdef FJ_HW
 
@@ -769,7 +770,7 @@ void hwb_begin(const hw_frame_t *f)
     if (!ready)
         return;
     offscreen_update();
-    begin_frame(off_ok);
+    begin_frame(off_ok && !r_split.on); /* (the effects work on one view: a split screen is drawn without them) */
     frame_set_t *fs = &sets[cur];
     int left, top, dw, dh;
     screen_rect(f->fb_w, f->fb_h, &left, &top, &dw, &dh);
@@ -777,7 +778,10 @@ void hwb_begin(const hw_frame_t *f)
     view_y = top;
     view_w = dw;
     view_h = f->view_h * dh / f->fb_h;
-    set_viewport(view_x, view_y, view_w, view_h);
+    set_viewport(view_x + f->view_x * dw / f->fb_w, view_y + f->view_y * dh / f->fb_h, f->view_w * dw / f->fb_w,
+                 view_h);
+    const int drawn_h = view_h;
+    view_h += f->view_y * dh / f->fb_h; /* (hwb_shot: down to the last view drawn) */
 
     /* clip x = x / tx, y = y / ty (up the screen), z = z * a + b (0 to 1), w = z */
     const float n = f->znear, z = f->zfar;
@@ -789,8 +793,8 @@ void hwb_begin(const hw_frame_t *f)
     post_vx = view_x;
     post_vy = view_y;
     post_vw = view_w;
-    post_vh = view_h;
-    post_focal = (float)view_h * 0.5f / f->ty;
+    post_vh = drawn_h;
+    post_focal = (float)drawn_h * 0.5f / f->ty;
     {
         /* the turn since the last frame, as pixels (quick turns only smear a little: at most 4% of the width) */
         const float focal = (float)view_w * 0.5f / f->tx;

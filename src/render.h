@@ -112,6 +112,20 @@ void r_render_view(fixed_t x, fixed_t y, fixed_t z, angle_t angle);
    (transparent in the picture the platform lays over it). */
 #define GPU_KEY_COLOR 0xFF
 extern void (*r_gpu_view)(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look);
+
+/* Points the renderer at the framebuffer again, after gfx_window_begin or _end has moved it. */
+void r_init_draw(void);
+
+/* A screen shared by several views: where the one drawn next goes, which the hardware renderers need
+   to know (they draw it straight to its place), and whether the page over them is holed all down. */
+typedef struct {
+    bool on;
+    int index; /* 0 for the frame's first view */
+    int x, y, screen_w, screen_h;
+} r_split_t;
+extern r_split_t r_split;
+/* The rows of a page h high under which the 3D view shows through. */
+int r_page_rows(int h);
 /* Called when a level has been loaded (its textures and flats too). */
 extern void (*r_gpu_level)(void);
 /* What the hardware renderer needs to read of the loaded textures and flats. */

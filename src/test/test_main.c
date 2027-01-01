@@ -23,7 +23,7 @@ static struct {
     int testlevels, positions, tics; /* -testlevels [places [tics]] */
     bool testlang;
     int testmulti; /* -testmulti [players] */
-    bool testnet, testcoop, testdm, testbrowse;
+    bool testnet, testcoop, testdm, testbrowse, testsplit;
     const char *testlink;
     int dm_players, dm_tics;
     const char *testhost, *testguest; /* -testhost PORT [guests [tics [level]]], -testguest HOST:PORT [tics] */
@@ -65,6 +65,8 @@ void test_option(int argc, char *argv[], int i)
 #endif
     else if (strcmp(argv[i], "-testlang") == 0)
         run.testlang = true;
+    else if (strcmp(argv[i], "-testsplit") == 0)
+        run.testsplit = true;
     else if (strcmp(argv[i], "-testcoop") == 0)
         run.testcoop = true;
     else if (strcmp(argv[i], "-testlink") == 0 && next)
@@ -149,6 +151,15 @@ void test_console_build(void)
             fclose(bf);
         }
     }
+    /* With SPLIT.TXT beside it the console runs the split screen test instead. */
+    {
+        FILE *sf = fopen(FJ_TEST_DIR "SPLIT.TXT", "r");
+        if (sf) {
+            run.testsplit = true;
+            run.testlevels = 0;
+            fclose(sf);
+        }
+    }
     /* tools/test_net_hh.py: with NETTEST.TXT ("HOST[:PORT] TICS") beside it the
        console joins that test host (as -testguest) instead of playing the levels,
        and stays until the host ends the game. */
@@ -176,7 +187,7 @@ void test_console_build(void)
 bool test_wanted(void)
 {
     bool wanted = run.bench || run.checkmaps || run.testlevels || run.testlang || run.testmulti || run.testnet ||
-                  run.testhost || run.testguest || run.testcoop || run.testdm || run.testbrowse || run.testlink;
+                  run.testhost || run.testguest || run.testcoop || run.testdm || run.testbrowse || run.testlink || run.testsplit;
 #ifdef FJ_PLAYBOT
     wanted = wanted || run.botroutes;
 #endif
@@ -223,6 +234,8 @@ int test_run(int skill)
     if (run.botroutes)
         return playbot_run(res, detail, skill, run.botroutes, run.botseed, run.botmax, log_path("FJBOT.TXT"));
 #endif
+    if (run.testsplit)
+        return game_test_split(res, detail, skill, log_path("FJSPLIT.TXT"));
     if (run.testlink)
         return game_test_link(run.testlink, log_path("FJLINK.TXT"));
     if (run.testbrowse)

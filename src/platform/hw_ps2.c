@@ -373,11 +373,14 @@ void plat_gpu_smooth(bool on) { smooth = on; }
 
 void hwb_begin(const hw_frame_t *f)
 {
-    view.height = f->view_h * SCREEN_PH / f->fb_h;
-    view.cx = SCREEN_PW / 2.0f;
-    view.cy = (float)view.height / 2.0f;
-    view.sx = view.cx / f->tx;
-    view.sy = view.cy / f->ty;
+    /* (the view's own place on the screen: all of it, but for a split screen) */
+    const int x = f->view_x * SCREEN_PW / f->fb_w, y = f->view_y * SCREEN_PH / f->fb_h;
+    const int w = f->view_w * SCREEN_PW / f->fb_w, h = f->view_h * SCREEN_PH / f->fb_h;
+    view.height = y + h; /* (hwb_shot: down to the last view drawn) */
+    view.cx = (float)x + (float)w / 2.0f;
+    view.cy = (float)y + (float)h / 2.0f;
+    view.sx = (float)w / 2.0f / f->tx;
+    view.sy = (float)h / 2.0f / f->ty;
     view.znear = f->znear;
     bound = NULL;
 #ifdef FJ_TEST_DIR
@@ -387,8 +390,8 @@ void hwb_begin(const hw_frame_t *f)
 
     target();
     reg(R_ZBUF, (uint64_t)(gs->ZBuffer / PAGE) | (uint64_t)PSM_Z16S << 24);
-    black(0, 0, SCREEN_PW, view.height); /* and the depth: nothing is farther than 0 */
-    reg(R_SCISSOR, xy_rect(0, 0, SCREEN_PW, view.height));
+    black(x, y, x + w, y + h); /* and the depth: nothing is farther than 0 */
+    reg(R_SCISSOR, xy_rect(x, y, x + w, y + h));
     reg(R_TEST, TEST_SCENE);
     reg(R_TEX1, smooth ? 1 << 5 | 1 << 6 : 0); /* (the see-through colour is black: smoothed, edges darken) */
     if (tex_clut_dirty) {

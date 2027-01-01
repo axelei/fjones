@@ -25,6 +25,10 @@ int hud_view_height(void);
    whole screen, and hud_draw_bar draws the bar on the other one. */
 void hud_set_split(bool on);
 void hud_draw_bar(const player_t *pl);
+/* Split screen: the weapon (smaller), the power-ups, and health, ammunition, armour and keys along
+   the bottom of one player's view. */
+void hud_draw_view_weapon(const player_t *pl); /* (first: a hurt player's view is reddened) */
+void hud_draw_view(const player_t *pl, int fps);
 /* A spoken line, centred, on one or two rows ending at page row `bottom`
    (the UI anchor is the caller's). */
 void hud_subtitle(const char *text, int bottom);

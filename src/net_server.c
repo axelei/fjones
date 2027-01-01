@@ -1134,6 +1134,19 @@ void sv_idle(void)
     }
 }
 
+#if FJ_SPLITSCREEN
+static ticcmd_t local_cmds[SPLIT_MAX];
+static unsigned local_given; /* which of them are in, a bit each */
+
+void sv_local_cmd(int slot, const ticcmd_t *cmd)
+{
+    if (slot > 0 && slot < SPLIT_MAX) {
+        local_cmds[slot] = *cmd;
+        local_given |= 1u << slot;
+    }
+}
+#endif
+
 void sv_tick(const ticcmd_t *local)
 {
     ticcmd_t cmds[MAXPLAYERS];
@@ -1162,6 +1175,12 @@ void sv_tick(const ticcmd_t *local)
     }
     if (local && playeringame[consoleplayer])
         cmds[consoleplayer] = *local;
+#if FJ_SPLITSCREEN
+    for (int i = 1; i < SPLIT_MAX; i++)
+        if ((local_given & (1u << i)) && playeringame[i])
+            cmds[i] = local_cmds[i];
+    local_given = 0;
+#endif
     /* Each guest's shots are judged against what it was seeing: the round trip, and the frames it shows things behind. */
     for (int i = 0; i < MAXPLAYERS; i++) {
         const client_t *c = &sv->clients[i];

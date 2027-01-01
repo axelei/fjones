@@ -3,6 +3,7 @@
  * the game from inside, through what game_local.h shares.
  */
 #include "scores.h"
+#include "achievements.h"
 #include "bots.h"
 #include "frankie.h"
 #include "game.h"
@@ -36,6 +37,7 @@
 #include "music.h"
 #include "zone.h"
 #include "sound.h"
+#include "split.h"
 #include "pak.h"
 #include "platform.h"
 #include "profile.h"
@@ -1893,6 +1895,375 @@ static int test_dm_bots(int count, int tics, int level, const char *path)
     return failures != 0;
 }
 
+#if FJ_SPLITSCREEN
+/* Three pads of the test's own: a, b and c. */
+enum { PAD_ID_A = 101, PAD_ID_B, PAD_ID_C };
+static plat_pad_t split_pad[3];
+static bool split_plugged[3];
+
+static int split_list(int *ids)
+{
+    int n = 0;
+    for (int i = 0; i < 3; i++)
+        if (split_plugged[i])
+            ids[n++] = PAD_ID_A + i;
+    return n;
+}
+
+static bool split_read(int id, plat_pad_t *p)
+{
+    *p = split_pad[id - PAD_ID_A];
+    return split_plugged[id - PAD_ID_A];
+}
+
+static void split_hold(int i, plat_pad_t pad)
+{
+    pad.real = true;
+    pad.two_sticks = true;
+    split_pad[i] = pad;
+}
+
+/* Runs the game (with no menu up) for `n` tics. */
+static void split_run(int n)
+{
+    for (int i = 0; i < n; i++) {
+        menu_close();
+        game_update();
+    }
+}
+
+static bool split_start(void)
+{
+    for (int i = 0; i < 300 && !(scene == SCENE_PLAY && !leaving && fade == FADE_TICKS); i++)
+        split_run(1);
+    split_run(5);
+    return scene == SCENE_PLAY && !leaving;
+}
+
+/* A rectangle of the picture, summed up. */
+static uint32_t split_sum(int x, int y, int w, int h)
+{
+    uint32_t sum = 2166136261u;
+    for (int row = y; row < y + h; row++)
+        for (int i = x; i < x + w; i++)
+            sum = (sum ^ gfx_framebuffer[row * gfx_width + i]) * 16777619u;
+    return sum;
+}
+
+/* Whether hurting player `who` of `n` changes their view and no other. */
+static bool split_hurt_alone(int who, int n)
+{
+    uint32_t before[SPLIT_MAX], after[SPLIT_MAX];
+    for (int pass = 0; pass < 2; pass++) {
+        players[who].damagecount = pass ? 20 : 0;
+        game_draw();
+        for (int i = 0; i < n; i++) {
+            int x, y, w, h;
+            split_view(i, n, settings.split_side, gfx_width, gfx_height, &x, &y, &w, &h);
+            (pass ? after : before)[i] = split_sum(x + 2, y + 2, w - 4, h - 4);
+        }
+    }
+    players[who].damagecount = 0;
+    if (plat_gpu_active())
+        return true; /* (the views are not in the page: the saved pictures show it) */
+    bool alone = true;
+    for (int i = 0; i < n; i++)
+        alone = alone && (before[i] != after[i]) == (i == who);
+    return alone;
+}
+
+static void split_shot(const char *name)
+{
+    const char *dir = getenv("FJ_SHOTS");
+    if (!dir)
+        return;
+    char path[320];
+    if (plat_gpu_active()) { /* (the views are the card's) */
+        snprintf(path, sizeof path, "%s/%s.img", dir, name);
+        game_draw();
+        plat_gpu_shot(path);
+        snprintf(path, sizeof path, "%s/%s.bmp", dir, name); /* the screen, where it can be had */
+        if (plat_shot_next(path))
+            plat_present(gfx_framebuffer, gfx_width, gfx_height);
+        return;
+    }
+    snprintf(path, sizeof path, "%s/%s.ppm", dir, name);
+    game_draw();
+    FILE *f = fopen(path, "wb");
+    if (!f)
+        return;
+    fprintf(f, "P6 %d %d 255\n", gfx_width, gfx_height);
+    for (int i = 0; i < gfx_width * gfx_height; i++)
+        fwrite(&gfx_palette[gfx_framebuffer[i]], 1, 3, f);
+    fclose(f);
+}
+
+static uint32_t split_button(action_t a)
+{
+    for (int b = 0; b < PAD_BUTTONS; b++)
+        if (input_buttons_do(1u << b, a))
+            return 1u << b;
+    return 0;
+}
+
+/* Presses a button on a pad of the join screen. */
+static split_join_t split_join_press(int i, int button)
+{
+    split_hold(i, (plat_pad_t){ .buttons = 1u << button });
+    const split_join_t r = split_join_update(false);
+    split_hold(i, (plat_pad_t){ 0 });
+    split_join_update(false);
+    return r;
+}
+
+#define SPLIT_CHECK(ok, what) \
+    do { \
+        const bool passed = (ok); /* (once: it may start things) */ \
+        test_log(path, "%s: %s\n", passed ? "ok  " : "FAIL", what); \
+        failures += !passed; \
+    } while (0)
+
+/* -testsplit: several at one screen, on scripted pads. */
+int game_test_split(int res, int detail, int skill, const char *path)
+{
+    net_test_settings(res, detail, skill);
+    game_update(); /* sets up the screen */
+    int failures = 0;
+    test_log(path, "testsplit: start, %s renderer\n", plat_gpu_active() ? "hardware" : "software");
+    split_io = (split_io_t){ split_list, split_read };
+    bots_configure(0, BOT_NORMAL);
+    settings.split_side = false;
+    for (int i = 0; i < 3; i++) {
+        split_plugged[i] = true;
+        split_hold(i, (plat_pad_t){ 0 });
+    }
+
+    /* The join screen. */
+    split_join_begin();
+    split_join_update(false);
+    split_join_press(1, PAD_A);
+    SPLIT_CHECK(split_join_count() == 1 && split_join_pad(0) == 2, "a pad joins as the first player");
+    split_join_update(true);
+    SPLIT_CHECK(split_join_count() == 2 && split_join_pad(0) == 0 && split_join_pad(1) == 2,
+                "the keyboard takes the first place and the pad moves down");
+    split_join_press(0, PAD_A);
+    split_join_press(0, PAD_B);
+    SPLIT_CHECK(split_join_count() == 2, "a pad joins and leaves");
+    SPLIT_CHECK(split_join_press(1, PAD_START) == SPLIT_JOIN_BEGIN, "a joined pad's START begins");
+    split_join_done();
+
+    SPLIT_CHECK(game_net_host(0, 2, skill, RESPAWN_KEY, 3, 0, 0, 0, false, 1), "a game for two starts");
+    SPLIT_CHECK(split_start() && p_locals == 2 && playeringame[1] && players[1].mo, "the second player is in it");
+    if (failures)
+        goto done;
+
+    player_t *two = &players[1];
+    fixed_t x1 = players[0].mo->x, y1 = players[0].mo->y, x2 = two->mo->x, y2 = two->mo->y;
+    angle_t a2 = two->mo->angle;
+    split_hold(1, (plat_pad_t){ .ly = -PAD_AXIS_MAX });
+    split_run(12);
+    SPLIT_CHECK((two->mo->x != x2 || two->mo->y != y2) && players[0].mo->x == x1 && players[0].mo->y == y1,
+                "their stick moves them and not the first player");
+    split_hold(1, (plat_pad_t){ .rx = PAD_AXIS_MAX });
+    split_run(5);
+    SPLIT_CHECK(two->mo->angle != a2, "the other stick turns them");
+    const int bullets = two->stats.ammo[AM_BULLETS];
+    split_hold(1, (plat_pad_t){ .buttons = split_button(ACT_FIRE) });
+    split_run(30);
+    SPLIT_CHECK(two->stats.ammo[AM_BULLETS] < bullets, "the fire button fires their gun");
+    split_hold(1, (plat_pad_t){ 0 });
+    split_run(30);
+
+    SPLIT_CHECK(split_hurt_alone(1, 2) && split_hurt_alone(0, 2), "one above the other: hurt, only their view turns red");
+    two->damagecount = 20;
+    split_shot("split-2");
+    two->damagecount = 0;
+    settings.split_side = true;
+    split_run(2);
+    SPLIT_CHECK(split_hurt_alone(1, 2), "side by side too");
+    split_shot("split-side");
+    settings.split_side = false;
+    split_run(2);
+
+    /* Their own map, over their view alone; they walk on under it. */
+    game_draw();
+    const uint32_t top = split_sum(0, 0, gfx_width, gfx_height / 2 - 2);
+    const uint32_t bottom = split_sum(0, gfx_height / 2 + 2, gfx_width, gfx_height / 2 - 2);
+    split_hold(1, (plat_pad_t){ .buttons = split_button(ACT_MAP) });
+    split_run(1);
+    split_hold(1, (plat_pad_t){ 0 });
+    split_run(1);
+    SPLIT_CHECK(split_map(1) && !split_map(0) && !am_active(), "their map button opens their map");
+    game_draw();
+    SPLIT_CHECK(split_sum(0, gfx_height / 2 + 2, gfx_width, gfx_height / 2 - 2) != bottom &&
+                    (plat_gpu_active() || split_sum(0, 0, gfx_width, gfx_height / 2 - 2) == top),
+                "over their view and not the other");
+    split_shot("split-map");
+    x2 = two->mo->x, y2 = two->mo->y;
+    split_hold(1, (plat_pad_t){ .ly = PAD_AXIS_MAX });
+    split_run(8);
+    SPLIT_CHECK(two->mo->x != x2 || two->mo->y != y2, "and they walk on with it");
+    split_hold(1, (plat_pad_t){ .buttons = split_button(ACT_MAP) });
+    split_run(1);
+    split_hold(1, (plat_pad_t){ 0 });
+    split_run(1);
+    SPLIT_CHECK(!split_map(1), "the button closes it");
+
+    SPLIT_CHECK(split_is_local(two) && split_is_local(&players[0]) && !split_is_local(&players[2]),
+                "both are this machine's, for the achievements");
+    ach_level_start(0);
+    two->invulntics = 0;
+    p_damage_mobj(two->mo, NULL, 1);
+    SPLIT_CHECK(ach_level_flags() & ACHF_HURT, "the second player's hurt counts against an unhurt level");
+
+    /* Their START pauses; START again goes on. */
+    split_hold(1, (plat_pad_t){ .buttons = 1u << PAD_START });
+    game_update();
+    split_hold(1, (plat_pad_t){ 0 });
+    const unsigned paused_at = leveltime;
+    for (int i = 0; i < 30; i++)
+        game_update();
+    SPLIT_CHECK(menu_active() && leveltime == paused_at, "their START pauses the game");
+    split_hold(1, (plat_pad_t){ .buttons = 1u << PAD_START });
+    game_update();
+    split_hold(1, (plat_pad_t){ 0 });
+    game_update();
+    SPLIT_CHECK(!menu_active() && leveltime > paused_at, "and goes on with it");
+
+    /* Their pad pulled out: asked for, until another is pressed. */
+    split_plugged[1] = false;
+    game_update();
+    const unsigned lost_at = leveltime;
+    for (int i = 0; i < 10; i++)
+        game_update();
+    SPLIT_CHECK(menu_active() && leveltime == lost_at && split_lost() == 1, "a pad pulled out stops the game");
+    split_shot("split-lost");
+    split_hold(2, (plat_pad_t){ .buttons = 1u << PAD_A });
+    game_update();
+    split_hold(2, (plat_pad_t){ 0 });
+    game_update();
+    SPLIT_CHECK(!menu_active() && !split_lost() && leveltime > lost_at, "a press on another pad takes its place");
+    split_plugged[1] = true;
+
+    two->stats.health = two->mo->health = 77;
+    two->stats.ammo[AM_BULLETS] = 13;
+    game_save(1, "split");
+    game_load(1);
+    SPLIT_CHECK(split_start() && p_locals == 2 && players[1].mo, "a saved game loads with both");
+    two = &players[1];
+    SPLIT_CHECK(two->stats.health == 77 && two->stats.ammo[AM_BULLETS] == 13, "with what the second player had");
+
+    split_run(INVULN_TICS + 5); /* (nothing hurts just after loading) */
+    p_damage_mobj(two->mo, NULL, 100000);
+    split_run(5);
+    SPLIT_CHECK(two->dead, "they can die");
+    split_run(70);
+    split_hold(2, (plat_pad_t){ .buttons = split_button(ACT_USE) });
+    split_run(5);
+    split_hold(2, (plat_pad_t){ 0 });
+    SPLIT_CHECK(!two->dead && two->mo && two->stats.health > 0, "and come back with their own button");
+
+    game_net_leave();
+    SPLIT_CHECK(p_locals == 1 && !playeringame[1], "leaving takes the second player out");
+    split_run(60);
+
+    if (FJ_SPLIT_PLAYERS >= 4) {
+        /* Three: the fourth quarter says how it is going. */
+        split_join_begin();
+        split_join_update(true);
+        for (int i = 0; i < 2; i++)
+            split_join_press(i, PAD_A);
+        split_join_done();
+        SPLIT_CHECK(game_net_host(0, 3, skill, RESPAWN_KEY, 3, 0, 0, 0, false, 1), "a game for three starts");
+        SPLIT_CHECK(split_start() && p_locals == 3, "all three are in it");
+        if (p_locals == 3) {
+            game_draw();
+            const int w = gfx_width / 2, h = gfx_height / 2;
+            bool written = false;
+            for (int y = h + 2; y < 2 * h; y++)
+                for (int x = w + 2; x < 2 * w; x++)
+                    written = written || gfx_framebuffer[y * gfx_width + x] != gfx_framebuffer[(2 * h - 1) * gfx_width + 2 * w - 1];
+            SPLIT_CHECK(written, "with the statistics in the fourth quarter");
+            split_shot("split-3");
+        }
+        game_net_leave();
+        split_run(60);
+
+        /* Four: the keyboard and three pads, in quarters, with a deathmatch's frags. */
+        split_join_begin();
+        split_join_update(true);
+        for (int i = 0; i < 3; i++)
+            split_join_press(i, PAD_A);
+        SPLIT_CHECK(split_join_count() == 4, "four join");
+        split_join_done();
+        SPLIT_CHECK(game_net_host(0, 4, skill, RESPAWN_KEY, 3, 1, 0, 10, false, 1), "a deathmatch for four starts");
+        SPLIT_CHECK(split_start() && p_locals == 4 && players[3].mo, "all four are in it");
+        if (p_locals != 4)
+            goto done;
+        split_run(INVULN_TICS + 5);
+        bool apart = true;
+        for (int i = 0; i < 4; i++)
+            apart = apart && split_hurt_alone(i, 4);
+        SPLIT_CHECK(apart, "each has their own quarter");
+        split_shot("split-4");
+        p_damage_mobj(players[3].mo, players[1].mo, 100000);
+        split_run(2);
+        SPLIT_CHECK(players[3].dead && players[1].frags == 1, "a frag counts");
+        game_net_leave();
+        split_run(60);
+        SPLIT_CHECK(p_locals == 1 && !playeringame[3], "all leave");
+    }
+
+    /* Through the menu: the page, the join screen, and pads alone from there. */
+    menu_test_split(false);
+    split_shot("menu-page");
+    menu_test_split(true);
+    game_update();
+    split_hold(0, (plat_pad_t){ .buttons = 1u << PAD_A });
+    game_update();
+    split_hold(0, (plat_pad_t){ 0 });
+    split_hold(2, (plat_pad_t){ .buttons = 1u << PAD_A });
+    game_update();
+    split_hold(2, (plat_pad_t){ 0 });
+    game_update();
+    split_shot("menu-join");
+    SPLIT_CHECK(menu_active() && split_join_count() == 2, "the join screen takes pads");
+    split_hold(0, (plat_pad_t){ .buttons = 1u << PAD_START });
+    game_update();
+    split_hold(0, (plat_pad_t){ 0 });
+    SPLIT_CHECK(split_start() && p_locals == 2, "START there begins the game");
+    game_net_leave();
+    split_run(60);
+
+    split_asked = 1;
+    game_new_game(skill);
+    SPLIT_CHECK(split_start() && p_locals == 1 && !playeringame[1], "a game for one has one");
+    {
+        int real[PLAT_PADS]; /* (the platform's own, before the test's stand in: for a person to read) */
+        for (int i = 0; i < 60; i++) { /* (their arrival is an event) */
+            plat_poll();
+            game_update();
+        }
+        const int n = plat_pads(real);
+        test_log(path, "the platform's pads: %d\n", n);
+        for (int i = 0; i < n; i++) {
+            plat_pad_t pad;
+            test_log(path, "  pad %d: %s\n", real[i], plat_pad_read(real[i], &pad) ? "read" : "not read");
+        }
+    }
+done:
+    split_io = (split_io_t){ plat_pads, plat_pad_read };
+    test_log(path, "testsplit: %s\n", failures ? "FAIL" : "PASS");
+    return failures ? 1 : 0;
+}
+#else
+int game_test_split(int res, int detail, int skill, const char *path)
+{
+    (void)res, (void)detail, (void)skill, (void)path;
+    return 1;
+}
+#endif
+
 int game_test_dm(int res, int detail, int skill, int count, int tics, const char *path)
 {
     net_test_settings(res, detail, skill);
@@ -2198,6 +2569,11 @@ int game_test_dm(int res, int detail, int skill, int count, int tics, const char
     return 1;
 }
 int game_test_coop(int res, int detail, int skill, const char *path)
+{
+    (void)res, (void)detail, (void)skill, (void)path;
+    return 1;
+}
+int game_test_split(int res, int detail, int skill, const char *path)
 {
     (void)res, (void)detail, (void)skill, (void)path;
     return 1;

@@ -43,6 +43,17 @@
     X(TXT_OPT_NET_JOIN, "options.net_join", "") \
     X(TXT_OPT_NET_HOST, "options.net_host", "") \
     X(TXT_OPT_NET_SOLO, "options.net_solo", "") \
+    X(TXT_OPT_SPLIT, "options.split", "") \
+    X(TXT_OPT_SPLIT_VIEWS, "options.split_views", "") \
+    X(TXT_SPLIT_STACKED, "split.stacked", "") \
+    X(TXT_SPLIT_SIDE, "split.side", "") \
+    X(TXT_SPLIT_TITLE, "split.title", "") \
+    X(TXT_SPLIT_PLAYER, "split.player", "d") \
+    X(TXT_SPLIT_KEYBOARD, "split.keyboard", "") \
+    X(TXT_SPLIT_PAD, "split.pad", "d") \
+    X(TXT_SPLIT_FREE, "split.free", "") \
+    X(TXT_SPLIT_HELP, "split.help", "") \
+    X(TXT_SPLIT_LOST, "split.lost", "d") \
     X(TXT_OPT_NET_MODE, "options.net_mode", "") \
     X(TXT_OPT_NET_COOP, "options.net_coop", "") \
     X(TXT_OPT_NET_DEATHMATCH, "options.net_deathmatch", "") \

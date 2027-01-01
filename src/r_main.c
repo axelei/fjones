@@ -340,6 +340,12 @@ const uint8_t *r_colormap(int level)
 
 void (*r_gpu_view)(fixed_t x, fixed_t y, fixed_t z, angle_t angle, fixed_t look);
 void (*r_gpu_level)(void);
+r_split_t r_split;
+
+int r_page_rows(int h)
+{
+    return !r_split.on && r_view_h < h ? r_view_h : h;
+}
 
 int r_fov_degrees(void)
 {

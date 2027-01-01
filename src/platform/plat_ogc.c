@@ -56,6 +56,12 @@ static bool gc_pad_last; /* a GameCube pad was used since the remote was: the bu
 static uint32_t rumble_until;
 static bool rumbling;
 
+/* Split screen: the pads one by one: 1 to 4 the GameCube ports, 5 to 8 the Wii's remotes. */
+static unsigned gc_connected; /* a bit a port, at the last scan */
+static unsigned taken;        /* other players', a bit each */
+static uint32_t pad_rumble_until[8];
+static unsigned pad_rumbling; /* a bit each */
+
 static void quit_button(void)
 {
     want_quit = true;
@@ -256,7 +262,7 @@ bool plat_init(const char *title)
     PAD_Init();
 #ifdef __wii__
     WPAD_Init();
-    WPAD_SetDataFormat(WPAD_CHAN_0, WPAD_FMT_BTNS_ACC_IR); /* (and where it points) */
+    WPAD_SetDataFormat(WPAD_CHAN_ALL, WPAD_FMT_BTNS_ACC_IR); /* (and where it points) */
     WPAD_SetVRes(WPAD_CHAN_0, 640, 480);
 #endif
     mode = own_mode = VIDEO_GetPreferredMode(NULL);
@@ -425,7 +431,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
     }
     back ^= 1;
     if (using_gpu) { /* the graphics chip puts the picture over its 3D view */
-        ogc_present(framebuffer, w, h, palette, r_view_h < h ? r_view_h : h, gfx_dimmed ? gfx_dim_plane : NULL,
+        ogc_present(framebuffer, w, h, palette, r_page_rows(h), gfx_dimmed ? gfx_dim_plane : NULL,
                     GPU_KEY_COLOR, xfb[back]);
         VIDEO_SetNextFramebuffer(xfb[back]);
         VIDEO_Flush();
@@ -456,7 +462,10 @@ void plat_poll(void)
     if (kbd_on)
         read_kbd_mouse();
 #endif
-    PAD_ScanPads();
+    gc_connected = PAD_ScanPads();
+    for (int i = 0; i < 8; i++)
+        if ((pad_rumbling & (1u << i)) && (int32_t)(plat_ticks_ms() - pad_rumble_until[i]) >= 0)
+            plat_pad_rumble(i + 1, 0, 0, 0);
 #ifdef __wii__
     WPAD_ScanPads();
 #endif
@@ -506,7 +515,7 @@ static void buttons(plat_pad_t *p, u32 held, const struct button *map, size_t n)
 
 #define COUNT(a) (sizeof(a) / sizeof(a)[0])
 
-static void gamecube_pad(plat_pad_t *p)
+static void gamecube_pad(plat_pad_t *p, int port)
 {
     static const struct button map[] = {
         { PAD_A, PAD_BUTTON_A }, { PAD_B, PAD_BUTTON_B }, { PAD_LB, PAD_BUTTON_X }, { PAD_BACK, PAD_BUTTON_Y },
@@ -515,8 +524,8 @@ static void gamecube_pad(plat_pad_t *p)
         { PAD_LEFT, PAD_BUTTON_LEFT }, { PAD_RIGHT, PAD_BUTTON_RIGHT },
         { PAD_LT, PAD_TRIGGER_L }, { PAD_RT, PAD_TRIGGER_R },
     };
-    u32 held = PAD_ButtonsHeld(0);
-    int lx = PAD_StickX(0), ly = PAD_StickY(0), rx = PAD_SubStickX(0), ry = PAD_SubStickY(0);
+    u32 held = PAD_ButtonsHeld(port);
+    int lx = PAD_StickX(port), ly = PAD_StickY(port), rx = PAD_SubStickX(port), ry = PAD_SubStickY(port);
     if (lx * lx + ly * ly > 15 * 15) {
         p->lx = axis(lx, 80);
         p->ly = -axis(ly, 80);
@@ -536,15 +545,15 @@ static void gamecube_pad(plat_pad_t *p)
 
 #ifdef __wii__
 /* The remote, with whatever is plugged into it. */
-static void remote(plat_pad_t *p)
+static void remote(plat_pad_t *p, int chan)
 {
     u32 type;
-    if (WPAD_Probe(WPAD_CHAN_0, &type) != WPAD_ERR_NONE)
+    if (WPAD_Probe(chan, &type) != WPAD_ERR_NONE)
         return;
-    u32 held = WPAD_ButtonsHeld(WPAD_CHAN_0);
+    u32 held = WPAD_ButtonsHeld(chan);
     if (held)
         gc_pad_last = false;
-    WPADData *d = WPAD_Data(WPAD_CHAN_0);
+    WPADData *d = WPAD_Data(chan);
     if (d->exp.type == WPAD_EXP_CLASSIC) { /* by position: the south button is the game's A */
         static const struct button map[] = {
             { PAD_A, WPAD_CLASSIC_BUTTON_B }, { PAD_B, WPAD_CLASSIC_BUTTON_A },
@@ -615,15 +624,87 @@ void plat_motion(int *dx, int *dy)
 }
 #endif
 
+/* Adds what one pad is doing to p. */
+static void read_one(int i, plat_pad_t *p)
+{
+    if (i < 4)
+        gamecube_pad(p, i);
+#ifdef __wii__
+    else
+        remote(p, i - 4);
+#endif
+}
+
+static bool connected(int i)
+{
+    if (i < 4)
+        return gc_connected & (1u << i);
+#ifdef __wii__
+    u32 type;
+    return WPAD_Probe(i - 4, &type) == WPAD_ERR_NONE;
+#else
+    return false;
+#endif
+}
+
 bool plat_pad(plat_pad_t *p)
 {
     memset(p, 0, sizeof *p);
-    gamecube_pad(p);
-#ifdef __wii__
-    remote(p);
-#endif
+    if (!taken) { /* the first port and the first remote, as one */
+        read_one(0, p);
+        read_one(4, p);
+    } else {
+        for (int i = 0; i < 8; i++)
+            if (!(taken & (1u << i)) && connected(i))
+                read_one(i, p);
+    }
     p->real = true;
     return true;
+}
+
+void plat_pads_arrange(void) {}
+
+int plat_pads(int ids[PLAT_PADS])
+{
+    int n = 0;
+    for (int i = 0; i < 8 && n < PLAT_PADS; i++)
+        if (connected(i))
+            ids[n++] = i + 1;
+    return n;
+}
+
+bool plat_pad_read(int id, plat_pad_t *p)
+{
+    memset(p, 0, sizeof *p);
+    if (id < 1 || id > 8 || !connected(id - 1))
+        return false;
+    read_one(id - 1, p);
+    p->real = true;
+    return true;
+}
+
+void plat_pads_reserve(const int *ids, int n)
+{
+    taken = 0;
+    for (int i = 0; i < n; i++)
+        if (ids[i] >= 1 && ids[i] <= 8)
+            taken |= 1u << (ids[i] - 1);
+}
+
+void plat_pad_rumble(int id, unsigned heavy, unsigned light, unsigned ms)
+{
+    if (id < 1 || id > 8)
+        return;
+    const int i = id - 1;
+    const bool on = heavy > 8000 || light > 16000;
+    if (i < 4)
+        PAD_ControlMotor(i, on ? PAD_MOTOR_RUMBLE : PAD_MOTOR_STOP);
+#ifdef __wii__
+    else
+        WPAD_Rumble(i - 4, on);
+#endif
+    pad_rumbling = on ? pad_rumbling | (1u << i) : pad_rumbling & ~(1u << i);
+    pad_rumble_until[i] = plat_ticks_ms() + ms;
 }
 
 /* The motors are on or off. */

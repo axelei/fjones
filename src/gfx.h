@@ -35,6 +35,8 @@ extern gfx_color gfx_base_palette[256];
    to show through. A box dimmed over such pixels (gfx_remap_rect) keeps the key and is noted in a
    plane instead, which the platform draws as see-through black. NULL when not in use. */
 void gfx_key_begin(int rows, uint8_t key);
+/* The same for a page that already has the key colour where the view shows: split screen. */
+void gfx_key_over(int rows, uint8_t key);
 void gfx_key_end(void); /* the hardware renderer is off: back to plain remapping */
 extern uint8_t *gfx_dim_plane;
 extern uint8_t gfx_key;
@@ -49,6 +51,11 @@ bool gfx_set_size(int w, int h);
    gfx_target_end, with the page placed for that size: the 3DS's lower screen. */
 void gfx_target_begin(uint8_t *buffer, int w, int h);
 void gfx_target_end(void);
+
+/* Split screen: until gfx_view_end the screen is the w x h buffer, where one player's view is
+   drawn: the drawing, the page and the view (after r_init_draw) fit themselves to it. */
+void gfx_view_begin(uint8_t *buffer, int w, int h);
+void gfx_view_end(void);
 
 /* How the 2D page is scaled up on screens larger than it. */
 enum {

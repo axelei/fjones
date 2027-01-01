@@ -22,6 +22,7 @@ typedef enum { SCENE_TITLE, SCENE_PLAY, SCENE_INTERMISSION, SCENE_COMIC, SCENE_W
 
 typedef enum { NET_OFF, NET_HOST, NET_GUEST } net_role_t;
 extern net_role_t net_role;
+int game_stick(int v); /* a stick past its dead zone */
 extern scene_id scene, next_scene;
 extern int fade;
 extern bool leaving;

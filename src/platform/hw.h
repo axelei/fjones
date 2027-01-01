@@ -35,6 +35,9 @@ typedef struct {
     float eye, converge;
     /* How far the view turned since the last frame (radians): what the motion blur smears along. */
     float dyaw, dpitch;
+    /* The view's place in the picture: at 0, 0 and fb_w wide, except in a split screen, where
+       view_index counts the frame's views from 0. */
+    int view_x, view_y, view_w, view_index;
 } hw_frame_t;
 
 typedef struct hw_tex hw_tex_t; /* each backend's own */

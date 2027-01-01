@@ -23,7 +23,7 @@
 
 enum { FLY_CASING, FLY_DEBRIS, FLY_SPARK, FLY_SMOKE, FLY_BLOOD, FLY_FEATHER, FLY_SPARKLE };
 
-int p_hurt_tics[4];
+int p_hurt_tics[FX_VIEWS][4];
 
 particle_t particles[MAX_PARTICLES];
 static int next_particle;
@@ -31,7 +31,17 @@ static int next_particle;
 static sector_t *lit[MAX_FLASHES];
 static int numlit;
 
-static int shake; /* how hard, in quarter units; wears off */
+static int shake[FX_VIEWS]; /* how hard, in quarter units; wears off */
+
+/* Whose eyes `i` are: player i's in a split screen, else the viewed player's. */
+static const player_t *fx_viewer(int i)
+{
+#if FJ_SPLITSCREEN
+    if (p_locals > 1)
+        return i < p_locals && playeringame[i] ? &players[i] : NULL;
+#endif
+    return i ? NULL : VIEWPLAYER;
+}
 
 static int bloody;            /* footprints left to leave */
 static fixed_t step_x, step_y; /* where the last one was */
@@ -74,7 +84,8 @@ void p_clear_fx(bool level_gone)
     numlit = 0;
     memset(particles, 0, sizeof particles);
     next_particle = 0;
-    shake = bloody = 0;
+    memset(shake, 0, sizeof shake);
+    bloody = 0;
     memset(p_hurt_tics, 0, sizeof p_hurt_tics);
     p_clear_ambient();
 }
@@ -210,12 +221,15 @@ void p_fx_explosion(fixed_t x, fixed_t y, fixed_t z)
     }
     light_around(x, y, 112);
     p_blast_critters(x, y);
-    if (VIEWPLAYER->mo) {
-        int dx = abs(VIEWPLAYER->mo->x - x) >> FRACBITS, dy = abs(VIEWPLAYER->mo->y - y) >> FRACBITS;
+    for (int i = 0; i < FX_VIEWS; i++) {
+        const player_t *pl = fx_viewer(i);
+        if (!pl || !pl->mo)
+            continue;
+        int dx = abs(pl->mo->x - x) >> FRACBITS, dy = abs(pl->mo->y - y) >> FRACBITS;
         int distance = dx > dy ? dx + dy / 2 : dy + dx / 2;
         int hard = distance < SHAKE_REACH ? 20 * (SHAKE_REACH - distance) / SHAKE_REACH : 0;
-        if (hard > shake)
-            shake = hard;
+        if (hard > shake[i])
+            shake[i] = hard;
     }
 }
 
@@ -275,10 +289,12 @@ void p_fx_lifeforce(fixed_t x, fixed_t y, fixed_t z)
 void p_fx_hurt(const player_t *victim, const mobj_t *source)
 {
     const mobj_t *mo = victim->mo;
-    if (victim != VIEWPLAYER || p_detail_amount < MARKS_LOW || !source || source == mo)
+    if (p_detail_amount < MARKS_LOW || !source || source == mo)
         return;
     angle_t from = vector_to_angle(source->x - mo->x, source->y - mo->y) - mo->angle;
-    p_hurt_tics[((from + ANG45) / ANG90) & 3] = HURT_SHOWN;
+    for (int i = 0; i < FX_VIEWS; i++)
+        if (fx_viewer(i) == victim)
+            p_hurt_tics[i][((from + ANG45) / ANG90) & 3] = HURT_SHOWN;
 }
 
 void p_fx_glow(fixed_t x, fixed_t y, bool burst)
@@ -287,9 +303,9 @@ void p_fx_glow(fixed_t x, fixed_t y, bool burst)
         light_around(x, y, burst ? 80 : 40);
 }
 
-void p_fx_shake(fixed_t *height, fixed_t *pitch)
+void p_fx_shake(int view, fixed_t *height, fixed_t *pitch)
 {
-    int way = leveltime & 1 ? shake : -shake;
+    int way = leveltime & 1 ? shake[view] : -shake[view];
     *height = way * (FRACUNIT / 4);
     *pitch = way * (FRACUNIT / 1024);
 }
@@ -404,11 +420,13 @@ void p_run_fx(void)
         }
     }
 
-    if (shake)
-        shake -= shake > 8 ? 2 : 1;
-    for (int i = 0; i < 4; i++)
-        if (p_hurt_tics[i])
-            p_hurt_tics[i]--;
+    for (int v = 0; v < FX_VIEWS; v++) {
+        if (shake[v])
+            shake[v] -= shake[v] > 8 ? 2 : 1;
+        for (int i = 0; i < 4; i++)
+            if (p_hurt_tics[v][i])
+                p_hurt_tics[v][i]--;
+    }
     footprints();
     p_run_ambient();
 }

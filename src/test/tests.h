@@ -24,6 +24,8 @@ int game_test_browse(const char *path);
 int game_test_dm(int res, int detail, int skill, int count, int tics, const char *path);
 int game_test_coop(int res, int detail, int skill, const char *path);
 int game_test_multi(int res, int detail, int skill, int players, int tics, const char *path);
+/* -testsplit: split screen, the second player on a scripted pad. */
+int game_test_split(int res, int detail, int skill, const char *path);
 /* -testlang: the biggest levels with every language switched to, twice over, while playing. */
 int game_test_languages(int res, int detail, int skill, const char *path);
 

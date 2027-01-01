@@ -169,12 +169,15 @@ static void load_tlut(void *colors, u8 format)
 
 void hwb_begin(const hw_frame_t *f)
 {
-    if (drawn) /* a view that was never shown */
+    if (drawn && !f->view_index) /* a view that was never shown */
         copy_out(ogc_back_buffer());
     drawn = true;
     int vh = view_lines = f->view_h * rmode->efbHeight / f->fb_h;
-    GX_SetViewport(0, 0, rmode->fbWidth, vh, 0, 1);
-    GX_SetScissor(0, 0, rmode->fbWidth, (u32)vh);
+    const int x = f->view_x * rmode->fbWidth / f->fb_w, y = f->view_y * rmode->efbHeight / f->fb_h;
+    const int vw = f->view_w * rmode->fbWidth / f->fb_w;
+    view_lines = y + vh; /* (hwb_shot: down to the last view drawn) */
+    GX_SetViewport(x, y, vw, vh, 0, 1);
+    GX_SetScissor((u32)x, (u32)y, (u32)vw, (u32)vh);
     Mtx44 proj;
     guFrustum(proj, f->ty * f->znear, -f->ty * f->znear, -f->tx * f->znear, f->tx * f->znear, f->znear, f->zfar);
     GX_LoadProjectionMtx(proj, GX_PERSPECTIVE);

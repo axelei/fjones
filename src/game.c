@@ -35,6 +35,7 @@
 #include "music.h"
 #include "zone.h"
 #include "sound.h"
+#include "split.h"
 #include "modrules.h"
 #include "pak.h"
 #include "platform.h"
@@ -441,7 +442,11 @@ static void messages_tick(void)
     }
     if (told)
         sound_start(NULL, SFX_SECRET);
-    if (CONPLAYER->message && CONPLAYER->message_tics > 0) {
+    bool shared = false; /* (split: a player's messages stay in their view) */
+#if FJ_SPLITSCREEN
+    shared = p_locals > 1;
+#endif
+    if (!shared && CONPLAYER->message && CONPLAYER->message_tics > 0) {
         message_add(CONPLAYER->message, TINT_DEFAULT, CONPLAYER->message_tics);
         CONPLAYER->message = NULL;
         CONPLAYER->message_tics = 0;
@@ -555,7 +560,11 @@ static bool load_level(void)
     }
     level = lvl;
     p_set_weather(level_weather(level));
-    if (p_saved_bots.count)
+    bool together = p_saved_bots.count > 0;
+#if FJ_SPLITSCREEN
+    together = together || p_saved_bots.locals > 1;
+#endif
+    if (together)
         resume_with_bots();
     if (slot == AUTO_SLOT) {
         /* Back after dying: a cheat used since entering the level still counts. */
@@ -685,6 +694,9 @@ static bool load_comic(int n)
 void enter_scene(scene_id id)
 {
     am_close();
+#if FJ_SPLITSCREEN
+    split_maps_close();
+#endif
     if (id == SCENE_TITLE)
         messages_clear(true);
     if (id == SCENE_COMIC && !load_comic(level))
@@ -1002,6 +1014,8 @@ static void load_settings(void)
                 settings.rumble = v != 0;
             else if (sscanf(line, "pad_look = %d", &v) == 1 && v >= 1 && v <= MOUSE_SENSITIVITY_MAX)
                 settings.pad_look = v;
+            else if (sscanf(line, "split_side = %d", &v) == 1)
+                settings.split_side = v != 0;
             else if (sscanf(line, "pad_invert = %d", &v) == 1)
                 settings.pad_invert = v != 0;
             else if (sscanf(line, "pad_swap = %d", &v) == 1)
@@ -1172,6 +1186,7 @@ void game_apply_settings(void)
                 settings.motion_aim, settings.kbd_mouse, settings.touch_controls, settings.pad_light);
         fprintf(f, "net_com = %d\nnet_baud = %d\nplayer_color = %d\nnet_name = %s\nnet_host = %s\nnet_password = %s\n", settings.net_com, settings.net_baud, settings.net_color, settings.net_name, settings.net_host, settings.net_password);
         fprintf(f, "net_upnp = %d\n", (int)settings.net_upnp);
+        fprintf(f, "split_side = %d\n", settings.split_side);
         fprintf(f, "pad_look = %d\npad_invert = %d\npad_swap = %d\npad_deadzone = %d\n",
                 settings.pad_look, settings.pad_invert, settings.pad_swap, settings.pad_deadzone);
         input_save(f);
@@ -1263,7 +1278,15 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     /* (a browser's link only joins: where nobody can be hosted, a game is this player and bots) */
     net_tr = FJ_CAN_HOST ? net_link_open(port, getenv("FJ_NET_LOCAL") != NULL) : NULL;
     const bool bots = bots_configured() > 0;
-    if (!net_tr && !bots)
+    bool two = false;
+#if FJ_SPLITSCREEN
+    two = split_people() > 1;
+    if (two) { /* (a split screen is a game of this machine alone) */
+        close_link();
+        net_tr = &nobody;
+    }
+#endif
+    if (!net_tr && !bots && !two)
         return false;
     if (!net_tr)
         net_tr = &nobody;
@@ -1312,6 +1335,11 @@ bool game_net_host(unsigned port, int max_players, int skill, int respawn, int r
     net_role = NET_HOST;
     snprintf(players[consoleplayer].name, sizeof players[consoleplayer].name, "%s", settings.net_name);
     players[consoleplayer].color = settings.net_color;
+#if FJ_SPLITSCREEN
+    if (two) {
+        split_add(split_people());
+    }
+#endif
     if (bots) { /* (up to the players asked for, even on a cable: a person joining takes a bot's place) */
         playeringame[consoleplayer] = true;
         int most = deathmatch ? MAXPLAYERS : 4;
@@ -1367,6 +1395,9 @@ static void end_host_files(void)
 /* The network game is over, or not wanted: without leaving the level. */
 static void end_net(void)
 {
+#if FJ_SPLITSCREEN
+    split_remove();
+#endif
     upnp_stop();
     guest_stop();
     end_host_files();
@@ -1387,6 +1418,10 @@ static void resume_with_bots(void)
     info.mode = GAME_COOP;
     info.friendly_fire = b->friendly_fire;
     info.max_players = b->count + 1 > 4 ? b->count + 1 : 4;
+#if FJ_SPLITSCREEN
+    if (b->locals > 1 && b->count + b->locals > info.max_players)
+        info.max_players = b->count + b->locals;
+#endif
     info.update_tics = NET_UPDATE_TICS;
     info.skill = p_skill;
     info.respawn = b->respawn;
@@ -1408,6 +1443,14 @@ static void resume_with_bots(void)
     players[consoleplayer].mo->translation = TR_PLAYER0 + settings.net_color % NUM_PLAYER_COLORS;
     playeringame[consoleplayer] = true;
     memcpy(p_team_cards, CONPLAYER->cards, sizeof p_team_cards);
+#if FJ_SPLITSCREEN
+    if (b->locals > 1) {
+        split_add(b->locals);
+        for (int i = 1; i < p_locals; i++)
+            if (p_join_beside(i, CONPLAYER->mo))
+                players[i].stats = b->local_stats[i];
+    }
+#endif
     bots_configure(b->count, (bot_skill_t)b->skill);
     bots_add(info.max_players);
     bots_level_start(); /* (which leaves them out if memory is short) */
@@ -1677,7 +1720,7 @@ static void read_keys(void)
 
 /* A stick's deflection, past the dead zone round the middle and gentler
    near it: -PAD_AXIS_MAX..PAD_AXIS_MAX. */
-static int stick(int v)
+int game_stick(int v)
 {
     const int dead = PAD_AXIS_MAX / 20 * settings.pad_deadzone;
     int a = v < 0 ? -v : v;
@@ -1733,12 +1776,12 @@ static void build_ticcmd(ticcmd_t *cmd)
     int look_x = swap ? pad->lx : pad->rx, look_y = swap ? pad->ly : pad->ry;
     if (!pad->two_sticks)
         look_x = pad->lx;
-    forward -= stick(move_y) * forwardmove[1] / PAD_AXIS_MAX;
+    forward -= game_stick(move_y) * forwardmove[1] / PAD_AXIS_MAX;
     if (pad->two_sticks)
-        cmd->side += stick(move_x) * sidemove[1] / PAD_AXIS_MAX;
-    cmd->turn -= stick(look_x) * (settings.pad_sensitivity * 256) / PAD_AXIS_MAX;
+        cmd->side += game_stick(move_x) * sidemove[1] / PAD_AXIS_MAX;
+    cmd->turn -= game_stick(look_x) * (settings.pad_sensitivity * 256) / PAD_AXIS_MAX;
     if (pad->two_sticks) {
-        int look = stick(look_y) * (LOOK_KEY_STEP * settings.pad_look / 5) / PAD_AXIS_MAX;
+        int look = game_stick(look_y) * (LOOK_KEY_STEP * settings.pad_look / 5) / PAD_AXIS_MAX;
         cmd->look += settings.pad_invert ? look : -look;
     }
     cmd->forward = forward > forwardmove[1] ? forwardmove[1]
@@ -1806,7 +1849,11 @@ static void level_achievements(int k, int tk, int f, int tf, int s, int ts, int 
         ach_unlock(ACH_PERFECT);
     if (seconds < 60)
         ach_unlock(ACH_QUICK);
-    if (net_role == NET_OFF) { /* alone: what was watched is this player's */
+    bool ours = net_role == NET_OFF; /* nobody else played: what was watched is this machine's */
+#if FJ_SPLITSCREEN
+    ours = ours || (p_locals > 1 && p_num_players() == p_locals);
+#endif
+    if (ours) {
         const unsigned seen = ach_level_flags();
         if (k >= 10 && !(seen & ACHF_SHOT))
             ach_unlock(ACH_KNIFE);
@@ -1814,7 +1861,8 @@ static void level_achievements(int k, int tk, int f, int tf, int s, int ts, int 
             ach_unlock(ACH_UNHURT);
         if (p_skill == SKILL_HARD && !(seen & ACHF_RETRY))
             ach_unlock(ACH_HARD_FIRST);
-    } else if (p_num_players() > 1)
+    }
+    if (net_role != NET_OFF && p_num_players() > 1)
         ach_unlock(ACH_COOP);
     ach_flush();
 }
@@ -2214,6 +2262,10 @@ static void update_play(bool in_menu)
     } else {
         build_ticcmd(&cmd);
     }
+#if FJ_SPLITSCREEN
+    if (net_role == NET_HOST)
+        split_tick(away || exit_timer != 0);
+#endif
     if (exit_timer && net_role == NET_HOST && p_rules.deathmatch) {
         /* The match is over: the world runs on a few seconds (the winner is named), then it starts again. */
         memset(&cmd, 0, sizeof cmd);
@@ -2296,7 +2348,7 @@ static void update_play(bool in_menu)
         if (p_match_status(&leader) != 0) {
             static char won[96];
             snprintf(won, sizeof won, T(TXT_MATCH_WINNER), leader >= 0 ? players[leader].name : "-");
-            if (leader == consoleplayer && p_num_players() > 1) {
+            if (leader >= 0 && split_is_local(&players[leader]) && p_num_players() > 1) {
                 ach_unlock(ACH_DEATHMATCH);
                 if (bots_configured() > 0 && bots_configured_skill() == BOT_HARD)
                     ach_unlock(ACH_DM_BOTS);
@@ -2464,6 +2516,25 @@ bool game_update(void)
 
     if (title_note && scene_tick > 3 * GAME_TICK_HZ)
         title_note = NULL;
+#if FJ_SPLITSCREEN
+    /* The others of a split screen: their START pauses and goes on, and one without a pad is asked for. */
+    split_poll();
+    if (scene == SCENE_PLAY && p_locals > 1) {
+        static int asked_for;
+        const int lost = split_lost();
+        if (split_pause_hit()) {
+            if (menu_active())
+                menu_close();
+            else
+                menu_open();
+        } else if (!lost) {
+            asked_for = 0;
+        } else if (lost != asked_for && !menu_active() && !leaving) {
+            menu_open_pad_lost(lost);
+            asked_for = lost;
+        }
+    }
+#endif
     /* Looked away (another window, the controller pulled out): alone, the game waits in the menu. */
     if (plat_take_attention_lost() && scene == SCENE_PLAY && !menu_active() && !am_active() && !game_has_others() &&
         !CONPLAYER->dead && !exit_timer)
@@ -2500,7 +2571,11 @@ bool game_update(void)
             menu_open();
         break;
     case SCENE_PLAY:
+#if FJ_SPLITSCREEN
+        am_tick(am_active() || split_map_any());
+#else
         am_tick(am_active());
+#endif
         if (am_active()) {
             /* The map: alone (bots or not) the game waits; with other people it goes on. */
             if (!chat_typing) { /* (its letters are the chat's) */
@@ -2515,6 +2590,11 @@ bool game_update(void)
                 sv_idle(); /* (someone may join meanwhile) */
         } else if (keys_pressed[KEY_ESCAPE]) {
             menu_open();
+#if FJ_SPLITSCREEN
+        } else if (p_locals > 1 && action_pressed(ACT_MAP) && !chat_typing) {
+            split_map_toggle(consoleplayer);
+            update_play(false);
+#endif
         } else if (action_pressed(ACT_MAP) && !CONPLAYER->dead && !exit_timer) {
             am_open();
         } else {
@@ -2868,7 +2948,7 @@ static void draw_crosshair(void)
    hit from: top for ahead, bottom for behind. Each is a ragged blot, solid
    at the edge and thinning out into a dither as it goes in, and it fades
    (less dense, shallower) over its last half second. The 386 build has none. */
-static void draw_hurt_sides(void)
+static void draw_hurt_sides(int hurt_view)
 {
 #ifdef FJ_BEST_EFFORT
     return; /* the 386 build (software maths, slow) does without them */
@@ -2886,13 +2966,14 @@ static void draw_hurt_sides(void)
     uint8_t red = 0;
     bool found = false;
     for (int side = 0; side < 4; side++) {
-        if (!p_hurt_tics[side])
+        if (!p_hurt_tics[hurt_view][side])
             continue;
         if (!found) {
             red = (uint8_t)nearest_color(game_palette, (gfx_color){ 255, 24, 8 });
             found = true;
         }
-        int fade = p_hurt_tics[side] > 12 ? 16 : 1 + 15 * p_hurt_tics[side] / 12; /* 1..16 */
+        const int tics = p_hurt_tics[hurt_view][side];
+        int fade = tics > 12 ? 16 : 1 + 15 * tics / 12; /* 1..16 */
         bool upright = side & 1; /* left and right */
         int length = upright ? r_view_h * 2 / 3 : gfx_width / 2;
         int start = ((upright ? r_view_h : gfx_width) - length) / 2;
@@ -3024,7 +3105,74 @@ static void draw_scoreboard(void)
     }
 }
 
-static void draw_play(void)
+#if FJ_SPLITSCREEN
+/* Whether the screen is shared now (the map takes the whole of it). */
+static bool split_shown(void)
+{
+    return p_locals > 1 && scene == SCENE_PLAY && !am_active() && CONPLAYER->mo;
+}
+
+/* The views are drawn one at a time into this, and copied to their places. */
+static uint8_t *view_buffer;
+static size_t view_buffer_size;
+
+static bool need_view_buffer(void)
+{
+    const size_t need = (size_t)gfx_width * (size_t)gfx_height;
+    if (need > view_buffer_size) {
+        uint8_t *b = realloc(view_buffer, need);
+        if (!b)
+            return false;
+        view_buffer = b;
+        view_buffer_size = need;
+    }
+    return true;
+}
+
+/* How red a player's view is: hurt, or berserk. 0 to 255. */
+static int red_of(const player_t *pl)
+{
+    int red = pl->damagecount > 0 ? (pl->damagecount * 8 > 200 ? 200 : pl->damagecount * 8) : 0;
+    if (!pl->dead && pl->berserktics > 0) {
+        int tint = 44 * (pl->berserktics < 70 ? pl->berserktics : 70) / 70;
+        if (tint > red)
+            red = tint;
+    }
+    return red;
+}
+
+/* Reddens one view of a split screen: its own pixels, not the palette, which the others share.
+   Eight strengths, worked out from the level's palette when it changes. */
+static void redden_view(int red)
+{
+    static uint8_t table[8][256];
+    static gfx_color made_for[256];
+    static bool made;
+    const int k = (red + 12) / 25 - 1;
+    if (k < 0)
+        return;
+    if (!made || memcmp(made_for, game_palette, sizeof made_for) != 0) {
+        for (int t = 0; t < 8; t++)
+            for (int i = 0; i < 256; i++) {
+                const int r = (t + 1) * 25;
+                gfx_color c = game_palette[i];
+                c.r = (uint8_t)(c.r + (255 - c.r) * r / 256);
+                c.g = (uint8_t)(c.g * (256 - r) / 256);
+                c.b = (uint8_t)(c.b * (256 - r) / 256);
+                table[t][i] = (uint8_t)nearest_color(game_palette, c);
+            }
+        memcpy(made_for, game_palette, sizeof made_for);
+        made = true;
+    }
+    const uint8_t *map = table[k > 7 ? 7 : k];
+    uint8_t *p = gfx_framebuffer;
+    for (int i = 0; i < gfx_width * r_view_h; i++)
+        p[i] = map[p[i]];
+}
+#endif
+
+/* The 3D view as the displayed player sees it, with the weapon and HUD over it. */
+static void draw_world(bool split)
 {
     const mobj_t *mo = VIEWPLAYER->mo;
     /* A muzzle flash lights the room up a little: more for the big guns. */
@@ -3032,25 +3180,41 @@ static void draw_play(void)
     r_extralight = VIEWPLAYER->psp.flashtics > 0 ? flash_light[VIEWPLAYER->stats.readyweapon] : 0;
     light_glows(true);
     fixed_t shake_z, shake_look;
-    p_fx_shake(&shake_z, &shake_look);
+    p_fx_shake(split ? displayplayer : 0, &shake_z, &shake_look);
     r_look = VIEWPLAYER->pitch + shake_look;
     r_hide_clutter = settings.marks <= MARKS_LOW;
     r_hide_blood = !settings.blood;
     r_render_view(mo->x, mo->y, VIEWPLAYER->viewz + shake_z, mo->angle);
     if (view_shot[0])
         save_view_shot();
-    draw_hurt_sides();
-
-    fps_frames++;
-    uint32_t now = plat_ticks_ms();
-    if (now - fps_start >= 1000) {
-        fps = (int)(fps_frames * 1000 / (now - fps_start));
-        fps_frames = 0;
-        fps_start = now;
+    draw_hurt_sides(split ? displayplayer : 0);
+#if FJ_SPLITSCREEN
+    if (split) {
+        const bool map = split_map(displayplayer);
+        if (map)
+            am_draw_mini(game_palette); /* (over the view) */
+        else
+            hud_draw_view_weapon(VIEWPLAYER);
+        if (!r_gpu_view || map) /* (the card tints its own view) */
+            redden_view(red_of(VIEWPLAYER));
     }
-    hud_draw(VIEWPLAYER, settings.show_fps ? fps : -1); /* the weapon too, lit the same */
+#endif
+
+    const int shown = settings.show_fps ? fps : -1;
+#if FJ_SPLITSCREEN
+    if (split)
+        hud_draw_view(VIEWPLAYER, displayplayer == consoleplayer ? shown : -1);
+    else
+#endif
+        hud_draw(VIEWPLAYER, shown); /* the weapon too, lit the same */
     light_glows(false);
-    draw_messages(4);
+}
+
+/* What the whole game says, over the view or views. */
+static void draw_notes(bool split)
+{
+    /* (split: each view has its own player's; these are the game's, under the top view's) */
+    draw_messages(split ? 14 : 4);
     if (net_role != NET_OFF && net_time_left() >= 0) {
         char t[16];
         int secs = net_time_left() / GAME_TICK_HZ;
@@ -3060,6 +3224,11 @@ static void draw_play(void)
     if (net_role != NET_OFF && !menu_active() &&
         (action_down(ACT_SCORES) || test_show_scores || (net_role == NET_GUEST ? guest_match_over() : exit_timer && p_rules.deathmatch)))
         draw_scoreboard();
+}
+
+/* What belongs in the middle of one player's view. */
+static void draw_view_middle(void)
+{
     if (VIEWPLAYER->dead && VIEWPLAYER->deadtics > DEATH_WAIT) {
         /* Time to start again: said in the middle of the view (the way
            the player died stays at the top). */
@@ -3072,14 +3241,140 @@ static void draw_play(void)
         padicons_palette(gfx_palette);
         padhint_draw_centered(f, R_VIEW_H / 2 + font_cap_height(f) / 2, again, TINT_DEFAULT);
     }
-    if (settings.crosshair != CROSSHAIR_OFF && !VIEWPLAYER->dead)
+    bool map = false;
+#if FJ_SPLITSCREEN
+    map = split_map(displayplayer);
+#endif
+    if (settings.crosshair != CROSSHAIR_OFF && !VIEWPLAYER->dead && !map)
         draw_crosshair();
+}
+
+static void draw_subtitle(void)
+{
     const char *said = menu_active() ? NULL : frankie_subtitle();
     if (said) {
         gfx_ui_anchor(1, 2); /* just over the status bar */
         hud_subtitle(said, R_VIEW_H - 3);
         gfx_ui_anchor(1, 1);
     }
+}
+
+#if FJ_SPLITSCREEN
+/* The quarter three players leave: how the level is going, and how each of them is doing. */
+static void draw_split_stats(uint8_t black)
+{
+    const font_id f = FONT_SMALL;
+    const int line = font_line_height(f) + 1;
+    int k, tk, i, ti, tr, ttr, s, ts, y = 6;
+    char buf[96];
+    p_level_counts(&k, &tk, &i, &ti);
+    p_treasure_counts(&tr, &ttr);
+    p_secret_counts(&s, &ts);
+    gfx_clear(black);
+    gfx_ui_anchor(1, 1);
+    snprintf(buf, sizeof buf, T(TXT_LEVEL_START), level, dm_map ? level_name : level_names[level - 1]);
+    font_draw_centered(f, y, buf, TINT_GOLD);
+    y += line + 4;
+    const unsigned secs = leveltime / GAME_TICK_HZ;
+    snprintf(buf, sizeof buf, T(TXT_MAP_TIME), (int)(secs / 60), (int)(secs % 60));
+    font_draw(f, 40, y, buf, TINT_CHROME);
+    y += line;
+    if (!net_is_dm()) {
+        snprintf(buf, sizeof buf, T(TXT_MAP_KILLS), k, tk);
+        font_draw(f, 40, y, buf, TINT_CHROME);
+        y += line;
+        snprintf(buf, sizeof buf, "%s %d/%d", T(TXT_SCORES_SECRETS), s, ts);
+        font_draw(f, 40, y, buf, TINT_CHROME);
+        y += line;
+        snprintf(buf, sizeof buf, "%s %d/%d", T(TXT_SCORES_TREASURE), tr, ttr);
+        font_draw(f, 40, y, buf, TINT_CHROME);
+        y += line;
+    }
+    y += 8;
+    const char *first = T(net_is_dm() ? TXT_SCORE_FRAGS : TXT_SCORE_KILLS), *second = T(TXT_SCORE_DEATHS);
+    font_draw(f, 220 - font_width(f, first), y, first, TINT_GRAY);
+    font_draw(f, 300 - font_width(f, second), y, second, TINT_GRAY);
+    y += line;
+    int order[MAXPLAYERS], n = 0;
+    for (int p = 0; p < MAXPLAYERS; p++)
+        if (playeringame[p])
+            order[n++] = p;
+    qsort(order, (size_t)n, sizeof order[0], score_order);
+    for (int r = 0; r < n; r++, y += line) {
+        const player_t *p = &players[order[r]];
+        const tint_id tint = p->dead ? TINT_RED : TINT_CHROME;
+        font_draw(f, 20, y, p->name[0] ? p->name : "?", tint);
+        snprintf(buf, sizeof buf, "%d", net_is_dm() ? p->frags : p->kills);
+        font_draw(f, 220 - font_width(f, buf), y, buf, tint);
+        snprintf(buf, sizeof buf, "%d", p->deaths);
+        font_draw(f, 300 - font_width(f, buf), y, buf, tint);
+    }
+}
+#endif
+
+static void draw_play(void)
+{
+    fps_frames++;
+    uint32_t now = plat_ticks_ms();
+    if (now - fps_start >= 1000) {
+        fps = (int)(fps_frames * 1000 / (now - fps_start));
+        fps_frames = 0;
+        fps_start = now;
+    }
+#if FJ_SPLITSCREEN
+    if (split_shown() && need_view_buffer()) {
+        const int was = displayplayer, sw = gfx_width, sh = gfx_height;
+        uint8_t *screen = gfx_framebuffer;
+        const uint8_t black = (uint8_t)nearest_color(game_palette, (gfx_color){ 0, 0, 0 });
+        memset(screen, black, (size_t)sw * sh); /* (a quarter nobody has) */
+        for (int i = 0; i < p_locals; i++) {
+            if (!players[i].mo)
+                continue;
+            int x, y, w, h;
+            split_view(i, p_locals, settings.split_side, sw, sh, &x, &y, &w, &h);
+            displayplayer = i;
+            r_split = (r_split_t){ true, i, x, y, sw, sh };
+            gfx_tint_red = red_of(&players[i]); /* (what a hardware renderer tints this view by) */
+            gfx_view_begin(view_buffer, w, h);
+            r_init_draw(); /* (the renderer draws into it) */
+            draw_world(true);
+            draw_view_middle();
+            if (players[i].message && players[i].message_tics > 0) {
+                gfx_ui_anchor(1, 0); /* top of their view */
+                font_draw_centered(FONT_SMALL, 2, players[i].message, TINT_DEFAULT);
+                gfx_ui_anchor(1, 1);
+            }
+            gfx_view_end();
+            for (int row = 0; row < h; row++)
+                memcpy(screen + (size_t)(y + row) * sw + x, view_buffer + (size_t)row * w, (size_t)w);
+        }
+        if (p_locals == 3) {
+            const int w = sw / 2, h = sh / 2;
+            gfx_view_begin(view_buffer, w, h);
+            draw_split_stats(black);
+            gfx_view_end();
+            for (int row = 0; row < h; row++)
+                memcpy(screen + (size_t)(h + row) * sw + w, view_buffer + (size_t)row * w, (size_t)w);
+        }
+        r_init_draw();
+        displayplayer = was;
+        gfx_tint_red = 0;
+        if (r_gpu_view) /* the page is put together: the key colour shows the views */
+            gfx_key_over(sh, GPU_KEY_COLOR);
+        /* the lines between them */
+        if (p_locals > 2 || !settings.split_side)
+            gfx_fill_screen(0, sh / 2 - 1, sw, 2, black);
+        if (p_locals > 2 || settings.split_side)
+            gfx_fill_screen(sw / 2 - 1, 0, 2, sh, black);
+        draw_notes(true);
+        draw_subtitle();
+        return;
+    }
+#endif
+    draw_world(false);
+    draw_notes(false);
+    draw_view_middle();
+    draw_subtitle();
 }
 
 /* Back to 320x200, which needs no extra memory. */
@@ -3108,10 +3403,17 @@ static void layout(void)
     if ((w != gfx_width || h != gfx_height) && !gfx_set_size(w, h))
         fall_back();
     int vh = hud_view_height();
+    int vw = gfx_width;
+#if FJ_SPLITSCREEN
+    if (split_shown()) {
+        int x, y;
+        split_view(0, p_locals, settings.split_side, gfx_width, gfx_height, &x, &y, &vw, &vh);
+    }
+#endif
     /* A new framebuffer, even of the view's size, needs the view set up
        again: it draws through pointers into it. */
-    if ((r_view_w != gfx_width || r_view_h != vh || gfx_framebuffer != fb) &&
-        !r_set_view(gfx_width, vh)) {
+    if ((r_view_w != vw || r_view_h != vh || gfx_framebuffer != fb) &&
+        !r_set_view(vw, vh)) {
         fall_back();
         r_set_view(SCREEN_W, hud_view_height());
     }
@@ -3180,6 +3482,7 @@ static void update_second(void)
 
 void game_draw(void)
 {
+    r_split.on = false;
     say_shot_note();
     hud_set_split(has_second() && scene == SCENE_PLAY);
     layout();
@@ -3245,10 +3548,14 @@ set_palette:;
                          (uint8_t)nearest_color(palette, (gfx_color){ 255, 200, 40 }));
 
     int red = 0;
-    if (scene == SCENE_PLAY && !menu_fullscreen() && (!am_active() || net_role != NET_OFF) && VIEWPLAYER->damagecount > 0)
+    bool whole = true;
+#if FJ_SPLITSCREEN
+    whole = !split_shown(); /* (split: each view is reddened on its own) */
+#endif
+    if (whole && scene == SCENE_PLAY && !menu_fullscreen() && (!am_active() || net_role != NET_OFF) && VIEWPLAYER->damagecount > 0)
         red = VIEWPLAYER->damagecount * 8 > 200 ? 200 : VIEWPLAYER->damagecount * 8;
     /* Berserk: the whole picture a little red, fading in the last seconds. */
-    if (scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && !VIEWPLAYER->dead &&
+    if (whole && scene == SCENE_PLAY && !menu_fullscreen() && !am_active() && !VIEWPLAYER->dead &&
         VIEWPLAYER->berserktics > 0) {
         int tint = 44 * (VIEWPLAYER->berserktics < 70 ? VIEWPLAYER->berserktics : 70) / 70;
         if (tint > red)
