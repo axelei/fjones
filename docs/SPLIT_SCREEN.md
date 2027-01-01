@@ -4,9 +4,9 @@ Several people on one machine, each with a gamepad and a part of the screen.
 
 ## State
 
-All seven phases are written, on the `splitscreen` branch: 2 to 4 players in co-op or deathmatch, from
-*Multiplayer* > *Split screen* and a join screen, on Windows, Linux, macOS, the BSDs, Switch, Wii, GameCube
-and PS3, with software or hardware rendering. Nobody has played it yet with real gamepads or on real
+All seven phases are written: 2 to 4 players in co-op or deathmatch, from *Multiplayer* > *Split screen*
+and a join screen, on Windows, Linux, macOS, the BSDs, Switch, Wii, GameCube, Dreamcast and PS3 (two players
+on PS2), with software or hardware rendering. Nobody has played it yet with real gamepads or on real
 hardware, and its speed on the consoles has not been measured.
 
 Checked with `-testsplit` (scripted pads), which does not touch the platforms' own pad code:
