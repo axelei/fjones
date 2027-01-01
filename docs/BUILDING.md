@@ -510,7 +510,7 @@ On real hardware or another emulator, copy `FJONES.EXE`, `CWSDPMI.EXE` and
 `DATA.PAK` to the same directory and run `FJONES`. It needs VGA and a 486DX or
 later (a 486SX has no maths coprocessor, which the game uses).
 
-**Memory:** it needs 5,000 KB free when it starts, which an 8 MB PC has with
+**Memory:** it needs 4,700 KB free when it starts, which an 8 MB PC has with
 a plain setup (`HIMEM.SYS`, a CD-ROM driver and sound card utilities are
 fine). **Don't load SMARTDRV** or other disk caches on 8 MB: they take up to
 2 MB, and the game then says there isn't enough memory and quits. Under 8 MB

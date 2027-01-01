@@ -244,6 +244,13 @@ if(FJ_PLATFORM STREQUAL "dos")
         src/net_server.c src/bots.c src/net_client.c src/net_guest.c src/net_browse.c src/textpad.c src/p_antilag.c
         src/platform/net_ipx.c src/platform/net_serial.c src/platform/net_link_dos.c
         PROPERTIES COMPILE_OPTIONS "-Os")
+    # Nor in the menus, saved games, the game's flow or setting up sound cards: some 100 KB of room for levels.
+    # (Nothing here runs for every pixel or every monster.)
+    set_source_files_properties(
+        src/game.c src/menu.c src/p_saveg.c src/automap.c src/mods.c src/modrules.c
+        src/lang.c src/padicons.c src/platform/mus_dos.c src/platform/mus_gus.c src/platform/awe_sbk.c
+        src/platform/snd_sb.c src/platform/hw_voodoo.c src/test/game_tests.c src/test/test_main.c
+        PROPERTIES COMPILE_OPTIONS "-Os")
 endif()
 option(FJ_DOS_NET_TESTS "DOS: build the network tests in" OFF)
 if(FJ_PLATFORM STREQUAL "dos" AND NOT FJ_DOS_NET_TESTS)

@@ -56,6 +56,12 @@ extern const int sound_rates[SOUND_NUM_RATES];
    `on` is false or there is no device). */
 void sound_init(bool on, int rate, bool stereo, int channels, int volume);
 void sound_shutdown(void);
+
+/* Where memory is short, a level keeps only the voices of its monsters: forget
+   them all, name one sound of each that is needed, then load. */
+void sound_forget_monsters(void);
+void sound_want_monster(int id);
+void sound_load_monsters(void);
 /* Changes the settings; reopens the output if needed. */
 void sound_configure(bool on, int rate, bool stereo, int channels, int volume);
 /* Spoken lines have a volume of their own, 0..SOUND_VOLUME_MAX. */

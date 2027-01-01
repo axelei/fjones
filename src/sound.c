@@ -420,6 +420,30 @@ bool sound_rate_ok(int rate, bool stereo)
    copy allocated right after the last one, so memory does not fragment. */
 #define SMALL_RATE 11025
 
+/* The monsters whose voices the level needs, a bit each (all, until a level says). */
+static unsigned wanted_monsters = ~0u, loaded_monsters = ~0u;
+
+/* Which monster's voice a sound is, or -1: everyone else's are always kept. */
+static int monster_of(int id)
+{
+    static const int voices_of[][2] = {
+        { SFX_ZOMBIE_SIGHT, SFX_ZOMBIE_DEATH }, { SFX_COP_SIGHT, SFX_COP_DEATH },
+        { SFX_DOG_SIGHT, SFX_DOG_DEATH },       { SFX_GAZER_SIGHT, SFX_GAZER_DEATH },
+        { SFX_CYB_SIGHT, SFX_CYB_DEATH },       { SFX_BEAST_SIGHT, SFX_BEAST_DEATH },
+        { SFX_DEMON_SIGHT, SFX_DEMON_DEATH },   { SFX_GOBLIN_SIGHT, SFX_GOBLIN_DEATH },
+    };
+    for (int i = 0; i < (int)(sizeof voices_of / sizeof voices_of[0]); i++)
+        if (id >= voices_of[i][0] && id <= voices_of[i][1])
+            return i;
+    return -1;
+}
+
+static bool sound_needed(int id)
+{
+    const int m = monster_of(id);
+    return m < 0 || (wanted_monsters & 1u << m);
+}
+
 /* The device in use mixes by itself and holds every sound. */
 static bool device_has_room(void)
 {
@@ -451,20 +475,41 @@ static void load_samples(void)
         return;
     }
     bool hand_over = device_has_room();
+    /* Out with the voices not needed first, so that their room can be used again.
+       (A device that holds the sounds itself keeps them all.) */
+    for (int i = 1; i < NUM_SFX && !hand_over; i++) {
+        if (sound_needed(i) || !samples[i].data)
+            continue;
+        if (open_now) {
+            plat_sound_lock();
+            for (int c = 0; c < SOUND_CHANNELS_MAX; c++)
+                if (channels[c].s == &samples[i])
+                    silence(c);
+            plat_sound_unlock();
+        }
+        free(samples[i].data);
+        samples[i].data = NULL;
+    }
+    loaded_monsters = wanted_monsters;
     uint32_t biggest = 0;
     int index[NUM_SFX];
     for (int i = 1; i < NUM_SFX; i++) {
         char name[48];
         snprintf(name, sizeof name, "sounds/%s.snd", defs[i].name);
         index[i] = pak_find(name);
+        /* (those to be left out, or already here, are not read) */
+        if (on_device[i] || (!hand_over && (samples[i].data || !sound_needed(i))))
+            index[i] = -1;
         if (index[i] >= 0 && pak_entry_size(index[i]) > biggest)
             biggest = pak_entry_size(index[i]);
     }
-    uint8_t *tmp = malloc(biggest ? biggest : 1);
+    if (!biggest)
+        return;
+    uint8_t *tmp = malloc(biggest);
     if (!tmp)
         return;
     for (int i = 1; i < NUM_SFX; i++) {
-        if (index[i] < 0 || on_device[i] || (samples[i].data && !hand_over))
+        if (index[i] < 0)
             continue;
         free(samples[i].data);
         samples[i].data = NULL;
@@ -533,6 +578,32 @@ static void load_samples(void)
     }
 }
 #endif
+
+void sound_forget_monsters(void)
+{
+#if FJ_LOW_MEMORY
+    wanted_monsters = 0;
+#endif
+}
+
+void sound_want_monster(int id)
+{
+#if FJ_LOW_MEMORY
+    const int m = monster_of(id);
+    if (m >= 0)
+        wanted_monsters |= 1u << m;
+#else
+    (void)id;
+#endif
+}
+
+void sound_load_monsters(void)
+{
+#if FJ_LOW_MEMORY
+    if (sounds_wanted && wanted_monsters != loaded_monsters)
+        load_samples();
+#endif
+}
 
 void sound_set_voice_volume(int volume)
 {

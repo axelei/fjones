@@ -892,6 +892,30 @@ static void move_to_start(mobj_t *mo, const start_t *st);
 
 int p_level_serial;
 
+/* The sounds a monster of this kind makes are needed in the level. */
+static void want_voice(const mobjinfo_t *info)
+{
+    const monsterinfo_t *m = info ? info->monster : NULL;
+    if (!m)
+        return;
+    const int all[] = { m->sight_sound, m->active_sound, m->attack_sound, m->spit_sound, m->pain_sound,
+                        m->death_sound };
+    for (int i = 0; i < (int)(sizeof all / sizeof all[0]); i++)
+        sound_want_monster(all[i]);
+    if (m->boss) /* and those it calls up (p_enemy.c, summon) */
+        for (int i = 0; i < 3; i++)
+            want_voice(p_find_mobjinfo((const char *[]){ "charger", "goblin", "beast" }[i]));
+}
+
+/* All the map's, whether or not this skill or this machine spawns them. */
+static void load_voices(void)
+{
+    sound_forget_monsters();
+    for (int i = 0; i < nummapthings; i++)
+        want_voice(p_find_mobjinfo(mapthings[i].type));
+    sound_load_monsters();
+}
+
 const char *p_setup_level(const char *map, const player_stats_t *carry)
 {
     static char error[96];
@@ -908,6 +932,7 @@ const char *p_setup_level(const char *map, const player_stats_t *carry)
     const char *err = level_load(map);
     if (err)
         return err;
+    load_voices();
 
     for (int i = 0; i < numlines; i++) {
         lines[i].flags &= ~ML_MAPPED;
