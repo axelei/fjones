@@ -39,7 +39,7 @@ start5: Huele a problemas. Y a pizza rancia.
 start6: A ver, ¿quién ha pedido una paliza?
 start7: Este sitio necesita un decorador. O una bomba.
 start8: No me he perdido. Estoy explorando.
-start9: Sonreíd, chicos. Papá ya está en casa.
+start9: Sonreíd, chicos. Ya ha llegado papá.
 start10: Cinco minutos como mucho. Y luego, unas bravas.
 
 # Al terminar un nivel
