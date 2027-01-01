@@ -34,6 +34,7 @@ class ModWindow:
         self.build_about()
         self.build_files()
         self.build_rules()
+        self.build_comics()
         self.say = tk.StringVar()
         ttk.Label(top, textvariable=self.say, padding=6, anchor="w").pack(fill="x")
         self.show_folder()
@@ -49,7 +50,12 @@ class ModWindow:
 
     def need_folder(self):
         if not self.folder:
+            words, source = self.comic_words.get("1.0", "end-1c"), self.comic_source
             self.choose_folder()
+            if words:
+                self.comic_words.delete("1.0", "end")
+                self.comic_words.insert("end", words)
+            self.comic_source = source or self.comic_source
         return self.folder is not None
 
     def show_folder(self):
@@ -59,6 +65,87 @@ class ModWindow:
         for key, var in self.about.items():
             var.set(ini.get("", key) if ini else "")
         self.show_rules()
+        self.show_comic()
+
+    # --- comic pages -----------------------------------------------------------
+
+    def build_comics(self):
+        """The page that follows every eighth level: gfx/comicN.img and text/comicN.txt."""
+        page = ttk.Frame(self.tabs, padding=10)
+        self.tabs.add(page, text="Comic pages")
+        bar = ttk.Frame(page)
+        bar.pack(fill="x")
+        ttk.Label(bar, text="page").pack(side="left")
+        self.page = tk.StringVar(value="5")
+        box = ttk.Spinbox(bar, from_=1, to=12, width=4, textvariable=self.page, command=self.show_comic)
+        box.pack(side="left", padx=6)
+        box.bind("<KeyRelease>", lambda e: self.show_comic())
+        self.follows = ttk.Label(bar)
+        self.follows.pack(side="left")
+        picked = ttk.Frame(page)
+        picked.pack(fill="x", pady=6)
+        ttk.Button(picked, text="Picture (PNG, 320x200)...", command=self.choose_comic).pack(side="left")
+        self.comic_picture = tk.StringVar()
+        ttk.Label(picked, textvariable=self.comic_picture, padding=(8, 0)).pack(side="left")
+        self.comic_preview = ttk.Label(page)
+        self.comic_preview.pack()
+        ttk.Label(page, text="The words that scroll over it:").pack(anchor="w")
+        self.comic_words = tk.Text(page, height=8, wrap="word")
+        self.comic_words.pack(fill="both", expand=True)
+        ttk.Button(page, text="Put the page in the mod", command=self.save_comic).pack(anchor="e", pady=6)
+
+    def comic_number(self):
+        text = self.page.get().strip()
+        return int(text) if text.isdigit() and 1 <= int(text) <= 12 else None
+
+    def show_comic(self):
+        n = self.comic_number()
+        if n is None or not hasattr(self, "comic_words"):
+            return
+        self.follows.configure(text=f"follows level {n * 8}" + ("  (replaces one of the game's)" if n <= 4 else ""))
+        self.comic_source = None
+        self.comic_words.delete("1.0", "end")
+        made = self.folder and (self.folder / "gfx" / f"comic{n}.img").exists()
+        self.comic_picture.set("already in the mod" if made else "no picture yet")
+        self.comic_preview.configure(image="")
+        words = self.folder / "text" / f"comic{n}.txt" if self.folder else None
+        if words and words.exists():
+            self.comic_words.insert("end", words.read_text(encoding="utf-8"))
+
+    def choose_comic(self, path=None):
+        path = path or filedialog.askopenfilename(parent=self.window, filetypes=[("Pictures", "*.png")])
+        if not path:
+            return
+        try:
+            image = tk.PhotoImage(master=self.window, file=path)
+        except tk.TclError:
+            self.say.set("that is not a PNG picture")
+            return
+        if (image.width(), image.height()) != (320, 200):
+            self.say.set(f"the picture is {image.width()}x{image.height()}: a page is 320x200")
+            return
+        self.comic_source, self.shown = path, image.subsample(2)
+        self.comic_preview.configure(image=self.shown)
+        self.comic_picture.set(Path(path).name)
+
+    def save_comic(self):
+        n = self.comic_number()
+        words = self.comic_words.get("1.0", "end").strip()
+        source = self.comic_source
+        if n is None or not words:
+            self.say.set("a page needs its number (1 to 12) and its words")
+            return
+        if not self.need_folder():
+            return
+        if not source and not (self.folder / "gfx" / f"comic{n}.img").exists() and n > 4:
+            self.say.set("choose the page's picture first")
+            return
+        if source and not self.converted([(source, "full-screen picture", f"comic{n}")]):
+            return
+        target = self.folder / "text" / f"comic{n}.txt"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(words + "\n", encoding="utf-8")
+        self.say.set(f"page {n} is in the mod")
 
     # --- about -----------------------------------------------------------------
 

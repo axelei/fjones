@@ -22,7 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / "tools/editor"
-SCRIPTS = [EDITOR / n for n in ("editor.py", "model.py", "test.py", "modfiles.py", "modwindow.py", "features.py", "checks.py")] + \
+SCRIPTS = [EDITOR / n for n in ("editor.py", "model.py", "test.py", "modfiles.py", "modwindow.py", "features.py", "checks.py", "more.py", "ops.py",
+           "autosave.py", "view3d.py")] + \
           [ROOT / "tools" / n for n in ("mapbuild.py", "mapfmt.py", "shortnames.py", "mkmod.py", "mkpak.py",
                                         "botroutes.py")] + \
           [ROOT / "tools/levelgen" / n for n in ("check.py", "reach.py", "lava.py", "passable.py")]

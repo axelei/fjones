@@ -22,6 +22,14 @@ app. A build in `build/` or a game next to the editor is found by itself.
 | Draw a room | `2`, click the corners, click the first one again or press Enter. Backspace takes the last corner back, Esc gives up |
 | Drag out a rectangle / circle | `4` / `5` |
 | Put a door in the gap between two rooms / build stairs | `6` / `7`, drag; stairs go up in the direction dragged |
+| Make a breakable or hidden wall | `8`, drag across the gap from the side it is seen from |
+| Cut a room in two | `9`, click a wall, any corners on the way, then another wall |
+| Join two rooms | Shift-click both, `J`; the first one's settings stay |
+| Turn / mirror what is selected | `R` / `M` (left to right) / `F` (top to bottom) |
+| Draw a fence or trigger inside a room | `0`, drag; choose what it does in the form |
+| Edit the bots' waypoints | `B`, see the form |
+| Look at it in 3D | F3, from where the mouse is |
+| Show floor and ceiling heights | `H` |
 | Select several | Shift and click, or drag a box from empty space |
 | Copy / paste at the mouse | Ctrl+C / Ctrl+V |
 | Link a switch or trigger to a room | select the wall, "Link to a room...", click the room |
@@ -73,8 +81,27 @@ game, or in its save folder):
   setting. Comments and lines written by hand are kept. Values out of range are
   only reported by the game, on its title screen.
 
+## Autosave
+
+Every 20 seconds unsaved changes are copied to `.fjones-editor-autosave` in your
+home folder, never to the level's own file: only Save writes that. If the editor
+or the computer stops before you save, opening the level again (or starting the
+editor, for a new level) offers to bring the copy back. Saving, or saying no to
+"save the changes?", throws it away.
+
+## The 3D view
+
+A quick look drawn by the editor itself, not by the game: textures, light and
+heights, with doors shut, lifts up and nothing moving. Arrows or WASD move
+(through walls too), Q and E go down and up, dragging looks around. It takes the
+level as it is when the window is opened or gets the focus. Play (F6) is the way
+to see it for real.
+
+## Comic pages
+
+Mod > Convert files, rules..., "Comic pages": the picture (320x200) and words of
+the page that follows every eighth level. Pages 5 and on are for levels past 32.
+
 ## Not done yet
 
-Drawing lines inside a room (the ones there can be selected and changed), editing
-the bots' waypoints by hand, a 3D view, and the comic pages of new levels (see
-`docs/MODDING.md`).
+Moving several waypoints at once, and looking up or down in the 3D view.

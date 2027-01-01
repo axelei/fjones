@@ -10,10 +10,11 @@ from tkinter import ttk
 
 import checks
 import model
-from model import DATA, xy
+import ops
+from model import xy
 
 PICKED = "#ffb000"
-DRAGGED = ("rect", "circle", "door", "stairs")  # tools that are dragged out
+DRAGGED = ("rect", "circle", "door", "stairs", "secret", "line")  # tools that are dragged out
 
 
 class Features:
@@ -30,6 +31,12 @@ class Features:
         elif self.mode == "stairs":
             self.row("steps", "int", self.steps, lambda v: self.set_option("steps", v, 1, 64))
             self.row("rise", "int", self.rise, lambda v: self.set_option("rise", v, -24, 24))
+        elif self.mode == "secret":
+            self.row("kind", ["breakable", "hidden"], self.secret_kind,
+                     lambda v: setattr(self, "secret_kind", v or "breakable"))
+            ttk.Label(self.form, wraplength=270, text="breakable: a cracked wall a blast brings down. "
+                      "hidden: looks like wall, opens when used.").grid(
+                row=self.form.grid_size()[1], column=0, columnspan=3, sticky="w", pady=6)
 
     def set_option(self, name, value, low, high):
         if value is not None:
@@ -43,9 +50,18 @@ class Features:
     def finish_shape(self):
         tool, a, b = self.shape
         self.shape = None
+        if tool == "line":
+            made, good = self.change_level(lambda: ops.add_line(self.level, a, b))
+            if good:
+                self.select(("line", made))
+            else:
+                self.redraw()
+            return
         before = self.level.snapshot()
         try:
-            if tool == "door":
+            if tool == "secret":
+                made = [ops.add_secret(self.level, a, b, self.secret_kind == "breakable")]
+            elif tool == "door":
                 made = [model.add_door(self.level, a, b)]
             elif tool == "stairs":
                 made = model.add_stairs(self.level, a, b, self.steps, self.rise)
@@ -140,13 +156,14 @@ class Features:
 
     def finish_link(self, p):
         edge, kind = self.linking
+        picked = ("line", edge) if isinstance(edge, int) else ("wall", edge)
         room = self.level.sector_at(p)
         if room is None:
             return
         self.linking = None
         self.level.remember()
         model.link(self.level, edge, kind, room)
-        self.select(("wall", edge))
+        self.select(picked)
         s = self.level.data["sectors"][room]
         self.status.set("linked" if kind == "teleport" or s.get("type") else
                         "linked - the room needs a type (door, lift...) or the wall an action to do anything")
@@ -158,11 +175,12 @@ class Features:
         kind = tk.StringVar(value="switch")
         ttk.Button(box, text="Link to a room...", command=lambda: self.start_link(edge, kind.get())).pack(side="left")
         ttk.Combobox(box, textvariable=kind, values=model.LINKS, width=9, state="readonly").pack(side="left", padx=4)
-        ttk.Button(self.form, text="Pictures on this wall...", command=lambda: WallView(self, edge)).grid(
-            row=line + 1, column=0, columnspan=3, sticky="w")
+        if not isinstance(edge, int):
+            ttk.Button(self.form, text="Pictures on this wall...", command=lambda: WallView(self, edge)).grid(
+                row=line + 1, column=0, columnspan=3, sticky="w")
 
     def draw_links(self):
-        if not self.selected or self.selected[0] not in ("wall", "sector", "thing"):
+        if not self.selected or self.selected[0] not in ("wall", "sector", "thing", "line"):
             return
         for a, b in model.connections(self.level, self.selected):
             self.canvas.create_line(*self.screen(a), *self.screen(b), fill="#40ff80", dash=(6, 3), width=2,
@@ -325,7 +343,7 @@ class WallView:
         window.transient(editor.root)
         bar = ttk.Frame(window, padding=4)
         bar.pack(fill="x")
-        names = sorted(p.stem[2:] for p in (DATA / "sprites").glob("dc*.png"))
+        names = model.decal_names()
         self.pic = tk.StringVar(value=names[0] if names else "")
         ttk.Label(bar, text="picture").pack(side="left")
         ttk.Combobox(bar, textvariable=self.pic, values=names, width=12, state="readonly").pack(side="left", padx=4)

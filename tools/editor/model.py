@@ -15,6 +15,7 @@ TOOLS = HERE if PACKED else HERE.parent
 DATA = HERE.parent / "data" if PACKED else HERE.parents[1] / "data"
 sys.path.insert(0, str(TOOLS))
 import mapfmt  # noqa: E402
+from shortnames import fixed, short  # noqa: E402
 
 
 def python(script):
@@ -356,6 +357,18 @@ class Level:
         return best[1] if best else None
 
 
+def picture_file(folder, name):
+    """The file of a picture. Levels name decals as the art scripts do ("poster1"), the files
+    have DOS names ("dcpostr1"): the same translation the map builder does."""
+    return DATA / folder / f"{short('dc_' + name[2:]) if folder == 'sprites' and name.startswith('dc') else name}.png"
+
+
+def decal_names():
+    """The decals there are, by the names levels use."""
+    long = {v: k[3:] for k, v in fixed.items() if k.startswith("dc_")}
+    return sorted(long.get(p.stem, p.stem[2:]) for p in (DATA / "sprites").glob("dc*.png"))
+
+
 def set_key(d, key, value):
     """Blank (None, "" or False) takes the key away."""
     if value is None or value == "" or value is False:
@@ -425,7 +438,10 @@ def add_stairs(level, a, b, steps, rise):
 
 def copy_of(level, rooms, things):
     sectors = [level.data["sectors"][i] for i in sorted(rooms)]
-    return json.loads(json.dumps({"sectors": sectors, "things": [level.data["things"][i] for i in sorted(things)]}))
+    lines = [l for l in level.data.get("lines", [])
+             if any(inside(((l["a"][0] + l["b"][0]) / 2, (l["a"][1] + l["b"][1]) / 2), s["poly"]) for s in sectors)]
+    return json.loads(json.dumps({"sectors": sectors, "lines": lines,
+                                  "things": [level.data["things"][i] for i in sorted(things)]}))
 
 
 def paste(level, clip, dx, dy):
@@ -447,6 +463,10 @@ def paste(level, clip, dx, dy):
             level.data["sectors"][parent].setdefault("holes", []).append([list(p[:2]) for p in s["poly"]])
     level.data["sectors"] += clip["sectors"]
     level.data["things"] += clip["things"]
+    for line in clip.get("lines", []):
+        for end in ("a", "b"):
+            line[end] = [line[end][0] + dx, line[end][1] + dy]
+        level.data.setdefault("lines", []).append(line)
     return (set(range(first_room, len(level.data["sectors"]))),
             set(range(first_thing, len(level.data["things"]))))
 
@@ -467,13 +487,17 @@ def new_tag(level):
 
 
 def link(level, edge, kind, sector):
-    """The wall moves (or teleports to) the room."""
+    """The wall (or the line inside a room, by its number) moves or teleports to the room."""
     room = level.data["sectors"][sector]
     tag = room.get("tag") or new_tag(level)
     room["tag"] = tag
+    if isinstance(edge, int):
+        put = lambda key, value: set_key(level.data["lines"][edge], key, value)
+    else:
+        put = lambda key, value: level.set_edge_attribute(edge, key, value)
     for other in LINKS:
-        level.set_edge_attribute(edge, other, None)
-    level.set_edge_attribute(edge, kind, tag)
+        put(other, None)
+    put(kind, tag)
 
 
 def centre(level, sector):
@@ -496,6 +520,10 @@ def connections(level, selected):
         loop = level.loops(si)[li]
         here = middle(loop[i], loop[(i + 1) % len(loop)])
         return [(here, centre(level, r)) for k in keys for r in rooms.get(at.get(k), [])]
+    if kind == "line":
+        line = level.data["lines"][what]
+        here = middle(line["a"], line["b"])
+        return [(here, centre(level, r)) for k in keys for r in rooms.get(line.get(k), [])]
     if kind == "sector":
         tag = level.data["sectors"][what].get("tag")
         if not tag:

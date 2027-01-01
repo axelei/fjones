@@ -18,10 +18,13 @@ from tkinter import filedialog, messagebox, ttk
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import autosave  # noqa: E402
 import model  # noqa: E402
 import test  # noqa: E402
 from modwindow import ModWindow  # noqa: E402
 from features import DRAGGED, Features  # noqa: E402
+from more import LINE_KEYS, More  # noqa: E402
+import ops  # noqa: E402
 from model import DATA, Level, set_key, xy  # noqa: E402
 BACKGROUND, SOLID, SHARED, PICKED = "#15161a", "#f0f0f0", "#6a6e78", "#ffb000"
 GRIDS = (1, 2, 4, 8, 16, 32, 64, 128)
@@ -40,7 +43,7 @@ def actions():
 TEXTURES = names("textures")
 FLATS = names("flats")
 MIDS = sorted(p.stem for p in (DATA / "sprites").glob("mid*.png"))
-DECALS = sorted(p.stem[2:] for p in (DATA / "sprites").glob("dc*.png"))
+DECALS = model.decal_names()
 THINGS = model.thing_table()
 
 # What each form shows: key -> "int", "bool", "text" (of any kind, as JSON) or a list to choose from.
@@ -64,12 +67,13 @@ WALL_KEYS = {
 COMMON = {"floor", "ceil", "floortex", "ceiltex", "light", "wall", "upper", "lower", "type", "tag", "lock", "secret",
           "tex", "mid", "xoff", "yoff", "switch", "button", "walk", "action", "x", "y", "angle", "deaf"}
 MODES = (("Select (1)", "select"), ("Room (2)", "draw"), ("Things (3)", "thing"), ("Rectangle (4)", "rect"),
-         ("Circle (5)", "circle"), ("Door (6)", "door"), ("Stairs (7)", "stairs"))
+         ("Circle (5)", "circle"), ("Door (6)", "door"), ("Stairs (7)", "stairs"), ("Secret (8)", "secret"),
+         ("Cut (9)", "cut"), ("Line (0)", "line"), ("Bots (B)", "bots"))
 THING_KEYS = {"type": sorted(THINGS), "x": "int", "y": "int", "angle": "int", "tag": "int", "deaf": "bool"}
 REQUIRED = {"floor", "ceil", "x", "y", "type_of_thing"}
 
 
-class Editor(Features):
+class Editor(More, Features):
     def __init__(self, root, path=None):
         self.root = root
         self.level = Level()
@@ -90,6 +94,8 @@ class Editor(Features):
             self.open(path)
         else:
             self.refresh()
+            self.root.after(300, self.recover)
+        self.root.after(1000 * autosave.SECONDS, self.autosave_tick)
 
     # --- window ----------------------------------------------------------------
 
@@ -97,12 +103,18 @@ class Editor(Features):
         r = self.root
         r.geometry("1280x800")
         menu = tk.Menu(r)
+        self.heights = tk.BooleanVar(value=False)
         for title, items in (
                 ("File", (("New", "Ctrl+N", self.new), ("Open...", "Ctrl+O", self.open),
                           ("Save", "Ctrl+S", self.save), ("Save as...", "", lambda: self.save(ask=True)))),
                 ("Edit", (("Undo", "Ctrl+Z", lambda: self.history(True)),
                           ("Redo", "Ctrl+Y", lambda: self.history(False)), ("Delete", "Del", self.delete),
-                          ("Copy", "Ctrl+C", self.copy), ("Paste", "Ctrl+V", self.paste))),
+                          ("Copy", "Ctrl+C", self.copy), ("Paste", "Ctrl+V", self.paste),
+                          ("Join two rooms", "J", self.join_rooms),
+                          (ops.TURNS["rotate"], "R", lambda: self.turn("rotate")),
+                          (ops.TURNS["mirror"], "M", lambda: self.turn("mirror")),
+                          (ops.TURNS["flip"], "F", lambda: self.turn("flip")))),
+                ("View", (("3D view from the mouse", "F3", self.view_3d),)),
                 ("Level", (("Properties", "", self.level_properties), ("Look for problems", "F4", self.check),
                            ("Play", "F5", self.play), ("Play from the mouse", "F6", self.play_here),
                            ("Make the bots' waypoints", "", self.make_bots),
@@ -111,6 +123,9 @@ class Editor(Features):
             sub = tk.Menu(menu, tearoff=False)
             for label, key, command in items:
                 sub.add_command(label=label, accelerator=key, command=command)
+            if title == "View":
+                sub.add_checkbutton(label="Floor and ceiling heights", accelerator="H", variable=self.heights,
+                                    command=self.redraw)
             menu.add_cascade(label=title, menu=sub)
         r.config(menu=menu)
 
@@ -166,7 +181,7 @@ class Editor(Features):
 
         keys = {"<Control-n>": self.new, "<Control-o>": self.open, "<Control-s>": self.save,
                 "<Control-z>": lambda: self.history(True), "<Control-y>": lambda: self.history(False),
-                "<F4>": self.check, "<F5>": self.play, "<F6>": self.play_here}
+                "<F3>": self.view_3d, "<F4>": self.check, "<F5>": self.play, "<F6>": self.play_here}
         for key, command in keys.items():
             r.bind(key, lambda e, f=command: f())
         plain = {"1": lambda: self.set_mode(SELECT), "2": lambda: self.set_mode(DRAW),
@@ -174,6 +189,11 @@ class Editor(Features):
                  "4": lambda: self.set_mode("rect"), "5": lambda: self.set_mode("circle"),
                  "6": lambda: self.set_mode("door"), "7": lambda: self.set_mode("stairs"),
                  "<Control-c>": self.copy, "<Control-v>": self.paste,
+                 "8": lambda: self.set_mode("secret"), "9": lambda: self.set_mode("cut"),
+                 "0": lambda: self.set_mode("line"), "b": lambda: self.set_mode("bots"),
+                 "j": self.join_rooms, "r": lambda: self.turn("rotate"), "m": lambda: self.turn("mirror"),
+                 "f": lambda: self.turn("flip"),
+                 "h": lambda: (self.heights.set(not self.heights.get()), self.redraw()),
                  "<Return>": self.close_room, "<BackSpace>": self.undo_corner,
                  "bracketleft": lambda: self.set_grid(GRIDS[max(0, GRIDS.index(self.grid) - 1)]),
                  "bracketright": lambda: self.set_grid(GRIDS[min(len(GRIDS) - 1, GRIDS.index(self.grid) + 1)])}
@@ -205,7 +225,7 @@ class Editor(Features):
     def picture(self, folder, name, factor=1):
         key = folder, name, factor
         if key not in self.pictures:
-            path = DATA / folder / f"{name}.png"
+            path = model.picture_file(folder, name)
             image = tk.PhotoImage(file=str(path)) if path.exists() else None
             self.pictures[key] = image.subsample(factor) if image and factor > 1 else image
         return self.pictures[key]
@@ -290,6 +310,8 @@ class Editor(Features):
         self.draw_bots()
         self.draw_selection(flat)
         self.draw_links()
+        self.draw_waypoints()
+        self.draw_heights()
         self.draw_pencil()
 
     def draw_selection(self, flat):
@@ -329,13 +351,16 @@ class Editor(Features):
     def draw_pencil(self):
         c = self.canvas
         c.delete("pencil")
-        if self.shape:
+        if self.shape and self.shape[0] == "line":
+            c.create_line(*self.screen(self.shape[1]), *self.screen(self.shape[2]), fill=PICKED, width=2,
+                          dash=(4, 2), tags="pencil")
+        elif self.shape:
             c.create_polygon([v for p in self.shape_points() for v in self.screen(p)], fill="", outline=PICKED,
                              dash=(4, 2), width=2, tags="pencil")
         if self.box:
             c.create_rectangle(*self.screen(self.box[0]), *self.screen(self.box[1]), outline="#80c0ff",
                                dash=(3, 3), tags="pencil")
-        if self.mode != DRAW:
+        if self.mode not in (DRAW, "cut") or (self.mode == "cut" and not self.drawing):
             return
         cursor = self.corner(self.world(*self.mouse))
         points = self.drawing + [cursor]
@@ -355,6 +380,12 @@ class Editor(Features):
             return
         if self.mode in DRAGGED:
             self.shape = (self.mode, self.snap(p), self.snap(p))
+            return
+        if self.mode == "cut":
+            self.cut_click(p)
+            return
+        if self.mode == "bots":
+            self.bots_press(p)
             return
         if self.mode == DRAW:
             corner = self.corner(p)
@@ -407,6 +438,9 @@ class Editor(Features):
 
     def motion(self, e):
         self.hover(e)
+        if self.mode == "bots":
+            self.bots_motion(self.world(e.x, e.y))
+            return
         if self.shape:
             self.shape = (self.shape[0], self.shape[1], self.snap(self.world(e.x, e.y)))
             self.draw_pencil()
@@ -445,6 +479,9 @@ class Editor(Features):
         self.redraw()
 
     def release(self, e):
+        if self.mode == "bots":
+            self.bots_release()
+            return
         if self.shape:
             tool, a, b = self.shape
             if a != b:
@@ -494,10 +531,13 @@ class Editor(Features):
                  THING: f"click to place: {self.new_thing}"}
         hints.update(rect="drag a rectangle", circle="drag from the middle outwards",
                      door="drag a rectangle in the gap between two rooms",
-                     stairs="drag from the foot of the stairs to the top")
+                     stairs="drag from the foot of the stairs to the top",
+                     secret="drag across a gap, starting on the side the wall is seen from",
+                     cut="click a wall, any corners on the way, then the wall where the cut ends",
+                     line="drag a line inside a room", bots="the bots' waypoints - see the form")
         if not self.linking:
             self.status.set(f"{int(x)}, {int(y)}    {hints[self.mode]}")
-        if self.mode == DRAW:
+        if self.mode in (DRAW, "cut"):
             self.draw_pencil()
 
     def pan_start(self, e):
@@ -529,7 +569,7 @@ class Editor(Features):
         self.mode = mode
         self.mode_var.set(mode)
         self.drawing = []
-        self.shape = self.linking = None
+        self.shape = self.linking = self.point = self.point_drag = None
         self.select(None)
         self.canvas.focus_set()
 
@@ -540,7 +580,10 @@ class Editor(Features):
         self.canvas.focus_set()
 
     def escape(self):
-        if self.linking:
+        if self.mode == "bots" and self.point is not None:
+            self.point = None
+            self.refresh()
+        elif self.linking:
             self.linking = None
             self.status.set("")
         elif self.drawing:
@@ -570,6 +613,9 @@ class Editor(Features):
         self.select(("sector", made))
 
     def delete(self):
+        if self.mode == "bots":
+            self.delete_point()
+            return
         if not self.selected:
             return
         kind, what = self.selected
@@ -598,6 +644,7 @@ class Editor(Features):
     def history(self, back):
         if self.level.step(back):
             self.drawing = []
+            self.point = None
             self.select(None)
 
     # --- the form on the right -------------------------------------------------
@@ -614,7 +661,9 @@ class Editor(Features):
         data, sel = self.level.data, self.selected
         name = self.level.path.name if self.level.path else "not saved yet"
         self.root.title(f"{'* ' if self.level.changed() else ''}{data.get('name', '')} ({name}) - Frankie Jones levels")
-        if sel is None:
+        if self.mode == "bots":
+            self.bot_options()
+        elif sel is None:
             if self.mode == THING:
                 self.title.configure(text="New thing")
                 self.row("type", THING_KEYS["type"], self.new_thing, self.choose_thing)
@@ -636,9 +685,14 @@ class Editor(Features):
             elif kind == "sector":
                 self.title.configure(text=f"Room {what}")
                 s = data["sectors"][what]
+                keys = dict(SECTOR_KEYS)
+                if s.get("type") == "door":  # doors show their secret kinds without asking
+                    COMMON.update(("breakable", "hidden", "remote"))
+                else:
+                    COMMON.difference_update(("breakable", "hidden", "remote"))
                 usual = {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160,
                          **data.get("defaults", {})}
-                self.fields(SECTOR_KEYS, s, lambda k, v: set_key(s, k, v), usual)
+                self.fields(keys, s, lambda k, v: set_key(s, k, v), usual)
                 self.show_picture("flats", s.get("floortex", data.get("defaults", {}).get("floortex")))
             elif kind == "wall":
                 self.title.configure(text="Wall (the side with the tick)")
@@ -656,7 +710,10 @@ class Editor(Features):
             elif kind == "line":
                 line = data["lines"][what]
                 self.title.configure(text="Line inside a room")
-                self.fields(WALL_KEYS, line, lambda k, v: set_key(line, k, v))
+                self.link_buttons(what)
+                self.more.get() or COMMON.update(("block", "blockmonsters", "rewalk", "shoot", "teleport"))
+                self.fields({k: WALL_KEYS[k] for k in LINE_KEYS}, line, lambda k, v: set_key(line, k, v))
+                COMMON.difference_update(("block", "blockmonsters", "rewalk", "shoot", "teleport"))
             else:
                 self.title.configure(text=f"Corner {what[0]}, {what[1]}")
         self.redraw()
@@ -796,6 +853,7 @@ class Editor(Features):
 
     def new(self):
         if self.keep_changes():
+            self.autosave_drop(self.level.path)
             self.level = Level()
             self.center, self.zoom, self.drawing = (0, 0), 0.5, []
             self.select(None)
@@ -809,13 +867,17 @@ class Editor(Features):
             if not path:
                 return
         try:
-            self.level = Level(path)
+            level = Level(path)
         except (OSError, ValueError) as error:
             messagebox.showerror("Cannot open", str(error), parent=self.root)
             return
-        self.drawing = []
+        if self.level.changed():  # given up on, just now
+            self.autosave_drop(self.level.path)
+        self.level, self.autosaved = level, None
+        self.drawing, self.point = [], None
         self.select(None)
         self.fit()
+        self.recover()
 
     def fit(self):
         self.root.update_idletasks()
@@ -835,11 +897,14 @@ class Editor(Features):
                                                 filetypes=[("Levels", "*.json")])
             if not path:
                 return False
+        old = self.level.path
         try:
             self.level.save(path)
         except OSError as error:
             messagebox.showerror("Cannot save", str(error), parent=self.root)
             return False
+        self.autosave_drop(old)
+        self.autosave_drop(self.level.path)
         self.refresh()
         self.status.set(f"saved {path}")
         return True
@@ -907,6 +972,7 @@ class Editor(Features):
 
     def quit(self):
         if self.keep_changes():
+            self.autosave_drop(self.level.path)
             self.root.destroy()
 
 
