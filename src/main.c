@@ -132,6 +132,7 @@ int main(int argc, char *argv[])
     int skill = 1; /* -skill N: 0 easy, 1 normal, 2 hard (hosting, and the tests) */
     const char *host_port = NULL, *connect_to = NULL; /* -host [port], -connect host[:port] */
     int host_bots = 0;
+    int start_level = 0; /* -map N: straight into level N (the level editor's test) */
     int host_dmmap = 0, host_players = 0; /* -dmmap N, -players N */
     int host_dm = 0, host_time = 0, host_frags = 0, host_ff = 0; /* -deathmatch [minutes [frags]], -friendlyfire */
     int host_respawn = 0, host_respawn_secs = 5; /* -respawn key|delay [secs]|level */
@@ -184,6 +185,8 @@ int main(int argc, char *argv[])
                 host_respawn_secs = atoi(argv[i + 2]);
         } else if (strcmp(argv[i], "-connect") == 0 && next)
             connect_to = next;
+        else if (strcmp(argv[i], "-map") == 0 && next)
+            start_level = atoi(next);
         else if (strcmp(argv[i], "-skill") == 0 && next)
             skill = atoi(next);
         else
@@ -227,6 +230,8 @@ int main(int argc, char *argv[])
         fprintf(stderr, "Cannot host a game on port %s\n", host_port);
     else if (connect_to && !game_net_join(connect_to))
         fprintf(stderr, "Cannot connect to %s\n", connect_to);
+    else if (start_level && !host_port && !connect_to)
+        game_start_at(skill, start_level);
 
 #ifdef FJ_PLATFORM_SDL3
     /* The developer runs play their music with TinySoundFont, never the

@@ -15,6 +15,9 @@ What is ready:
 - [`docs/itch/PAGE.md`](itch/PAGE.md) has the page's text and settings, and
   `docs/itch/cover.png` is the cover (630x500). Screenshots: `docs/images/shot*.png`.
 
+The level editor goes up as downloads of its own, in the channels
+`windows-editor`, `linux-editor` and `osx-editor`.
+
 ## What you have to do
 
 1. Make an account at [itch.io](https://itch.io).

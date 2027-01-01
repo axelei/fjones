@@ -29,6 +29,8 @@ const char *game_error(void);
 /* deathmatch: a match to `frag_limit` frags and/or `time_limit_minutes` (0: none), then the level starts again. */
 /* The name and colour made up for this player (profile.c) go in the settings file when first used, so that they stay. */
 void game_keep_net_player(void);
+/* (-map N) A new game starting at level N. */
+void game_start_at(int skill, int n);
 bool game_net_host(unsigned port, int max_players, int skill, int respawn, int respawn_secs, int deathmatch,
                    int time_limit_minutes, int frag_limit, bool friendly_fire, int dm_start_map);
 bool game_net_join(const char *host);

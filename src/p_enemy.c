@@ -1948,7 +1948,7 @@ static void grenade_explode(mobj_t *mo)
     /* (the thrower's kills before and after: what one grenade did) */
     player_t *thrower = mo->target ? mo->target->player : NULL;
     const int before = thrower ? thrower->kills : 0;
-    radius_attack(mo, mo->target, BLAST);
+    radius_attack(mo, mo->target, mo->info->splash); /* (rules.ini can change it) */
     if (thrower == CONPLAYER && !p_guest_level && thrower->kills - before >= 5)
         ach_unlock(ACH_GRENADE);
     p_remove_mobj(mo);

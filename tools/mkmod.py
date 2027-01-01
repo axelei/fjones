@@ -2,14 +2,15 @@
 """Makes a mod: turns a folder of sources (PNG, WAV, MIDI, JSON...) into the
 files the game loads from mods/. See docs/MODDING.md.
 
-    python mkmod.py SOURCES MODS [--game DATA.PAK]
+    python mkmod.py SOURCES MODS [--game DATA.PAK | --data DATA_FOLDER]
 
 SOURCES is laid out like the game's data: textures/*.png, sprites/*.png,
 flats/*.png, hud/*.png, gfx/*.png, sounds/*.wav, music/*.mid, maps/*.json,
 lang/XX.ini, fonts/NAME/, rules.ini. MODS is where the result goes: copy it,
 named mods, next to the game. DATA.PAK (of the same version of the game) is
 read for the palette, the English texts and the names of the game's pictures,
-which a map of yours may use.
+which a map of yours may use (or they come from the game's data folder, with
+--data, as the level editor does).
 
 It needs Python 3 and the files beside it (mkpak.py, mapbuild.py,
 shortnames.py), nothing else.
@@ -37,6 +38,16 @@ def read_pak(path):
     for i in range(count):
         offset, size, raw = mkpak.ENTRY.unpack_from(data, directory + i * mkpak.ENTRY.size)
         entries[raw.split(b"\0", 1)[0].decode("ascii")] = data[offset:offset + size]
+    return entries
+
+
+def game_of_folder(data):
+    """What is needed of the game, from its sources: as read_pak gives it."""
+    entries = {mkpak.GAME_PALETTE: (data / mkpak.GAME_PALETTE).read_bytes(),
+               "lang/en.ini": (data / "lang/en.ini").read_bytes()}
+    for folder, ext in mapbuild.COMPILED.items():
+        for picture in (data / folder).glob("*.png"):
+            entries[f"{folder}/{picture.stem}{ext}"] = b""
     return entries
 
 
@@ -91,7 +102,11 @@ def too_long(name):
 
 
 def main(argv):
-    args, game_path = argv[1:], None
+    args, game_path, data = argv[1:], None, None
+    if "--data" in args:
+        at = args.index("--data")
+        data = Path(args[at + 1]) if at + 1 < len(args) else None
+        del args[at:at + 2]
     if "--game" in args:
         at = args.index("--game")
         game_path = Path(args[at + 1]) if at + 1 < len(args) else None
@@ -101,14 +116,14 @@ def main(argv):
     source, mods = Path(args[0]), Path(args[1])
     if not source.is_dir():
         sys.exit(f"mkmod: {source} is not a folder")
-    if game_path is None:
+    if data is None and game_path is None:
         here = Path(__file__).resolve().parent
         places = [Path("DATA.PAK"), here / "DATA.PAK", here.parent / "DATA.PAK", source.parent / "DATA.PAK",
                   here.parent / "build" / "windows" / "Release" / "DATA.PAK"]
         game_path = next((p for p in places if p.is_file()), None)
-    if game_path is None or not game_path.is_file():
+    if data is None and (game_path is None or not game_path.is_file()):
         sys.exit("mkmod: give the game's data file with --game DATA.PAK")
-    game = read_pak(game_path)
+    game = game_of_folder(data) if data else read_pak(game_path)
     mapbuild.GAME = set(game)
 
     ctx = mkpak.Context(source)

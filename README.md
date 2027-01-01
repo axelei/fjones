@@ -58,6 +58,10 @@ the game:
 | Nintendo 3DS, installable | `fjones-<ver>-3ds-cia.zip` | install `fjones.cia` with FBI; it appears on the HOME menu |
 | Nintendo Switch (homebrew) | `fjones-<ver>-switch.zip` | unzip in `sdmc:/switch/`, start from the Homebrew Launcher |
 
+**Making levels:** the level editor is a download of its own for Windows, Linux and macOS
+(`fjones-<ver>-windows-editor.zip`, `-linux-editor.tar.gz`, `-mac-editor.tar.gz`); see
+[tools/editor](tools/editor/README.md).
+
 On DOS the game starts on a text screen, as Doom does: it looks for the hardware (processor,
 memory, mouse, video modes, 3D card, sound and music devices), shows what it found, and loads the
 game's fixed data before switching to graphics. The report only lists things; the devices used

@@ -1,0 +1,364 @@
+"""What the level editor does to a level, without any window: the level is the
+game's own JSON (see tools/mapbuild.py), changed in place, so that whatever the
+editor doesn't know about is kept."""
+
+import json
+import math
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+# In the packaged editor (scripts/package_editor.py) everything is in app/, beside data/.
+PACKED = (HERE / "things.json").exists()
+TOOLS = HERE if PACKED else HERE.parent
+DATA = HERE.parent / "data" if PACKED else HERE.parents[1] / "data"
+sys.path.insert(0, str(TOOLS))
+import mapfmt  # noqa: E402
+
+
+def python(script):
+    """The command that runs another of the editor's scripts."""
+    # (packaged, the editor's program is also its Python: see launcher.py)
+    own = [sys.executable, "--run"] if getattr(sys, "frozen", False) else [sys.executable.replace("pythonw", "python")]
+    return own + [str(HERE / script)]
+
+UNDO_DEPTH = 100
+# entries of the game's table that are not put in a map
+NOT_PLACED = {"grenade", "energyball", "plasmabolt", "demonball", "acid", "puff", "teleorb", "spark", "blood",
+              "explosion", "plasmaboom", "demonboom", "zap", "acidsplash"}
+
+
+def thing_table():
+    """{name: (sprite picture, radius, height, monster)} out of src/p_mobj.c."""
+    if PACKED:  # written there when it was packaged
+        return json.loads((HERE / "things.json").read_text(encoding="utf-8"))
+    source = (HERE.parents[1] / "src/p_mobj.c").read_text(encoding="utf-8")
+    table = source[source.index("mobjinfo_t mobjinfo[] = {"):]
+    table = table[:table.index("\n};")]
+    found = {}
+    for entry in re.split(r"\n    (?=\{)", table)[1:]:
+        named = dict(re.findall(r'\.(name|sprite|radius|height) = "?(\w+)', entry))
+        plain = re.match(r'\{\s*"(\w+)",\s*(?:"(\w+)"|NULL),\s*(\d+),\s*(\d+)', entry)
+        if plain:
+            name, sprite, radius, height = plain.groups()
+        elif "name" in named:
+            name, sprite = named["name"], named.get("sprite")
+            radius, height = named.get("radius", 0), named.get("height", 0)
+        else:
+            continue
+        if name.startswith("player") or name == "dmstart":  # not drawn in the game: its own seen from outside
+            sprite = "plw10"
+        if name not in NOT_PLACED:
+            found[name] = (sprite, int(radius) or 16, int(height), ".monster" in entry)
+    return found
+
+
+def split_fields(entry):
+    """The values of a C initializer written without names."""
+    parts, depth, part, quoted = [], 0, "", False
+    for c in entry:
+        quoted ^= c == '"'
+        if not quoted and c in "({":
+            depth += 1
+        elif not quoted and c in ")}":
+            depth -= 1
+        if c == "," and depth == 1 and not quoted:
+            parts.append(part.strip())
+            part = ""
+        elif depth >= 1 and not (c == "{" and depth == 1):
+            part += c
+    parts.append(part.strip())
+    return parts
+
+
+def rules_schema():
+    """What rules.ini can change (src/modrules.c), with the game's own values:
+    {"monster": {name: {key: default}}, "weapon": ..., "thing": ..., "ammo": {"": ...}}."""
+    if PACKED:
+        return json.loads((HERE / "rules.json").read_text(encoding="utf-8"))
+    src = HERE.parents[1] / "src"
+    table = (src / "p_mobj.c").read_text(encoding="utf-8")
+    table = table[table.index("mobjinfo_t mobjinfo[] = {"):]
+    table = re.sub(r"/\*.*?\*/", "", table[:table.index("\n};")], flags=re.S)
+    enemies = (src / "p_enemy.c").read_text(encoding="utf-8")
+    monsters = {n: dict(re.findall(r'\.(\w+) = "?(\w+)', body))
+                for n, body in re.findall(r"\bmonsterinfo_t (\w+) = \{(.*?)\n\};", enemies, re.S)}
+    order = ("name sprite radius height flags pickup amount score message anim numanim anim_tics rise monster "
+             "health speed burst burst_sound splash").split()
+    out = {"monster": {}, "weapon": {}, "thing": {}, "ammo": {}}
+    for entry in re.split(r"\n    (?=\{)", table)[1:]:
+        entry = entry.strip().rstrip(",")
+        if entry.startswith("{ .") or entry.startswith("{."):
+            f = dict(re.findall(r'\.(\w+) = &?"?(\w+)', entry))
+        else:
+            values = split_fields(entry)
+            at = next((i for i, v in enumerate(values) if v.startswith("FRAMES")), None)
+            if at is not None:
+                values[at:at + 1] = [values[at], values[at]]
+            f = {k: v.strip('"&') for k, v in zip(order, values)}
+        name = f.get("name")
+        if not name or name.startswith("player") or name == "dmstart":
+            continue
+        number = lambda key, source=f: int(source[key]) if str(source.get(key, "")).isdigit() else 0
+        info = monsters.get(f.get("monster", ""))
+        if info is not None:
+            keys = {k: number(k, info) for k in ("health", "speed", "pellets")}
+            keys["damage"] = f"{number('damage_min', info)}-{number('damage_max', info)}"
+            if info.get("lob") == "true":
+                keys["lob_damage"] = f"{number('lob_damage_min', info)}-{number('lob_damage_max', info)}"
+            if number("aim_error", info):
+                keys["aim_error"] = number("aim_error", info)
+            keys.update(score=number("score"), drop=info.get("drop", "none"))
+            out["monster"][name] = keys
+        else:
+            keys = {}
+            if f.get("pickup", "PICKUP_NONE") != "PICKUP_NONE":
+                keys["amount"] = f.get("amount", "0") if not number("amount") else number("amount")
+            keys["score"] = number("score")
+            for k in ("health", "speed", "splash"):
+                if number(k):
+                    keys[k] = number(k)
+            out["thing"][name] = keys
+    weapons = (src / "p_weapon.c").read_text(encoding="utf-8")
+    rows = weapons[weapons.index("weaponinfo[NUMWEAPONS] = {"):]
+    rows = re.findall(r"^    (\{.*\}),$", rows[:rows.index("\n};")], re.M)
+    names = ("knife", "pistol", "shotgun", "smg", "launcher", "plasma")
+    for name, row in zip(names, rows):
+        v = split_fields(row)
+        keys = {"damage": int(v[-3]), "dice": int(v[-2])}
+        if name == "launcher":
+            keys = {"damage": out["thing"]["grenade"]["splash"]}
+        if name == "shotgun":
+            keys["pellets"] = int(v[-1])
+        if v[1] != "AM_NONE":
+            keys["ammo"] = int(v[2])
+        out["weapon"][name] = keys
+    most = re.search(r"maxammo\[NUMAMMO\] = \{(.*?)\}", weapons).group(1).split(",")
+    out["ammo"][""] = dict(zip(("bullets", "shells", "grenades", "plasma"), map(int, most)))
+    return out
+
+
+def loop_of(hole):
+    """A hole is a list of points, or {"poly": points, ...}."""
+    return hole["poly"] if isinstance(hole, dict) else hole
+
+
+def xy(point):
+    return point[0], point[1]
+
+
+def area(loop):
+    return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(loop, loop[1:] + loop[:1]))) / 2
+
+
+def on_segment(p, a, b):
+    cross = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    return (cross == 0 and min(a[0], b[0]) <= p[0] <= max(a[0], b[0])
+            and min(a[1], b[1]) <= p[1] <= max(a[1], b[1]))
+
+
+def inside(p, loop):
+    x, y, odd = p[0], p[1], False
+    for a, b in zip(loop, loop[1:] + loop[:1]):
+        if (a[1] > y) != (b[1] > y) and x < a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]):
+            odd = not odd
+    return odd
+
+
+def distance(p, a, b):
+    """From p to the segment a-b."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = dx * dx + dy * dy
+    t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length)) if length else 0
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+
+def new_level():
+    return {"name": "New level", "sky": "sky1",
+            "defaults": {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160},
+            "sectors": [], "things": []}
+
+
+class Level:
+    def __init__(self, path=None):
+        self.path = Path(path) if path else None
+        self.data = json.loads(self.path.read_text(encoding="utf-8")) if path else new_level()
+        self.data.setdefault("sectors", [])
+        self.data.setdefault("things", [])
+        self.undo_stack, self.redo_stack = [], []
+        self.saved = self.snapshot()
+
+    # --- files and history ---------------------------------------------------
+
+    def snapshot(self):
+        return json.dumps(self.data)
+
+    def changed(self):
+        return self.snapshot() != self.saved
+
+    def save(self, path=None):
+        self.path = Path(path) if path else self.path
+        mapfmt.write(self.path, self.data)
+        self.saved = self.snapshot()
+
+    def remember(self, before=None):
+        """Call before a change (or give the snapshot taken before it)."""
+        self.undo_stack.append(before or self.snapshot())
+        del self.undo_stack[:-UNDO_DEPTH]
+        self.redo_stack.clear()
+
+    def step(self, back):
+        source, other = (self.undo_stack, self.redo_stack) if back else (self.redo_stack, self.undo_stack)
+        if not source:
+            return False
+        other.append(self.snapshot())
+        self.data = json.loads(source.pop())
+        return True
+
+    # --- looking -------------------------------------------------------------
+
+    def loops(self, sector):
+        s = self.data["sectors"][sector]
+        return [s["poly"]] + [loop_of(h) for h in s.get("holes", [])]
+
+    def edges(self):
+        """(sector, loop, index, from point, to point) of every edge."""
+        for si in range(len(self.data["sectors"])):
+            for li, loop in enumerate(self.loops(si)):
+                for i, point in enumerate(loop):
+                    yield si, li, i, point, loop[(i + 1) % len(loop)]
+
+    def sector_at(self, p):
+        """The smallest sector p is in (holes left out), or None."""
+        found = [si for si, s in enumerate(self.data["sectors"])
+                 if inside(p, s["poly"]) and not any(inside(p, loop_of(h)) for h in s.get("holes", []))]
+        return min(found, key=lambda si: area(self.data["sectors"][si]["poly"]), default=None)
+
+    def edge_at(self, p, reach):
+        """The (sector, loop, index) of the edge nearest p, taking the side p is on."""
+        near = []
+        for si, li, i, a, b in self.edges():
+            d = distance(p, a, b)
+            if d <= reach:
+                near.append((round(d, 3), si, li, i))
+        if not near:
+            return None
+        here = self.sector_at(p)
+        nearest = min(near)[0]
+        best = min(near, key=lambda n: (n[0] > nearest + 0.01, n[1] != here, n[0]))
+        return best[1:]
+
+    def vertex_at(self, p, reach):
+        points = {xy(a) for _, _, _, a, _ in self.edges()}
+        for line in self.data.get("lines", []):
+            points |= {tuple(line["a"]), tuple(line["b"])}
+        best = min(points, key=lambda v: math.dist(p, v), default=None)
+        return best if best and math.dist(p, best) <= reach else None
+
+    # --- rooms ---------------------------------------------------------------
+
+    def add_sector(self, points, like=None):
+        """A new room. Drawn inside another, it becomes a hole of that one.
+        `like`: a sector to take heights, textures and light from."""
+        points = [list(p) for p in points]
+        if len(points) < 3 or area(points) == 0:
+            raise ValueError("a room needs at least three corners that don't lie on one line")
+        middle = (sum(p[0] for p in points) / len(points), sum(p[1] for p in points) / len(points))
+        parent = self.sector_at(middle)
+        if parent is None:  # an odd shape: try beside its first wall
+            a, b = points[0], points[1]
+            parent = self.sector_at(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+        touching = parent is not None and any(
+            on_segment(p, a, b) for p in points for loop in self.loops(parent)
+            for a, b in zip(loop, loop[1:] + loop[:1]))
+        if parent is not None and not all(inside(p, self.data["sectors"][parent]["poly"]) or touching
+                                          for p in points):
+            parent = None
+        if touching and inside(middle, self.data["sectors"][parent]["poly"]):
+            raise ValueError("this room overlaps another: draw it next to the other room, or wholly inside it")
+        source = like if like is not None else parent
+        base = {"floor": 0, "ceil": 128}
+        if source is not None:
+            old = self.data["sectors"][source]
+            base = {k: old[k] for k in ("floor", "ceil", "floortex", "ceiltex", "light", "wall") if k in old}
+        self.data["sectors"].append(dict(base, poly=points))
+        if parent is not None and not touching:
+            self.data["sectors"][parent].setdefault("holes", []).append([list(p) for p in points])
+        return len(self.data["sectors"]) - 1
+
+    def delete_sector(self, sector):
+        gone = self.data["sectors"].pop(sector)
+        corners = {xy(p) for p in gone["poly"]}
+        for s in self.data["sectors"]:  # the hole it stood in
+            holes = [h for h in s.get("holes", []) if {xy(p) for p in loop_of(h)} != corners]
+            if holes:
+                s["holes"] = holes
+            else:
+                s.pop("holes", None)
+
+    def move_points(self, moves):
+        """{(x, y): (new x, new y)} for every point of the level at those places."""
+        for _, _, _, a, _ in list(self.edges()):
+            if xy(a) in moves:
+                a[0:2] = moves[xy(a)]
+        for line in self.data.get("lines", []):
+            for end in ("a", "b"):
+                if tuple(line[end]) in moves:
+                    line[end] = list(moves[tuple(line[end])])
+
+    def split_edge(self, edge, at):
+        """A new corner at `at` on this edge, and on every edge lying along the same line there."""
+        si, li, i = edge
+        loop = self.loops(si)[li]
+        ends = {xy(loop[i]), xy(loop[(i + 1) % len(loop)])}
+        twins = [(s, l, j) for s, l, j, a, b in self.edges() if {xy(a), xy(b)} == ends]
+        for s, l, j in sorted(twins, reverse=True):
+            loop = self.loops(s)[l]
+            point = list(at)
+            if len(loop[j]) > 2:  # pictures and switches stay on the first half
+                rest = {k: v for k, v in loop[j][2].items()
+                        if k not in ("decals", "switch", "button", "decal", "x", "z")}
+                if rest:
+                    point.append(json.loads(json.dumps(rest)))
+            loop.insert(j + 1, point)
+
+    def delete_vertex(self, v):
+        for si in range(len(self.data["sectors"])):
+            for loop in self.loops(si):
+                if len(loop) > 3:
+                    loop[:] = [p for p in loop if xy(p) != v]
+                elif any(xy(p) == v for p in loop):
+                    raise ValueError("a room with three corners can't lose one: delete the room")
+
+    def edge_attributes(self, edge):
+        si, li, i = edge
+        point = self.loops(si)[li][i]
+        return point[2] if len(point) > 2 else {}
+
+    def set_edge_attribute(self, edge, key, value):
+        si, li, i = edge
+        point = self.loops(si)[li][i]
+        if len(point) < 3:
+            point.append({})
+        set_key(point[2], key, value)
+        if not point[2]:
+            del point[2]
+
+    # --- things --------------------------------------------------------------
+
+    def thing_at(self, p, table, reach):
+        best = None
+        for i, t in enumerate(self.data["things"]):
+            d = math.dist(p, (t["x"], t["y"]))
+            if d <= max(reach, table.get(t["type"], (None, 16))[1]) and (best is None or d < best[0]):
+                best = d, i
+        return best[1] if best else None
+
+
+def set_key(d, key, value):
+    """Blank (None, "" or False) takes the key away."""
+    if value is None or value == "" or value is False:
+        d.pop(key, None)
+    else:
+        d[key] = value

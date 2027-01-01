@@ -200,7 +200,7 @@ static mobjinfo_t mobjinfo[] = {
     /* Missiles: not placed in maps, fired by monsters. */
     { .name = "grenade", .sprite = "gren1", .radius = 4, .height = 8,
       .flags = MF_GRENADE | MF_FULLBRIGHT, .message = TXT_NONE,
-      .anim = gren_anim, .numanim = 4, .anim_tics = 2, .glow = 2 },
+      .anim = gren_anim, .numanim = 4, .anim_tics = 2, .glow = 2, .splash = 128 },
     { .name = "energyball", .sprite = "ball1", .radius = 6, .height = 12,
       .flags = MF_MISSILE | MF_FULLBRIGHT, .message = TXT_NONE,
       .anim = ball_anim, .numanim = 3, .anim_tics = 3,

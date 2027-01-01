@@ -1230,6 +1230,16 @@ void game_new_game(int skill)
     leave_to(SCENE_PLAY);
 }
 
+void game_start_at(int skill, int n)
+{
+    if (n < 1 || n > num_levels) {
+        fprintf(stderr, "There is no level %d\n", n);
+        return;
+    }
+    game_new_game(skill);
+    next_level = n;
+}
+
 void chat_add(int slot, const char *text);
 bool test_show_scores; /* FJ_SHOT_UI: the test guest's pictures of the scoreboard and the chat line */
 bool chat_typing;

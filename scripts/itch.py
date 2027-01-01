@@ -27,6 +27,10 @@ CHANNELS = [
     ("windows-xp", ["*-windows-xp.zip"]),
     ("linux", ["*-linux.AppImage", "*-linux.tar.gz"]),
     ("linux-arm64", ["*-linux-arm64.AppImage", "*-linux-arm64.tar.gz"]),
+    # The level editor (scripts/package_editor.py), a download of its own for each system.
+    ("windows-editor", ["*-windows-editor.zip"]),
+    ("linux-editor", ["*-linux-editor.tar.gz"]),
+    ("osx-editor", ["*-mac-editor.tar.gz"]),
     ("osx", ["*-macos*.tar.gz"]),
     ("android", ["*-android.apk"]),
     ("freebsd", ["*-freebsd.tar.gz"]),

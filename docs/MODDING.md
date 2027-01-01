@@ -39,6 +39,9 @@ A folder of the same name in both places is read from the save folder.
 The game comes with `mods/example/`, a mod that changes nothing: copy it to
 start your own.
 
+Without writing commands: the [level editor](../tools/editor/README.md) draws levels, converts
+files into a mod and edits its `rules.ini`.
+
 ## Memory
 
 The game itself needs an 8 MB PC. **With mods, 16 MB is recommended** on DOS:
