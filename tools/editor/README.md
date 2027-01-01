@@ -102,6 +102,19 @@ to see it for real.
 Mod > Convert files, rules..., "Comic pages": the picture (320x200) and words of
 the page that follows every eighth level. Pages 5 and on are for levels past 32.
 
+## A mod's textures in a level
+
+Convert the pictures into a mod (Files), or pick one with Mod > Use a mod's
+pictures... Its textures, floors, decals and fences then show in the lists and
+the 3D view, levels may use them, and Play loads the mod along with the level.
+The editor remembers the mod. A guest in deathmatch is sent new textures, floors
+and decals (see `docs/MODDING.md`).
+
+"Story and help" replaces the story, ending and help texts, in any of the game's
+languages. The Files tab also takes a palette (768 bytes; the light tables are
+made to match) and font folders (`font.json` and a PNG a letter).
+
 ## Not done yet
 
-Moving several waypoints at once, and looking up or down in the 3D view.
+Moving several waypoints at once, and looking up or down in the 3D view. New
+kinds of monster or weapon are not something the game's mods can have.

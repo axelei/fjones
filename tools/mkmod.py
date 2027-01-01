@@ -124,7 +124,8 @@ def main(argv):
     if data is None and (game_path is None or not game_path.is_file()):
         sys.exit("mkmod: give the game's data file with --game DATA.PAK")
     game = game_of_folder(data) if data else read_pak(game_path)
-    mapbuild.GAME = set(game)
+    mapbuild.GAME = set(game) | {f"{folder}/{p.name.lower()}" for folder, ext in mapbuild.COMPILED.items()
+                                 for p in (mods / folder).glob("*" + ext)}  # what the mod has already
 
     ctx = mkpak.Context(source)
     own = source / mkpak.GAME_PALETTE

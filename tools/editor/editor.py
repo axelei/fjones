@@ -31,18 +31,14 @@ GRIDS = (1, 2, 4, 8, 16, 32, 64, 128)
 SELECT, DRAW, THING = "select", "draw", "thing"
 
 
-def names(folder, pattern="*.png"):
-    return sorted(p.stem for p in (DATA / folder).glob(pattern))
-
-
 def actions():
     import mapbuild
     return [a + fast for a in mapbuild.ACTIONS[1:] for fast in ("", "_fast")]
 
 
-TEXTURES = names("textures")
-FLATS = names("flats")
-MIDS = sorted(p.stem for p in (DATA / "sprites").glob("mid*.png"))
+TEXTURES = model.picture_names("textures")
+FLATS = model.picture_names("flats")
+MIDS = model.picture_names("sprites", "mid*.png")
 DECALS = model.decal_names()
 THINGS = model.thing_table()
 
@@ -50,7 +46,7 @@ THINGS = model.thing_table()
 SECTOR_KEYS = {
     "floor": "int", "ceil": "int", "floortex": FLATS, "ceiltex": ["sky"] + FLATS, "light": "int",
     "wall": TEXTURES, "upper": TEXTURES, "lower": TEXTURES, "type": ["door", "lift", "floor", "ceiling"],
-    "tag": "int", "to": "int", "lock": ["red", "yellow", "blue"], "remote": "bool", "secret": "bool",
+    "tag": "int", "to": "int", "low": "int", "lock": ["red", "yellow", "blue"], "remote": "bool", "secret": "bool",
     "hidden": "bool", "breakable": "bool", "closet": "bool", "cycle": "bool", "sound": "int", "damage": "int",
     "water": "int", "effect": ["blink", "strobe_fast", "strobe_slow", "sync_slow", "sync_fast", "fire"],
     "pulse": "int", "friction": "int", "wind": "text", "current": "text", "scroll": "text", "sky": TEXTURES,
@@ -59,7 +55,8 @@ WALL_KEYS = {
     "tex": TEXTURES, "upper": TEXTURES, "lower": TEXTURES, "mid": MIDS, "xoff": "int", "yoff": "int",
     "unpeg_upper": "bool", "unpeg_lower": "bool", "block": "bool", "blockmonsters": "bool", "switch": "int",
     "button": "int", "walk": "int", "rewalk": "int", "shoot": "int", "teleport": "int", "monsterteleport": "int",
-    "monsterteleport_once": "int", "tolines": "int", "linetag": "int", "action": actions(),
+    "monsterteleport_once": "int", "tolines": "int", "linetag": "int",
+    "reversed": "bool", "monsters": ["once", "again"], "action": actions(),
     "lock": ["red", "yellow", "blue"], "decal": DECALS, "x": "int", "z": "int", "decals": "text",
     "scroll": "text", "silent": "bool", "illusory": "bool", "translucent": "bool", "soundblock": "bool",
     "secretline": "bool", "nomap": "bool", "premapped": "bool"}
@@ -90,6 +87,9 @@ class Editor(More, Features):
         self.things_table = THINGS
         self.box = None  # (from, to) of a selection being dragged out
         self.build_window()
+        mod = model.setting("mod")
+        if mod and Path(mod).is_dir():
+            self.use_mod(mod, False)
         if path:
             self.open(path)
         else:
@@ -119,7 +119,9 @@ class Editor(More, Features):
                            ("Play", "F5", self.play), ("Play from the mouse", "F6", self.play_here),
                            ("Make the bots' waypoints", "", self.make_bots),
                            ("Where is the game?", "", self.choose_game))),
-                ("Mod", (("Convert files, rules...", "", self.mod_window),))):
+                ("Mod", (("Convert files, rules...", "", self.mod_window),
+                         ("Use a mod's pictures...", "", self.choose_mod),
+                         ("Use the game's pictures only", "", lambda: self.use_mod(None))))):
             sub = tk.Menu(menu, tearoff=False)
             for label, key, command in items:
                 sub.add_command(label=label, accelerator=key, command=command)
@@ -660,7 +662,9 @@ class Editor(More, Features):
         self.holder.yview_moveto(0)
         data, sel = self.level.data, self.selected
         name = self.level.path.name if self.level.path else "not saved yet"
-        self.root.title(f"{'* ' if self.level.changed() else ''}{data.get('name', '')} ({name}) - Frankie Jones levels")
+        using = f" - with mod {model.MOD.name}" if model.MOD else ""
+        self.root.title(f"{'* ' if self.level.changed() else ''}{data.get('name', '')} ({name}){using}"
+                        " - Frankie Jones levels")
         if self.mode == "bots":
             self.bot_options()
         elif sel is None:
@@ -686,6 +690,9 @@ class Editor(More, Features):
                 self.title.configure(text=f"Room {what}")
                 s = data["sectors"][what]
                 keys = dict(SECTOR_KEYS)
+                COMMON.difference_update(("low",))
+                if s.get("type") == "lift":
+                    COMMON.add("low")
                 if s.get("type") == "door":  # doors show their secret kinds without asking
                     COMMON.update(("breakable", "hidden", "remote"))
                 else:
@@ -919,6 +926,8 @@ class Editor(More, Features):
         level.write_text(json.dumps(data or self.level.data), encoding="utf-8")
         log = (Path(work.name) / "log.txt").open("w+", encoding="utf-8")
         command = model.python("test.py") + [str(level)]
+        if model.MOD:
+            command += ["--mod", str(model.MOD)]
         if only_check:
             command.append("--check")
         else:
@@ -960,12 +969,31 @@ class Editor(More, Features):
         self.status.set(f"the game is {path}")
         return path
 
+    def choose_mod(self):
+        path = filedialog.askdirectory(parent=self.root, title="The mod's folder", mustexist=True)
+        if path:
+            self.use_mod(path)
+
+    def use_mod(self, folder, remember=True):
+        """Its pictures in the lists, the drawing, compiling and play."""
+        model.use_mod(folder)
+        TEXTURES[:] = model.picture_names("textures")
+        FLATS[:] = model.picture_names("flats")
+        SECTOR_KEYS["ceiltex"][:] = ["sky"] + FLATS
+        MIDS[:] = model.picture_names("sprites", "mid*.png")
+        DECALS[:] = model.decal_names()
+        self.pictures.clear()
+        self.colors.clear()
+        if remember:
+            model.keep_setting("mod", str(model.MOD) if model.MOD else "")
+            self.refresh()
+
     def mod_window(self):
         window = getattr(self, "modding", None)
         if window and window.window.winfo_exists():
             window.window.lift()
         else:
-            self.modding = ModWindow(self)
+            self.modding = ModWindow(self, model.MOD)
 
     def play(self):
         self.run_test(False)

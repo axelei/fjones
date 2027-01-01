@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EDITOR = ROOT / "tools/editor"
 SCRIPTS = [EDITOR / n for n in ("editor.py", "model.py", "test.py", "modfiles.py", "modwindow.py", "features.py", "checks.py", "more.py", "ops.py",
-           "autosave.py", "view3d.py")] + \
+           "autosave.py", "view3d.py", "modpics.py")] + \
           [ROOT / "tools" / n for n in ("mapbuild.py", "mapfmt.py", "shortnames.py", "mkmod.py", "mkpak.py",
                                         "botroutes.py")] + \
           [ROOT / "tools/levelgen" / n for n in ("check.py", "reach.py", "lava.py", "passable.py")]
@@ -85,6 +85,10 @@ def files(program):
         yield f"data/{name}", (ROOT / "data" / name).read_bytes(), False
     yield "app/bots.json", json.dumps(model.bot_traits()).encode(), False
     yield "app/README.md", (EDITOR / "README.md").read_bytes(), False
+    # (the texts to start one's own from, and the light tables' recipe for a new palette)
+    for text in sorted((ROOT / "data").glob("text/*.txt")) + sorted((ROOT / "data").glob("lang/*/text/*.txt")):
+        yield text.relative_to(ROOT).as_posix(), text.read_bytes(), False
+    yield "data/colormap.cmap", (ROOT / "data/colormap.cmap").read_bytes(), False
     for folder in ("textures", "flats", "sprites", "maps"):
         for file in sorted((ROOT / "data" / folder).iterdir()):
             if file.suffix in (".png", ".json"):

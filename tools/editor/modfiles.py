@@ -22,6 +22,8 @@ KINDS = {
     "music": ("music", (".mid", ".midi")),
     "level": ("maps", (".json",)),
     "text of a language": ("lang", (".ini",)),
+    "palette": ("", (".pal",)),
+    "font (a folder)": ("fonts", ()),
 }
 
 
@@ -53,7 +55,19 @@ def convert(files, mod):
         for path, kind, name in files:
             folder = Path(work) / KINDS[kind][0]
             folder.mkdir(exist_ok=True)
-            shutil.copyfile(path, folder / (name + Path(path).suffix.lower()))
+            if Path(path).is_dir():
+                shutil.copytree(path, folder / name)
+            elif kind == "palette":
+                if Path(path).stat().st_size != 768:
+                    return False, f"{path}: a palette is 768 bytes (256 colours of red, green and blue)"
+                shutil.copyfile(path, folder / "palette.pal")
+                # the light tables have to go with the colours
+                shutil.copyfile(model.DATA / "colormap.cmap", folder / "colormap.cmap")
+            else:
+                shutil.copyfile(path, folder / (name + Path(path).suffix.lower()))
+        own = Path(mod) / "palette.pal"  # pictures are fitted to the mod's colours, if it has its own
+        if own.is_file() and not (Path(work) / "palette.pal").exists():
+            shutil.copyfile(own, Path(work) / "palette.pal")
         with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
             try:
                 failed = mkmod.main(["mkmod", work, str(mod), "--data", str(model.DATA)])

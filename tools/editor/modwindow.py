@@ -35,6 +35,7 @@ class ModWindow:
         self.build_files()
         self.build_rules()
         self.build_comics()
+        self.build_texts()
         self.say = tk.StringVar()
         ttk.Label(top, textvariable=self.say, padding=6, anchor="w").pack(fill="x")
         self.show_folder()
@@ -46,6 +47,7 @@ class ModWindow:
                                        mustexist=False)
         if path:
             self.folder = Path(path)
+            self.editor.use_mod(self.folder)
             self.show_folder()
 
     def need_folder(self):
@@ -66,6 +68,58 @@ class ModWindow:
             var.set(ini.get("", key) if ini else "")
         self.show_rules()
         self.show_comic()
+        self.show_text()
+
+    # --- story and help --------------------------------------------------------
+
+    def build_texts(self):
+        page = ttk.Frame(self.tabs, padding=10)
+        self.tabs.add(page, text="Story and help")
+        bar = ttk.Frame(page)
+        bar.pack(fill="x")
+        self.text_name, self.language = tk.StringVar(value="story"), tk.StringVar(value="en")
+        codes = ["en"] + sorted(p.stem for p in (model.DATA / "lang").glob("*.ini") if p.stem != "en")
+        for label, var, values in (("text", self.text_name, ["story", "ending", "help"]),
+                                   ("language", self.language, codes)):
+            ttk.Label(bar, text=label).pack(side="left")
+            box = ttk.Combobox(bar, textvariable=var, values=values, state="readonly", width=8)
+            box.pack(side="left", padx=6)
+            box.bind("<<ComboboxSelected>>", lambda e: self.show_text())
+        self.text_from = ttk.Label(bar)
+        self.text_from.pack(side="left")
+        self.text_words = tk.Text(page, wrap="word", height=10)
+        self.text_words.pack(fill="both", expand=True, pady=6)
+        ttk.Button(page, text="Put it in the mod", command=self.save_text).pack(anchor="e")
+
+    def text_path(self, root):
+        language, name = self.language.get(), self.text_name.get()
+        folder = root / "text" if language == "en" else root / "lang" / language / "text"
+        return folder / f"{name}.txt"
+
+    def show_text(self):
+        if not hasattr(self, "text_words"):
+            return
+        choices = [(self.text_path(self.folder), "the mod's")] if self.folder else []
+        choices.append((self.text_path(model.DATA), "the game's"))
+        choices.append((model.DATA / "text" / f"{self.text_name.get()}.txt", "the game's, in English"))
+        path, whose = next(((p, w) for p, w in choices if p.is_file()), (None, "empty"))
+        self.text_from.configure(text=whose)
+        self.text_words.delete("1.0", "end")
+        if path:
+            self.text_words.insert("end", path.read_text(encoding="utf-8"))
+
+    def save_text(self):
+        words = self.text_words.get("1.0", "end-1c")
+        if not words.strip() or not self.need_folder():
+            return
+        if self.text_words.get("1.0", "end-1c") != words:  # choosing the folder reloaded the box
+            self.text_words.delete("1.0", "end")
+            self.text_words.insert("end", words)
+        target = self.text_path(self.folder)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(words.rstrip("\n") + "\n", encoding="utf-8")
+        self.text_from.configure(text="the mod's")
+        self.say.set(f"{target.relative_to(self.folder).as_posix()} is in the mod")
 
     # --- comic pages -----------------------------------------------------------
 
@@ -176,7 +230,8 @@ class ModWindow:
         self.tabs.add(page, text="Files")
         bar = ttk.Frame(page)
         bar.pack(fill="x")
-        for text, command in (("Add files...", self.add_files), ("Remove", self.remove_file),
+        for text, command in (("Add files...", self.add_files), ("Add a font folder...", self.add_font),
+                              ("Remove", self.remove_file),
                               ("Convert into the mod", self.convert)):
             ttk.Button(bar, text=text, command=command).pack(side="left", padx=(0, 4))
         level = ttk.Frame(page)
@@ -212,8 +267,20 @@ class ModWindow:
 
     def add_files(self):
         paths = filedialog.askopenfilenames(parent=self.window, filetypes=[
-            ("What can go in a mod", "*.png *.wav *.mid *.midi *.json *.ini"), ("All files", "*.*")])
+            ("What can go in a mod", "*.png *.wav *.mid *.midi *.json *.ini *.pal"), ("All files", "*.*")])
         self.add(paths)
+
+    def add_font(self, path=None):
+        """fonts/small or fonts/medium: font.json and a PNG a letter."""
+        path = path or filedialog.askdirectory(parent=self.window, mustexist=True,
+                                               title="A font's folder (font.json and u0041.png...)")
+        if not path:
+            return
+        if not (Path(path) / "font.json").is_file():
+            self.say.set("that folder has no font.json")
+            return
+        self.files.append([path, "font (a folder)", Path(path).name.lower()])
+        self.show_files()
 
     def add(self, paths):
         for path in paths:
@@ -255,6 +322,7 @@ class ModWindow:
         good, said = modfiles.convert(files, self.folder)
         self.log.delete("1.0", "end")
         self.log.insert("end", said)
+        self.editor.use_mod(self.folder)  # its new pictures can be used in levels now
         self.say.set("done" if good else "some files could not be converted (see above)")
         return good
 

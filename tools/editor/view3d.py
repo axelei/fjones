@@ -5,6 +5,7 @@ game: doors are shut, lifts up, and nothing moves."""
 import math
 import tkinter as tk
 
+import model
 from model import area, inside, loop_of, picture_file
 
 W, H = 320, 200
@@ -18,6 +19,7 @@ class View3D:
         self.editor = editor
         self.x, self.y, self.angle, self.lift = float(x), float(y), float(angle), 0
         self.textures, self.tables = {}, {}
+        self.mod_pictures = model.MOD_PICTURES
         self.pending = False
         window = self.window = tk.Toplevel(editor.root)
         window.title("3D view - arrows or WASD move, Q/E down and up, drag to look around")
@@ -67,6 +69,8 @@ class View3D:
     def reload(self):
         """Takes the level as it is now."""
         data = self.editor.level.data
+        if self.mod_pictures != model.MOD_PICTURES:  # another mod, or it changed
+            self.mod_pictures, self.textures = model.MOD_PICTURES, {}
         defaults = {"floortex": "floor1", "ceiltex": "ceil1", "wall": "concret1", "light": 160,
                     **data.get("defaults", {})}
         self.sky = data.get("sky", "sky1")

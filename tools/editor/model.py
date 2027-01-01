@@ -4,6 +4,7 @@ editor doesn't know about is kept."""
 
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -357,16 +358,62 @@ class Level:
         return best[1] if best else None
 
 
+MOD = None        # the mod whose pictures are used too
+MOD_PICTURES = None  # them, as PNGs
+
+
+def use_mod(folder):
+    """The pictures of this mod count besides the game's, and win over them
+    (None: the game's only). Also what to call again once the mod has changed."""
+    global MOD, MOD_PICTURES
+    import mapbuild
+    MOD = Path(folder) if folder else None
+    MOD_PICTURES, mapbuild.GAME = None, set()
+    if MOD and MOD.is_dir():
+        import modpics
+        MOD_PICTURES, mapbuild.GAME = modpics.unpack(MOD, DATA / "palette.pal")
+
+
+def picture_names(folder, pattern="*.png"):
+    found = {p.stem for p in (DATA / folder).glob(pattern)}
+    if MOD_PICTURES:
+        found |= {p.stem for p in (MOD_PICTURES / folder).glob(pattern)}
+    return sorted(found)
+
+
+SETTINGS = Path(os.environ.get("FJ_EDITOR_SETTINGS") or Path.home() / ".fjones-editor.json")
+
+
+def setting(name):
+    try:
+        return json.loads(SETTINGS.read_text(encoding="utf-8"))[name]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def keep_setting(name, value):
+    try:
+        kept = json.loads(SETTINGS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        kept = {}
+    kept[name] = value
+    SETTINGS.write_text(json.dumps(kept), encoding="utf-8")
+
+
 def picture_file(folder, name):
     """The file of a picture. Levels name decals as the art scripts do ("poster1"), the files
     have DOS names ("dcpostr1"): the same translation the map builder does."""
-    return DATA / folder / f"{short('dc_' + name[2:]) if folder == 'sprites' and name.startswith('dc') else name}.png"
+    if folder == "sprites" and name.startswith("dc"):
+        name = short("dc_" + name[2:])
+    if MOD_PICTURES and (MOD_PICTURES / folder / f"{name}.png").exists():
+        return MOD_PICTURES / folder / f"{name}.png"
+    return DATA / folder / f"{name}.png"
 
 
 def decal_names():
     """The decals there are, by the names levels use."""
     long = {v: k[3:] for k, v in fixed.items() if k.startswith("dc_")}
-    return sorted(long.get(p.stem, p.stem[2:]) for p in (DATA / "sprites").glob("dc*.png"))
+    return sorted(long.get(stem, stem[2:]) for stem in picture_names("sprites", "dc*.png"))
 
 
 def set_key(d, key, value):
