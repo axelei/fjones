@@ -213,6 +213,7 @@ static void close_link(void)
         net_link_close(net_tr);
 }
 static const char *title_note;      /* shown on the title for a while */
+static const char *shot_note;       /* what to say about a screenshot */
 
 static bool keys_down[KEY_COUNT], keys_pressed[KEY_COUNT];
 static int turnheld;
@@ -1572,6 +1573,10 @@ void game_set_language(const char *code)
 {
     if (lang_init(code) != NULL)
         return; /* only if en.ini went missing: keep going as we are */
+    /* The old language's strings are gone: forget what points at them. */
+    for (int i = 0; i < MAXPLAYERS; i++)
+        players[i].message = NULL;
+    title_note = shot_note = NULL;
     snprintf(settings.language, sizeof settings.language, "%s", lang_code());
     if (title.data)
         reload_image("gfx/title.img", &title);
@@ -2352,7 +2357,6 @@ static bool save_bmp(const char *path, const uint8_t *pixels, int w, int h, cons
 /* Print Screen: the picture as FJSHOT<n>.BMP where the saves are (the next
    number not taken): the one shown next with the hardware renderer, which has
    the 3D view, else the one last shown. */
-static const char *shot_note; /* what to say about it */
 static int shot_note_wait;
 
 static void take_screenshot(void)

@@ -237,7 +237,22 @@ const char *lang_init(const char *requested)
         }
         texts[i] = v;
     }
-    active = chosen;
+    /* Only English (the fallback, loaded first) and the chosen language stay
+       in memory: the language menu would otherwise leave them all there. */
+    int keep = 0;
+    for (int i = 0; i < numfiles; i++) {
+        if (i > 0 && &files[i] != chosen) {
+            free_file(&files[i]);
+            continue;
+        }
+        if (keep != i) {
+            files[keep] = files[i];
+            memcpy(file_codes[keep], file_codes[i], sizeof file_codes[0]);
+        }
+        keep++;
+    }
+    numfiles = keep;
+    active = chosen ? &files[numfiles - 1] : NULL;
 
     char prefix[16];
     strcpy(prefix, "lang/");
