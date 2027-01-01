@@ -210,7 +210,7 @@ On DOS a network game runs on the 8 MB the game needs anyway, as host or guest. 
 #### Split screen
 
 *Multiplayer* > *Split screen* puts 2 to 4 people on one screen, in co-op or deathmatch, with bots if wanted
-(Windows, Linux, macOS, the BSDs, Switch, Wii, GameCube and PS3; two people on PS2). On the join screen each gamepad presses
+(Windows, Linux, macOS, the BSDs, Switch, Wii, GameCube, Dreamcast and PS3; two people on PS2). On the join screen each gamepad presses
 A to join and B to leave, and START begins; one player may use the keyboard and mouse instead. Two players
 are stacked or side by side (*Views*), three and four get a quarter each (with three, the fourth shows how
 the level is going). Everyone can open a map over their own view, and what anyone does counts for the
@@ -229,7 +229,8 @@ takes the last one away, A is done, B gives up. In a network game the scoreboard
 (held) on the Vita, and chat opens with its down; on the PSP and 3DS, whose d-pad walks, both are on
 the map: hold cross (PSP) or A (3DS) for the scoreboard, press square or Y to chat. The New 3DS does as
 the Vita. On a touch screen the
-buttons are on the top row.
+buttons are on the top row. On Android a finger drags the
+map.
 
 #### Playing from a browser
 

@@ -11,6 +11,14 @@
 #define FJ_LOW_MEMORY 0
 #endif
 
+#ifndef FJ_TOUCH_MAP /* a finger drags the map */
+#ifdef __ANDROID__
+#define FJ_TOUCH_MAP 1
+#else
+#define FJ_TOUCH_MAP 0
+#endif
+#endif
+
 #ifndef FJ_SPLITSCREEN /* several players on one screen (docs/SPLIT_SCREEN.md): on PCs and the larger consoles */
 #if (defined(_WIN32) || defined(__APPLE__) || defined(__unix__)) && !defined(__ANDROID__) && \
     !defined(__EMSCRIPTEN__) && !defined(__DJGPP__)

@@ -36,7 +36,9 @@ typedef struct {
 
 static list_t holed, through;
 static bool scene_open;
-static float half_w, half_h, tx_inv, ty_inv; /* the 3D view's middle, and 1 over what it takes in */
+static float mid_x, mid_y, half_w, half_h, tx_inv, ty_inv; /* the 3D view's middle and half size, and 1 over what
+                                                             it takes in */
+static int bottom; /* the lowest row a view of this frame has */
 
 /* --- the lists ------------------------------------------------------------------------------------------ */
 
@@ -171,12 +173,21 @@ void hwb_tex_free(hw_tex_t *t)
 
 void hwb_begin(const hw_frame_t *f)
 {
-    close_scene(); /* (a view that was never shown) */
-    half_w = PVR_W / 2.0f;
+    /* (a split screen's views, each in its place, are all one scene: the chip draws a frame at once) */
+    if (!f->view_index) {
+        close_scene(); /* (a view that was never shown) */
+        bottom = 0;
+    }
+    half_w = (float)(f->view_w * PVR_W / f->fb_w) / 2.0f;
     half_h = (float)(f->view_h * PVR_H / f->fb_h) / 2.0f;
+    mid_x = (float)(f->view_x * PVR_W / f->fb_w) + half_w;
+    mid_y = (float)(f->view_y * PVR_H / f->fb_h) + half_h;
+    if ((int)(mid_y + half_h) > bottom)
+        bottom = (int)(mid_y + half_h);
     tx_inv = 1.0f / f->tx;
     ty_inv = 1.0f / f->ty;
-    open_scene();
+    if (!scene_open)
+        open_scene();
 }
 
 static bool smooth; /* textures: smoothed, not as they are (the menu's Textures) */
@@ -213,8 +224,8 @@ void hwb_draw(const hw_tex_t *t, const hw_vertex_t *v, int count, bool blend)
             float near = 1.0f / v->z; /* the chip's depth, and what keeps the texture in perspective */
             uint32_t c = v->color;    /* red in the lowest byte */
             to[k].flags = k < 2 ? PVR_CMD_VERTEX : PVR_CMD_VERTEX_EOL;
-            to[k].x = half_w + v->x * near * tx_inv * half_w;
-            to[k].y = half_h - v->y * near * ty_inv * half_h;
+            to[k].x = mid_x + v->x * near * tx_inv * half_w;
+            to[k].y = mid_y - v->y * near * ty_inv * half_h;
             to[k].z = near;
             to[k].u = v->u;
             to[k].v = v->v;
@@ -248,7 +259,7 @@ bool hwb_shot(const char *path)
     if (!f)
         return false;
     const uint16_t *screen = (const uint16_t *)(0xA5000000u + (*(volatile uint32_t *)0xA05F8050 & 0x7FFFFF));
-    int rows = (int)half_h * 2;
+    const int rows = bottom;
     fprintf(f, "P6 %d %d 255\n", PVR_W, rows);
     for (int y = 0; y < rows; y++)
         for (int x = 0; x < PVR_W; x++) {

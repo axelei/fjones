@@ -420,6 +420,8 @@ function(run)
     endif()
 endfunction()
 
+include("${CMAKE_CURRENT_LIST_DIR}/readme.cmake") # (fj_readme: each package's README)
+
 # Writes one line per argument, with CRLF or LF line endings.
 function(write_text path style)
     list(JOIN ARGN "\n" text)
@@ -481,18 +483,7 @@ function(package_3ds_cia build out_var)
     file(COPY_FILE "${root}/LICENSE" "${stage_root}/${folder}/LICENSE.txt")
     copy_text("${root}/CREDITS.txt" "${stage_root}/${folder}/CREDITS.txt" LF)
     copy_text("${root}/licenses/NEWLIB.txt" "${stage_root}/${folder}/NEWLIB-LICENSE.txt" LF)
-    write_text("${stage_root}/${folder}/README.txt" LF
-        "Frankie Jones 3D ${version} for the 3DS, as an installable CIA"
-        ""
-        "Install fjones.cia with FBI (or any CIA installer); the game appears on the HOME menu."
-        "Everything, DATA.PAK included, is inside it. Saves and settings go in sdmc:/3ds/fjones/."
-        "The same game as a .3dsx for the Homebrew Launcher is in fjones-${version}-3ds.zip."
-        ""
-        "Free software under the GNU GPL v3 (see LICENSE.txt)."
-        "Source code: ${source_url}"
-        "Uses SDL3 (zlib license), emu8950 (MIT) and fonts from Freedoom; see CREDITS.txt."
-        "Packed with makerom and bannertool (MIT); the settings file res/n3ds.rsf is based on Steveice10's buildtools (MIT)."
-    )
+    fj_readme("${stage_root}/${folder}/README.txt" 3ds-cia "${version}" "${source_url}" LF "")
     set(cia_name "fjones-${version}-3ds-cia.zip")
     make_archive("${cia_name}" zip "${stage_root}" "${folder}")
     set(${out_var} "${cia_name}" PARENT_SCOPE)
@@ -570,48 +561,30 @@ function(package_cross target)
         if(target STREQUAL "web")
             set(folder "fjones-${version}-web")
             set(files fjones.html fjones.js fjones.wasm fjones.data)
-            set(where "Serve this folder with any web server (python -m http.server will do) and open fjones.html. ?lang=es picks Spanish.")
-            set(extra "The SoundFont inside fjones.data is TimGM6mb (GPL v2).")
         elseif(target STREQUAL "psp")
             set(folder fjones)
             set(files EBOOT.PBP DATA.PAK)
-            set(where "Unzip this folder into ms0:/PSP/GAME/ on the memory stick.")
-            set(extra "The music samples in DATA.PAK are from TimGM6mb (GPL v2, see TIMGM6MB-LICENSE.txt).")
         elseif(target STREQUAL "wii")
             set(folder apps/fjones)
             set(files boot.dol meta.xml icon.png DATA.PAK TIMGM6MB.SF2)
-            set(where "Unzip onto the SD card (it makes apps/fjones/) and start it from the Homebrew Channel. Saves and settings go in apps/fjones/. Tested only in an emulator so far, not on a console.")
-            set(extra "The SoundFont (TIMGM6MB.SF2) is TimGM6mb (GPL v2).")
         elseif(target STREQUAL "gamecube")
             set(folder fjones)
             set(files fjones.iso)
-            set(where "fjones.iso is a disc image: start it with Swiss (or another loader) or in the Dolphin emulator. Saves and settings go to a memory card (or fjones/ on an SD card). Tested only in an emulator so far, not on a console.")
-            set(extra "The music samples in DATA.PAK are from TimGM6mb (GPL v2, see TIMGM6MB-LICENSE.txt).")
         elseif(target STREQUAL "dreamcast")
             set(folder fjones)
             set(files fjones.cdi)
-            set(where "fjones.cdi is a self-booting disc image: burn it to a CD-R, or start it from a disc drive emulator or in an emulator such as Flycast. Saves and settings go to the memory unit (VMU). Tested only in an emulator so far, not on a console.")
-            set(extra "Built with KallistiOS (see its licence: https://github.com/KallistiOS/KallistiOS). Music samples from TimGM6mb (GPL v2).")
         elseif(target STREQUAL "ps2")
             set(folder fjones)
             set(files fjones.iso)
-            set(where "fjones.iso is a disc image: start it in the PCSX2 emulator, or on a PS2 that runs homebrew. Saves and settings go to the memory card. Tested only in an emulator so far, not on a console.")
-            set(extra "Built with ps2dev's ps2sdk and gsKit (https://github.com/ps2dev). The music samples in DATA.PAK are from TimGM6mb (GPL v2, see TIMGM6MB-LICENSE.txt).")
         elseif(target STREQUAL "ps3")
             set(folder fjones)
             set(files fjones.pkg)
-            set(where "Install fjones.pkg on a PS3 that takes homebrew (from a USB stick, with the package installer). Saves and settings are kept in the game's folder, so deleting the game deletes them. Tested only in an emulator so far, not on a console.")
-            set(extra "The SoundFont inside the package is TimGM6mb (GPL v2).")
         elseif(target STREQUAL "switch")
             set(folder fjones)
             set(files fjones.nro DATA.PAK TIMGM6MB.SF2)
-            set(where "Unzip this folder into sdmc:/switch/ and start it from the Homebrew Launcher. Saves and settings go in sdmc:/switch/fjones/. Tested only in an emulator so far, not on a console.")
-            set(extra "The SoundFont (TIMGM6MB.SF2) is TimGM6mb (GPL v2).")
         else()
             set(folder fjones)
             set(files fjones.3dsx DATA.PAK)
-            set(where "Unzip this folder into sdmc:/3ds/ and start it from the Homebrew Launcher.")
-            set(extra "The music samples in DATA.PAK are from TimGM6mb (GPL v2, see TIMGM6MB-LICENSE.txt).")
         endif()
         set(stage "${stage_root}/${folder}")
         file(MAKE_DIRECTORY "${stage}")
@@ -631,21 +604,7 @@ function(package_cross target)
         else()
             copy_text("${root}/licenses/NEWLIB.txt" "${stage}/NEWLIB-LICENSE.txt" LF)
         endif()
-        if(target STREQUAL "switch" OR target STREQUAL "wii" OR target STREQUAL "gamecube" OR target STREQUAL "dreamcast" OR target STREQUAL "ps3")
-            set(uses "Uses emu8950 (MIT) and fonts from Freedoom (see CREDITS.txt).")
-        else()
-            set(uses "Uses SDL3 (zlib license), emu8950 (MIT) and fonts from Freedoom (see CREDITS.txt).")
-        endif()
-        write_text("${stage}/README.txt" LF
-            "Frankie Jones 3D ${version} for ${target}"
-            ""
-            "${where}"
-            "${extra}"
-            ""
-            "Free software under the GNU GPL v3 (see LICENSE.txt)."
-            "Source code: ${source_url}"
-            "${uses}"
-        )
+        fj_readme("${stage}/README.txt" ${target} "${version}" "${source_url}" LF "")
         set(archive "fjones-${version}-${target}.zip")
         string(REGEX REPLACE "/.*" "" top "${folder}")
         make_archive("${archive}" zip "${stage_root}" "${top}")
@@ -704,23 +663,6 @@ foreach(target IN LISTS targets)
     file(REMOVE_RECURSE "${stage_root}")
 
     if(target MATCHES "^dos")
-        # The 386 build comes with a warning at the top of its README.TXT.
-        set(warning)
-        if(target STREQUAL "dos-pentium")
-            set(cpu "Pentium")
-        elseif(target STREQUAL "dos-386")
-            set(cpu "386SX")
-            # The final \n leaves a blank line (an empty list item would be dropped).
-            set(warning
-                "BEST EFFORT, NO GUARANTEES: this 386 build is there for the fun of it."
-                "There is no promise that it works, keeps working or gets fixed. It is"
-                "ATROCIOUSLY SLOW: on a 386SX at 25 MHz it takes about a minute and a"
-                "half to reach the title screen. Without a maths coprocessor, DJGPP's"
-                "emulator does that work. There is no star transition between screens."
-                "With a 486 or better, play the dos-486dx or dos-pentium package instead.\n")
-        else()
-            set(cpu "486DX")
-        endif()
         # DOS tools expect 8.3 names, so the folder inside the zip is FJONES.
         set(folder FJONES)
         set(stage "${stage_root}/${folder}")
@@ -763,37 +705,16 @@ foreach(target IN LISTS targets)
                     ""
                     "If you pass these drivers on, their licence asks you to offer that source"
                     "with them.")
-                set(voodoo
-                    "3dfx Voodoo cards draw the 3D view on a 16 MB machine. Keep the GLIDE folder"
-                    "with the game. Options > Video setup > Renderer turns it off. Its drivers are"
-                    "Glide, under 3dfx's licence (GLIDE\\COPYING), see GLIDE\\SOURCE.TXT.\n")
+                string(CONCAT voodoo
+                    "3dfx Voodoo cards draw the 3D view on a 16 MB machine. Keep the GLIDE folder\n"
+                    "with the game. Options > Video setup > Renderer turns it off. Its drivers are\n"
+                    "Glide, under 3dfx's licence (GLIDE\\COPYING), see GLIDE\\SOURCE.TXT.")
             else()
                 message(WARNING "No Voodoo drivers in ${glide_dir}: the package goes without them "
                                 "(see scripts/build_glide.sh).")
             endif()
         endif()
-        write_text("${stage}/README.TXT" CRLF
-            "Frankie Jones 3D ${version} for MS-DOS"
-            ""
-            ${warning}
-            "Requirements: ${cpu} or better, VGA, a DPMI host (CWSDPMI.EXE is included)."
-            "8 MB of memory; 16 MB is recommended for playing with mods (the mods folder)."
-            ""
-            "Keep FJONES.EXE, CWSDPMI.EXE and DATA.PAK in the same directory"
-            "and run FJONES. Arrows move, Ctrl fires, Space opens doors, Esc opens the menu (Help lists all keys)."
-            "English or Spanish, by the DOS country setting or with FJONES -lang es"
-            "(or -lang en)."
-            ""
-            "Music: AWE32/AWE64, OPL3, OPL2 (AdLib, Sound Blaster) or a General MIDI"
-            "device on an MPU-401; the best card found is used, or pick one in"
-            "Options > Sound setup. Sound effects: any Sound Blaster (1.0, 2.0, Pro,"
-            "16, AWE). Ports, IRQ and DMA come from the BLASTER variable."
-            ""
-            ${voodoo}
-            "Free software under the GNU GPL v3 (see LICENSE.TXT)."
-            "Source code: ${source_url}"
-            "Fonts from Freedoom, CWSDPMI by Charles W. Sandmann: see CREDITS.TXT."
-        )
+        fj_readme("${stage}/README.TXT" ${target} "${version}" "${source_url}" CRLF "${voodoo}")
         set(archive "fjones-${version}-${target}.zip")
         set(format zip)
     else()
@@ -817,7 +738,6 @@ foreach(target IN LISTS targets)
         if(target STREQUAL "macos")
             # The app bundle holds DATA.PAK and the SoundFont itself.
             file(COPY "${out}/Frankie Jones 3D.app" DESTINATION "${stage}" USE_SOURCE_PERMISSIONS)
-            set(run_hint "Open Frankie Jones 3D.app. If macOS says it is damaged or can't be checked, run this in Terminal from this folder, once: xattr -dr com.apple.quarantine \"Frankie Jones 3D.app\"")
             file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE")
             copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/TIMGM6MB-LICENSE" LF)
             copy_text("${root}/CREDITS.txt" "${stage}/CREDITS" LF)
@@ -834,10 +754,6 @@ foreach(target IN LISTS targets)
             copy_text("${root}/CREDITS.txt" "${stage}/CREDITS.txt" CRLF)
             set(readme "${stage}/README.txt")
             set(eol CRLF)
-            set(run_hint "Run fjones.exe. Keep DATA.PAK and TIMGM6MB.SF2 next to it.")
-            if(target STREQUAL "winxp")
-                string(APPEND run_hint " For Windows XP and later, 32-bit; hardware rendering needs the graphics card maker's OpenGL driver. Not tried on Windows XP or an old card yet.")
-            endif()
             set(archive "${folder}.zip")
             set(format zip)
         else()
@@ -856,7 +772,6 @@ foreach(target IN LISTS targets)
             file(CHMOD "${stage}/fjones"
                 PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
                             GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
-            set(run_hint "Run ./fjones from this directory. Keep DATA.PAK and TIMGM6MB.SF2 next to it.")
             file(COPY_FILE "${root}/LICENSE" "${stage}/LICENSE")
             copy_text("${root}/soundfont/COPYING.GPL2.txt" "${stage}/TIMGM6MB-LICENSE" LF)
             copy_text("${root}/CREDITS.txt" "${stage}/CREDITS" LF)
@@ -871,19 +786,7 @@ foreach(target IN LISTS targets)
             file(COPY_FILE "${root}/controllers/gamecontrollerdb.txt" "${stage}/gamecontrollerdb.txt")
         endif()
         copy_text("${root}/controllers/LICENSE" "${stage}/GAMECONTROLLERDB-LICENSE.txt" ${eol})
-        write_text("${readme}" ${eol}
-            "Frankie Jones 3D ${version} for ${label}"
-            ""
-            "${run_hint}"
-            "Arrows move, Ctrl fires, Space opens doors, Esc opens the menu (Help lists all keys). Alt+Enter: fullscreen."
-            "English or Spanish by the system language; -lang es (or en) picks one."
-            ""
-            "Free software under the GNU GPL v3 (see LICENSE)."
-            "Source code: ${source_url}"
-            "Uses SDL3 (zlib license, https://libsdl.org), TinySoundFont (MIT), the"
-            "TimGM6mb SoundFont (GPL v2, see TIMGM6MB-LICENSE), SDL_GameControllerDB"
-            "(zlib, see GAMECONTROLLERDB-LICENSE.txt) and fonts from Freedoom; see CREDITS."
-        )
+        fj_readme("${readme}" ${label} "${version}" "${source_url}" ${eol} "")
     endif()
 
     file(REMOVE "${dist}/${archive}")

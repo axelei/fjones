@@ -378,6 +378,8 @@ jobs:
           cp CREDITS.txt dist/fjones/CREDITS.txt
           cp licenses/NEWLIB.txt dist/fjones/NEWLIB-LICENSE.txt
           cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
+          cmake -DFJ_TARGET=psp -DFJ_VERSION="${FJ_VERSION}" -DFJ_OUT=dist/fjones/README.txt \
+            -DFJ_SOURCE_URL="https://github.com/${GITHUB_REPOSITORY}" -P scripts/readme.cmake
           (cd dist && zip -r "fjones-${FJ_VERSION}-psp.zip" fjones)
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -426,18 +428,8 @@ jobs:
           cp CREDITS.txt dist/fjones/CREDITS.txt
           cp licenses/NEWLIB.txt dist/fjones/NEWLIB-LICENSE.txt
           cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
-          cat > dist/fjones/README.txt <<EOF
-          Frankie Jones 3D ${FJ_VERSION} for the Nintendo Switch (homebrew)
-
-          Unzip this folder into sdmc:/switch/ and start it from the Homebrew Launcher.
-          Saves and settings go in sdmc:/switch/fjones/. What the game says is in FJLOG.TXT there.
-          Tested only in an emulator so far, not on a console.
-          The SoundFont (TIMGM6MB.SF2) is TimGM6mb (GPL v2).
-
-          Free software under the GNU GPL v3 (see LICENSE.txt).
-          Source code: https://github.com/${GITHUB_REPOSITORY}
-          Uses emu8950 (MIT) and fonts from Freedoom; see CREDITS.txt.
-          EOF
+          cmake -DFJ_TARGET=switch -DFJ_VERSION="${FJ_VERSION}" -DFJ_OUT=dist/fjones/README.txt \
+            -DFJ_SOURCE_URL="https://github.com/${GITHUB_REPOSITORY}" -P scripts/readme.cmake
           (cd dist && zip -r "fjones-${FJ_VERSION}-switch.zip" fjones)
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -479,18 +471,8 @@ jobs:
           cp LICENSE dist/apps/fjones/LICENSE.txt
           cp CREDITS.txt dist/apps/fjones/CREDITS.txt
           cp licenses/NEWLIB.txt dist/apps/fjones/NEWLIB-LICENSE.txt
-          cat > dist/apps/fjones/README.txt <<EOF
-          Frankie Jones 3D ${FJ_VERSION} for the Nintendo Wii (homebrew)
-
-          Unzip onto the SD card (it makes apps/fjones/) and start it from the Homebrew Channel.
-          Saves and settings go in apps/fjones/. What the game says is in FJLOG.TXT there.
-          Tested only in an emulator so far, not on a console.
-          The SoundFont (TIMGM6MB.SF2) is TimGM6mb (GPL v2).
-
-          Free software under the GNU GPL v3 (see LICENSE.txt).
-          Source code: https://github.com/${GITHUB_REPOSITORY}
-          Uses emu8950 (MIT) and fonts from Freedoom; see CREDITS.txt.
-          EOF
+          cmake -DFJ_TARGET=wii -DFJ_VERSION="${FJ_VERSION}" -DFJ_OUT=dist/apps/fjones/README.txt \
+            -DFJ_SOURCE_URL="https://github.com/${GITHUB_REPOSITORY}" -P scripts/readme.cmake
           (cd dist && zip -r "fjones-${FJ_VERSION}-wii.zip" apps)
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -529,17 +511,8 @@ jobs:
           cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
           cp CREDITS.txt dist/fjones/CREDITS.txt
           cp licenses/NEWLIB.txt dist/fjones/NEWLIB-LICENSE.txt
-          cat > dist/fjones/README.txt <<EOF
-          Frankie Jones 3D ${FJ_VERSION} for the Nintendo GameCube (homebrew)
-
-          fjones.iso is a disc image: start it with Swiss (or another loader) or in the Dolphin
-          emulator. Saves and settings go to a memory card (or fjones/ on an SD card). Tested only in
-          an emulator so far, not on a console.
-
-          Free software under the GNU GPL v3 (see LICENSE.txt).
-          Source code: https://github.com/${GITHUB_REPOSITORY}
-          Uses emu8950 (MIT) and fonts from Freedoom; see CREDITS.txt.
-          EOF
+          cmake -DFJ_TARGET=gamecube -DFJ_VERSION="${FJ_VERSION}" -DFJ_OUT=dist/fjones/README.txt \
+            -DFJ_SOURCE_URL="https://github.com/${GITHUB_REPOSITORY}" -P scripts/readme.cmake
           (cd dist && zip -r "fjones-${FJ_VERSION}-gamecube.zip" fjones)
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -738,6 +711,8 @@ jobs:
           cp CREDITS.txt dist/fjones/CREDITS.txt
           cp licenses/NEWLIB.txt dist/fjones/NEWLIB-LICENSE.txt
           cp soundfont/COPYING.GPL2.txt dist/fjones/TIMGM6MB-LICENSE.txt
+          cmake -DFJ_TARGET=3ds -DFJ_VERSION="${FJ_VERSION}" -DFJ_OUT=dist/fjones/README.txt \
+            -DFJ_SOURCE_URL="https://github.com/${GITHUB_REPOSITORY}" -P scripts/readme.cmake
           (cd dist && zip -r "fjones-${FJ_VERSION}-3ds.zip" fjones)
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -787,16 +762,8 @@ jobs:
           cp soundfont/COPYING.GPL2.txt dist/fjones-cia/TIMGM6MB-LICENSE.txt
           cp CREDITS.txt dist/fjones-cia/CREDITS.txt
           cp licenses/NEWLIB.txt dist/fjones-cia/NEWLIB-LICENSE.txt
-          printf '%s\n' \
-            "Frankie Jones 3D ${FJ_VERSION} for the 3DS, as an installable CIA" "" \
-            "Install fjones.cia with FBI (or any CIA installer); the game appears on the HOME menu." \
-            "Everything, DATA.PAK included, is inside it. Saves and settings go in sdmc:/3ds/fjones/." \
-            "The same game as a .3dsx for the Homebrew Launcher is in fjones-${FJ_VERSION}-3ds.zip." "" \
-            "Free software under the GNU GPL v3 (see LICENSE.txt)." \
-            "Source code: https://github.com/axelei/fjones" \
-            "Uses SDL3 (zlib license), emu8950 (MIT) and fonts from Freedoom; see CREDITS.txt." \
-            "Packed with makerom and bannertool (MIT); res/n3ds.rsf is based on Steveice10's buildtools (MIT)." \
-            > dist/fjones-cia/README.txt
+          cmake -DFJ_TARGET=3ds-cia -DFJ_VERSION="${FJ_VERSION}" -DFJ_OUT=dist/fjones-cia/README.txt \
+            -DFJ_SOURCE_URL="https://github.com/${GITHUB_REPOSITORY}" -P scripts/readme.cmake
           (cd dist && zip -r "fjones-${FJ_VERSION}-3ds-cia.zip" fjones-cia)
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -19,6 +19,7 @@ Checked with `-testsplit` (scripted pads), which does not touch the platforms' o
 | GameCube (Dolphin) | yes | yes |
 | PS3 (RPCS3) | yes | yes |
 | PS2 (PCSX2), two players | yes | yes |
+| Dreamcast (Flycast) | yes | yes |
 | Switch (Eden) | yes | cannot be run, see below |
 | macOS, BSD | not run | not run |
 
@@ -50,12 +51,16 @@ On the PS2, two players, one pad in each port (no multitap). SDL's driver neithe
 nor that one was pulled out, so `plat_sdl3.c` asks the console's pad library; that a pulled pad is noticed has
 not been tried, as PCSX2 cannot pull one during a test.
 
+On the Dreamcast, up to four, each a controller in a port; a pad's number is its port's. The graphics chip
+draws a whole frame at once, so the views go into one scene, each in its place. With four players in Flycast
+at least 10 MB of memory stayed free and a frame sent the chip 103 KB of vertices at most, of 1 MB.
+
 For development, `FJ_SPLIT=2` (to 4) with `fjones -host` starts one without the join screen.
 
 ## Scope
 
-In: Switch, Windows, Linux, macOS, the BSDs, Wii, GameCube, PS3, and PS2 (added after the plan, two players).
-Out for now: Dreamcast, Android, web, PSP, Vita, 3DS, Windows XP, DOS. All of these leave the code
+In: Switch, Windows, Linux, macOS, the BSDs, Wii, GameCube, PS3, and, added after the plan, PS2 (two players) and Dreamcast.
+Out for now: Android, web, PSP, Vita, 3DS, Windows XP, DOS. All of these leave the code
 out (`FJ_SPLITSCREEN` in `src/platform/caps/`).
 
 Proposed limits:

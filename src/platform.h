@@ -240,6 +240,11 @@ void plat_set_touch(bool on);
 enum { PLAT_TAP_MAP = 7 };
 int plat_touch_read(int *dx, int *dy);
 
+#if FJ_TOUCH_MAP
+/* How far a finger off the buttons has been dragged since the last call, in pixels of the picture (w by h). */
+void plat_touch_drag(int w, int h, float *dx, float *dy);
+#endif
+
 /* The pad's light (the PS4's): green to red as the health goes from 100 to 0; negative: as the system has it. */
 void plat_pad_light(int health);
 

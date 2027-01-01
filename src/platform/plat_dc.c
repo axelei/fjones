@@ -1,7 +1,7 @@
 /*
  * The Sega Dreamcast (homebrew, KallistiOS: see cmake/FjDreamcast.cmake). No SDL: the picture is the software
- * renderer's, copied to the framebuffer by the processor; the input is the controller in the first port
- * found; audio_dc.c is the sound. The game's files are on the disc (/cd), its saves on the memory unit
+ * renderer's, copied to the framebuffer by the processor; the input is the controllers (split screen) or
+ * the first one found; audio_dc.c is the sound. The game's files are on the disc (/cd), its saves on the memory unit
  * (dc_vmu.c).
  */
 
@@ -39,8 +39,8 @@ static bool using_gpu;
 static int current_res = RES_ADAPTIVE;
 static int screen_w, screen_h;
 static bool vsync = true;
-static uint32_t rumble_until;
-static bool rumbling;
+static uint32_t rumble_until[MAPLE_PORT_COUNT];
+static unsigned rumbling; /* the ports whose pack is going, a bit each */
 
 /* --- what there is nothing of --------------------------------------------------------------------- */
 
@@ -134,6 +134,8 @@ void plat_show_status(int face, int health)
     if (vmu_draw_lcd_rotated(dev, lcd) == MAPLE_EOK) /* (busy: the next call will do) */
         shown = now;
 }
+
+static void port_rumble(int port, unsigned heavy, unsigned light, unsigned ms);
 
 /* --- start and stop ------------------------------------------------------------------------------- */
 
@@ -234,7 +236,8 @@ void plat_shutdown(void)
 {
     hw_stop();
     using_gpu = false;
-    plat_rumble(0, 0, 0);
+    for (int port = 0; port < MAPLE_PORT_COUNT; port++)
+        port_rumble(port, 0, 0, 0);
 }
 
 void plat_error(const char *message)
@@ -308,7 +311,7 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
     static uint16_t xmap[640];
     static int map_w, map_dw;
     if (using_gpu) { /* the graphics chip puts the picture over its 3D view */
-        dc_present(framebuffer, w, h, palette, r_view_h < h ? r_view_h : h, gfx_dimmed ? gfx_dim_plane : NULL,
+        dc_present(framebuffer, w, h, palette, r_page_rows(h), gfx_dimmed ? gfx_dim_plane : NULL,
                    GPU_KEY_COLOR);
         return;
     }
@@ -376,8 +379,9 @@ void plat_poll(void)
 {
     if (kbd_on)
         read_kbd_mouse();
-    if (rumbling && (int32_t)(plat_ticks_ms() - rumble_until) >= 0)
-        plat_rumble(0, 0, 0);
+    for (int port = 0; port < MAPLE_PORT_COUNT; port++)
+        if ((rumbling >> port & 1) && (int32_t)(plat_ticks_ms() - rumble_until[port]) >= 0)
+            port_rumble(port, 0, 0, 0);
 }
 
 bool plat_quit_requested(void)
@@ -391,10 +395,16 @@ static int axis(int v)
     return a > PAD_AXIS_MAX ? PAD_AXIS_MAX : a < -PAD_AXIS_MAX ? -PAD_AXIS_MAX : a;
 }
 
-bool plat_pad(plat_pad_t *p)
+/* The controller in a port (0 to 3), or NULL. */
+static maple_device_t *port_controller(int port)
+{
+    maple_device_t *dev = maple_enum_dev(port, 0);
+    return dev && (dev->info.functions & MAPLE_FUNC_CONTROLLER) ? dev : NULL;
+}
+
+static bool read_controller(maple_device_t *dev, plat_pad_t *p)
 {
     memset(p, 0, sizeof *p);
-    maple_device_t *dev = maple_enum_type(0, MAPLE_FUNC_CONTROLLER);
     cont_state_t *s = dev ? (cont_state_t *)maple_dev_status(dev) : NULL;
     if (!s)
         return false;
@@ -417,25 +427,89 @@ bool plat_pad(plat_pad_t *p)
     return true;
 }
 
-/* The vibration pack has one motor: the harder of the two asked for, in its seven steps. */
+static unsigned reserved; /* the ports that are other players' (split screen), a bit each */
+
+/* The port plat_pad reads: the first with a controller that is nobody else's, or -1. */
+static int own_port(void)
+{
+    for (int port = 0; port < MAPLE_PORT_COUNT; port++)
+        if (!(reserved >> port & 1) && port_controller(port))
+            return port;
+    return -1;
+}
+
+bool plat_pad(plat_pad_t *p)
+{
+    const int port = own_port();
+    return read_controller(port < 0 ? NULL : port_controller(port), p);
+}
+
+/* The vibration pack in a port's controller has one motor: the harder of the two asked for, in its
+   seven steps. */
+static void port_rumble(int port, unsigned heavy, unsigned light, unsigned ms)
+{
+    rumble_until[port] = plat_ticks_ms() + ms;
+    if (heavy || light)
+        rumbling |= 1u << port;
+    else
+        rumbling &= ~(1u << port);
+    for (int unit = 1; unit < MAPLE_UNIT_COUNT; unit++) {
+        maple_device_t *dev = maple_enum_dev(port, unit);
+        if (!dev || !(dev->info.functions & MAPLE_FUNC_PURUPURU))
+            continue;
+        purupuru_effect_t e = { .raw = 0 };
+        unsigned power = (heavy > light ? heavy : light / 2) * 7 / 65535;
+        e.motor = 1;
+        if (power) {
+            e.cont = true;
+            e.fpow = power;
+            e.freq = heavy >= light ? 12 : 30;
+            e.inc = 1;
+        }
+        purupuru_rumble(dev, &e);
+        return;
+    }
+}
+
 void plat_rumble(unsigned heavy, unsigned light, unsigned ms)
 {
-    rumbling = heavy || light;
-    rumble_until = plat_ticks_ms() + ms;
-    maple_device_t *dev = maple_enum_type(0, MAPLE_FUNC_PURUPURU);
-    if (!dev)
-        return;
-    purupuru_effect_t e = { .raw = 0 };
-    unsigned power = (heavy > light ? heavy : light / 2) * 7 / 65535;
-    e.motor = 1;
-    if (power) {
-        e.cont = true;
-        e.fpow = power;
-        e.freq = heavy >= light ? 12 : 30;
-        e.inc = 1;
-    }
-    purupuru_rumble(dev, &e);
+    const int port = own_port();
+    if (port >= 0)
+        port_rumble(port, heavy, light, ms);
 }
+
+#if FJ_SPLITSCREEN
+/* Split screen: a pad's number is its port's, from 1. */
+int plat_pads(int ids[PLAT_PADS])
+{
+    int n = 0;
+    for (int port = 0; port < MAPLE_PORT_COUNT; port++)
+        if (port_controller(port))
+            ids[n++] = port + 1;
+    return n;
+}
+
+void plat_pads_arrange(void) {}
+
+bool plat_pad_read(int id, plat_pad_t *p)
+{
+    return read_controller(id > 0 && id <= MAPLE_PORT_COUNT ? port_controller(id - 1) : NULL, p);
+}
+
+void plat_pads_reserve(const int *ids, int n)
+{
+    reserved = 0;
+    for (int i = 0; i < n; i++)
+        if (ids[i] > 0 && ids[i] <= MAPLE_PORT_COUNT)
+            reserved |= 1u << (ids[i] - 1);
+}
+
+void plat_pad_rumble(int id, unsigned heavy, unsigned light, unsigned ms)
+{
+    if (id > 0 && id <= MAPLE_PORT_COUNT)
+        port_rumble(id - 1, heavy, light, ms);
+}
+#endif
 
 int plat_pad_style(void)
 {

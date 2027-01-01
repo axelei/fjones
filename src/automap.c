@@ -47,6 +47,7 @@ static bool active;
 static fixed_t cx, cy;                /* map position at the screen's centre */
 static fixed_t zoom = ZOOM_START;
 static fixed_t minx, miny, maxx, maxy; /* the level's extent */
+static fixed_t scale;                  /* screen pixels per map unit, as last drawn */
 
 static fixed_t fit_zoom(void)
 {
@@ -248,6 +249,10 @@ void am_open(void)
     }
     centre_on_player();
     clamp_view();
+#if FJ_TOUCH_MAP
+    float dx, dy;
+    plat_touch_drag(1, 1, &dx, &dy); /* (what was dragged before the map was up is not for it) */
+#endif
     if (hints_reset(VIEWPLAYER->mo))
         judge();
     active = true;
@@ -315,13 +320,20 @@ void am_update(const bool *pressed, const bool *down)
         for (int i = 0; i < 6; i++)
             zoom = fixed_div(zoom, ZOOM_STEP);
     pad_view(step);
+#if FJ_TOUCH_MAP
+    float dx, dy; /* the map goes with the finger */
+    plat_touch_drag(gfx_width, gfx_height, &dx, &dy);
+    if (scale > 0) {
+        cx -= (fixed_t)(dx * (float)FRACUNIT * (float)FRACUNIT / (float)scale);
+        cy += (fixed_t)(dy * (float)FRACUNIT * (float)FRACUNIT / (float)scale);
+    }
+#endif
     clamp_view();
 }
 
 /* --- drawing ------------------------------------------------------------- */
 
 static fixed_t unit;  /* screen pixels per page pixel */
-static fixed_t scale; /* screen pixels per map unit */
 static int brush;    /* line thickness in screen pixels */
 
 static int nearest(const gfx_color *pal, int r, int g, int b)

@@ -424,7 +424,7 @@ void plat_mouse(plat_mouse_t *m)
  * apply to them too. In menus there is a D-pad and OK / Back instead.
  */
 
-enum { T_NONE, T_STICK, T_LOOK, T_BUTTON };
+enum { T_NONE, T_STICK, T_LOOK, T_BUTTON, T_DRAG };
 enum { IC_FIRE, IC_USE, IC_NEXT, IC_PREV, IC_MENU, IC_MAP, IC_UP, IC_DOWN, IC_LEFT, IC_RIGHT,
        IC_OK, IC_BACK, IC_SCORES, IC_CHAT };
 typedef struct { float x, y, r; int pad, icon; } touch_button;
@@ -464,6 +464,10 @@ static struct {
 } fingers[MAX_FINGERS];
 static bool touch_seen;
 static int touch_layout = TOUCH_NONE;
+#if FJ_TOUCH_MAP
+static float drag_x, drag_y;  /* dragged and not yet asked for, in the window's pixels */
+static SDL_FRect picture_rect; /* where in the window the game's picture was last drawn */
+#endif
 
 static const touch_button *touch_buttons(int *n)
 {
@@ -521,6 +525,10 @@ static void finger_down(const SDL_TouchFingerEvent *f)
     }
     if (role == T_NONE && (touch_layout == TOUCH_PLAY || touch_layout == TOUCH_PLAY_NET))
         role = f->x < 0.42f ? T_STICK : T_LOOK;
+#if FJ_TOUCH_MAP
+    if (role == T_NONE) /* (beside the menu's buttons: the map, if it is up, is dragged) */
+        role = T_DRAG;
+#endif
     if (role == T_NONE)
         return;
     fingers[slot].used = true;
@@ -538,6 +546,14 @@ static void finger_moved(const SDL_TouchFingerEvent *f)
             continue;
         fingers[i].x = f->x;
         fingers[i].y = f->y;
+#if FJ_TOUCH_MAP
+        if (fingers[i].role == T_DRAG) {
+            int w = 1, h = 1;
+            SDL_GetRenderOutputSize(renderer, &w, &h);
+            drag_x += f->dx * (float)w;
+            drag_y += f->dy * (float)h;
+        }
+#endif
         if (fingers[i].role == T_LOOK) {
             int w = 1, h = 1;
             SDL_GetRenderOutputSize(renderer, &w, &h);
@@ -553,6 +569,15 @@ static void finger_up(const SDL_TouchFingerEvent *f)
         if (fingers[i].used && fingers[i].id == f->fingerID)
             fingers[i].used = false;
 }
+
+#if FJ_TOUCH_MAP
+void plat_touch_drag(int w, int h, float *dx, float *dy)
+{
+    *dx = picture_rect.w > 0 ? drag_x * (float)w / picture_rect.w : 0;
+    *dy = picture_rect.h > 0 ? drag_y * (float)h / picture_rect.h : 0;
+    drag_x = drag_y = 0;
+}
+#endif
 
 /* Adds what the fingers are doing to the pad. */
 static void touch_to_pad(plat_pad_t *p)
@@ -2363,6 +2388,9 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
     }
 #endif
     SDL_RenderTexture(renderer, src, NULL, &dst);
+#if FJ_TOUCH_MAP
+    picture_rect = dst;
+#endif
 #ifdef FJ_GPU
     if (shot_path[0]) { /* Print Screen: what is drawn so far, the game's rectangle of it */
         const SDL_Rect area = { (int)dst.x, (int)dst.y, (int)dst.w, (int)dst.h };
