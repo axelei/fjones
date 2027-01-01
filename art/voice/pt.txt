@@ -3,7 +3,7 @@
 
 # Picking up a weapon for the first time
 shotgun: Diga olá para os dois canos.
-smg: Agora sim, estamos conversando. Rapidinho.
+smg: Agora sim! Rapidinho.
 launcher: Granadas. Minha linguagem do amor.
 plasma: Ai, mamãe. Vem pro Frankie.
 

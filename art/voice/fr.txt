@@ -3,7 +3,7 @@
 
 # Picking up a weapon for the first time
 shotgun: Dis bonjour aux deux canons.
-smg: Là, on parle. Et vite.
+smg: Ah, là ça devient sérieux. Et rapide.
 launcher: Des grenades. Mon langage de l'amour.
 plasma: Oh là là. Viens voir Frankie.
 
@@ -49,7 +49,7 @@ done3: Suivant !
 done4: Je laisserais un pourboire, mais le service était nul.
 done5: Quelqu'un d'autre passera la serpillière.
 done6: C'était sympa. Ne recommençons jamais.
-done7: Un de fait. Mes pieds me tuent.
+done7: Et d'un. Mes pieds me tuent.
 done8: De rien.
 done9: Frankie un, démons zéro.
 done10: Alors, elle est où, ma paie ?
