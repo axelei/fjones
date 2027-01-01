@@ -3793,11 +3793,7 @@
     [832, 2112, {"tex": "concret1"}],
     [1024, 2112, {"tex": "concret1"}],
     [1216, 2112, {"upper": "dooryel", "lower": "dooryel"}],
-    [
-     1216,
-     1920,
-     {"tex": "concret1", "xoff": 192, "decals": {"pic": "bullets1", "x": 114, "z": 55}}
-    ],
+    [1216, 1920, {"tex": "concret1", "xoff": 192, "decals": {"pic": "bullets1", "x": 114, "z": 55}}],
     [1216, 1744, {"upper": "concret1", "xoff": 240, "unpeg_upper": true}],
     [1216, 1600, {"tex": "concret1", "xoff": 384}],
     [1216, 1408, {"upper": "door1", "xoff": 576, "lower": "door1", "secretline": true}],
@@ -5256,11 +5252,7 @@
    "light": 160,
    "ceiltex": "ceil1",
    "sound": 322,
-   "poly": [
-    [832, 2880, {"upper": "computr1", "xoff": 192}],
-    [864, 2848],
-    [832, 2848, {"xoff": 32}]
-   ]
+   "poly": [[832, 2880, {"upper": "computr1", "xoff": 192}], [864, 2848], [832, 2848, {"xoff": 32}]]
   },
   {
    "floor": 192,
@@ -5278,11 +5270,7 @@
    "light": 160,
    "ceiltex": "ceil1",
    "sound": 322,
-   "poly": [
-    [704, 2624, {"upper": "computr1", "xoff": 192}],
-    [672, 2656],
-    [704, 2656, {"xoff": 32}]
-   ]
+   "poly": [[704, 2624, {"upper": "computr1", "xoff": 192}], [672, 2656], [704, 2656, {"xoff": 32}]]
   },
   {
    "floor": 192,
@@ -9212,11 +9200,7 @@
     [1576, 2496, {"unpeg_upper": true}],
     [1432, 2496, {"tex": "concret1", "xoff": 21}],
     [1432, 2560, {"action": "platform_start"}],
-    [
-     1576,
-     2560,
-     {"tex": "concret1", "xoff": 113, "decals": {"pic": "graffiti1", "x": 27, "z": 52}}
-    ]
+    [1576, 2560, {"tex": "concret1", "xoff": 113, "decals": {"pic": "graffiti1", "x": 27, "z": 52}}]
    ]
   },
   {
@@ -10050,7 +10034,10 @@
   {"type": "moneybag", "x": 309, "y": 380},
   {"type": "goldbar", "x": 406, "y": 384},
   {"type": "goldbar", "x": 395, "y": 355},
-  {"type": "player2", "x": 384, "y": 496, "angle": 30}
+  {"type": "player2", "x": 384, "y": 496, "angle": 30},
+  {"type": "zombie", "x": 832, "y": 500, "angle": 180},
+  {"type": "clip", "x": 832, "y": 444},
+  {"type": "clip", "x": 832, "y": 548}
  ],
  "lines": [
   {"a": [1728, 2050], "b": [1792, 2050], "rewalk": 25, "action": "door_open"},
