@@ -338,8 +338,8 @@ static void open_page(text_id title, const char *text)
     page_scroll = 0;
 }
 
-/* A button as the help page names it: the one bound to the action called name (or, for "ok" and "menu",
-   the one the menus use). NULL if there is no such action. */
+/* A button as the help page names it: the one bound to the action called name (or, for "ok", "back" and
+   "menu", the one the menus use). NULL if there is no such action. */
 static const char *help_button(const char *name)
 {
     static const struct { const char *name; action_t act; } acts[] = {
@@ -349,6 +349,8 @@ static const char *help_button(const char *name)
     int style = input_pad_style();
     if (!strcmp(name, "ok"))
         return padicon_name(style, PAD_A);
+    if (!strcmp(name, "back"))
+        return padicon_name(style, PAD_B);
     if (!strcmp(name, "menu"))
         return padicon_name(style, PAD_START);
     for (size_t i = 0; i < sizeof acts / sizeof acts[0]; i++)

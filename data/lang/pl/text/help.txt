@@ -58,6 +58,8 @@ Wszystko, co niesiesz, zostaje z tobą z poziomu na poziom. Gdy zginiesz, zaczyn
 
 GRA SIECIOWA to kooperacja lub deathmatch, z ludźmi albo botami. W REKORDACH są też zdobyte TROFEA. Gdy w folderze mods są mody, włączysz je i wyłączysz w OPCJE, MODY.
 
+Gdy GRA SIECIOWA ma PODZIELONY EKRAN, na tym jednym ekranie mogą grać nawet cztery osoby, każda z padem (na PS2 dwie). Na następnym ekranie {ok|A} to dołącz, {back|B} to wyjdź, a {menu|START} to początek; jedna osoba może użyć klawiatury i myszy. Dwie osoby dostają po połowie, jedna nad drugą lub obok siebie (WIDOKI); trzy lub cztery po ćwiartce. Każdy otwiera mapę na swoim widoku. Z podzielonym ekranem nie gra się przez sieć.
+
 ZAPIS
 
 ZAPISZ GRĘ w menu zachowuje grę dokładnie taką, jaka jest, w jednym z sześciu slotów. Wpisz nazwę i naciśnij {ok|ENTER}. WCZYTAJ GRĘ przenosi cię z powrotem.

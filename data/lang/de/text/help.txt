@@ -58,6 +58,8 @@ Was du trägst, bleibt von einem Level zum nächsten bei dir. Wenn du stirbst, b
 
 MEHRSPIELER bietet Koop oder Deathmatch, mit Menschen oder Bots. In der BESTENLISTE stehen auch deine ERFOLGE. Liegen Mods im Ordner mods, schaltest du sie unter OPTIONEN, MODS ein und aus.
 
+Wo MEHRSPIELER den Punkt GETEILTER BILDSCHIRM hat, können bis zu vier an diesem einen Bildschirm spielen, jeder mit einem Gamepad (an der PS2 zwei). Auf der nächsten Seite heißt {ok|A} mitmachen, {back|B} aussteigen und {menu|START} beginnen; einer kann stattdessen Tastatur und Maus nehmen. Zwei Spieler bekommen je eine Hälfte, übereinander oder nebeneinander (ANSICHTEN); drei oder vier je ein Viertel. Jeder öffnet die Karte über seiner eigenen Ansicht. Mit geteiltem Bildschirm wird nicht übers Netz gespielt.
+
 SPEICHERN
 
 SPIEL SPEICHERN im Menü hält das Spiel genau so fest, wie es ist, in einem von sechs Plätzen. Gib einen Namen ein und drücke {ok|ENTER}. SPIEL LADEN bringt dich dorthin zurück.

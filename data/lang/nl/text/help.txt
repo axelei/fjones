@@ -58,6 +58,8 @@ Wat je draagt, blijft bij je van level tot level. Als je sterft, begin je het le
 
 Bij MEERSPELER speel je co-op of deathmatch, met mensen of bots. Bij HIGHSCORES staan ook de PRIJZEN die je hebt verdiend. Staan er mods in de map mods, dan zet OPTIES, MODS ze aan en uit.
 
+Heeft MEERSPELER de keuze GEDEELD SCHERM, dan kunnen er tot vier op dit ene scherm spelen, ieder met een gamepad (twee op een PS2). Op het volgende scherm is {ok|A} meedoen, {back|B} weggaan en {menu|START} beginnen; één speler mag toetsenbord en muis gebruiken. Twee spelers krijgen ieder een helft, boven elkaar of naast elkaar (BEELDEN); drie of vier ieder een kwart. Ieder opent de kaart over het eigen beeld. Met een gedeeld scherm speel je niet over het netwerk.
+
 OPSLAAN
 
 SPEL OPSLAAN in het menu bewaart het spel precies zoals het is, in een van zes slots. Typ een naam en druk op {ok|ENTER}. SPEL LADEN brengt je daar terug.

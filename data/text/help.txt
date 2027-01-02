@@ -58,6 +58,8 @@ What you carry stays with you from one level to the next. If you die, you start 
 
 MULTIPLAYER plays co-op or deathmatch, with people or with bots. HIGH SCORES also has the AWARDS you have earned. With mods in the mods folder, OPTIONS, MODS turns them on and off.
 
+Where MULTIPLAYER has SPLIT SCREEN, up to four can play on this one screen, each with a gamepad (two on a PS2). On the next screen, {ok|A} joins, {back|B} leaves and {menu|START} begins; one player may use the keyboard and mouse instead. Two players get a half each, one above the other or side by side (VIEWS); three or four get a quarter each. Each opens a map over their own view. A split screen is not played over the network.
+
 SAVING
 
 SAVE GAME in the menu keeps the game exactly as it is, in one of six slots. Type a name and press {ok|ENTER}. LOAD GAME takes you back there.

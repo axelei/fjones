@@ -58,6 +58,8 @@ Quello che porti resta con te da un livello all'altro. Se muori, ricominci il li
 
 In MULTIGIOCATORE si gioca in cooperativa o in deathmatch, con persone o con bot. In RECORD ci sono anche i TROFEI ottenuti. Se ci sono mod nella cartella mods, OPZIONI, MOD li attiva e disattiva.
 
+Dove MULTIGIOCATORE ha SCHERMO DIVISO, si può giocare fino in quattro su questo stesso schermo, ognuno con un gamepad (in due su PS2). Nella schermata successiva, {ok|A} per entrare, {back|B} per uscire e {menu|START} per iniziare; uno può usare tastiera e mouse. In due si ha metà schermo a testa, una sopra l'altra o affiancate (VISTE); in tre o quattro, un quarto a testa. Ognuno apre la mappa sopra la propria vista. Con lo schermo diviso non si gioca in rete.
+
 SALVATAGGIO
 
 SALVA PARTITA nel menu conserva il gioco esattamente com'è, in uno di sei slot. Scrivi un nome e premi {ok|INVIO}. CARICA PARTITA ti riporta lì.

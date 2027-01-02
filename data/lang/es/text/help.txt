@@ -58,6 +58,8 @@ Lo que llevas te acompaña de un nivel al siguiente. Si mueres, empiezas el nive
 
 En MULTIJUGADOR se juega en cooperativo o a muerte, con gente o con bots. En RÉCORDS están también los LOGROS que has conseguido. Si hay mods en la carpeta mods, OPCIONES, MODS los activa y desactiva.
 
+Donde MULTIJUGADOR tiene PANTALLA DIVIDIDA, pueden jugar hasta cuatro en esta misma pantalla, cada uno con un mando (dos en una PS2). En la pantalla siguiente, {ok|A} para entrar, {back|B} para salir y {menu|START} para empezar; uno puede usar el teclado y el ratón. Dos jugadores tienen media pantalla cada uno, una sobre otra o lado a lado (VISTAS); tres o cuatro, un cuarto cada uno. Cada uno abre el mapa sobre su propia vista. Con la pantalla dividida no se juega en red.
+
 GUARDAR
 
 GUARDAR PARTIDA, en el menú, guarda la partida tal como está en una de seis ranuras. Escribe un nombre y pulsa {ok|INTRO}. CARGAR PARTIDA te devuelve allí.

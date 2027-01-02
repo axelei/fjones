@@ -18,6 +18,7 @@ src/
   menu.c          main menu, load/save slots, options, help and story pages,
                   high scores
   input.c         keys, mouse, gamepad and what they are bound to
+  split.c         several players on one screen: their pads and views (SPLIT_SCREEN.md)
   scores.c        the best of each level, kept in a file
   achievements.c  the 21 achievements and their file
   profile.c       what each platform's settings start as

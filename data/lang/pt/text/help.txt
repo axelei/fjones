@@ -58,6 +58,8 @@ O que você carrega continua com você de uma fase para outra. Se morrer, você 
 
 MULTIJOGADOR oferece cooperativo ou deathmatch, com pessoas ou bots. Em RECORDES ficam também os FEITOS que você conquistou. Se houver mods na pasta mods, OPÇÕES, MODS liga e desliga cada um.
 
+Onde MULTIJOGADOR tem TELA DIVIDIDA, até quatro podem jogar nesta mesma tela, cada um com um controle (dois no PS2). Na tela seguinte, {ok|A} para entrar, {back|B} para sair e {menu|START} para começar; um jogador pode usar o teclado e o mouse. Dois jogadores ficam com metade cada um, uma sobre a outra ou lado a lado (VISÕES); três ou quatro, com um quarto cada. Cada um abre o mapa sobre a própria visão. Com a tela dividida não se joga em rede.
+
 SALVAR
 
 SALVAR JOGO no menu guarda o jogo exatamente como está, em um de seis slots. Digite um nome e aperte {ok|ENTER}. CARREGAR JOGO leva você de volta a esse ponto.

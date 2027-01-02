@@ -176,12 +176,15 @@ static void clear_screen(void)
 
 void hwb_begin(const hw_frame_t *f)
 {
-    clear_screen();
+    if (!f->view_index || !begun) /* (a split screen's other views go into the same picture) */
+        clear_screen();
     begun = true;
-    int x, w, lines = f->view_h * screen_h / f->fb_h;
+    int x, w;
     fit(f->fb_w, f->fb_h, &x, &w);
-    glViewport(x, screen_h - lines, w, lines); /* (GL counts from the bottom; the view is at the top) */
-    glScissor(x, screen_h - lines, w, lines);
+    const int left = x + f->view_x * w / f->fb_w, width = f->view_w * w / f->fb_w;
+    const int top = f->view_y * screen_h / f->fb_h, lines = f->view_h * screen_h / f->fb_h;
+    glViewport(left, screen_h - top - lines, width, lines); /* (GL counts from the bottom) */
+    glScissor(left, screen_h - top - lines, width, lines);
     glEnable(GL_SCISSOR_TEST);
 
     glUseProgram(scene_prog);
@@ -259,7 +262,7 @@ static bool ensure_picture(int w, int h)
     return true;
 }
 
-/* The picture, over the 3D view if this frame has one, and the frame shown. In the top view_rows rows the
+/* The picture, over the 3D view (or views) if this frame has one, and the frame shown. In the top view_rows rows the
    key colour is see-through (every other such pixel black where dim says: a menu box over the view). */
 void ps4_present(const uint8_t *framebuffer, int w, int h, const gfx_color pal[256], int view_rows,
                  const uint8_t *dim, uint8_t key)

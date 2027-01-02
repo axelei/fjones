@@ -26,11 +26,12 @@
 #define TV_MAX_W 3840
 #define TV_MAX_H 2160
 #define BUFFERS 2
+#define SEATS ORBIS_USER_SERVICE_MAX_LOGIN_USERS
 #define MEM_ALIGN 0x200000
 #define MEM_WRITE_COMBINED 3 /* (ORBIS_KERNEL_WC_GARLIC) */
 #define MEM_PROTECTION 0x33  /* read and write, by the processor and the graphics chip */
 
-static int32_t video = -1, pad_handle = -1;
+static int32_t video = -1;
 static int tv_w = 1920, tv_h = 1080;
 static bool can_4k;
 static bool gpu_owns_screen; /* the hardware renderer's driver has been started */
@@ -40,8 +41,8 @@ static int back;
 static uint32_t palette32[256];
 static gfx_color palette_[256];
 static int current_res = RES_ADAPTIVE;
-static uint32_t rumble_until;
-static bool rumbling;
+static int32_t first_user;   /* who started the game: their pad is the game's while it is there */
+static int main_seat = -1;   /* the seat plat_pad reads, -1 for none */
 
 /* There is no console to read what the game says: it goes to FJLOG.TXT, new at each start. Opened by
    whoever asks for a folder first, which is before anything is read. */
@@ -95,6 +96,9 @@ static void hw_try_done(void)
 
 static bool open_video(void);
 static void close_video(void);
+static void look_for_users(void);
+static void choose_main(void);
+static void stop_rumbling(void);
 
 void plat_request_gpu(int mode) { (void)mode; }
 int plat_gpu_mode(void) { return 0; }
@@ -294,19 +298,19 @@ bool plat_init(const char *title)
     atexit(leave);
     if (!open_video())
         return false;
-    int32_t user = 0;
     sceUserServiceInitialize(NULL);
-    sceUserServiceGetInitialUser(&user);
+    sceUserServiceGetInitialUser(&first_user);
     scePadInit();
-    pad_handle = scePadOpen(user, 0, 0, NULL);
-    fprintf(stderr, "plat_init: video %dx%d%s, user %d, pad %d\n", tv_w, tv_h, can_4k ? " (4K to be had)" : "", (int)user,
-            (int)pad_handle);
+    look_for_users();
+    choose_main();
+    fprintf(stderr, "plat_init: video %dx%d%s, user %d, seat %d\n", tv_w, tv_h, can_4k ? " (4K to be had)" : "",
+            (int)first_user, main_seat + 1);
     return true;
 }
 
 void plat_shutdown(void)
 {
-    plat_rumble(0, 0, 0);
+    stop_rumbling();
     if (using_gpu) {
         hw_stop();
         using_gpu = false;
@@ -394,7 +398,7 @@ static void first_frame(int w, int h)
 void plat_present(const uint8_t *framebuffer, int w, int h)
 {
     if (gpu_owns_screen) { /* the driver shows everything from then on, the software renderer's picture too */
-        ps4_present(framebuffer, w, h, palette_, using_gpu ? (r_view_h < h ? r_view_h : h) : 0,
+        ps4_present(framebuffer, w, h, palette_, using_gpu ? r_page_rows(h) : 0,
                     using_gpu && gfx_dimmed ? gfx_dim_plane : NULL, GPU_KEY_COLOR);
         if (hw_frames >= 0 && ++hw_frames == 30)
             hw_try_done();
@@ -445,10 +449,97 @@ void plat_present(const uint8_t *framebuffer, int w, int h)
 
 /* --- input ------------------------------------------------------------------------------------------ */
 
+/* Each controller belongs to a user who has signed in, and they may come and go while the game runs: a seat
+   for each, with its pad open. A pad's number for the split screen is its seat's, from 1. */
+static struct {
+    bool open;
+    int32_t user, pad;
+    uint32_t rumble_until;
+    bool rumbling, motion;
+} seats[SEATS];
+static uint32_t taken;       /* seats whose pads are other players' (bit: the seat) */
+static uint32_t looked_at;
+
+static void rumble_seat(int s, unsigned heavy, unsigned light, unsigned ms)
+{
+    if (s < 0 || s >= SEATS || !seats[s].open)
+        return;
+    OrbisPadVibeParam v = { .lgMotor = (uint8_t)(heavy >> 8), .smMotor = (uint8_t)(light >> 8) };
+    scePadSetVibration(seats[s].pad, &v);
+    seats[s].rumbling = heavy || light;
+    seats[s].rumble_until = plat_ticks_ms() + ms;
+}
+
+static void stop_rumbling(void)
+{
+    for (int s = 0; s < SEATS; s++)
+        rumble_seat(s, 0, 0, 0);
+}
+
+/* Who is signed in now: opens the pads of the new ones, closes those of the gone. */
+static void look_for_users(void)
+{
+    looked_at = plat_ticks_ms();
+    OrbisUserServiceLoginUserIdList list;
+    if (sceUserServiceGetLoginUserIdList(&list) != 0) {
+        for (int i = 0; i < SEATS; i++)
+            list.userId[i] = i ? -1 : first_user;
+    }
+    for (int s = 0; s < SEATS; s++) {
+        bool there = false;
+        for (int i = 0; i < SEATS; i++)
+            there = there || (seats[s].open && list.userId[i] == seats[s].user);
+        if (seats[s].open && !there) {
+            scePadClose(seats[s].pad);
+            memset(&seats[s], 0, sizeof seats[s]);
+        }
+    }
+    for (int i = 0; i < SEATS; i++) {
+        const int32_t user = list.userId[i];
+        int free_seat = -1;
+        bool seated = false;
+        for (int s = SEATS - 1; s >= 0; s--) {
+            if (!seats[s].open)
+                free_seat = s;
+            else if (seats[s].user == user)
+                seated = true;
+        }
+        if (user == -1 || seated || free_seat < 0)
+            continue;
+        const int32_t pad = scePadOpen(user, 0, 0, NULL);
+        if (pad < 0)
+            continue; /* (tried again at the next look) */
+        seats[free_seat].open = true;
+        seats[free_seat].user = user;
+        seats[free_seat].pad = pad;
+        fprintf(stderr, "pad: seat %d, user %d, pad %d\n", free_seat + 1, (int)user, (int)pad);
+    }
+}
+
+static bool read_seat(int s, OrbisPadData *data)
+{
+    return s >= 0 && s < SEATS && seats[s].open && scePadReadState(seats[s].pad, data) == 0 && data->connected;
+}
+
+/* The pad that is the game's: the first user's, else the first there is that no other player has. */
+static void choose_main(void)
+{
+    OrbisPadData data;
+    main_seat = -1;
+    for (int pass = 0; pass < 2 && main_seat < 0; pass++)
+        for (int s = 0; s < SEATS && main_seat < 0; s++)
+            if (!(taken & (1u << s)) && (pass || (seats[s].open && seats[s].user == first_user)) && read_seat(s, &data))
+                main_seat = s;
+}
+
 void plat_poll(void)
 {
-    if (rumbling && (int32_t)(plat_ticks_ms() - rumble_until) >= 0)
-        plat_rumble(0, 0, 0);
+    const uint32_t now = plat_ticks_ms();
+    if (now - looked_at >= 1000)
+        look_for_users();
+    for (int s = 0; s < SEATS; s++)
+        if (seats[s].rumbling && (int32_t)(now - seats[s].rumble_until) >= 0)
+            rumble_seat(s, 0, 0, 0);
 }
 
 bool plat_quit_requested(void)
@@ -462,12 +553,8 @@ static int axis(int v)
     return a > PAD_AXIS_MAX ? PAD_AXIS_MAX : a < -PAD_AXIS_MAX ? -PAD_AXIS_MAX : a;
 }
 
-bool plat_pad(plat_pad_t *p)
+static void fill_pad(const OrbisPadData *data, plat_pad_t *p)
 {
-    memset(p, 0, sizeof *p);
-    OrbisPadData data;
-    if (pad_handle < 0 || scePadReadState(pad_handle, &data) != 0 || !data.connected)
-        return false;
     static const struct { int pad; uint32_t ps; } map[] = {
         { PAD_A, ORBIS_PAD_BUTTON_CROSS }, { PAD_B, ORBIS_PAD_BUTTON_CIRCLE },
         { PAD_X, ORBIS_PAD_BUTTON_SQUARE }, { PAD_Y, ORBIS_PAD_BUTTON_TRIANGLE },
@@ -480,33 +567,83 @@ bool plat_pad(plat_pad_t *p)
         { PAD_LEFT, ORBIS_PAD_BUTTON_LEFT }, { PAD_RIGHT, ORBIS_PAD_BUTTON_RIGHT },
     };
     for (size_t i = 0; i < sizeof map / sizeof map[0]; i++)
-        if (data.buttons & map[i].ps)
+        if (data->buttons & map[i].ps)
             p->buttons |= 1u << map[i].pad;
-    p->lx = axis(data.leftStick.x);
-    p->ly = axis(data.leftStick.y);
-    p->rx = axis(data.rightStick.x);
-    p->ry = axis(data.rightStick.y);
+    p->lx = axis(data->leftStick.x);
+    p->ly = axis(data->leftStick.y);
+    p->rx = axis(data->rightStick.x);
+    p->ry = axis(data->rightStick.y);
     p->two_sticks = true;
     p->real = true;
+}
+
+bool plat_pad(plat_pad_t *p)
+{
+    memset(p, 0, sizeof *p);
+    OrbisPadData data;
+    choose_main();
+    if (!read_seat(main_seat, &data))
+        return false;
+    fill_pad(&data, p);
     return true;
 }
 
-bool plat_motion_available(void) { return pad_handle >= 0; }
+void plat_pads_arrange(void)
+{
+    look_for_users(); /* (the join screen: one who has just signed in is there at once) */
+}
+
+int plat_pads(int ids[PLAT_PADS])
+{
+    OrbisPadData data;
+    int n = 0;
+    for (int s = 0; s < SEATS && n < PLAT_PADS; s++)
+        if (read_seat(s, &data))
+            ids[n++] = s + 1;
+    return n;
+}
+
+bool plat_pad_read(int id, plat_pad_t *p)
+{
+    memset(p, 0, sizeof *p);
+    OrbisPadData data;
+    if (!read_seat(id - 1, &data))
+        return false;
+    fill_pad(&data, p);
+    return true;
+}
+
+void plat_pads_reserve(const int *ids, int n)
+{
+    taken = 0;
+    for (int i = 0; i < n; i++)
+        if (ids[i] >= 1 && ids[i] <= SEATS)
+            taken |= 1u << (ids[i] - 1);
+    choose_main();
+}
+
+void plat_pad_rumble(int id, unsigned heavy, unsigned light, unsigned ms)
+{
+    rumble_seat(id - 1, heavy, light, ms);
+}
+
+bool plat_motion_available(void) { return main_seat >= 0; }
 
 void plat_motion(int *dx, int *dy)
 {
     static uint32_t before;
-    static bool on;
-    if (!on && pad_handle >= 0) { /* (the header declares it without its arguments) */
-        ((int (*)(int32_t, int))scePadSetMotionSensorState)(pad_handle, 1);
-        on = true;
-    }
-    OrbisPadData data;
+    *dx = *dy = 0;
     const uint32_t now = plat_ticks_ms();
     const float dt = (float)(now - before) * 0.001f;
     before = now;
-    *dx = *dy = 0;
-    if (pad_handle < 0 || scePadReadState(pad_handle, &data) != 0 || !data.connected)
+    if (main_seat < 0 || !seats[main_seat].open)
+        return;
+    if (!seats[main_seat].motion) { /* (the header declares it without its arguments) */
+        ((int (*)(int32_t, int))scePadSetMotionSensorState)(seats[main_seat].pad, 1);
+        seats[main_seat].motion = true;
+    }
+    OrbisPadData data;
+    if (!read_seat(main_seat, &data))
         return;
     motion_counts(data.vel.y, data.vel.x, dt, dx, dy); /* radians a second: x right, y up, z to the player */
 }
@@ -514,29 +651,30 @@ void plat_motion(int *dx, int *dy)
 void plat_pad_light(int health)
 {
     static int shown = -1; /* (never touched until asked for) */
+    static int32_t lit = -1;
+    const int32_t pad = main_seat >= 0 && seats[main_seat].open ? seats[main_seat].pad : -1;
     if (health < 0)
         health = -1;
-    if (pad_handle < 0 || health == shown)
+    if (pad < 0 || (health == shown && pad == lit))
+        return;
+    if (health < 0 && shown < 0)
         return;
     shown = health;
+    lit = pad;
     if (health < 0) { /* the system's blue again */
         OrbisPadColor blue = { .r = 0, .g = 0, .b = 255, .a = 255 };
-        scePadSetLightBar(pad_handle, &blue);
+        scePadSetLightBar(pad, &blue);
         return;
     }
-    const int h = health < 0 ? 0 : health > 100 ? 100 : health;
+    const int h = health > 100 ? 100 : health;
     OrbisPadColor c = { .r = (uint8_t)((100 - h) * 255 / 100), .g = (uint8_t)(h * 255 / 100), .b = 0, .a = 255 };
-    scePadSetLightBar(pad_handle, &c);
+    scePadSetLightBar(pad, &c);
 }
 
 /* heavy and light are 0 to 65535: the DualShock's large motor and its small one. */
 void plat_rumble(unsigned heavy, unsigned light, unsigned ms)
 {
-    OrbisPadVibeParam v = { .lgMotor = (uint8_t)(heavy >> 8), .smMotor = (uint8_t)(light >> 8) };
-    if (pad_handle >= 0)
-        scePadSetVibration(pad_handle, &v);
-    rumbling = heavy || light;
-    rumble_until = plat_ticks_ms() + ms;
+    rumble_seat(main_seat, heavy, light, ms);
 }
 
 int plat_pad_style(void)

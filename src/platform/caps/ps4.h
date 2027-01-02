@@ -5,4 +5,4 @@
 #define FJ_CAN_QUIT 0
 #define FJ_GPU_SMOOTH_ONLY 1
 #define FJ_PAD_LIGHT_OPTION 1
-#define FJ_SPLITSCREEN 0
+#define FJ_SPLITSCREEN 1

@@ -6,7 +6,7 @@
 
 | Option | Effect |
 |--------|--------|
-| `-testsplit` | split screen: two players, the second on a scripted pad; moving, firing, the red flash on their view alone, save and load, dying; writes `FJSPLIT.TXT` |
+| `-testsplit` | split screen on scripted pads: the join screen, two to four players, moving, firing, seeing each other, Frankie's lines, each view's own red flash and map, pausing, a pad pulled out, save and load, dying; writes `FJSPLIT.TXT` |
 | `-bench [frames]` | loads the first level, turns a full circle over that many frames (default 140), times the parts of a frame, then times 350 tics of the simulation and of a fight, and the sound mixer, and appends them (and, on DOS, the heap size) to `FJBENCH.TXT` (next to the saves) and quits |
 | `-checkmaps` | loads every level to see that they are sound (startup only reads their names), writes the result to `FJBENCH.TXT` and quits |
 | `-res N` | resolution for the run: 0 320x200, 1 320x240, 2 640x400, 3 640x480, 4 800x600, 5 adaptive |

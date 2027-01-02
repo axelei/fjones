@@ -58,6 +58,8 @@ Ce que vous portez reste avec vous d'un niveau à l'autre. Si vous mourez, vous 
 
 MULTIJOUEUR propose la coopération ou le deathmatch, avec des joueurs ou des bots. MEILLEURS SCORES contient aussi les SUCCÈS obtenus. S'il y a des mods dans le dossier mods, OPTIONS, MODS les active et les désactive.
 
+Quand MULTIJOUEUR propose ÉCRAN PARTAGÉ, on peut jouer jusqu'à quatre sur ce même écran, chacun avec une manette (deux sur PS2). À l'écran suivant, {ok|A} pour entrer, {back|B} pour sortir et {menu|START} pour commencer ; un joueur peut prendre le clavier et la souris. À deux, chacun a une moitié, l'une sur l'autre ou côte à côte (VUES) ; à trois ou quatre, un quart chacun. Chacun ouvre la carte sur sa propre vue. L'écran partagé ne se joue pas en réseau.
+
 SAUVEGARDE
 
 SAUVER LA PARTIE dans le menu garde le jeu exactement tel qu'il est, dans l'un des six emplacements. Tapez un nom et appuyez sur {ok|ENTRÉE}. CHARGER UNE PARTIE vous y ramène.

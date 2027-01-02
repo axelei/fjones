@@ -58,6 +58,8 @@ Tot el que portes es queda amb tu de nivell en nivell. Si mors, tornes a començ
 
 A MULTIJUGADOR es juga en cooperatiu o deathmatch, amb gent o amb bots. A RÈCORDS hi ha també les FITES que has aconseguit. Si hi ha mods a la carpeta mods, OPCIONS, MODS els activa i desactiva.
 
+On MULTIJUGADOR té PANTALLA DIVIDIDA, hi poden jugar fins a quatre en aquesta mateixa pantalla, cadascú amb un comandament (dos en una PS2). A la pantalla següent, {ok|A} per entrar, {back|B} per sortir i {menu|START} per començar; un pot fer servir el teclat i el ratolí. Dos jugadors tenen mitja pantalla cadascun, una sobre l'altra o de costat (VISTES); tres o quatre, un quart cadascun. Cadascú obre el mapa sobre la seva vista. Amb la pantalla dividida no es juga en xarxa.
+
 DESAR
 
 DESAR PARTIDA al menú guarda el joc tal com és, en una de sis ranures. Escriu un nom i prem {ok|ENTER}. CARREGAR PARTIDA et porta de nou allà.

@@ -5,9 +5,9 @@ Several people on one machine, each with a gamepad and a part of the screen.
 ## State
 
 All seven phases are written: 2 to 4 players in co-op or deathmatch, from *Multiplayer* > *Split screen*
-and a join screen, on Windows, Linux, macOS, the BSDs, Switch, Wii, GameCube, Dreamcast and PS3 (two players
-on PS2), with software or hardware rendering. Nobody has played it yet with real gamepads or on real
-hardware, and its speed on the consoles has not been measured.
+and a join screen, on Windows, Linux, macOS, the BSDs, Switch, Wii, GameCube, Dreamcast, PS3 and PS4 (two players
+on PS2), with software or hardware rendering. Its author has play-tested it. Which of these machines work on real
+hardware has not been written down here, and its speed on the consoles has not been measured.
 
 Checked with `-testsplit` (scripted pads), which does not touch the platforms' own pad code:
 
@@ -18,6 +18,7 @@ Checked with `-testsplit` (scripted pads), which does not touch the platforms' o
 | Wii (Dolphin) | yes | yes |
 | GameCube (Dolphin) | yes | yes |
 | PS3 (RPCS3) | yes | yes |
+| PS4 | never run | never run |
 | PS2 (PCSX2), two players | yes | yes |
 | Dreamcast (Flycast) | yes | yes |
 | Switch (Eden) | yes | cannot be run, see below |
@@ -55,11 +56,15 @@ On the Dreamcast, up to four, each a controller in a port; a pad's number is its
 draws a whole frame at once, so the views go into one scene, each in its place. With four players in Flycast
 at least 10 MB of memory stayed free and a frame sent the chip 103 KB of vertices at most, of 1 MB.
 
+On the PS4, up to four, each a controller with a signed-in user (`plat_ps4.c` looks for who is signed in once
+a second and when the join screen opens). It compiles and packages; like the rest of the PS4 build it has never
+run, so the pads, their sharing out and the views are all untried.
+
 For development, `FJ_SPLIT=2` (to 4) with `fjones -host` starts one without the join screen.
 
 ## Scope
 
-In: Switch, Windows, Linux, macOS, the BSDs, Wii, GameCube, PS3, and, added after the plan, PS2 (two players) and Dreamcast.
+In: Switch, Windows, Linux, macOS, the BSDs, Wii, GameCube, PS3, and, added after the plan, PS2 (two players), Dreamcast and PS4.
 Out for now: Android, web, PSP, Vita, 3DS, Windows XP, DOS. All of these leave the code
 out (`FJ_SPLITSCREEN` in `src/platform/caps/`).
 

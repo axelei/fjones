@@ -210,7 +210,8 @@ On DOS a network game runs on the 8 MB the game needs anyway, as host or guest. 
 #### Split screen
 
 *Multiplayer* > *Split screen* puts 2 to 4 people on one screen, in co-op or deathmatch, with bots if wanted
-(Windows, Linux, macOS, the BSDs, Switch, Wii, GameCube, Dreamcast and PS3; two people on PS2). On the join screen each gamepad presses
+(Windows, Linux, macOS, the BSDs, Switch, Wii, GameCube, Dreamcast, PS3 and PS4; two people on PS2). On a PS4
+each of the others signs in as a user with their controller. On the join screen each gamepad presses
 A to join and B to leave, and START begins; one player may use the keyboard and mouse instead. Two players
 are stacked or side by side (*Views*), three and four get a quarter each (with three, the fourth shows how
 the level is going). Everyone can open a map over their own view, and what anyone does counts for the
