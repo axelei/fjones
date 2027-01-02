@@ -1972,6 +1972,23 @@ static bool split_hurt_alone(int who, int n)
     return alone;
 }
 
+/* Whether player `other`'s body is in the view of player `who` of two: without its sprite that view differs. */
+static bool split_sees(int who, int other)
+{
+    mobj_t *mo = players[other].mo;
+    const int sprite = mo->sprite;
+    uint32_t sum[2];
+    for (int pass = 0; pass < 2; pass++) {
+        mo->sprite = pass ? -1 : sprite;
+        game_draw();
+        int x, y, w, h;
+        split_view(who, 2, settings.split_side, gfx_width, gfx_height, &x, &y, &w, &h);
+        sum[pass] = split_sum(x + 2, y + 2, w - 4, h - 4);
+    }
+    mo->sprite = sprite;
+    return plat_gpu_active() || sum[0] != sum[1]; /* (the card's views are not in the page) */
+}
+
 static void split_shot(const char *name)
 {
     const char *dir = getenv("FJ_SHOTS");
@@ -2073,6 +2090,51 @@ int game_test_split(int res, int detail, int skill, const char *path)
     SPLIT_CHECK(two->stats.ammo[AM_BULLETS] < bullets, "the fire button fires their gun");
     split_hold(1, (plat_pad_t){ 0 });
     split_run(30);
+
+    /* The two face to face, where they started: side by side, so nothing is between them. */
+    {
+        mobj_t *a = players[0].mo, *b = two->mo;
+        const fixed_t bx = b->x, by = b->y;
+        const angle_t aa = a->angle, ba = b->angle;
+        p_unset_thing_position(b);
+        b->x = x2;
+        b->y = y2;
+        p_set_thing_position(b);
+        a->angle = (angle_t)(int64_t)(atan2((double)(y2 - a->y), (double)(x2 - a->x)) * (ANG180 / 3.14159265358979));
+        b->angle = a->angle + ANG180;
+        split_run(2);
+        SPLIT_CHECK(split_sees(0, 1) && split_sees(1, 0), "each one sees the other");
+        split_shot("split-face");
+        p_unset_thing_position(b);
+        b->x = bx;
+        b->y = by;
+        p_set_thing_position(b);
+        a->angle = aa;
+        b->angle = ba;
+        split_run(2);
+    }
+
+    /* Player 1 at the keyboard: the second player is still asked for their pad's button. */
+    {
+        two->dead = true;
+        two->deadtics = 1000;
+        game_draw();
+        split_shot("split-dead");
+        two->dead = false;
+        two->deadtics = 0;
+    }
+
+    /* What the second player does, Frankie remarks on. */
+    {
+        const bool talked = settings.frankie, written = settings.subtitles;
+        settings.frankie = settings.subtitles = true;
+        frankie_reset();
+        frankie_player_say(two, VOICE_SHOTGUN);
+        split_run(25);
+        SPLIT_CHECK(frankie_subtitle() != NULL, "the second player has Frankie's lines");
+        settings.frankie = talked;
+        settings.subtitles = written;
+    }
 
     SPLIT_CHECK(split_hurt_alone(1, 2) && split_hurt_alone(0, 2), "one above the other: hurt, only their view turns red");
     two->damagecount = 20;

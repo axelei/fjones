@@ -422,13 +422,9 @@ void hud_draw_view(const player_t *pl, int fps)
         gfx_text(SCREEN_W - 2 - gfx_text_width(buf, 1), 2, buf, COL_YELLOW, 1);
     }
     const int y = SCREEN_H - font_line_height(FONT_MEDIUM) - 1;
-    gfx_ui_anchor(0, 2); /* bottom left: health and armour */
+    gfx_ui_anchor(0, 2); /* bottom left: health */
     snprintf(buf, sizeof buf, "%d%%", s->health);
     font_draw(FONT_MEDIUM, 4, y, buf, TINT_RED);
-    if (s->armor > 0) {
-        snprintf(buf, sizeof buf, "%d%%", s->armor);
-        font_draw(FONT_MEDIUM, 56, y, buf, TINT_CHROME);
-    }
     gfx_ui_anchor(2, 2); /* bottom right: ammunition and keys */
     ammotype_t ammo = (unsigned)s->readyweapon < NUMWEAPONS ? weaponinfo[s->readyweapon].ammo : AM_NONE;
     if (ammo != AM_NONE && (unsigned)ammo < NUMAMMO) {

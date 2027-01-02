@@ -44,7 +44,7 @@ kills (or frags) and deaths.
 Differences from one player on the screen:
 
 - Players 2 to 4 cannot move through the menus; they can pause and take a lost pad back.
-- Only player 1 hears Frankie.
+- Frankie speaks for whoever did something worth it, with one voice and one subtitle for the screen.
 - Hardware rendering: no motion blur. On the Switch none of the enhancements or anti-aliasing.
 
 On the PS2, two players, one pad in each port (no multitap). SDL's driver neither says which port a pad is on
@@ -92,7 +92,7 @@ Proposed limits:
 | Damage flash | changes the palette, so the whole screen goes red | tint only that player's view |
 | View state | shake, hurt sides, light glows and gun flash follow the viewed player | apply per view (shake is global now) |
 | Sound | heard from the viewed player (`spatialize`) | loudest and panned by the nearest local player |
-| Frankie's lines, rumble, subtitles | player 1 (`CONPLAYER`) | rumble per pad; lines stay player 1's |
+| Frankie's lines, rumble, subtitles | player 1 (`CONPLAYER`) | rumble per pad; any player's deeds get a line |
 | Map | full screen, pauses only when alone | first version: any player opens it over their own view |
 | Menu | one user | join screen ("press a button"), layout option, leaving, a pad unplugged |
 

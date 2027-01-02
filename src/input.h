@@ -42,6 +42,8 @@ typedef enum {
 /* The style (PAD_STYLE_*) of the pad the player is using now, for the hints that
    show buttons as pictures: PAD_STYLE_NONE while the keyboard or mouse is. */
 int input_pad_style(void);
+/* While set, hints are for a pad of this PAD_STYLE_* (another player's view of a split screen); 0 ends it. */
+void input_hint_style(int style);
 
 /* Reads the keyboard, mouse and (if `pad`) gamepad. Once a tic. */
 void input_update(bool pad);

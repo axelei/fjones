@@ -3332,13 +3332,15 @@ static void draw_play(void)
                 continue;
             int x, y, w, h;
             split_view(i, p_locals, settings.split_side, sw, sh, &x, &y, &w, &h);
-            displayplayer = i;
+            p_set_display_player(i); /* (everybody else is drawn) */
             r_split = (r_split_t){ true, i, x, y, sw, sh };
             gfx_tint_red = red_of(&players[i]); /* (what a hardware renderer tints this view by) */
             gfx_view_begin(view_buffer, w, h);
             r_init_draw(); /* (the renderer draws into it) */
             draw_world(true);
+            input_hint_style(i ? split_pad_style(i) : 0); /* (players 2 to 4 hold pads) */
             draw_view_middle();
+            input_hint_style(0);
             if (players[i].message && players[i].message_tics > 0) {
                 gfx_ui_anchor(1, 0); /* top of their view */
                 font_draw_centered(FONT_SMALL, 2, players[i].message, TINT_DEFAULT);
@@ -3357,7 +3359,7 @@ static void draw_play(void)
                 memcpy(screen + (size_t)(h + row) * sw + w, view_buffer + (size_t)row * w, (size_t)w);
         }
         r_init_draw();
-        displayplayer = was;
+        p_set_display_player(was);
         gfx_tint_red = 0;
         if (r_gpu_view) /* the page is put together: the key colour shows the views */
             gfx_key_over(sh, GPU_KEY_COLOR);

@@ -715,10 +715,9 @@ static mobj_t *heard_and_sees(const mobj_t *mo)
     return best ? best->mo : NULL;
 }
 
-/* Is it on the screen of the player being watched: ahead of them, with nothing in between? */
-static bool on_view(const mobj_t *mo)
+/* Is it on a player's screen: ahead of them, with nothing in between? */
+static bool on_view(const player_t *pl, const mobj_t *mo)
 {
-    const player_t *pl = VIEWPLAYER;
     const mobj_t *pmo = pl->mo;
     if (!pmo)
         return false;
@@ -730,9 +729,11 @@ static bool on_view(const mobj_t *mo)
 
 void p_notice_boss(const mobj_t *mo)
 {
-    if (mo->info->monster && mo->info->monster->boss && mo->mstate != MS_DEAD && leveltime % LOOKPERIOD == 0 &&
-        on_view(mo))
-        frankie_boss_in_view();
+    if (!mo->info->monster || !mo->info->monster->boss || mo->mstate == MS_DEAD || leveltime % LOOKPERIOD != 0)
+        return;
+    for (int i = 0; i < MAXPLAYERS; i++)
+        if (playeringame[i] && split_is_local(&players[i]) && on_view(&players[i], mo))
+            frankie_boss_in_view(&players[i]);
 }
 
 /* A shooter decides to fire, like Doom's P_CheckMissileRange: only when

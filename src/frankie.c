@@ -16,6 +16,7 @@
 #include "platform.h"
 #include "play.h"
 #include "sound.h"
+#include "split.h"
 
 #define SPREE_KILLS 3
 #define SPREE_TICS  (2 * 35) /* the longest gap between the kills of a spree */
@@ -46,9 +47,10 @@ static const struct {
 };
 
 static int pending = -1;       /* the line waiting to be said */
+static int pending_by;         /* the player it is about (a split screen has several) */
 static int delay;              /* tics left until then */
 static unsigned silence;       /* tics since his last line */
-static int kills, kill_tics;   /* the spree so far */
+static int kills[MAXPLAYERS], kill_tics[MAXPLAYERS]; /* each player's spree so far */
 static unsigned said[NUM_VOICES]; /* times, to go through the lines in turn */
 static char subtitle[160];        /* the line being said, if they are wanted */
 static uint32_t subtitle_until;   /* plat_ticks_ms when it goes */
@@ -84,16 +86,30 @@ static void speak(int what)
     silence = 0;
 }
 
-void frankie_say(voice_t what)
+static void say_for(int i, voice_t what)
 {
-    if (!settings.frankie || CONPLAYER->dead || (pending >= 0 && pending > (int)what))
+    if (!settings.frankie || players[i].dead || (pending >= 0 && pending > (int)what))
         return;
     if (silence < (unsigned)voices[what].quiet * 35)
         return;
     if (voices[what].chance < 256 && !sound_chance(voices[what].chance))
         return;
     pending = what;
+    pending_by = i;
     delay = voices[what].delay;
+}
+
+void frankie_say(voice_t what)
+{
+    say_for(consoleplayer, what);
+}
+
+static void kill_by(int i)
+{
+    kills[i]++;
+    kill_tics[i] = SPREE_TICS;
+    if (kills[i] == SPREE_KILLS)
+        say_for(i, VOICE_SPREE);
 }
 
 /* A bot has no one to hear it. */
@@ -105,16 +121,16 @@ static void tell(const player_t *pl, int what)
 
 void frankie_player_say(const player_t *pl, voice_t what)
 {
-    if (pl == CONPLAYER)
-        frankie_say(what);
+    if (split_is_local(pl))
+        say_for((int)(pl - players), what);
     else
         tell(pl, (int)what);
 }
 
 void frankie_player_kill(const player_t *pl)
 {
-    if (pl == CONPLAYER)
-        frankie_kill();
+    if (split_is_local(pl))
+        kill_by((int)(pl - players));
     else
         tell(pl, NUM_VOICES);
 }
@@ -143,33 +159,31 @@ void frankie_level_done(void)
 
 void frankie_kill(void)
 {
-    kills++;
-    kill_tics = SPREE_TICS;
-    if (kills == SPREE_KILLS)
-        frankie_say(VOICE_SPREE);
+    kill_by(consoleplayer);
 }
 
 void frankie_tick(void)
 {
     silence++;
-    if (kill_tics > 0 && --kill_tics == 0)
-        kills = 0;
+    for (int i = 0; i < MAXPLAYERS; i++)
+        if (kill_tics[i] > 0 && --kill_tics[i] == 0)
+            kills[i] = 0;
     if (leveltime == 1)
         frankie_say(VOICE_START);
     if (pending < 0 || --delay > 0)
         return;
-    if (!CONPLAYER->dead && settings.frankie)
+    if (!players[pending_by].dead && settings.frankie)
         speak(pending);
     pending = -1;
 }
 
 static bool boss_noticed;
 
-void frankie_boss_in_view(void)
+void frankie_boss_in_view(const player_t *pl)
 {
     if (!boss_noticed) {
         boss_noticed = true;
-        frankie_say(VOICE_BOSS);
+        say_for((int)(pl - players), VOICE_BOSS);
     }
 }
 
@@ -178,6 +192,7 @@ void frankie_reset(void)
     boss_noticed = false;
     pending = -1;
     subtitle[0] = '\0';
-    kills = kill_tics = 0;
+    memset(kills, 0, sizeof kills);
+    memset(kill_tics, 0, sizeof kill_tics);
     silence = 60 * 35;
 }

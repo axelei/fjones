@@ -42,6 +42,8 @@ void split_join_done(void); /* the list is who plays the next game */
 
 /* Puts players 1 to n - 1 in the game about to start, beside player 0; takes them out again. */
 void split_add(int n);
+/* The PAD_STYLE_* of player i's pad (1 and up), for what their view asks them to press. */
+int split_pad_style(int i);
 void split_remove(void);
 
 /* Once a tic of a split game, menu or not: reads the others' pads. */

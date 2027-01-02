@@ -89,8 +89,17 @@ void input_update(bool use_pad)
     }
 }
 
+static int hint_style;
+
+void input_hint_style(int style)
+{
+    hint_style = style;
+}
+
 int input_pad_style(void)
 {
+    if (hint_style)
+        return hint_style;
     return pad_last || !plat_has_keyboard() ? plat_pad_style() : PAD_STYLE_NONE; /* (no keyboard: never key names) */
 }
 

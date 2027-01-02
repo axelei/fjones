@@ -37,7 +37,7 @@ void frankie_player_kill(const struct player_s *pl);
 /* A guest is told of one by the host: a voice_t, or NUM_VOICES for a kill. */
 void frankie_told(int what);
 /* The boss is on screen: he remarks on it the first time in a level. */
-void frankie_boss_in_view(void);
+void frankie_boss_in_view(const struct player_s *pl);
 /* The level is over: says something right away (the game's tics, which
    say the other lines, have stopped). */
 void frankie_level_done(void);

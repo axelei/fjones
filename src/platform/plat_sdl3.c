@@ -747,14 +747,14 @@ static void draw_touch_controls(void)
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 }
 
-int plat_pad_style(void)
+static int style_of(SDL_Gamepad *pad)
 {
 #if defined(__PSP__) || defined(__vita__) || defined(__PS2__)
     return PAD_STYLE_PLAYSTATION; /* the machine's own buttons */
 #elif defined(__3DS__)
     return PAD_STYLE_NINTENDO;
 #endif
-    switch (gamepad ? SDL_GetGamepadType(gamepad) : SDL_GAMEPAD_TYPE_UNKNOWN) {
+    switch (pad ? SDL_GetGamepadType(pad) : SDL_GAMEPAD_TYPE_UNKNOWN) {
     case SDL_GAMEPAD_TYPE_PS3:
     case SDL_GAMEPAD_TYPE_PS4:
     case SDL_GAMEPAD_TYPE_PS5:
@@ -767,6 +767,11 @@ int plat_pad_style(void)
     default:
         return PAD_STYLE_XBOX;
     }
+}
+
+int plat_pad_style(void)
+{
+    return style_of(gamepad);
 }
 
 /* The 3DS's two windows take the focus between them: the pad is the console's. */
@@ -950,6 +955,7 @@ bool plat_pad_read(int id, plat_pad_t *p)
 #endif
     if (has_focus())
         read_gamepad(pad, p);
+    p->style = style_of(pad);
     return true;
 }
 

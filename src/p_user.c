@@ -342,8 +342,11 @@ void p_ticker(const ticcmd_t *in)
         player_after(&players[i]);
         p_player_look(&players[i]);
     }
-    if (!CONPLAYER->dead)
-        frankie_tick();
+    for (int i = 0; i < MAXPLAYERS; i++)
+        if (playeringame[i] && !players[i].dead && split_is_local(&players[i])) {
+            frankie_tick(); /* (while anyone at this screen lives) */
+            break;
+        }
     if (p_rules.net && p_rules.antilag)
         al_record(); /* (the things have moved: where they are now is what a shot a little later may need) */
     sound_update();

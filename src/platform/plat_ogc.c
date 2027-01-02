@@ -680,6 +680,7 @@ bool plat_pad_read(int id, plat_pad_t *p)
         return false;
     read_one(id - 1, p);
     p->real = true;
+    p->style = id <= 4 ? PAD_STYLE_GAMECUBE : PAD_STYLE_NINTENDO; /* (the first four are its ports) */
     return true;
 }
 

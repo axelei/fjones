@@ -195,6 +195,7 @@ typedef struct {
     int lx, ly;       /* -PAD_AXIS_MAX..PAD_AXIS_MAX, right and down positive */
     int rx, ry;
     unsigned buttons; /* bit PAD_*: held */
+    int style;        /* plat_pad_read: this pad's PAD_STYLE_*, where pads differ; else 0 (plat_pad_style's) */
 } plat_pad_t;
 /* Reads it; false (and all zero) if there is none. */
 bool plat_pad(plat_pad_t *p);

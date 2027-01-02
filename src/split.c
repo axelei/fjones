@@ -187,6 +187,11 @@ void split_add(int n)
     plat_pads_reserve(pads + 1, n - 1);
 }
 
+int split_pad_style(int i)
+{
+    return i > 0 && i < SPLIT_MAX && now[i].style ? now[i].style : plat_pad_style();
+}
+
 void split_remove(void)
 {
     if (p_locals < 2)
